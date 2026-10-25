@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 The RadioFoundry Authors
+// Small text builders for the UI
+#include "fmt.h"
+#include "font.h"
+
+void sb_init(sbuf_t *b, char *buf, size_t len)
+{
+	b->p = buf;
+	b->end = buf + (len ? len - 1 : 0);
+	if (len)
+		*buf = 0;
+}
+
+void sb_chr(sbuf_t *b, char c)
+{
+	if (b->p < b->end) {
+		*b->p++ = c;
+		*b->p = 0;
+	}
+}
+
+void sb_str(sbuf_t *b, const char *s)
+{
+	while (*s)
+		sb_chr(b, *s++);
+}
+
+void sb_u32(sbuf_t *b, uint32_t v, int min_digits)
+{
+	char tmp[10];
+	int n = 0;
+	do {
+		tmp[n++] = (char)('0' + v % 10u);
+		v /= 10u;
+	} while (v && n < 10);
+	while (n < min_digits && n < 10)
+		tmp[n++] = '0';
+	while (n)
+		sb_chr(b, tmp[--n]);
+}
+
+void sb_i32(sbuf_t *b, int32_t v)
+{
+	if (v < 0) {
+		sb_chr(b, '-');
+		sb_u32(b, (uint32_t)(-(int64_t)v), 1);
+	} else {
+		sb_u32(b, (uint32_t)v, 1);
+	}
+}
+
+void sb_freq(sbuf_t *b, uint32_t hz)
+{
+	sb_u32(b, hz / 1000000u, 1);
+	sb_chr(b, '.');
+	uint32_t frac = hz % 1000000u;	// Hz
+	sb_u32(b, frac / 1000u, 3);
+	uint32_t rest = (frac % 1000u) / 10u;	// 10 Hz units, two more decimals at most
+	if (rest) {
+		sb_chr(b, (char)('0' + rest / 10u));
+		if (rest % 10u)
+			sb_chr(b, (char)('0' + rest % 10u));
+	}
+}
+
+void sb_tone(sbuf_t *b, const subtone_t *t)
+{
+	switch (t->type) {
+	case TONE_CTCSS:
+		sb_u32(b, t->value / 10u, 1);
+		sb_chr(b, '.');
+		sb_u32(b, t->value % 10u, 1);
+		break;
+	case TONE_DCS:
+	case TONE_DCS_INV:
+		sb_chr(b, 'D');
+		sb_chr(b, (char)('0' + ((t->value >> 6) & 7u)));
+		sb_chr(b, (char)('0' + ((t->value >> 3) & 7u)));
+		sb_chr(b, (char)('0' + (t->value & 7u)));
+		sb_chr(b, t->type == TONE_DCS_INV ? 'I' : 'N');
+		break;
+	default:
+		break;
+	}
+}
+
+void sb_mmss(sbuf_t *b, uint32_t seconds)
+{
+	sb_u32(b, seconds / 60u, 1);
+	sb_chr(b, ':');
+	sb_u32(b, seconds % 60u, 2);
+}
+
+// The age's number and unit letter: 45 's', 14 'm', 3 'h', 2 'd'
+static uint32_t age_unit(uint32_t ms, char *unit)
+{
+	uint32_t s = ms / 1000u;
+	if (s < 60u) {
+		*unit = 's';
+		return s;
+	}
+	if (s < 3600u) {
+		*unit = 'm';
+		return s / 60u;
+	}
+	if (s < 86400u) {
+		*unit = 'h';
+		return s / 3600u;
+	}
+	*unit = 'd';
+	return s / 86400u;
+}
+
+void sb_age_long(sbuf_t *b, uint32_t ms)
+{
+	char unit;
+	sb_u32(b, age_unit(ms, &unit), 1);
+	sb_chr(b, unit);
+	sb_str(b, " ago");
+}
+
+// "14m ago", "14m" as text alternates: the drawing keeps the longest that fits (font.h). One unit style everywhere,
+// so two ages on one screen always read alike
+void sb_age(sbuf_t *b, uint32_t ms)
+{
+	char unit;
+	uint32_t v = age_unit(ms, &unit);
+	sb_str(b, TEXT_ALT_OPEN);
+	sb_u32(b, v, 1);
+	sb_chr(b, unit);
+	sb_str(b, " ago" TEXT_ALT_NEXT);
+	sb_u32(b, v, 1);
+	sb_chr(b, unit);
+	sb_str(b, TEXT_ALT_CLOSE);
+}
+
+void sb_degrees(sbuf_t *b, int32_t e7)
+{
+	uint32_t v = (uint32_t)(e7 < 0 ? -(int64_t)e7 : e7);
+	v = (v + 500u) / 1000u;	// 1e-4 degree
+	if (e7 < 0)
+		sb_chr(b, '-');
+	sb_u32(b, v / 10000u, 1);
+	sb_chr(b, '.');
+	sb_u32(b, v % 10000u, 4);
+}
+
+void sb_range(sbuf_t *b, uint32_t meters, uint16_t bearing)
+{
+	static const char *const points[] = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+	if (meters < 1000u) {
+		sb_u32(b, meters, 1);
+		sb_str(b, " m ");
+	} else if (meters < 100000u) {
+		uint32_t h = (meters + 50u) / 100u;	// 0.1 km
+		sb_u32(b, h / 10u, 1);
+		sb_chr(b, '.');
+		sb_u32(b, h % 10u, 1);
+		sb_str(b, " km ");
+	} else {
+		sb_u32(b, (meters + 500u) / 1000u, 1);
+		sb_str(b, " km ");
+	}
+	sb_str(b, points[((bearing % 360u) * 2u + 45u) / 90u % 8u]);
+}

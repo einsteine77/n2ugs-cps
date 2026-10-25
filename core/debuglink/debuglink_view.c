@@ -1,0 +1,418 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 The RadioFoundry Authors
+// The radio view as key=value text for GET_VIEW (docs/spec/debuglink.md 3.7). One key per line; keys are stable
+// (DL_VIEW_VERSION is bumped when one changes meaning or goes away); new keys may appear anywhere in a section.
+#include "config.h"
+#include "board.h"
+#include "hal_time.h"
+#include "debuglink/debuglink.h"
+#include "hostlink/hostlink.h"
+#include "input/input.h"
+#include "ui/ui.h"
+#include "codeplug/codeplug.h"
+#include "codeplug/zone_edit.h"
+#include "settings/settings.h"
+#include "storage/storage.h"
+#if CONFIG_APRS
+#include "aprs/aprs.h"
+#endif
+#if CONFIG_NET_USRP
+#include "usbaudio/usrp_net.h"
+#endif
+#if CONFIG_CPS_OPENFW
+#include "cps/cps_openfw.h"
+#endif
+#if CONFIG_CPS_FAST
+#include "cps/cps_fast.h"
+#endif
+#if CONFIG_HOTSPOT
+#include "hotspot/hotspot.h"
+#if CONFIG_SFR
+#include "hotspot/hotspotSfr.h"
+#endif
+#endif
+#if CONFIG_DMR_IP_GATEWAY
+#include "hostlink/hostlink_net.h"
+#include "hostlink/hostlink_net_air.h"
+#include "dmr/ipGateway.h"
+#if CONFIG_NET_PPP
+#include "net/ppp.h"
+#endif
+#endif
+
+static const char *state_key(uint8_t s)
+{
+	static const char *const names[] = { "idle", "rx", "tx", "tx_denied" };
+	return s < 4 ? names[s] : "?";
+}
+
+static const char *deny_key(uint8_t d)
+{
+	static const char *const names[] = { "none", "rx_only", "band", "timeout", "no_freq", "mode", "no_codec",
+					     "no_dmr", "busy", "no_repeater", "rejected", "hotspot", "no_id", "inhibit",
+					     "battery", "am", "bcast" };
+	return d < sizeof(names) / sizeof(names[0]) ? names[d] : "?";
+}
+
+static void tone(dl_text_t *t, const char *key, const subtone_t *s)
+{
+	static const char *const types[] = { "none", "ctcss", "dcs", "dcs_inv" };
+	dl_text(t, "%s=%s:%u\n", key, s->type < 4 ? types[s->type] : "?", s->value);
+}
+
+static void core_section(const radio_view_t *v, dl_text_t *t)
+{
+	const char *pw = (v->power < board.power_count && board.power_names != NULL) ? board.power_names[v->power] : "?";
+	static const char *const sources[] = { "none", "builtin", "open-firmware" };
+
+	dl_text(t, "view=%u\n", DL_VIEW_VERSION);
+	dl_text(t, "state=%s\n", state_key((uint8_t)v->state));
+	dl_text(t, "tx_deny=%s\n", deny_key(v->tx_deny));
+	dl_text(t, "mode=%s\n", v->ch.mode == RADIO_MODE_DMR ? "dmr" : "fm");
+	dl_text(t, "am=%u\nbcast=%u\nbcast_fault=%u\nbcast_khz=%u\n", v->am, v->bcast, v->bcast_fault, (unsigned)v->bcast_khz);
+	dl_text(t, "vfo=%u\nvfo_index=%u\n", v->vfo, v->vfo_index);
+	dl_text(t, "zone_index=%u\nzone_pos=%u\nzone_size=%u\nzone_count=%u\n", v->zone_index, v->zone_pos, v->zone_size,
+		(unsigned)codeplug_zone_count());
+	dl_text_kv_str(t, "zone_name", v->zone_name);
+	dl_text(t, "channel_number=%u\n", v->channel_number);
+	dl_text_kv_str(t, "channel_name", v->ch.name);
+	dl_text(t, "rx_hz=%u\ntx_hz=%u\n", (unsigned)v->ch.rx_hz, (unsigned)v->ch.tx_hz);
+	dl_text(t, "power=%u\n", v->power);
+	dl_text_kv_str(t, "power_name", pw);
+	dl_text(t, "power_count=%u\n", board.power_count);
+	dl_text(t, "temporary=%u\ntemp=0x%02x\n", v->temporary, v->temp);
+	dl_text(t, "squelch=%u\nmonitor=%u\ntone_ok=%u\n", v->squelch, v->monitor, v->tone_ok);
+	dl_text(t, "rssi_dbm=%d\nnoise=%u\n", v->rssi_dbm, v->noise);
+	dl_text(t, "tx_elapsed_ms=%u\ntot_s=%u\n", (unsigned)v->tx_elapsed_ms, v->tot_s);
+	dl_text(t, "last_rx_ms=%u\n", (unsigned)v->last_rx_ms);
+	dl_text(t, "vfo_step_hz=%u\n", (unsigned)v->vfo_step_hz);
+	dl_text(t, "codeplug=%s\n", v->source < 3 ? sources[v->source] : "?");
+	dl_text(t, "hotspot=%u\n", v->hotspot);
+	uint32_t handled, dropped;
+	radio_req_stats(&handled, &dropped);
+	dl_text(t, "req_handled=%u\nreq_dropped=%u\nch_read_errors=%u\n", (unsigned)handled, (unsigned)dropped,
+		(unsigned)codeplug_channel_errors());
+	dl_text(t, "serial=%u\n", (unsigned)radio_view_serial());
+}
+
+static void channel_section(const radio_view_t *v, dl_text_t *t)
+{
+	const channel_t *c = &v->ch;
+
+	dl_text_kv_str(t, "ch.name", c->name);
+	dl_text(t, "ch.rx_hz=%u\nch.tx_hz=%u\n", (unsigned)c->rx_hz, (unsigned)c->tx_hz);
+	dl_text(t, "ch.mode=%s\n", c->mode == RADIO_MODE_DMR ? "dmr" : "fm");
+	dl_text(t, "ch.bw=%s\n", c->bw == RADIO_BW_25K ? "25k" : "12k5");
+	tone(t, "ch.rx_tone", &c->rx_tone);
+	tone(t, "ch.tx_tone", &c->tx_tone);
+	if (c->power == CODEPLUG_POWER_DEFAULT) {
+		dl_text(t, "ch.power=default\n");
+	} else {
+		dl_text(t, "ch.power=%u\n", c->power);
+	}
+	dl_text(t, "ch.rx_only=%u\n", c->rx_only);
+	dl_text(t, "ch.color_code=%u\nch.timeslot=%u\n", c->color_code, c->timeslot);
+	dl_text(t, "ch.contact=%u\nch.listen_list=%u\n", c->contact, c->listen_list);
+	dl_text(t, "ch.dmr_id=%u\nch.dmo=%u\n", (unsigned)c->dmr_id, c->dmo);
+}
+
+static void hotspot_section(dl_text_t *t)
+{
+	static const char *const modes[] = { "idle", "hotspot", "cps", "tnc" };
+	hostlink_mode_t m = hostlink_mode();
+
+	static const char *const leaves[] = { "none", "user", "closed", "gone", "idle" };
+	hostlink_leave_t l = hostlink_last_leave();
+
+	dl_text(t, "hostlink=%s\n", (unsigned)m < 4 ? modes[m] : "?");
+	dl_text(t, "hostlink.left=%s\n", (unsigned)l < 5 ? leaves[l] : "?");
+	dl_text(t, "usb.network=%u\nusb.net_up=%u\n", hostlink_network_mode(),
+		(board.netif != NULL) && board.netif->up());
+#if CONFIG_DMR_IP_GATEWAY
+	hostlink_net_stats_t ns;
+	// The three settings fields read in place: no copy of the whole settings on the host task's stack (its deepest
+	// path comes through here, stack-check.md) nor a static one (RAM is tight on some radios)
+	const settings_t *cfg = settings_begin();
+	uint8_t usb_mode = cfg->usb_mode;
+	uint8_t net_flags = cfg->net_flags;
+	uint32_t link_ip = cfg->net_link_ip;
+
+	settings_end(hal_millis());	// nothing changed: nothing to save
+	// Control station mode (docs/spec/usb-network.md 5): the stored settings and what is in force
+	dl_text(t, "usb.boot_network=%u\nnet.passthrough=%u\nnet.passthrough_active=%u\nnet.fixed_link=%u\n",
+		usb_mode == 1, (net_flags & SETTINGS_NET_PASSTHROUGH) != 0, hostlink_net_passthrough_active(),
+		(net_flags & SETTINGS_NET_FIXED_LINK) != 0);
+	dl_text(t, "net.link_ip=%08x\nnet.link_in_force=%08x\n", (unsigned)link_ip, (unsigned)ipGatewayFixedLink());
+
+	hostlink_net_stats(&ns);
+	dl_text(t, "net.host_ip=%08x\nnet.radio_ip=%08x\n", (unsigned)ipGatewayHostIP(), (unsigned)ipGatewayRadioIP());
+	// The board's host netif: without one the gateway's answers have nowhere to go (a link can still negotiate)
+	dl_text(t, "net.netif=%u\n", board.netif != NULL);
+	dl_text(t, "net.frames_in=%u\nnet.to_air=%u\nnet.to_air_refused=%u\n", (unsigned)ns.frames_in,
+		(unsigned)ns.to_air, (unsigned)ns.to_air_refused);
+	dl_text(t, "net.packets_air=%u\nnet.packets_up=%u\nnet.packets_dropped=%u\n", (unsigned)ns.packets_air,
+		(unsigned)ns.packets_up, (unsigned)ns.packets_dropped);
+	hostlink_net_air_stats_t as;
+
+	hostlink_net_air_stats(&as);
+	dl_text(t, "net.air_sent=%u\nnet.air_busy=%u\nnet.air_dropped=%u\nnet.air_failed=%u\n", (unsigned)as.sent,
+		(unsigned)as.refused_busy, (unsigned)(as.dropped + as.too_long), (unsigned)as.failed);
+#endif
+#if CONFIG_NET_PPP
+	// The PPP link on the serial host port (docs/spec/ppp.md): LCP / IPCP states as RFC 1661 numbers them (9 open)
+	ppp_stats_t ps;
+
+	ppp_stats(&ps);
+	dl_text(t, "ppp.running=%u\nppp.ip_up=%u\nppp.lcp=%u\nppp.ipcp=%u\n", ppp_running(), ppp_ip_up(), ps.lcp, ps.ipcp);
+	dl_text(t, "ppp.rx_frames=%u\nppp.tx_frames=%u\nppp.rx_errors=%u\n", (unsigned)ps.rx_frames,
+		(unsigned)ps.tx_frames, (unsigned)ps.rx_errors);
+#endif
+#if CONFIG_HOTSPOT
+	hotspot_view_t h;
+	hotspot_stats_t s;
+
+	hotspot_get_view(&h);
+	hotspot_get_stats(&s);
+	dl_text(t, "hs.running=%u\nhs.transmitting=%u\nhs.receiving=%u\n", h.running, h.transmitting, h.receiving);
+	dl_text(t, "hs.rx_hz=%u\nhs.tx_hz=%u\nhs.cc=%u\n", (unsigned)h.rx_hz, (unsigned)h.tx_hz, h.cc);
+	dl_text(t, "hs.src=%u\nhs.dst=%u\nhs.group=%u\nhs.from_net=%u\n", (unsigned)h.src, (unsigned)h.dst, h.group,
+		h.from_net);
+	dl_text(t, "hs.net_frames=%u\nhs.net_dropped=%u\nhs.net_calls=%u\n", (unsigned)s.net_frames,
+		(unsigned)s.net_dropped, (unsigned)s.net_calls);
+	dl_text(t, "hs.rf_bursts=%u\nhs.rf_frames_up=%u\nhs.rf_lost=%u\n", (unsigned)s.rf_bursts,
+		(unsigned)s.rf_frames_up, (unsigned)s.rf_lost);
+	dl_text(t, "hs.events_dropped=%u\nhs.tx_rejected=%u\n", (unsigned)s.events_dropped, (unsigned)s.tx_rejected);
+	dl_text(t, "hs.cwid_requests=%u\nhs.cwid_unsent=%u\nhs.enter_attempts=%u\n", (unsigned)s.cwid_requests,
+		(unsigned)s.cwid_unsent, (unsigned)s.enter_attempts);
+	dl_text(t, "hs.starts=%u\nhs.stops=%u\n", (unsigned)s.starts, (unsigned)s.stops);
+#else
+	dl_text(t, "hs.built=0\n");
+#endif
+}
+
+// The MMDVM hotspot's SFR mode (docs/spec/sfr.md), its own section: in the hotspot section the replies outgrew
+// DL_REPLY_MAX and the last keys were cut off
+static void sfr_section(dl_text_t *t)
+{
+#if CONFIG_HOTSPOT && CONFIG_SFR
+	hotspot_sfr_view_t f;
+
+	hotspot_sfr_get_view(&f);
+	dl_text(t, "sfr.on=%u\nsfr.keyed=%u\nsfr.busy=%u\nsfr.slots=%u>%u\n", f.on, f.keyed, f.inbound_busy,
+		f.inbound_slot + 1u, 2u - f.inbound_slot);
+	dl_text(t, "sfr.rx=%u\nsfr.repeated=%u\nsfr.ignored=%u\nsfr.echo=%u\nsfr.bad_crc=%u\n",
+		(unsigned)f.stats.rx_bursts, (unsigned)f.stats.rx_repeated, (unsigned)f.stats.rx_ignored,
+		(unsigned)f.stats.rx_echo, (unsigned)f.stats.rx_bad_crc);
+	dl_text(t, "sfr.tx_bursts=%u\nsfr.tx_idle=%u\nsfr.tx_starts=%u\nsfr.up=%u\nsfr.up_lost=%u\n",
+		(unsigned)f.stats.tx_bursts, (unsigned)f.stats.tx_idle, (unsigned)f.stats.tx_starts,
+		(unsigned)f.stats.up_bursts, (unsigned)f.stats.up_lost);
+	dl_text(t, "sfr.tx_beacons=%u\nsfr.tx_gaps=%u\n", (unsigned)f.stats.tx_beacons, (unsigned)f.stats.tx_gaps);
+	// Why bursts were ignored: on the outbound slot, another color code; the last one's CC and type (sfrRunner.h)
+	dl_text(t, "sfr.ignored_slot=%u\nsfr.ignored_cc=%u\nsfr.last_ignored=%02x\n", (unsigned)f.stats.rx_ignored_slot,
+		(unsigned)f.stats.rx_ignored_cc, f.stats.last_ignored);
+#else
+	dl_text(t, "sfr.built=0\n");
+#endif
+}
+
+static void link_section(dl_text_t *t)
+{
+	uint32_t c[DL_LINK_COUNTERS];
+
+	debuglink_link_counters(c);
+	dl_text(t, "uptime_ms=%u\n", (unsigned)hal_millis());
+	dl_text(t, "ui.screen=%s\n", ui_screen_name());
+	ui_app_status_t u;
+	ui_get_status(&u);
+	dl_text(t, "ui.depth=%u\nui.focus=%u\nui.count=%u\nui.locked=%u\n", (unsigned)u.depth, (unsigned)u.focus,
+		(unsigned)u.count, (unsigned)u.locked);
+	dl_text(t, "ui.banner=%s\nui.toast=%s\nui.query=%s\nui.draws=%u\n", u.banner, u.toast, u.query,
+		(unsigned)u.draws);
+	dl_text(t, "input.idle_ms=%u\n", (unsigned)input_idle_ms());
+	dl_text(t, "input.source=%s\n", input_last_source() == INPUT_SRC_HOST ? "host" : "keys");
+	dl_text(t, "input.raw_keys=0x%08x\ninput.injected=0x%08x\n", (unsigned)input_raw_keys(),
+		(unsigned)input_injected_keys());
+	dl_text(t, "input.encoder_total=%d\n", (int)input_encoder_total());
+	hal_encoder_stats_t es;
+	uint32_t deferred;
+	if (input_encoder_stats(&es, &deferred)) {
+		// The decoder's view, before the UI: transitions / detents should be enc_steps; illegal stays near 0
+		dl_text(t, "input.enc_detents=%d\ninput.enc_transitions=%u\ninput.enc_illegal=%u\n", (int)es.detents,
+			(unsigned)es.transitions, (unsigned)es.illegal);
+		dl_text(t, "input.enc_reversals=%u\ninput.enc_steps=%u\n", (unsigned)es.reversals,
+			(unsigned)es.steps_per_detent);
+	}
+	dl_text(t, "input.enc_deferred=%u\n", (unsigned)deferred);
+	dl_text(t, "input.long_ms=%u\ninput.ptt_downs=%u\n", (unsigned)input_long_ms(), (unsigned)input_ptt_downs());
+	dl_text(t, "dl.frames=%u\ndl.bad_crc=%u\ndl.too_long=%u\ndl.timeouts=%u\n", (unsigned)c[0], (unsigned)c[1],
+		(unsigned)c[2], (unsigned)c[3]);
+}
+
+static void storage_section(dl_text_t *t)
+{
+	static const char *const loads[] = { "ram", "defaults", "loaded", "upgraded", "foreign" };
+	static const char *const regions[] = { "none", "ours", "foreign" };
+	static const char *const sources[] = { "none", "builtin", "open-firmware" };
+	settings_stats_t ss;
+	storage_stats_t st;
+	codeplug_source_t src = codeplug_source();
+
+	settings_get_stats(&ss);
+	storage_get_stats(&st);
+	dl_text(t, "settings.load=%s\nsettings.dirty=%u\nsettings.seq=%u\n", ss.load < 5 ? loads[ss.load] : "?", ss.dirty,
+		(unsigned)ss.seq);
+	dl_text(t, "settings.saves=%u\nsettings.erases=%u\nsettings.failures=%u\n", (unsigned)ss.saves,
+		(unsigned)ss.erases, (unsigned)ss.failures);
+	dl_text(t, "settings.sector=%u\nsettings.slot=%u\nsettings.skipped=%u\n", ss.sector, ss.slot, ss.skipped);
+	settings_t sv;
+	settings_read(&sv);
+	dl_text(t, "settings.auto_lock_s=%u\nsettings.long_press_ms=%u\nsettings.repeat_ms=%u\nsettings.mic_gain=%u\n",
+		sv.auto_lock_s, sv.long_press_ms, sv.repeat_ms, sv.mic_gain);
+	dl_text(t, "settings.theme=%u\nsettings.ui_flags=%u\nsettings.updown_home=%u\nsettings.low_batt_pct=%u\n",
+		settings_theme(&sv), sv.ui_flags, settings_updown_home(&sv), sv.low_batt_pct);
+	dl_text(t, "settings.auto_off_min=%u\nsettings.privacy_type=%u\nsettings.privacy_active=%u\n", sv.auto_off_min,
+		sv.privacy_type[0], sv.privacy_active);
+	// bit 0 noise reduction off, bit 1 AGC on (settings_t.accent bits 6-7)
+	dl_text(t, "settings.audio_flags=%u\n", (unsigned)((sv.accent & SETTINGS_AUDIO_MASK) >> SETTINGS_AUDIO_SHIFT));
+	dl_text(t, "storage.job_busy=%u\n", storage_job_busy());
+	dl_text(t, "storage.sector_writes=%u\nstorage.sector_skips=%u\n", (unsigned)st.sector_writes,
+		(unsigned)st.sector_skips);
+	dl_text(t, "storage.replays=%u\nstorage.errors=%u\n", (unsigned)st.replays, (unsigned)st.errors);
+	storage_region_t rg = storage_region();
+	dl_text(t, "storage.region=%s\nstorage.journal=%s\n", (unsigned)rg < 3 ? regions[rg] : "?",
+		rg == STORAGE_REGION_FOREIGN ? "foreign" : (rg == STORAGE_REGION_OURS ? "ok" : "none"));
+	dl_text(t, "storage.foreign_slots=%u\nstorage.foreign_refusals=%u\nstorage.claim_pending=%u\n",
+		st.foreign_slots, (unsigned)st.foreign_refusals, st.claim_pending);
+	dl_text(t, "codeplug.source=%s\ncodeplug.serial=%u\n", (unsigned)src < 3 ? sources[src] : "?",
+		(unsigned)codeplug_serial());
+	uint32_t zone_edits;
+	uint8_t zone_last;
+	zone_edit_stats(&zone_edits, &zone_last);
+	dl_text(t, "zone.edits=%u\nzone.edit_last=%u\n", (unsigned)zone_edits, zone_last);
+#if CONFIG_CPS_OPENFW
+	cps_stats_t c;
+
+	cps_get_stats(&c);
+	dl_text(t, "cps.built=1\ncps.requests=%u\ncps.reads=%u\ncps.commits=%u\n", (unsigned)c.requests,
+		(unsigned)c.reads, (unsigned)c.commits);
+	dl_text(t, "cps.refused=%u\ncps.overflows=%u\ncps.last=0x%02x\n", (unsigned)c.refused, (unsigned)c.overflows,
+		c.last);
+	dl_text(t, "cps.session=%u\ncps.pending=%u\ncps.junk=%u\n", c.session, c.pending, (unsigned)c.junk);
+	dl_text(t, "cps.reboots_ignored=%u\n", (unsigned)c.reboots_ignored);
+	// Where the image starts in the flash: what a CPS client adds to its addresses (0 on the STM32 radios)
+	const hal_flash_map_t *fm = storage_map();
+	dl_text(t, "cps.openfw_eeprom=0x%x\n", fm != NULL ? (unsigned)fm->openfw_eeprom : 0u);
+#else
+	dl_text(t, "cps.built=0\n");
+#endif
+#if CONFIG_CPS_FAST
+	cps_fast_stats_t f;
+
+	cps_fast_get_stats(&f);
+	dl_text(t, "cpsf.state=%u\ncpsf.read=%u\ncpsf.written=%u\ncpsf.commits=%u\ncpsf.refused=%u\n", f.state,
+		(unsigned)f.blocks_read, (unsigned)f.blocks_written, (unsigned)f.commits, (unsigned)f.refused);
+#endif
+}
+
+static const char *const section_names[DL_VIEW_COUNT] = { "core", "channel", "dmr", "dmr_call", "dmr_stats", "hotspot",
+						  "link", "features", "dmr_data", "storage", "dmr_ext",
+						  "dmr_data_stats", "roam", "aprs", "aprs_set", "dmr_ip", "net", "snmp", "usrp",
+						  "sfr", "tasks", "crash", "watchdog", "reset" };
+
+const char *debuglink_view_name(uint8_t section)
+{
+	return (section < DL_VIEW_COUNT) ? section_names[section] : NULL;
+}
+
+void debuglink_view_section(uint8_t section, const radio_view_t *v, dl_text_t *t)
+{
+	if (section >= DL_VIEW_COUNT) {
+		return;
+	}
+	dl_text(t, "section=%s\n", section_names[section]);
+	switch (section) {
+	case DL_VIEW_CORE:
+		core_section(v, t);
+		break;
+	case DL_VIEW_CHANNEL:
+		channel_section(v, t);
+		break;
+	case DL_VIEW_DMR:
+		debuglink_view_dmr(0, v, t);
+		break;
+	case DL_VIEW_DMR_CALL:
+		debuglink_view_dmr(1, v, t);
+		break;
+	case DL_VIEW_DMR_STATS:
+		debuglink_view_dmr(2, v, t);
+		break;
+	case DL_VIEW_HOTSPOT:
+		hotspot_section(t);
+		break;
+	case DL_VIEW_LINK:
+		link_section(t);
+		break;
+	case DL_VIEW_FEATURES:
+		debuglink_view_radio(v, t);
+		break;
+	case DL_VIEW_DMR_DATA:
+		debuglink_view_dmr_data(0, t);
+		break;
+	case DL_VIEW_STORAGE:
+		storage_section(t);
+		break;
+	case DL_VIEW_DMR_EXT:
+		debuglink_view_dmr_ext(t);
+		break;
+	case DL_VIEW_DMR_DATA_STATS:
+		debuglink_view_dmr_data(1, t);
+		break;
+	case DL_VIEW_ROAM:
+		debuglink_view_roam(v, t);
+		break;
+	case DL_VIEW_APRS:
+		debuglink_view_aprs(0, t);
+#if CONFIG_APRS
+		// The level an APRS RF transmission keys at (its own setting, else the radio's current one; HIL tests check
+		// it before keying)
+		dl_text(t, "aprs.tx_power=%u\n", aprs_tx_power(v->power));
+#endif
+		break;
+	case DL_VIEW_APRS_SET:
+		debuglink_view_aprs(1, t);
+		break;
+	case DL_VIEW_DMR_IP:
+		debuglink_view_dmr_data(2, t);
+		break;
+	case DL_VIEW_NET:
+		debuglink_view_net(t);
+		break;
+	case DL_VIEW_SNMP:
+		debuglink_view_snmp(t);
+		break;
+	case DL_VIEW_SFR:
+		sfr_section(t);
+		break;
+	case DL_VIEW_TASKS:
+		debuglink_view_tasks(t);
+		break;
+	case DL_VIEW_CRASH:
+		debuglink_view_crash(t);
+		break;
+	case DL_VIEW_WATCHDOG:
+		debuglink_view_watchdog(t);
+		break;
+	case DL_VIEW_RESET:
+		debuglink_view_reset(t);
+		break;
+	case DL_VIEW_USRP:
+#if CONFIG_NET_USRP
+		usrp_net_view(t);
+#else
+		dl_text(t, "usrp.built=0\n");
+#endif
+		break;
+	default:
+		break;
+	}
+}

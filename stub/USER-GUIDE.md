@@ -1,0 +1,142 @@
+# Flash tool user guide (`stubtool.py`)
+
+For the DM-32UV, the DM-1801 Pro and the DB25-D. The tool backs up and checks the radio's two memory chips over the programming
+cable and installs RadioFoundry builds. It needs only Python 3 and `pyserial` (`pip install pyserial`). Installing the stock or a
+first RadioFoundry build still uses `tools/serial_loader.py`. Items marked **[confirm]** are not checked on every radio yet.
+
+## Before you start
+
+- Use a charged battery. Do not unplug the cable or remove the battery while the tool is working.
+- Use the programming cable that came with the radio, or a USB-serial cable known to work. Some cheap cables do not work
+  **[confirm which]**. Find the cable's port name with `python3 -m serial.tools.list_ports` (for example
+  `/dev/cu.usbserial-210` on macOS, `COM5` on Windows, `/dev/ttyUSB0` on Linux).
+- Your radio has two memory chips: the program memory (the radio's software) and the data memory (settings, contacts,
+  channels, calibration). Back up both.
+
+## Back up your radio (radio switched off)
+
+1. Switch the radio **off** and connect the cable.
+2. Run:
+
+   ```
+   python3 stubtool.py PORT --board dm1801pro --progmem progmem.bin --q128 q128.bin
+   ```
+
+   `--board` names the radio (`dm32`, `dm1801pro` or `db25d`) so the tool sets up the right pins and checks them before
+   it writes anything. Without it a backup still works, but writing is refused.
+
+3. When the tool says to, switch the radio **on**. The screen stays blank and the LED blinks slowly orange. This is
+   expected: the radio is in loader mode.
+4. Wait. The program memory takes about a minute and the data memory a few minutes. The LED blinks fast while data is
+   moving. Do not touch the radio or the cable.
+5. When the LED gives three green flashes and the tool prints the file names and a fingerprint (sha256), the backup is
+   done. Keep both files somewhere safe.
+6. Switch the radio off, then on again. It starts normally.
+
+To read only part of a memory, add `--progmem-range START:END` or `--q128-range START:END` (byte addresses).
+
+## Back up your radio (radio running RadioFoundry firmware)
+
+If the radio runs a RadioFoundry build with the loader option, you do not need to switch it off.
+
+1. Leave the radio **on** at its normal screen, connected by the cable.
+2. Run the same command and add `--rfoundry-enter`:
+
+   ```
+   python3 stubtool.py PORT --rfoundry-enter --progmem progmem.bin --q128 q128.bin
+   ```
+
+3. The screen shows "PC Loader Connected" and then stops responding to the keys. This is expected. The LED blinks
+   orange as above.
+4. When it is done, restart the radio with the next section.
+
+## Install a RadioFoundry build without entering the bootloader
+
+For a radio that already runs a RadioFoundry build with the loader option (`CONFIG_STUB_ENTRY=y`). No key presses, no
+switching off.
+
+1. Leave the radio **on** at its normal screen, connected by the cable.
+2. Run (`rfoundry_dm1801pro.bin` is the build you want to install):
+
+   ```
+   python3 stubtool.py PORT --rfoundry-enter --write-app rfoundry_dm1801pro.bin
+   ```
+
+3. The screen shows "PC Loader Connected". The tool compares the new build with what is in the radio, writes only the
+   blocks that changed (a rebuilt image is often a few seconds, a very different one about 70 seconds), and checks every
+   block after writing. It prints how many blocks it wrote.
+4. Start the new build:
+
+   ```
+   python3 stubtool.py PORT --attach --boot reset
+   ```
+
+`rfoundry flash rfoundry_dm1801pro.bin --board dm1801pro --port PORT` does steps 2 to 4 in one run, and checks the radio
+afterwards ([tools/rfoundry/README.md](../tools/rfoundry/README.md#the-dm-1801-pro)).
+
+**DB25-D:** the same, with the install image (`rfoundry_db25d_install.bin`) and the script `db25d_update.sh IMAGE PORT`,
+which also restarts the radio and checks that it answers. The tool picks the loader that matches the running build by
+itself (a build with DMR keeps it in a different place than one without), so the same command installs a DMR build over
+a build without DMR, one DMR build over another, and a build without DMR over a DMR build. Use `--rfoundry-stub FILE` only
+for a stub built elsewhere; the tool refuses one that does not match the running build, before the radio is touched.
+`--legacy-stub` uses the loaders of earlier tool versions, if the current one ever gives trouble.
+
+The DB25-D also has a 256 MB NAND chip (recordings, and RadioFoundry's own area at 0xF000000). Read part of it with
+`--nand nand.bin --nand-range START:END` and compare with `--verify-nand nand.bin`. The NAND is only read, never written.
+
+The radio's bootloader area is never written, so the usual update mode (hold the keys while switching on) always still
+works. Do not unplug the cable or remove the battery while it writes. If it is interrupted, run the same command again
+once the radio is back in loader mode, or use update mode and `tools/serial_loader.py`. A build for the **DM-1801 Pro** was
+tested this way **[confirm on the DM-32UV, which also keeps codec data in the program flash]**. Use a raw RadioFoundry `.bin`
+(linked for 0x0300C000), not a stock firmware file.
+
+## Check a backup (quick)
+
+```
+python3 stubtool.py PORT --verify-progmem progmem.bin --verify-q128 q128.bin
+```
+
+The tool compares the radio's memory with your files and names any 4 KB blocks that differ. If you used the radio since
+the backup, small differences in settings are normal.
+
+## Leave loader mode
+
+Switch the radio off and on again. If it will not switch off (the power key does nothing while the loader runs), run:
+
+```
+python3 stubtool.py PORT --attach --boot reset
+```
+
+The radio restarts into its normal firmware. If neither works, remove and refit the battery.
+
+## What the LED means
+
+| LED | Meaning |
+|---|---|
+| Slow orange blink (half a second on, half a second off) | The radio is in loader mode and waiting. Nothing is being copied. |
+| Fast orange blink (an eighth of a second on and off) | Data is being read. Do not touch the radio or the cable. |
+| Three green flashes | Finished. The slow orange blink comes back after. |
+| Nothing, screen dark, tool says "waiting" | The radio is not in loader mode yet: switch it off, make sure the tool is waiting, then switch it on. |
+
+Orange is the red LED at full and the green LED dimmed (about 16%), so it looks the same on every model (red = PTB1, green = PTB0, active high, the same pins on the DM-1801 Pro and the DM-32UV).
+
+## Faster transfer (experimental)
+
+`--baud 750000` (or 500000, 375000, 250000; `--baud auto` tries them) asks the radio to talk faster. The tool tests the
+new speed first and goes back to normal speed by itself if the cable cannot keep up. On the cable tested so far it
+failed on long reads, so leave it off unless a normal run is too slow and you have a different cable **[confirm]**.
+
+## If something goes wrong
+
+- **"The radio did not respond" / "did not start its serial boot ROM"**: switch the radio off, make sure the cable is in,
+  run the tool, and only then switch the radio on.
+- **A message about retries**: the tool checks every block and asks again when a block arrives damaged. A few retries are
+  normal. If it gives up, switch the radio off and on and run it again.
+- **"flash does not answer"**: the radio is not in loader mode, or the cable is wrong. Switch off and on and try again.
+- **RadioFoundry entry says it "refused to enter this stub" because of the watchdog**: the tool or web page carries a loader
+  older than the radio's firmware. Nothing was written and the radio keeps running. Update the tool, or reload the web
+  page, and run it again. The radio's watchdog never resets it during a backup or an install unless the loader itself
+  hangs.
+- **RadioFoundry entry says "no answer from RadioFoundry's debug link"**: the radio is not running a RadioFoundry build with the loader option, or
+  the cable is on a different port. Use the switched-off method above instead.
+- **The radio does not start after a backup**: remove and refit the battery, then switch it on.
