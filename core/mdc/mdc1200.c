@@ -212,3 +212,11 @@ unsigned mdc1200_dec(mdc1200_dec_t *d, const int16_t *s, size_t n, mdc1200_packe
     }
     return found;
 }
+
+bool mdc1200_dec_busy(const mdc1200_dec_t *d)
+{
+    for (unsigned k = 0; k < MDC1200_DEC_PHASES; k++) {
+        if (d->phase[k].count != 0) return true;
+    }
+    return false;
+}

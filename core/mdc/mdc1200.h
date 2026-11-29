@@ -11,6 +11,7 @@
 #define MDC1200_H
 #include <stddef.h>
 #include <stdint.h>
+#include <stdbool.h>
 
 #define MDC1200_BAUD     1200u
 #define MDC1200_MARK_HZ  1200u  /* tone bit 1: the bit repeats */
@@ -77,5 +78,8 @@ void mdc1200_dec_init(mdc1200_dec_t *d);
 /* n samples of receive audio. Returns how many bursts were decoded in them (0 or 1 unless n covers more than a
  * burst); *out is the last one */
 unsigned mdc1200_dec(mdc1200_dec_t *d, const int16_t *s, size_t n, mdc1200_packet_t *out);
+/* Whether a burst's data is coming in after the samples given so far: from its sync word to its end (GPL fork,
+ * N2UGS: the speaker is muted for it, so a burst is heard as its preamble and sync word, a short chirp) */
+bool mdc1200_dec_busy(const mdc1200_dec_t *d);
 
 #endif

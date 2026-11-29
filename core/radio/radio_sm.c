@@ -802,6 +802,11 @@ static void outputs(radio_sm_t *sm)
 		open = false;
 #endif
 	bool green = open;
+#if RADIO_MDC_RX
+	if (sm->mdc_mute) {
+		open = false;	// an MDC-1200 burst's data: the speaker off, the call still shown (GPL fork, N2UGS)
+	}
+#endif
 #if CONFIG_P25
 	if (sm->view.ch.mode == RADIO_MODE_P25 && !tx && sm->view.state == RS_RX &&
 	    (sm->view.p25.flags & RADIO_P25_PLAYED) != 0) {
@@ -6594,6 +6599,10 @@ static void mdc_rx_stop(radio_sm_t *sm)
 		}
 		sm->mdc_rx = false;
 	}
+	if (sm->mdc_mute) {
+		sm->mdc_mute = false;
+		outputs(sm);
+	}
 }
 
 // Every poll, before APRS: it starts and stops with the channel, and what the board heard goes through the decoder
@@ -6668,6 +6677,13 @@ static void mdc_rx_service(radio_sm_t *sm, uint32_t now_ms)
 			memcpy(sm->view.mdc.last_name, sm->view.mdc.name, sizeof(sm->view.mdc.last_name));
 			changed(sm);
 		}
+	}
+	// From the sync word to the burst's end the speaker is off: the preamble and sync word play, a short chirp, and
+	// the data's warble doesn't (GPL fork, N2UGS)
+	bool mute = mdc1200_dec_busy(dec);
+	if (mute != sm->mdc_mute) {
+		sm->mdc_mute = mute;
+		outputs(sm);
 	}
 }
 #endif

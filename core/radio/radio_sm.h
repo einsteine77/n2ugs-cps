@@ -458,6 +458,7 @@ typedef struct {
 	uint32_t mdc_ms;		// the MDC-1200 burst on the air started
 	uint8_t mdc_phase;		// the channel's MDC-1200 ID (radio_sm.c MDC_*), 0 = none on its way
 	bool mdc_rx;			// the MDC-1200 decoder has the board's receive audio (RADIO_MDC_RX)
+	bool mdc_mute;			// the speaker off for a burst's data (GPL fork, N2UGS): only its chirp is heard
 #endif
 #if CONFIG_DTMF
 	bool dtmf_held;			// the key of the digit sounding (view.dtmf) is still down

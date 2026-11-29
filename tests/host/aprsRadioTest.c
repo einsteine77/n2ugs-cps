@@ -1868,6 +1868,9 @@ static struct {
 	const int16_t *s;
 	size_t n, pos;
 	int starts, stops, refuse;
+	bool paced;		// 256 samples every 32 ms, as the DM-32UV delivers them, not all that is queued at once
+	uint32_t paced_ms;	// when pacing started
+	size_t paced_given;
 #if CONFIG_DUAL_WATCH
 	bool timed;
 	uint32_t air_ms, capture_ms;
@@ -1902,6 +1905,14 @@ static uint16_t b_rx_read(int16_t *buf, uint16_t max)
 		return k;
 	}
 #endif
+	if (brx.paced) {
+		size_t ready = ((now - brx.paced_ms) / 32u) * 256u;
+		while (k < max && brx.paced_given < ready && brx.pos < brx.n) {
+			buf[k++] = brx.s[brx.pos++];
+			brx.paced_given++;
+		}
+		return k;
+	}
 	while (k < max && k < 200u && brx.pos < brx.n) {	// 25 ms at 8 kHz per poll
 		buf[k++] = brx.s[brx.pos++];
 	}
@@ -2462,6 +2473,38 @@ static void test_mdc_decode(void)
 #if CONFIG_DMR
 	CHECK(sm.view.mdc.name[0] == '\0' && strcmp(sm.view.mdc.last_name, "CLARENCE E-1") == 0);	// the last one keeps it
 #endif
+	// The speaker during a burst (GPL fork, N2UGS): on through the preamble and sync word, the chirp; off from the
+	// sync word to the burst's end, the green LED still on; then back on
+	hw.noise_on_ch = 10;
+	run(100);
+	CHECK(sm.view.state == RS_RX && hw.speaker);
+	mdc_hear(MDC1200_ARG_PTT_PRE, 0x2345);
+	brx.paced = true;
+	brx.paced_ms = now;
+	brx.paced_given = 0;
+	{
+		int first_off = -1, last_off = -1, off_polls = 0;
+		bool green = true;
+		for (int t = 0; t < 400; t += 25) {
+			run(25);
+			if (!hw.speaker) {
+				if (first_off < 0) first_off = t;
+				last_off = t;
+				off_polls++;
+				green = green && (sm.view.leds & RADIO_LED_GREEN) != 0;
+			}
+		}
+		// The burst starts 50 ms in (the silence before it); its sync word ends 80 ms later, its data 93 ms after. The
+		// board hands the samples over up to 32 ms late, so the speaker goes off and on that much after the air.
+		// (t is a poll's start: the speaker was seen at t + 25)
+		CHECK(first_off + 25 >= 50 + 80 && last_off + 25 <= 50 + 173 + 64 && off_polls >= 2 && off_polls <= 5 && green);
+		CHECK(hw.speaker && sm.view.state == RS_RX && sm.view.mdc.source == 0x2345 && !sm.mdc_mute);
+	}
+	brx.paced = false;
+	hw.noise_on_ch = 0;
+	run(1000);
+	CHECK(sm.view.state == RS_IDLE && !sm.mdc_mute);
+
 	// A burst just before the squelch opens (a slow tone squelch) still names the reception
 	mdc_hear(MDC1200_ARG_PTT_PRE, 0x0001);
 	run(300);

@@ -1048,5 +1048,11 @@ VFO and zones not in the table use the shared block alone. The CPS side picks bl
 uses (N2UGS's: shared 0xA0, zones 0xA1-0xAA, between the DMR IDs and the NYSP P25 IDs at 0xD7 and up). With no table
 the shared block is 0xFF (`RADIO_MDC_NAME_BASE`).
 
+A burst's data doesn't play: the speaker goes off from its sync word to its end (`mdc1200_dec_busy`), so a burst
+is heard as a short chirp, its preamble and sync word, about 80 ms plus the board's sample delay (up to 32 ms on the
+DM-32UV, which also holds the speaker off that long into what follows). The green LED stays on. The 40-bit sync word
+(3 bits may differ) is what starts it, so voice and steady tones don't: none did over 10 minutes of noise, every tone
+from 300 to 3000 Hz and synthetic vowels. Nothing is muted while scanning, when the decoder doesn't run.
+
 Receiving: `ID 1A01 CLARENCE E 1`; idle: `Last ID CLARENCE E 1 2s ago` (the hex ID when there is no name). Built where
 contacts are (CONFIG_DMR); an FM-only build shows the hex ID.
