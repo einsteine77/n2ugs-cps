@@ -398,6 +398,30 @@ typedef struct {
 } radio_t3_view_t;
 #endif
 
+// A zone's name as a key (GPL fork, N2UGS): FNV-1a of its bytes up to the first NUL, trailing spaces dropped. The
+// MDC zone list table and the zone color table are keyed by it, so they follow a zone through reordering
+static inline uint32_t radio_mdc_zone_hash(const char *name, size_t max)
+{
+	size_t n = 0;
+	while (n < max && name[n] != '\0') {
+		n++;
+	}
+	while (n > 0 && name[n - 1] == ' ') {
+		n--;
+	}
+	uint32_t h = 2166136261u;
+	for (size_t i = 0; i < n; i++) {
+		h = (h ^ (uint8_t)name[i]) * 16777619u;
+	}
+	return h;
+}
+
+// Each zone's border color on Home (GPL fork, N2UGS): 6-byte entries, the zone name's hash (radio_mdc_zone_hash, u32
+// LE) and an RGB565 color (u16 LE). Home has a 1-pixel frame of that color around the screen below the status strip;
+// a zone not in the table, or the VFO, has none
+#define CODEPLUG_KEY_ZONE_COLORS	0x7E01u
+#define RADIO_ZONE_COLOR_ENTRY	6u
+
 #if CONFIG_MDC1200
 // An FM channel that decodes MDC-1200 IDs (radio-features.md 3.8): the IDs heard on it
 typedef struct {
@@ -423,21 +447,6 @@ typedef struct {
 // 1-255). Hash 0 is the shared block's entry. Keyed by name, so it follows the zone through reordering
 #define CODEPLUG_KEY_MDC_ZONES	0x7E00u
 #define RADIO_MDC_ZONE_ENTRY	5u
-static inline uint32_t radio_mdc_zone_hash(const char *name, size_t max)
-{
-	size_t n = 0;
-	while (n < max && name[n] != '\0') {
-		n++;
-	}
-	while (n > 0 && name[n - 1] == ' ') {
-		n--;
-	}
-	uint32_t h = 2166136261u;
-	for (size_t i = 0; i < n; i++) {
-		h = (h ^ (uint8_t)name[i]) * 16777619u;
-	}
-	return h;
-}
 // The blocks to look a unit up in, from the table t (len bytes, -1 = no table): the zone's (0 = none; zone NULL for
 // the VFO) and the shared one (0 = none)
 static inline void radio_mdc_blocks(const uint8_t *t, int len, const char *zone, size_t max, uint8_t *zone_blk,

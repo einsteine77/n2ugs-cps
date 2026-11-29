@@ -1056,3 +1056,14 @@ from 300 to 3000 Hz and synthetic vowels. Nothing is muted while scanning, when 
 
 Receiving: `ID 1A01 CLARENCE E 1`; idle: `Last ID CLARENCE E 1 2s ago` (the hex ID when there is no name). Built where
 contacts are (CONFIG_DMR); an FM-only build shows the hex ID.
+
+
+## 15. Zone border colors (DM-32UV fork, GPL)
+
+<!-- Copyright (c) 2026 Jeremy Medinac N2UGS, GPL-3.0-or-later -->
+
+Home has a 1-pixel frame around the screen, from just below the status strip to the bottom edge, in the current
+zone's color. The colors are the zone color table, settings area key `0x7E01` (`CODEPLUG_KEY_ZONE_COLORS`): 6-byte
+entries, the zone name's hash (`radio_mdc_zone_hash`, u32 LE) and an RGB565 color (u16 LE). Keyed by name, so a zone
+keeps its color through reordering; a renamed zone, a zone not in the table and the VFO have no frame. The UI reads the
+table again only when the zone or the settings area changes. On a 16-color panel the frame takes one palette entry.

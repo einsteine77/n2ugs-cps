@@ -41,6 +41,7 @@
 #define CODEPLUG_KEY_ZONE_PRIORITY 0x1E00u	// little-endian channel number, keyed by physical zone slot
 #define CODEPLUG_KEY_ZONE_TAG	0x1D00u		// reserved: per-zone mode records, 0x1D00 + zone (0x1D00-0x1DFF)
 #define CODEPLUG_KEY_FORK_MDC_ZONES 0x7E00u	// GPL fork: the MDC-1200 zone list table (radio/radio.h CODEPLUG_KEY_MDC_ZONES)
+#define CODEPLUG_KEY_FORK_ZONE_COLORS 0x7E01u	// GPL fork: each zone's Home border color (radio/radio.h)
 
 // How a key's value is encoded (docs/spec/codeplug-settings.md 3.1): the encoding, never a width. A type is never
 // redefined, only grown by appending bytes

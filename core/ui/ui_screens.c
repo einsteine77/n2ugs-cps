@@ -14,8 +14,8 @@
 #include "radio/radio_am.h"
 #include "radio/scan.h"	// SCAN_ZONE
 #include "codeplug/codeplug_modes.h"	// channel kinds: the mode word
+#include "codeplug/codeplug_kv.h"	// the zone color table (GPL fork), and the splash image's settings
 #if CONFIG_SPLASH_IMAGE
-#include "codeplug/codeplug_kv.h"
 #include "storage/storage.h"
 #endif
 #if CONFIG_P25 || CONFIG_NXDN
@@ -3157,7 +3157,60 @@ static void draw_home(const radio_view_t *v, const ui_state_t *s)
 	ui_draw_bottom(s, home_hint(v, s));
 }
 
+// The zone's border color (GPL fork, N2UGS): the codeplug's zone color table (radio.h CODEPLUG_KEY_ZONE_COLORS),
+// read again only when the zone or the settings area changes. False for none
+static bool zone_color(const radio_view_t *v, color_t *c)
+{
+	static bool have, known;
+	static uint32_t seen_hash;
+	static uint8_t seen_kv;
+	static color_t col;
+	if (v->vfo || v->zone_name[0] == '\0')
+		return false;
+	uint32_t h = radio_mdc_zone_hash(v->zone_name, sizeof(v->zone_name));
+	uint8_t kv = codeplug_kv_serial();
+	if (!known || h != seen_hash || kv != seen_kv) {
+		static uint8_t t[68 * RADIO_ZONE_COLOR_ENTRY];
+		int len = codeplug_kv_get(CODEPLUG_KEY_ZONE_COLORS, t, sizeof(t));
+		if (len > (int)sizeof(t))
+			len = (int)sizeof(t);
+		have = false;
+		for (int i = 0; i + (int)RADIO_ZONE_COLOR_ENTRY <= len; i += (int)RADIO_ZONE_COLOR_ENTRY) {
+			uint32_t eh = (uint32_t)t[i] | ((uint32_t)t[i + 1] << 8) | ((uint32_t)t[i + 2] << 16) |
+				      ((uint32_t)t[i + 3] << 24);
+			if (eh == h) {
+				col = (color_t)(t[i + 4] | (t[i + 5] << 8));
+				have = true;
+				break;
+			}
+		}
+		known = true;
+		seen_hash = h;
+		seen_kv = kv;
+	}
+	*c = col;
+	return have;
+}
+
+// A 1-pixel frame around the screen below the status strip, in the zone's color
+static void zone_border(const radio_view_t *v)
+{
+	color_t c;
+	if (!CONFIG_UI_COLOR || gfx_bpp() == 1 || !zone_color(v, &c))
+		return;
+	int top = ui_layout.strip_h;
+	gfx_rect(0, top, gfx_width(), gfx_height() - top, c);
+}
+
+static void draw_home_colored(const radio_view_t *v, const ui_state_t *s);
+
 void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
+{
+	draw_home_colored(v, s);
+	zone_border(v);
+}
+
+static void draw_home_colored(const radio_view_t *v, const ui_state_t *s)
 {
 	uint8_t a = s->home_text_color;
 	if (!CONFIG_UI_COLOR || gfx_bpp() == 1 || a == UI_ACCENT_DEFAULT || a >= UI_ACCENT_COUNT) {

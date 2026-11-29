@@ -1305,6 +1305,29 @@ bool codeplug_channel_names_each(codeplug_name_fn fn, void *ctx, bool names)
 	return true;
 }
 
+// The codeplug settings area, for what the UI reads of it itself (the zone color table, GPL fork): empty, unless
+// SIM_KV_7E01 holds that key's value in hex (renders of the zone borders)
+int codeplug_kv_get(uint16_t key, void *buf, uint16_t max)
+{
+	const char *hex = key == 0x7E01u ? getenv("SIM_KV_7E01") : NULL;
+	if (hex == NULL)
+		return -1;
+	int n = 0;
+	for (; hex[0] != '\0' && hex[1] != '\0'; hex += 2, n++) {
+		unsigned x;
+		if (sscanf(hex, "%2x", &x) != 1)
+			return -1;
+		if (n < max)
+			((uint8_t *)buf)[n] = (uint8_t)x;
+	}
+	return n;
+}
+
+uint8_t codeplug_kv_serial(void)
+{
+	return 0;
+}
+
 bool codeplug_zone_name(uint16_t index, char out[CODEPLUG_NAME_LEN + 1])
 {
 	zone_t z;
