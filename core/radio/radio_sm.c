@@ -1770,7 +1770,25 @@ static void add_name(radio_sm_t *sm, const contact_t *c)
 
 // A name for an ID: the channel's contacts (talk target, listen list), then the lookup cache, then every codeplug
 // contact and, for a private ID, the DMR ID database (both read from flash once per ID, the answer cached, "" too)
+static void find_name_in(radio_sm_t *sm, uint32_t id, bool group, bool no_db, char *out);
+
 static void find_name(radio_sm_t *sm, uint32_t id, bool group, char *out)
+{
+	find_name_in(sm, id, group, false, out);
+}
+
+// The name of a call's caller: on a Connect Plus system (SaiaNet) only the codeplug's contacts, not the DMR ID
+// database, whose unit IDs are other systems' (GPL fork, N2UGS): the call is named by its talkgroup, RadioReference's
+static void find_caller(radio_sm_t *sm, uint32_t id, char *out)
+{
+	bool cp = false;
+#if CONFIG_DMR_TRUNK
+	cp = sm->t3_on && (t3s.cfg.opts & T3_OPT_CONNECT_PLUS) != 0;
+#endif
+	find_name_in(sm, id, false, cp, out);
+}
+
+static void find_name_in(radio_sm_t *sm, uint32_t id, bool group, bool no_db, char *out)
 {
 	out[0] = '\0';
 	if (id == 0) {
@@ -1783,7 +1801,7 @@ static void find_name(radio_sm_t *sm, uint32_t id, bool group, char *out)
 		}
 	}
 	for (uint8_t i = 0; i < RADIO_LOOKUPS; i++) {
-		if (sm->lookups[i].id == id && sm->lookups[i].group == group) {
+		if (sm->lookups[i].id == id && sm->lookups[i].group == group && sm->lookups[i].no_db == no_db) {
 			memcpy(out, sm->lookups[i].name, CODEPLUG_NAME_LEN + 1);
 			return;
 		}
@@ -1792,11 +1810,12 @@ static void find_name(radio_sm_t *sm, uint32_t id, bool group, char *out)
 	sm->lookup_next = (uint8_t)((sm->lookup_next + 1u) % RADIO_LOOKUPS);
 	n->id = id;
 	n->group = group;
+	n->no_db = no_db;
 	n->name[0] = '\0';
 	contact_t c;
 	if (codeplug_contact_find(id, group, &c)) {
 		memcpy(n->name, c.name, sizeof(n->name));
-	} else if (!group) {
+	} else if (!group && !no_db) {
 		char text[DMR_IDDB_TEXT_MAX + 1];
 		if (dmr_iddb_lookup(id, text, sizeof(text))) {
 			memcpy(n->name, text, CODEPLUG_NAME_LEN);
@@ -2443,7 +2462,7 @@ static void copy_call(radio_sm_t *sm, const dmr_caller_t *c, radio_dmr_call_t *o
 	out->encrypted = c->encrypted;
 	out->emergency = c->emergency;
 	out->pi_header = c->pi_header;
-	find_name(sm, c->src, false, out->src_name);
+	find_caller(sm, c->src, out->src_name);
 	find_name(sm, c->dst, c->group, out->dst_name);
 	out->gps_valid = false;
 	out->gps_range = false;

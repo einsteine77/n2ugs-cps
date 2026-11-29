@@ -11025,6 +11025,39 @@ static void t3_cp_done(void)
 	setup_codeplug();
 }
 
+// A call's caller on a Connect Plus system (SaiaNet) is named by the codeplug's contacts only, never the DMR ID
+// database, whose unit IDs are other systems' (GPL fork); on another trunked system the database names it
+static void cp_caller_name(uint16_t opts, char *out)
+{
+	t3_cp_zone(opts, 0, 0, NULL);
+	req(RREQ_ZONE, 2);			// "Ops A"
+	run(200);
+	const radio_dmr_view_t *d = &sm.view.dmr;
+	uint8_t lc[9];
+	mk_lc(lc, true, 201, 9995555);
+	for (int h = 0; h < 3; h++) {
+		burst_lc(lc, 2, false);
+		run(60);
+	}
+	for (int i = 0; i < 6; i++) {
+		burst_voice((uint8_t)i, 2, i == 5 ? lc : NULL);
+		run(60);
+	}
+	snprintf(out, CODEPLUG_NAME_LEN + 1, "%s", d->call.src == 9995555 ? d->call.src_name : "(no call)");
+	burst_lc(lc, 2, true);
+	run(200);
+	t3_cp_done();
+}
+
+static void test_t3_cp_caller_names(void)
+{
+	char cp[CODEPLUG_NAME_LEN + 1], other[CODEPLUG_NAME_LEN + 1];
+	cp_caller_name(T3_OPT_CONNECT_PLUS | T3_OPT_LISTEN_ONLY, cp);
+	cp_caller_name(T3_OPT_LISTEN_ONLY, other);
+	CHECK(strcmp(other, "QD9XYZ Robert Lo") == 0);
+	CHECK(cp[0] == '\0');
+}
+
 // The cancel of an emergency alarm goes to the system that took it (another system's IDs are another network's): the
 // emergency ended on another system, the cancel waits until the radio is back on the alarm's
 static void test_t3_emergency_other_system(void)
@@ -13080,6 +13113,7 @@ int main(int argc, char **argv)
 	test_t3_emergency();
 #if CONFIG_DMR_EMERGENCY
 	test_t3_emergency_other_system();
+	test_t3_cp_caller_names();
 #endif
 	test_t3_broadcast();
 	test_t3_als();

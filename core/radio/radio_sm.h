@@ -244,6 +244,7 @@ typedef struct {
 typedef struct {
 	uint32_t id;
 	bool group;
+	bool no_db;	// found without the DMR ID database (a Connect Plus call's caller: GPL fork)
 	char name[CODEPLUG_NAME_LEN + 1];
 } radio_name_t;
 #endif

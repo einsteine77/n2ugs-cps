@@ -1058,6 +1058,11 @@ Receiving: `ID 1A01 CLARENCE E 1`; idle: `Last ID CLARENCE E 1 2s ago` (the hex 
 contacts are (CONFIG_DMR); an FM-only build shows the hex ID.
 
 
+
+On a Connect Plus system the caller of a call is named by the codeplug's contacts only, not the DMR ID database
+(`find_caller`): the database holds other systems' unit IDs (P25, conventional), which on SaiaNet would name the wrong
+radios. A SaiaNet call shows its talkgroup by the contact's name, and its caller as a number unless that radio is a
+contact.
 ## 15. Zone border colors (DM-32UV fork, GPL)
 
 <!-- Copyright (c) 2026 Jeremy Medinac N2UGS, GPL-3.0-or-later -->
