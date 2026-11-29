@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // The Codeplug Editor's Systems tab and the modes' part of the Radio tab (docs/spec/channel-modes.md): systems of
 // every type in one list, each edited in a dialog of its generic header and its type's fields, its entries (sites,
 // channels, plan rows) in a table per class, and its secret behind a button. What a type holds comes from its mode
@@ -8,7 +9,7 @@
 import { formDialog, fallbackOptions } from "./views.js";
 import { specField, parseSpec, formatSpec, label } from "./modefields.js";
 import { SYSTEM_TYPES, typeRow, typeName, offeredTypes, offeredKinds } from "../codeplug/modes.js";
-import { newSystem, syncModes, SHARE, MODE_LIMITS } from "../codeplug/channelmodes.js";
+import { newSystem, syncModes, SHARE, MODE_LIMITS, KEY_ALGS, KEY_MAX, keyAlg, keyBytes, validKeyHex, newKey, scramblerSeed, scramblerKeyHex } from "../codeplug/channelmodes.js";
 import { remove, assignNumbers } from "../codeplug/model.js";
 
 const SHARE_LEVELS = [SHARE.off, SHARE.identity, SHARE.whole];
@@ -273,6 +274,53 @@ export function modeSettingsPart(api, features) {
 		out.push(...rows);
 	}
 	return out;
+}
+
+// The keyring (docs/spec/air-encryption.md 4) in the Radio tab: traffic keys of the air modes the radio runs, or the
+// codeplug holds. A channel names a key by its algorithm and key id; the key itself never goes in a shared zone and
+// is left out of exported codeplugs. Each key is a row: its ID, masked key and delete.
+export function keyringPart(api, features) {
+	const { model: m, t, h, button } = api;
+	const ring = m.keyring ?? [];
+	const offered = offeredKinds(m, features).map((k) => k.token);
+	const have = Array.isArray(features) ? features : String(features ?? "").split(",");
+	const algs = KEY_ALGS.filter((a) => offered.includes(a.token.toUpperCase()) || (a.feature && have.includes(a.feature)) ||
+		((a.token === "dmr" || a.token === "dmr128" || a.token === "arc4") && (have.includes("DMR") || m.channels.some((c) => c.mode === "dmr" && !c.kind))));
+	if (!algs.length && !ring.length) return [];
+	const set = (k, patch) => api.change(t("editor.undo.edit"), () => (m.keyring = (m.keyring ?? []).map((x) => (x === k ? { ...x, ...patch } : x))));
+	const rows = ring.map((k, i) => {
+		const a = keyAlg(k.alg);
+		const id = h("input", { type: "text", id: `kr-id-${i}`, value: a.hex ? k.id.toString(16).toUpperCase().padStart(4, "0") : String(k.id), size: "6", spellcheck: "false" });
+		const hexLength = 2 * keyBytes(k.alg);
+		const keyLength = a.decimalSeed ? 5 : hexLength;
+		const key = h("input", { type: "password", id: `kr-key-${i}`,
+			value: a.decimalSeed && k.key ? String(scramblerSeed(k.key)) : k.key, size: String(keyLength + 2),
+			maxlength: String(keyLength), inputmode: a.decimalSeed ? "numeric" : "text", spellcheck: "false", autocomplete: "off" });
+		const err = h("span", { class: "small ed-err" });
+		id.addEventListener("change", () => {
+			const n = a.hex ? parseInt(id.value, 16) : Number(id.value);
+			if (!/^[0-9A-Fa-f]+$/.test(id.value.trim()) || !(Number.isInteger(n) && n >= (a.idMin ?? 0) && n <= a.idMax)) return void (err.textContent = t("editor.err.range", { min: a.idMin ?? 0, max: a.idMax }));
+			err.textContent = "";
+			set(k, { id: n });
+		});
+		key.addEventListener("change", () => {
+			const text = key.value.trim();
+			const v = a.decimalSeed ? (/^[0-9]+$/.test(text) ? scramblerKeyHex(Number(text)) : "") : text.replace(/[\s:-]/g, "").toUpperCase();
+			if (!validKeyHex(k.alg, v)) return void (err.textContent = t(a.decimalSeed ? "editor.keys.bad_seed" : "editor.keys.bad", { n: hexLength }));
+			err.textContent = "";
+			set(k, { key: v });
+		});
+		return h("div", { class: "form-row" }, h("label", { for: `kr-id-${i}` }, t(`editor.keys.alg.${a.token}`) + " " + t("editor.keys.id")), id,
+			h("label", { for: `kr-key-${i}` }, t("editor.keys.key")), key,
+			button(t("editor.delete"), () => api.change(t("editor.undo.delete"), () => (m.keyring = (m.keyring ?? []).filter((x) => x !== k))), { quiet: true, danger: true }), err);
+	});
+	const pick = h("select", { "aria-label": t("editor.keys.title") }, ...KEY_ALGS.filter((a) => !a.feature || features == null || have.includes(a.feature)).map((a) => h("option", { value: String(a.alg) }, t(`editor.keys.alg.${a.token}`))));
+	return [
+		h("h3", {}, t("editor.keys.title")),
+		h("p", { class: "small muted" }, t("editor.keys.intro")),
+		...rows,
+		h("div", { class: "ed-actions" }, pick, button(t("editor.keys.add"), () => api.change(t("editor.undo.add"), () => (m.keyring = [...(m.keyring ?? []), newKey(Number(pick.value))])), { disabled: ring.length >= KEY_MAX })),
+	];
 }
 
 export { SYSTEM_TYPES };

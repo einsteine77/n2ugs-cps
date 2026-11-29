@@ -727,7 +727,9 @@ A site sampled isn't sampled again for 30 s unless ours is weak. `T3_OPT_NO_ROAM
 
 **Leaving a weak TSCC.** Camped, idle, below the threshold for 5 s, and with another candidate: the radio hunts from
 the adjacent sites, and for one pass confirms only a TSCC at or above the threshold (the hunting threshold of
-6.3.2.3). After a pass it takes any. With nowhere else to look it stays.
+6.3.2.3). After a pass with no better candidate, it takes a weak TSCC again and holds it for 30 s. That hold
+doubles on repeated unsuccessful hunts, up to 5 min. Loss of the TSCC or a site move ends the hold. A level at
+least 6 dB above the threshold also resets the backoff. With nowhere else to look it stays.
 
 ## 8. Timers and constants
 

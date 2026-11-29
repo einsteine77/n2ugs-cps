@@ -7,13 +7,14 @@ ROOT    := $(abspath $(HERE)/../../..)
 CORE    := $(ROOT)/core
 OUT     ?= $(ROOT)/build/bench
 CC      ?= cc
-CFLAGS  := -std=gnu99 -O2 -Wall -Wextra -Wshadow -I$(CORE) -I$(ROOT)/hal '-D__attribute__(x)=' \
+CFLAGS  := -std=gnu99 -O2 -Wall -Wextra -Wshadow -I$(CORE) -I$(ROOT)/hal \
            -DCONFIG_AIR=1 -DCONFIG_NXDN=1
 SRC     := $(HERE)/nxdntool.c $(CORE)/nxdn/nxdn_frame.c $(CORE)/nxdn/nxdn_rx.c $(CORE)/nxdn/nxdn_call.c \
-           $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c $(CORE)/fec/conv.c
-HDRS    := $(wildcard $(CORE)/nxdn/*.h $(CORE)/air/*.h $(CORE)/fec/*.h) $(ROOT)/hal/hal_air.h $(ROOT)/hal/hal_baseband.h
+           $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c $(CORE)/fec/conv.c \
+           $(CORE)/nxdn/nxdn_aes.c $(CORE)/crypto/aes256.c $(CORE)/dmr/ambe/ambeFec.c
+HDRS    := $(wildcard $(CORE)/nxdn/*.h $(CORE)/air/*.h $(CORE)/fec/*.h) $(ROOT)/hal/hal_air.h $(ROOT)/hal/hal_baseband.h $(CORE)/crypto/aes256.h $(CORE)/dmr/ambe/ambeFec.h
 
-$(OUT)/nxdntool: $(SRC) $(HDRS)
+$(OUT)/nxdntool: $(SRC) $(HDRS) $(HERE)/Makefile
 	@mkdir -p $(OUT)
 	$(CC) $(CFLAGS) -o $@ $(SRC) -lm
 

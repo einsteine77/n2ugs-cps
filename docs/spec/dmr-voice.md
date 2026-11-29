@@ -47,7 +47,9 @@ PTT sends to, in order:
 1. the reply target while the reply window runs: after a call we played, its talkgroup (group call) or its caller
    (private call to us); after our own call, its target again. The window is the codeplug's group or private call
    hang time (rounded up to whole seconds, at most 30 s), or 10 s when the codeplug has none; the reply time setting
-   (`reply_s`, 0 to 30 s, Settings > Talk & listen) replaces the codeplug's for both. BACK on Home ends it.
+   (`reply_s`, 0 to 30 s, Settings > Talk & listen) replaces the codeplug's for both. Our own call shows this countdown
+   even when its target is already the channel's normal target; a received call on that target does not open a redundant
+   reply window. BACK on Home ends either one.
 2. a talk target chosen for now: a typed ID or talkgroup, a codeplug contact (with its timeslot override), or "call
    back", which takes the last call heard (its caller for a private call, its talkgroup for a group call). It lasts
    until the channel changes or it is cleared.
@@ -212,6 +214,10 @@ is XORed onto the 49 AMBE+2 parameter bits of each frame by superframe position:
 encoder's bits as they are), on RX before the voice sink (after the FEC decode, `core/dmr/ambe/ambeFec.c`). With a key
 loaded our calls carry FID 0x10 and the privacy service option (0x40), and received calls with the privacy service
 option (or PI) are descrambled. Without a key such bursts are never played; they count as `rx_enc_dropped`.
+The Home padlock marks Basic Privacy, Enhanced Privacy or AES-256 with a usable transmit key. The transmit screen
+shows it during encrypted voice PTT. On receive it marks a caller whose protected burst was passed to the voice decoder
+through the configured privacy path. This is a playback indicator and does not authenticate the key. When the cipher
+withholds protected voice, the call says "Encrypted: not played".
 
 The key is set over the debug link (RADIO op 19, `radio_req_dmr_privacy`). The radio core saves it in settings slot 1
 and loads the active slot at boot (`settings-store.md` 3.1); the open-firmware codeplug has no key storage, so qdmr can't
@@ -286,7 +292,20 @@ setting barely shows. Use speech or another varied recording, never AMBE silence
 Let the radio drop the last call before the next one starts (about 2 s): a call that begins while it still follows the
 last one's slot timing can be decoded at that timing to its end.
 
-## 8. Open points
+## 8. Local replay
+
+`CONFIG_DMR_REPLAY` uses a board-provided volatile buffer. The normal DMR sink stores corrected 49-bit AMBE frames
+in seven bytes each, with a lost-frame bit. The buffer holds 1,500 frames, the first 30 seconds of the most recent
+accepted clear group call whose opening header was received. Private calls, encrypted calls, and late entry are
+excluded. A privacy indication during recording discards the provisional recording. The audio path applies its normal
+loss concealment during local replay. The test-only voice capture does not provide or read this buffer.
+
+The session setting starts off. Disabling it, standby, power-off and initialization clear the buffer. The debug link
+refuses reads of the buffer, including overlapping reads. Replay runs through the existing AMBE RX queue and speaker
+route after verifying that the conventional DMR receiver is idle. Carrier, live voice, retune, PTT and automatic keying
+preempt the replay. Received RF and transmitted voice keep their normal paths and have priority over the clip.
+
+## 9. Open points
 
 - The codeplug's hang time unit is not confirmed. The interop spec lists the group and private hang bytes
   (general settings 0x18, 0x19) only as vendor layout that the open-firmware layout does not use

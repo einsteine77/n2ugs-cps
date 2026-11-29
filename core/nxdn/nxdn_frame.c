@@ -101,16 +101,24 @@ static const fec_conv_code_t code = { 0x19, 0x17 };
 typedef struct {
 	uint8_t data_bits, crc_width;
 	uint16_t crc_poly;
-	uint8_t period, g2_keep;	// bit k (MSB first of `period`): G2 of input k in the period is sent
+	uint8_t period;
+	uint16_t g2_keep;		// bit k (MSB first of `period`): G2 of input k in the period is sent
 	uint8_t cols;
 	uint16_t sym0;			// its first symbol in the frame
-	uint8_t coded;			// bits on air
+	uint16_t coded;			// bits on air
 } chan_t;
 
 // SACCH (4.5.2, figure 4.5-4): 26 + 6 + 4 = 36 -> 72 -> punctured 111111 / 110110 -> 60, 5 x 12
 static const chan_t sacch = { 26, 6, CRC6_POLY, 6, 0x36, 12, NXDN_SACCH_SYM, 60 };
 // FACCH1 (figure 4.5-5): 80 + 12 + 4 = 96 -> 192 -> punctured 11 / 01 -> 144, 9 x 16
 static const chan_t facch1 = { 80, 12, CRC12_POLY, 2, 0x01, 16, NXDN_VCH_SYM(0), 144 };
+// CAC (outbound RCCH): 155 + 16 + 4 = 175 -> 350 -> punctured, of each 14 coded bits the 4th and 12th erased (G2 of
+// inputs 1 and 5 of 7) -> 300, 25 x 12. Behind the LICH, where the SACCH is on a traffic channel
+#define CRC16_POLY	0x1021	// x16 + x12 + x5 + 1
+static const chan_t cac = { NXDN_CAC_BITS, 16, CRC16_POLY, 7, 0x5D, 12, NXDN_SACCH_SYM, 300 };
+// Long CAC (inbound RCCH): 136 + 16 + 4 = 156 -> 312 -> of each 26 coded bits the 2nd, 8th, 10th, 12th and 20th erased
+// (G2 of inputs 0, 3, 4, 5 and 9 of 13) -> 252, 21 x 12
+static const chan_t lcac = { NXDN_LCAC_BITS, 16, CRC16_POLY, 13, 0x0C77, 12, NXDN_SACCH_SYM, 252 };
 
 static bool g2_kept(const chan_t *c, uint16_t i)
 {
@@ -121,14 +129,14 @@ static bool g2_kept(const chan_t *c, uint16_t i)
 // punctured stream goes to air position
 static uint16_t ileave(const chan_t *c, uint16_t y)
 {
-	uint8_t rows = (uint8_t)(c->coded / c->cols);
+	uint16_t rows = (uint16_t)(c->coded / c->cols);
 
 	return (uint16_t)((y % c->cols) * rows + y / c->cols);
 }
 
 static void chan_put(const chan_t *c, uint8_t *frame, uint16_t sym0, const uint8_t *data)
 {
-	uint8_t in[12] = { 0 }, enc[24];
+	uint8_t in[24] = { 0 }, enc[48];
 	uint16_t n = (uint16_t)(c->data_bits + c->crc_width + 4), crc, y = 0;
 
 	for (uint16_t i = 0; i < c->data_bits; i++)
@@ -147,7 +155,7 @@ static void chan_put(const chan_t *c, uint8_t *frame, uint16_t sym0, const uint8
 static int chan_get(const chan_t *c, const uint8_t *hard, const int8_t *soft, uint16_t sym0, nxdn_fec_work_t *w,
 		    uint8_t *data)
 {
-	uint8_t dec[12];
+	uint8_t dec[24];
 	uint16_t n = (uint16_t)(c->data_bits + c->crc_width + 4), y = 0, crc;
 	int errs;
 
@@ -173,6 +181,26 @@ void nxdn_sacch_put(uint8_t *frame, const uint8_t in[NXDN_SACCH_BYTES])
 int nxdn_sacch_get(const uint8_t *hard, const int8_t *soft, nxdn_fec_work_t *w, uint8_t out[NXDN_SACCH_BYTES])
 {
 	return chan_get(&sacch, hard, soft, sacch.sym0, w, out);
+}
+
+void nxdn_cac_put(uint8_t *frame, const uint8_t in[NXDN_CAC_BYTES])
+{
+	chan_put(&cac, frame, cac.sym0, in);
+}
+
+int nxdn_cac_get(const uint8_t *hard, const int8_t *soft, nxdn_fec_work_t *w, uint8_t out[NXDN_CAC_BYTES])
+{
+	return chan_get(&cac, hard, soft, cac.sym0, w, out);
+}
+
+void nxdn_lcac_put(uint8_t *frame, const uint8_t in[NXDN_LCAC_BYTES])
+{
+	chan_put(&lcac, frame, lcac.sym0, in);
+}
+
+int nxdn_lcac_get(const uint8_t *hard, const int8_t *soft, nxdn_fec_work_t *w, uint8_t out[NXDN_LCAC_BYTES])
+{
+	return chan_get(&lcac, hard, soft, lcac.sym0, w, out);
 }
 
 // A FACCH1 takes VCH 1-2 or VCH 3-4 (72 symbols)

@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 
 import { CodeplugImage, CODEPLUG_SPAN } from "../static/js/codeplug/image.js";
 import { decode, encode, empty, remove, validate, newChannel, newContact, refNumber, listenBand } from "../static/js/codeplug/model.js";
-import { getTone, putTone, parseTone, parseFreq, mhz, getCoord, coordBytes } from "../static/js/codeplug/fields.js";
+import { getTone, putTone, parseTone, parseFreq, mhz, getCoord, coordBytes, getFreq, putFreq } from "../static/js/codeplug/fields.js";
 import * as iddb from "../static/js/codeplug/iddb.js";
 import { blankChannel, decodeChannel, encodeChannel } from "../static/js/codeplug/records.js";
 import { targets } from "../static/js/flasher/restore.js";
@@ -107,6 +107,20 @@ test("tone, frequency and coordinate fields", () => {
 	assert.equal(parseFreq("446.00625"), 446006250);
 	assert.equal(parseFreq("438500000"), 438500000);
 	assert.equal(parseFreq("x"), null);
+	// The frequency field past 1 GHz: a 0xA/0xB marker nibble over seven BCD digits (open-firmware-cps.md 7.3), the
+	// full 10 Hz resolution kept; an old firmware reads the word as malformed BCD, never as another frequency
+	const f4 = new Uint8Array(4);
+	for (const hz of [146500000, 999999990, 1000000000, 1099999990, 1120000000, 1123456780, 1199999990]) {
+		putFreq(f4, 0, hz);
+		assert.equal(getFreq(f4, 0), hz);
+	}
+	putFreq(f4, 0, 1120000000);
+	assert.equal(f4[3] & 0xF0, 0xB0);	// 1100 MHz marker
+	putFreq(f4, 0, 1000000000);
+	assert.equal(f4[3] & 0xF0, 0xA0);	// 1000 MHz marker
+	assert.equal(parseFreq("1120.00000"), 1120000000);
+	assert.equal(parseFreq("1120000000"), 1120000000);
+	assert.equal(parseFreq("1200000000"), null);	// past the field
 	assert.equal(mhz(446006250), "446.00625");
 	assert.equal(mhz(438500000), "438.500");
 	for (const x of [0, 33.7489, -84.3880, -0.0001]) {
@@ -150,10 +164,26 @@ function rich() {
 	];
 	m.channels.push(...chs);
 	const far = newChannel({ name: "Bank 3", rxHz: 430000000, txHz: 430000000, number: 300 });
-	m.channels.push(far);
+	// Receive only past 1 GHz: the marker-nibble frequency field, written by the editor and read back by the radio's
+	// own code (open-firmware-cps.md 7.3)
+	const ghz = newChannel({ name: "GHz RX", rxHz: 1120000000, txHz: 1120000000, rxOnly: true });
+	m.channels.push(far, ghz);
 	m.zones.push({ name: "Home", channels: [chs[0], chs[2], far] }, { name: "Weather", channels: [chs[3]] });
 	return m;
 }
+
+test("channel squelch 0, levels and always-open survive the binary record unchanged", () => {
+	const c = newChannel({ name: "Monitor" });
+	for (let sq = 0; sq <= 22; sq++) {
+		c.squelch = sq;
+		const r = encodeChannel(c, blankChannel());
+		assert.equal(r[0x37], sq);
+		assert.equal(decodeChannel(r).squelch, sq);
+	}
+	const r = encodeChannel(c, blankChannel());
+	r[0x37] = 23;
+	assert.equal(decodeChannel(r).squelch, 10);
+});
 
 test("an edited codeplug is read by the radio as written", () => {
 	const m = rich();
@@ -623,6 +653,18 @@ test("a backup of a smaller memory chip is offered for restore when it covers th
 	const img = encode(rich()).bytes;
 	assert.deepEqual(targets(bundle(img.slice(0, 0x100000))), ["codeplug"], "a 1 MB chip");
 	assert.deepEqual(targets(bundle(img.slice(0, TFTP_SIZE - 1))), [], "short of the codeplug's end");
+});
+
+test("the codeplug editor reports a programming lock before trying to read or write", async () => {
+	const radio = new FakeCpsRadio({ programmingLocked: true });
+	await assert.rejects(new CpsSerial(radio.stream()).identify(RADIOS), (e) => e.code === "programming_locked");
+	assert.equal(radio.readBytes, 0);
+	assert.deepEqual(radio.writes, []);
+	radio.programmingLocked = false;
+	const tr = new CpsSerial(radio.stream());
+	await tr.identify(RADIOS);
+	await tr.read();
+	assert.ok(radio.readBytes > 0);
 });
 
 test("the codeplug editor turns a radio without a settings region away before reading, and sizes the room by its chip", async () => {

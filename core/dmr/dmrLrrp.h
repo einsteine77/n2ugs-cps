@@ -11,6 +11,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "config.h"
 #include "dmr/dmrData.h"
 
 #define LRRP_REQUEST_ID_MAX			16
@@ -64,6 +65,13 @@ typedef struct
 } lrrpPosition_t;
 
 bool lrrpDecodeRequest(const uint8_t *payload, int length, lrrpRequest_t *request);
+
+#if CONFIG_DMR_LRRP
+// One immediate request with a four-byte transaction ID. Accept only a matching immediate report.
+int lrrpBuildImmediateRequest(uint32_t id, uint8_t out[LRRP_MAX_DOCUMENT]);
+bool lrrpDecodeImmediateReport(const uint8_t *payload, int length, uint32_t id,
+				       bool *fix, int32_t *lat, int32_t *lon);
+#endif
 
 // The answers, each returns the document's length (0 if it doesn't fit). position may be NULL (no fix): the answer
 // then carries LRRP_RESULT_NO_FIX

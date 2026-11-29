@@ -25,9 +25,13 @@ void scan_begin(scan_t *s, uint8_t kind, const scan_cfg_t *cfg, uint32_t now_ms)
 	s->origin_vfo = origin_vfo;
 	s->lo_hz = lo;
 	s->hi_hz = hi;
+	s->priority_pos = origin_pos;
 	s->sweep_pos = origin_pos;
 	s->kind = kind;
 	s->cfg = *cfg;
+	if (s->cfg.settle_ms == 0) {
+		s->cfg.settle_ms = SCAN_SETTLE_MS;
+	}
 	s->tuned_ms = now_ms;
 	phase(s, SCAN_PH_LISTEN, now_ms);
 }
@@ -54,13 +58,14 @@ void scan_tuned(scan_t *s, uint32_t now_ms)
 	s->tuned_ms = now_ms;
 	s->heard = false;
 	s->synced = false;
+	s->quiet_samples = 0;
 	s->steps++;
 	phase(s, SCAN_PH_LISTEN, now_ms);
 }
 
 void scan_level(scan_t *s, uint32_t now_ms, int16_t dbm)
 {
-	if (now_ms - s->tuned_ms < SCAN_SETTLE_MS) {
+	if (now_ms - s->tuned_ms < s->cfg.settle_ms) {
 		return;
 	}
 	if (!s->stop_min_ok || dbm < s->stop_min_dbm) {
@@ -92,6 +97,7 @@ void scan_pause(scan_t *s, bool paused, uint32_t now_ms)
 		s->tuned_ms = now_ms;
 		s->heard = false;
 		s->synced = false;
+		s->quiet_samples = 0;
 		phase(s, SCAN_PH_LISTEN, now_ms);
 	}
 }
@@ -118,7 +124,7 @@ scan_act_t scan_poll(scan_t *s, uint32_t now_ms, bool active, bool carrier, bool
 	}
 	uint32_t since_tune = now_ms - s->tuned_ms;
 	uint32_t in_phase = now_ms - s->phase_ms;
-	if (since_tune < SCAN_SETTLE_MS) {
+	if (since_tune < s->cfg.settle_ms) {
 		return SCAN_ACT_NONE;
 	}
 	if (carrier || sync) {
@@ -213,14 +219,14 @@ int scan_next_pos(scan_t *s, uint16_t count, scan_usable_fn usable, void *ctx)
 	if (count == 0) {
 		return -1;
 	}
-	bool origin_ok = s->origin_pos < count && pos_ok(s, s->origin_pos, usable, ctx);
-	if (s->cfg.priority && origin_ok && s->since_priority >= SCAN_PRIORITY_EVERY) {
+	bool priority_ok = s->cfg.priority && s->priority_pos < count && pos_ok(s, s->priority_pos, usable, ctx);
+	if (priority_ok && s->since_priority >= SCAN_PRIORITY_EVERY) {
 		s->since_priority = 0;
-		return s->origin_pos;
+		return s->priority_pos;
 	}
 	for (uint16_t i = 1; i <= count; i++) {
 		uint16_t p = (uint16_t)((s->sweep_pos + i) % count);
-		if (s->cfg.priority && p == s->origin_pos && count > 1) {
+		if (s->cfg.priority && p == s->priority_pos && count > 1) {
 			continue;	// visited by the priority revisits
 		}
 		if (pos_ok(s, p, usable, ctx)) {
@@ -231,9 +237,9 @@ int scan_next_pos(scan_t *s, uint16_t count, scan_usable_fn usable, void *ctx)
 			return p;
 		}
 	}
-	if (origin_ok) {
+	if (priority_ok) {
 		s->since_priority = 0;
-		return s->origin_pos;	// priority on and the start channel is the only one left
+		return s->priority_pos;	// priority on and the start channel is the only one left
 	}
 	return -1;
 }

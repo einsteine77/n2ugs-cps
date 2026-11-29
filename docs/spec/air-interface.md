@@ -46,7 +46,7 @@ byte, `AIR_SOFT_OUTER` (96) for a +3 symbol at the profile's deviation.
 | `dev_outer_hz` | deviation of the outer symbol; the inner one is a third of it |
 | `timing`, `slot_syms` | continuous, or TDMA with this many symbols per slot |
 | `bw` | channel bandwidth the mode wants |
-| `sync[]` | the fixed patterns the mode puts on air, most useful first: symbols, length (8 to 24), errors tolerated, where the frame starts relative to the pattern, whether it is only at the start of a transmission |
+| `sync[]` | the fixed patterns the mode puts on air, most useful first: symbols, length (8 to 24), errors tolerated, where the frame starts relative to the pattern, whether it is only at the start of a transmission, whether it recurs exactly every `sync_any_syms` symbols (`AIR_SYNC_PERIODIC`) |
 | `sync_every_syms` | the longest run of symbols between two 24-symbol patterns inside a transmission; 0 when none recurs |
 | `sync_any_syms` | the longest run between two patterns of any length (a mode whose recurring sync is shorter than 24 symbols); 0 = `sync_every_syms`. The soft modem holds its timing this long |
 | `idle` | four dibits a provider sends when a continuous transmission runs dry |
@@ -148,6 +148,10 @@ down to a hundredth of it).
 | Output | symbols leave from the far end of a delay line 26 symbols long, sampled on the latest sync's timing and scaled by its level and offset, so a sync is sampled on the timing it gave |
 | Level | a tap of known scale starts at the profile's deviation. A tap of unknown scale follows the input's average magnitude until the first sync gives the level. The averages start fast and slow down; when a 16-sample average of the magnitude is off the slow one by half or double (a signal after an unmodulated carrier, which leaves the discriminator quiet), both start fast again |
 
+A pattern marked `AIR_SYNC_PERIODIC` is fitted, while the modem holds a lock, only one or two sync spacings (within two
+symbols) after the last sync: a short pattern of two levels (M17's 8 symbols) fits payload often, and each such fit
+retimed the modem mid-frame.
+
 Between syncs the timing, level and offset hold. Two crystal clocks do not move a fifth of a symbol in a second, so
 a mode whose syncs recur gets every frame on fresh timing. Chunks say `AIR_CHUNK_FREE_RUN` when no sync was seen
 within the profile's spacing, and `AIR_CHUNK_GAP` after a hole in the samples (the modem starts over).
@@ -198,9 +202,10 @@ before anything is queued: `tx_deny=air_no_tx` ("This mode: receive only").
 |---|---|
 | P25 Phase 1 conventional voice | written, host tested ([p25.md](p25.md)) |
 | NXDN conventional voice, 4800 and 9600 bit/s | written, host tested, in the radio core ([nxdn.md](nxdn.md) 6) |
+| M17 stream mode voice | written, host tested, in the radio core ([m17.md](m17.md)); `CONFIG_M17`, off by default |
 | A DMR engine on symbols | not written. The interface carries TDMA (slot length, slot events, the slot clock, per-slot transmit chunks, syncs inside the burst); today's DMR runs on the modem chip's own layer 2 |
 | 2-level modes | carried (the dibit map, the soft modem's fit) |
-| AFSK (APRS) | not a symbol mode: its tones ride the audio band. The sample taps can feed a demodulator for it; nothing uses them for that yet |
+| FM audio decoders (APRS and MDC-1200) | The radio task releases the FM capture before starting a digital session. Providers may share the same audio interrupt between FM capture and digital reception. |
 
 ## 9. Bench access
 

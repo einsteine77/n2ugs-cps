@@ -63,6 +63,7 @@ static const codec_slot_t *slot;
 static uint32_t code_ram;
 static int8_t presence = -1;	// the slot's check: -1 not run yet, 1 valid, 0 not
 static volatile bool parked;	// stopped for a stub upload: the calls return at once, the slot's check still holds
+static volatile bool window_lent;	// the code window is lent (lend_window): the calls return at once until reclaim_window
 enum { HELD_NONE, HELD_ENC, HELD_DEC };
 static uint8_t held = HELD_NONE;	// what the state block holds now; NONE after reset() or a lend
 static uint32_t enc_flags = AMBE2_ENC_DEFAULT;	// set_options (VOCODER_OPT_DEFAULT until then)
@@ -105,7 +106,7 @@ static bool present(void)
 	if (presence < 0) {
 		presence = load() ? 1 : 0;
 	}
-	return presence == 1 && !parked;
+	return presence == 1 && !parked && !window_lent;
 }
 
 static void *entry(uint32_t off)
@@ -292,9 +293,39 @@ static void *lend(size_t *len)
 	return state;
 }
 
+// The code window, lent while no DMR voice runs (hal_vocoder_t.lend_window; M17's Codec 2). The slot is checked
+// first, so profile() keeps reporting the codec in flash. The radio core asks with the DMR stack stopped; a call still
+// running (a beep's last block) is waited out
+static void *lend_window(size_t *len)
+{
+	(void)present();
+	window_lent = true;
+	hrc_barrier();
+	while (busy) {
+		vTaskDelay(1);
+	}
+	held = HELD_NONE;
+	*len = (size_t)(__codec_run_hi - __codec_run_lo);
+	return (void *)(uintptr_t)__codec_run_lo;
+}
+
+// The code copied back from the slot (and checked again): the codec runs as before
+static void reclaim_window(void)
+{
+	if (!window_lent) {
+		return;
+	}
+	if (presence == 1) {
+		presence = load() ? 1 : 0;
+	}
+	hrc_barrier();
+	window_lent = false;
+}
+
 const hal_vocoder_t hrc_vocoder = {
 	.present = present, .reset = reset, .encode = encode, .decode = decode, .profile = profile,
 	.options = options, .set_options = set_options, .encode_flags = encode_flags, .lend = lend,
+	.lend_window = lend_window, .reclaim_window = reclaim_window, .call_on_stack = hrc_call_on_stack,
 };
 
 uint16_t hrc_vocoder_tag(void)

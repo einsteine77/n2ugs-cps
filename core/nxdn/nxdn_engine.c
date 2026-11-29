@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // NXDN conventional voice on a channel (nxdn_engine.h).
 #include "nxdn_engine.h"
+#if CONFIG_NXDN_SCRAMBLER
+#include "nxdn_scramble.h"
+#endif
+#if CONFIG_AIR_AES
+#include "nxdn_aes.h"
+#endif
 
 #include <string.h>
 
@@ -34,12 +41,33 @@ static bool wanted(const nxdn_engine_t *e, const nxdn_call_t *c)
 
 static bool clear(const nxdn_call_t *c)
 {
-	return c->vcall.cipher == NXDN_CIPHER_NONE && !c->iv;
+	return (c->vcall.cipher == NXDN_CIPHER_NONE && !c->iv) || c->decrypt;	// clear, or decrypted by the call layer
 }
+
+#if CONFIG_NXDN_SCRAMBLER
+static uint16_t scramble_key(const nxdn_engine_t *e, uint8_t id)
+{
+	if (id > 63u || e->hooks.scramble_key == NULL)
+		return 0;
+	uint16_t seed = e->hooks.scramble_key(id, e->ctx);
+
+	return seed <= 32767u ? seed : 0;
+}
+#endif
 
 static void rx_fields(nxdn_engine_t *e, const nxdn_call_t *c, bool start)
 {
-	bool play = wanted(e, c) && clear(c);
+	bool readable = clear(c);
+#if CONFIG_NXDN_SCRAMBLER
+	if (!e->cfg.trunk && c->have_vcall && c->vcall.cipher == NXDN_CIPHER_SCRAMBLE && !c->iv) {
+		if (start || !e->view.rx.have_vcall || c->vcall.cipher != e->view.rx.vcall.cipher ||
+		    c->vcall.key_id != e->view.rx.vcall.key_id)
+			e->rx.scramble_key = scramble_key(e, c->vcall.key_id);
+		readable = e->rx.scramble_key != 0;
+	} else
+		e->rx.scramble_key = 0;
+#endif
+	bool play = wanted(e, c) && readable;
 
 	view_begin(e);
 	e->view.rx = *c;
@@ -52,14 +80,15 @@ static void rx_fields(nxdn_engine_t *e, const nxdn_call_t *c, bool start)
 		e->played = true;
 		if (e->hooks.rx_start)
 			e->hooks.rx_start(c, e->ctx);
-	} else if (play) {
+	} else if (e->played) {
 		if (e->hooks.rx_update)
 			e->hooks.rx_update(c, e->ctx);
-	} else if (e->played) {
-		// A field that came in late says the call is not for us after all (or it turned encrypted)
-		e->played = false;
-		if (e->hooks.rx_end)
-			e->hooks.rx_end(e->ctx);
+		if (!play) {
+			// A field that came in late says the call is not for us after all (or it turned encrypted)
+			e->played = false;
+			if (e->hooks.rx_end)
+				e->hooks.rx_end(e->ctx);
+		}
 	}
 }
 
@@ -129,14 +158,15 @@ static void tx_fill(void *ctx)
 			uint8_t ehr[NXDN_EHR_BYTES];
 
 			// (not done and nothing ready: a frame waits for its next voice frame)
-			if (e->hooks.tx_voice && e->hooks.tx_voice(ehr, e->ctx)) {
-				nxdn_call_tx_voice(&e->tx, ehr);
-			} else if (!e->hooks.tx_voice ||
+			if (e->hooks.tx_voice && e->hooks.tx_voice(ehr, e->ctx) && nxdn_call_tx_voice(&e->tx, ehr))
+				continue;
+			if (!e->hooks.tx_voice ||
 				   (air_session_tx_state(&e->session) != AIR_TX_PRIMING && air_session_tx_queued(&e->session) < lead)) {
 				// (before the transmitter is on nothing is lost by waiting: the preamble and header are queued)
 				if (e->hooks.tx_voice)
 					e->view.tx_filler++;
-				nxdn_call_tx_voice(&e->tx, e->cfg.silence);
+				if (!nxdn_call_tx_voice(&e->tx, e->cfg.silence))
+					return;
 			} else {
 				return;
 			}
@@ -155,15 +185,35 @@ static void tx_fill(void *ctx)
 
 static const air_session_ops_t ops = { tx_fill, NULL };
 
+// A TX destination of 0 is no destination: the layer-3 admission rule passes a VCALL with dst 0 nowhere, so
+// Kenwood and Icom radios ignore the call (issues #21, #23; legacy 333739d). A channel with no talkgroup — the
+// VFO's settings, or any caller that leaves tx_dst at 0 — sends all-call instead; the RAN still gates who
+// receives it. An individual call to unit 0 is the same non-call, so it becomes a group all-call too. The
+// engine is the choke point: every caller (radio core, debug link) goes through begin/set, and the view reads
+// the normalized cfg back.
+static void fix_dst(nxdn_engine_cfg_t *c)
+{
+	if (c->tx_dst == 0) {
+		c->tx_dst = NXDN_ID_ALL;
+		c->tx_call_type = NXDN_CALL_GROUP;
+	}
+}
+
 bool nxdn_engine_begin(nxdn_engine_t *e, const hal_air_t *air, const nxdn_engine_cfg_t *cfg,
 		       const nxdn_engine_hooks_t *hooks, void *ctx)
 {
 	memset(e, 0, sizeof *e);
 	e->cfg = *cfg;
+	fix_dst(&e->cfg);
 	e->hooks = *hooks;
 	e->ctx = ctx;
 	e->mode = nxdn_engine_mode(cfg->rate9600);
 	nxdn_call_rx_init(&e->rx, cfg->rx_ran, &sink, e);
+	e->rx.rx.cac = hooks->rx_cac;
+	e->rx.rx.cac_ctx = ctx;
+#if CONFIG_AIR_AES
+	nxdn_call_rx_set_key(&e->rx, cfg->aes_key, cfg->aes_kid);
+#endif
 	return air_session_open(&e->session, air, e->mode, &e->rx.rx, e->frame, e->soft, NXDN_FRAME_SYMS, &ops, e);
 }
 
@@ -182,8 +232,12 @@ void nxdn_engine_set(nxdn_engine_t *e, const nxdn_engine_cfg_t *cfg)
 	bool rate = e->cfg.rate9600;
 
 	e->cfg = *cfg;
+	fix_dst(&e->cfg);
 	e->cfg.rate9600 = rate;		// the mode is the session's: a new rate is a new session
 	e->rx.rx.ran = cfg->rx_ran;
+#if CONFIG_AIR_AES
+	nxdn_call_rx_set_key(&e->rx, cfg->aes_key, cfg->aes_kid);
+#endif
 	e->recheck = true;
 }
 
@@ -203,9 +257,52 @@ bool nxdn_engine_tx_prepare(nxdn_engine_t *e)
 		};
 
 		e->tx_stop = e->tx_ended = false;
+#if CONFIG_NXDN_SCRAMBLER
+		if (e->cfg.scramble_tx) {
+			uint16_t key = scramble_key(e, e->cfg.scramble_kid);
+			uint8_t silence[NXDN_EHR_BYTES];
+
+			memcpy(silence, e->cfg.silence, sizeof silence);
+			if (e->cfg.trunk || !nxdn_scramble_vch(key, 0, 0, silence))
+				return false;
+#if CONFIG_AIR_AES
+			if (e->cfg.aes_tx)
+				return false;
+#endif
+			v.cipher = NXDN_CIPHER_SCRAMBLE;
+			v.key_id = e->cfg.scramble_kid;
+			nxdn_call_tx_begin(&e->tx, &v, e->cfg.tx_ran, NXDN_DIR_INBOUND, e->cfg.rate9600);
+			e->tx.scramble_key = key;
+			return air_session_tx_prime(&e->session);
+		}
+#endif
+#if CONFIG_AIR_AES
+		if (e->cfg.aes_tx) {
+			uint8_t iv[NXDN_IV_BYTES];
+
+			// Encryption asked for and not possible: nothing goes out, in the clear least of all
+			if (e->cfg.aes_key == NULL || !e->hooks.tx_iv || !e->hooks.tx_iv(iv, e->ctx))
+				return false;
+			v.cipher = NXDN_CIPHER_AES;
+			v.key_id = (uint8_t)(e->cfg.aes_kid & 0x3F);
+			nxdn_call_tx_begin_enc(&e->tx, &v, e->cfg.tx_ran, NXDN_DIR_INBOUND, e->cfg.rate9600, e->cfg.aes_key, iv);
+		} else
+#endif
 		// A subscriber unit sends inbound, direct or through a repeater (table 5.2-2)
 		nxdn_call_tx_begin(&e->tx, &v, e->cfg.tx_ran, NXDN_DIR_INBOUND, e->cfg.rate9600);
+		if (e->cfg.trunk)
+			e->tx.rf = NXDN_RF_RTCH;
 	}
+	return air_session_tx_prime(&e->session);
+}
+
+bool nxdn_engine_tx_burst(nxdn_engine_t *e, const uint8_t *msg)
+{
+	if (!air_session_is_open(&e->session) || !(e->session.fit & AIR_FIT_TX) ||
+	    air_session_tx_state(&e->session) != AIR_TX_IDLE)
+		return false;
+	e->tx_stop = e->tx_ended = true;	// one burst: nothing to end
+	nxdn_call_tx_burst(&e->tx, msg, e->cfg.tx_ran);
 	return air_session_tx_prime(&e->session);
 }
 
@@ -213,7 +310,8 @@ bool nxdn_engine_tx_go(nxdn_engine_t *e)
 {
 	if (!air_session_tx_go(&e->session))
 		return false;
-	e->view.tx_calls++;
+	if (!e->tx_ended)	// (a trunking burst is not a call)
+		e->view.tx_calls++;
 	return true;
 }
 

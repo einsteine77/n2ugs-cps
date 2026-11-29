@@ -118,7 +118,7 @@ static void osc(int32_t *acc, uint32_t ph, uint32_t inc, uint32_t dinc, const in
 			a += da;
 			ph += inc;
 			inc += dinc;
-			o[n] += fxp_mulshr(a >> 8, mbe_cos(ph), 15);
+			o[n] += fxp_mul_q15(a >> 8, (int16_t)mbe_cos(ph));
 		}
 	}
 }

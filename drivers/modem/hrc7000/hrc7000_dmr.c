@@ -3,6 +3,7 @@
 // HR_C7000 DMR slot engine (hrc7000_dmr.h; docs/spec/modem-hrc7000.md 3, 5, 6)
 #include <string.h>
 #include "hrc7000_dmr.h"
+#include "dmr/call/dmr_lc.h"
 #include "dmr/fec/dmrFec.h"
 #if defined(CONFIG_HOTSPOT_SPLIT) && CONFIG_HOTSPOT_SPLIT
 #include "hrc7000_bs.h"	// split duplex TX half: the BS outbound takes the chip over (e->bs)
@@ -64,7 +65,7 @@
 #define RX_IDLE_TICKS		20u	// slot timing but nothing taken for 600 ms: the timing is stale
 #define POST_TX_HOLD_TICKS	5u	// after a direct transmission: an answer is awaited on our slot timing for 150 ms
 #define SLOT_US			30000u
-#define TC_LOCK			4u	// a repeater's slot numbering: this many BS bursts in a row with TC alternating
+#define TC_LOCK			4u	// a repeater's slot numbering: this many consistent BS observations
 #define TC_LOCK_WAIT_TICKS	33u	// an aligned start through a repeater waits this long for the lock (1 s)
 #define PA_OFF_US		20000u	// the PA goes off at the first tick at least this long after the RF TX interrupt
 #define STALL_US		200000u
@@ -100,6 +101,7 @@ void hrc7000_dmr_decode(uint32_t rti, hrc7000_rx_status_t *st)
 		st->voice_index = (uint8_t)(vb - 1u);
 		// Burst A has no EMB (nothing to check); B-F carry the QR coded EMB
 		st->crc_ok = vb == 1 ? true : (rti & RTI_QR) == 0;
+		st->pi = vb != 1 && st->crc_ok && st->pi;
 		return;
 	}
 	if (sync_type != 2 || dt > DMR_BURST_RATE_1_DATA) {
@@ -194,7 +196,7 @@ static void ev_commit(hrc7000_dmr_t *e)
 	}
 }
 
-static void ev_simple(hrc7000_dmr_t *e, uint8_t kind, int8_t ts, uint32_t arg)
+static void ev_flags(hrc7000_dmr_t *e, uint8_t kind, int8_t ts, uint8_t flags, uint32_t arg)
 {
 	hrc7000_dmr_evslot_t *s = ev_alloc(e);
 	if (s == NULL) {
@@ -202,9 +204,14 @@ static void ev_simple(hrc7000_dmr_t *e, uint8_t kind, int8_t ts, uint32_t arg)
 	}
 	s->ev.kind = kind;
 	s->ev.ts = ts;
-	s->ev.flags = 0;
+	s->ev.flags = flags;
 	s->ev.arg = arg;
 	ev_commit(e);
+}
+
+static void ev_simple(hrc7000_dmr_t *e, uint8_t kind, int8_t ts, uint32_t arg)
+{
+	ev_flags(e, kind, ts, 0, arg);
 }
 
 static uint32_t tick_arg(const hrc7000_dmr_t *e)
@@ -372,6 +379,10 @@ static void tx_finish(hrc7000_dmr_t *e, bool restart)
 		set_cc(e, e->cc_cur);
 		rx_hold(e);
 	}
+	// Burst F's EMB filler was ours for the over just ended: the chip's own RC encoder takes it back, so a later
+	// clear call keeps the reverse channel instead of sending a stale key ID and algorithm
+	w(e, C7_VOICE_EMB_CTRL, 0x02);
+	e->emb_filler_set = false;
 	ev_simple(e, DMR_EV_TX_DONE, e->tx_ts, tick_arg(e));
 }
 
@@ -399,6 +410,9 @@ static void set_send_sync(hrc7000_dmr_t *e, uint8_t family)
 	e->send_sync = family;
 }
 
+// TX RAM offset of burst F's EMB filler (modem-hrc7000.md 2.8): 4 octets, the single block already BPTC-encoded
+#define TXRAM_BURST_F_EMB	0x29u
+
 static void arm(hrc7000_dmr_t *e, const dmr_tx_burst_t *b)
 {
 	uint8_t kind = b->kind;
@@ -416,6 +430,22 @@ static void arm(hrc7000_dmr_t *e, const dmr_tx_burst_t *b)
 			buf10[9] = hrc7000_dmr_emb_checksum(lc);
 			write_tx_ram(e, buf10, 10);
 		}
+		// B-E carry the call's privacy indication. F is different when the CPU supplies a same-channel
+		// single block: that block's BPTC rows use even parity, so F needs PI 0 or receivers try the
+		// odd-parity RC decoder. Program it for each burst, not once for the whole superframe
+		uint32_t emb = (e->call_lc[2] & DMR_SVC_PRIVACY) != 0 ? 1u : 0u;
+		if (e->emb_filler_set) {
+			if (idx == 0) {
+				// Already BPTC-encoded single block at TX RAM 0x29-0x2C (modem-hrc7000.md 2.8)
+				for (uint8_t i = 0; i < 4; i++)
+					e->dev->buf[C7_TX_RAM + TXRAM_BURST_F_EMB + i] = e->emb_filler[i];
+			}
+			if (idx == 5)
+				emb = 0;
+		} else {
+			emb |= 2u;	// F uses the chip's RC encoder
+		}
+		w(e, C7_VOICE_EMB_CTRL, emb);
 		e->next_voice = (uint8_t)((idx + 1u) % 6u);
 		w(e, C7_LAYER2_SEND_TYPE, hrc7000_dmr_send_type(kind, idx, e->lcss));
 	} else {
@@ -553,7 +583,12 @@ static void track_tc(hrc7000_dmr_t *e, const hrc7000_rx_status_t *s)
 	bool early = us < SLOT_US / 2u;
 	uint32_t slot = e->tick - (early ? 1u : 0u);
 	e->st.rx_deframe_ms = (uint8_t)(us / 1000u > 255u ? 255u : us / 1000u);
-	bool next = e->tc_agree > 0 && s->tc != e->tc_prev && slot - e->tc_tick == 1u;
+	// Sparse repeaters can deliver the same TC every 60 ms. Require distinct observations
+	// consistent with the tick parity; repeated TC at 30 ms is still a failed lock.
+	uint32_t gap = slot - e->tc_tick;
+	if (e->tc_agree && gap == 0u && s->tc == e->tc_prev)
+		return;
+	bool next = e->tc_agree > 0 && gap >= 1u && gap <= 2u && (uint32_t)(s->tc ^ e->tc_prev) == (gap & 1u);
 	e->tc_agree = next ? (uint8_t)(e->tc_agree < 255u ? e->tc_agree + 1u : 255u) : 1u;
 	e->tc_prev = s->tc;
 	e->tc_tick = slot;
@@ -747,6 +782,18 @@ static void rx_burst(hrc7000_dmr_t *e)
 	hrc7000_dmr_decode(rti, &s);
 	if (s.kind == HRC7000_KIND_NONE) {
 		e->st.rx_unusable++;
+		// Voice the chip doesn't number: without the voice-access flag it reports B-F unnumbered, and only a header,
+		// a late entry or a numbered burst gives the flag. A RAS repeater's call fails all three (its key spoils the
+		// header's RS parity and the embedded LC checksum), so it stayed unusable forever. In digital monitor the
+		// voice's own shape gives the flag (voice sync, or an EMB whose QR checks); the stack then takes the numbered
+		// bursts as voice without an LC (rx_no_lc). Any color code here is cc_opt 1, not a stepping scan, so there
+		// is no scan position to hold
+		uint32_t sync_type = rti & 0x3u;
+		if (e->cfg.voice_no_lc && (sync_type == 1u || (sync_type == 0u && (rti & RTI_QR) == 0))) {
+			e->voice_slots |= (uint8_t)(1u << s.chip_slot);
+			e->voice_slot_tick[s.chip_slot] = e->tick;
+			e->st.rx_voice_unlocked++;
+		}
 		return;
 	}
 	int8_t ts = slot_ts(e, &s);
@@ -771,7 +818,9 @@ static void rx_burst(hrc7000_dmr_t *e)
 		// Headers and CSBKs with a bad CRC are dropped (dmr-modem.md 2.2), except while we send: the chip's verdict
 		// is wrong at times then, and the caller checks them itself or rebuilds them from the call's LC (gotchas 14.1;
 		// an SFR lost every terminator heard while keyed to an RS flag)
-		if (header && e->tx_state == TXS_IDLE) {
+		bool recheck = e->cfg.recheck_headers && (s.kind == DMR_BURST_CSBK || s.kind == DMR_BURST_MBC_HEADER ||
+				s.kind == DMR_BURST_VOICE_LC_HEADER || s.kind == DMR_BURST_TERMINATOR_LC);
+		if (header && e->tx_state == TXS_IDLE && !recheck) {
 			return;
 		}
 	}
@@ -794,10 +843,14 @@ static void rx_burst(hrc7000_dmr_t *e)
 		for (uint8_t i = 0; i < DMR_VOICE_BYTES; i++) {
 			b->payload[i] = e->dev->buf[C7_VOICE_RAM + i];
 		}
-		if (e->emb_pending) {
-			memcpy(b->lc, e->emb_rx, 9);
-			b->lc_valid = true;
-			e->emb_pending = false;
+		uint8_t bit = (uint8_t)(1u << s.chip_slot);
+		if (e->emb_pending & bit) {
+			// LC from one chip slot must not be attached to a different call.
+			if ((uint32_t)(e->tick - e->emb_tick[s.chip_slot]) <= 4u) {
+				memcpy(b->lc, e->emb_rx[s.chip_slot], 9);
+				b->lc_valid = true;
+			}
+			e->emb_pending &= (uint8_t)~bit;
 		}
 		e->voice_chip_slot = (int8_t)s.chip_slot;
 		e->voice_tick = e->tick;
@@ -810,6 +863,7 @@ static void rx_burst(hrc7000_dmr_t *e)
 		}
 		switch (s.kind) {
 		case DMR_BURST_VOICE_LC_HEADER:
+			e->emb_pending &= (uint8_t)~(1u << s.chip_slot);
 			memcpy(b->lc, b->payload, 9);
 			b->lc_valid = true;
 			e->listen_voice = e->tx_state != TXS_IDLE;
@@ -819,6 +873,7 @@ static void rx_burst(hrc7000_dmr_t *e)
 			e->st.rx_lc_header++;
 			break;
 		case DMR_BURST_TERMINATOR_LC:
+			e->emb_pending &= (uint8_t)~(1u << s.chip_slot);
 			memcpy(b->lc, b->payload, 9);
 			b->lc_valid = true;
 			if (e->voice_chip_slot == (int8_t)s.chip_slot) {
@@ -847,6 +902,10 @@ static void rx_burst(hrc7000_dmr_t *e)
 	// The slot after the burst's (hrc7000_dmr.h): a deframe late in a slot is that slot's burst
 	slot->ev.arg = tick_arg(e) + ((now(e) - e->t_tick >= SLOT_US / 2u) ? 1u : 0u);
 	ev_commit(e);
+	// Burst F's embedded signalling: the chip reports its 11 bits in RX_INFO, and the stack reads the key ID and
+	// algorithm from them (a late entry's single block). After the burst itself, so the stack sees the voice first
+	if (s.kind == DMR_BURST_VOICE && s.voice_index == 5 && s.crc_ok)
+		ev_flags(e, DMR_EV_RC, ts, DMR_RC_EMBEDDED, r(e, C7_RX_INFO) & 0x7FFu);
 }
 
 // The tick's slot (the TC estimate once locked to a BS signal, else 0) and the AT bit of the last CACH that named it
@@ -902,11 +961,14 @@ void hrc7000_dmr_isr_sys(hrc7000_dmr_t *e)
 		if (list & SYS_LATE_LC) {
 			// Embedded LC assembled from a superframe: in the RX RAM (2.8), handed over with the next voice burst
 			e->st.late_entry++;
-			if ((r(e, C7_RX_TYPE_INFO) & RTI_CS) == 0) {
+			uint32_t info = r(e, C7_RX_TYPE_INFO);
+			uint8_t cs = (uint8_t)((info >> 19) & 1u);
+			if ((info & RTI_CS) == 0) {
 				for (uint8_t i = 0; i < 9; i++) {
-					e->emb_rx[i] = e->dev->buf[C7_RX_RAM + i];
+					e->emb_rx[cs][i] = e->dev->buf[C7_RX_RAM + i];
 				}
-				e->emb_pending = true;
+				e->emb_tick[cs] = e->tick;
+				e->emb_pending |= (uint8_t)(1u << cs);
 			}
 		}
 		if (list & SYS_DEFRAME) {
@@ -1256,6 +1318,14 @@ void hrc7000_dmr_set_embedded_lc(hrc7000_dmr_t *e, const uint8_t lc[9])
 	lock(e);
 	memcpy(e->emb_lc, lc, 9);
 	e->emb_set = true;
+	unlock(e);
+}
+
+void hrc7000_dmr_set_burst_f_emb(hrc7000_dmr_t *e, const uint8_t filler[4])
+{
+	lock(e);
+	memcpy(e->emb_filler, filler, 4);
+	e->emb_filler_set = true;
 	unlock(e);
 }
 

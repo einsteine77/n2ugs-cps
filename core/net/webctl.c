@@ -6,6 +6,7 @@
 // it asked for. Nothing here blocks: what doesn't fit TCP's buffer waits for the next poll (the status and the
 // screen's rows) or is dropped (audio).
 #include "config.h"
+#include "settings/settings_pin.h"
 #if CONFIG_NET_WEBCTL	// the whole file
 #include <string.h>
 #include "net/webctl.h"
@@ -106,6 +107,13 @@ static void key(uint32_t bit, bool down, uint32_t now)
 {
 	const keymap_entry_t *k = key_entry(bit);
 
+#if CONFIG_STARTUP_PIN
+	if (!settings_programming_allowed()) {
+		release_all();
+		st.refused++;
+		return;
+	}
+#endif
 	if (!w.control || (k == NULL)) {
 		st.refused++;
 		return;
@@ -327,7 +335,11 @@ static void command(const uint8_t *p, uint8_t n, uint32_t now)
 		}
 		break;
 	case 'e':
-		if (!w.control || (v == 0) || (v < -127) || (v > 127)) {
+		if (!w.control || (v == 0) || (v < -127) || (v > 127)
+#if CONFIG_STARTUP_PIN
+		    || !settings_programming_allowed()
+#endif
+		    ) {
 			st.refused++;
 		} else if (input_inject_action(ACT_ENC_STEP, GESTURE_DOWN, (int8_t)v) != INPUT_INJ_OK) {
 			st.busy++;

@@ -16,7 +16,7 @@ static const band_t bands[] = {
 	{ 108000000, 136000000, false },	// receive only
 	{ 400000000, 480000000, false },	// receive only, overlapped by the next
 	{ 430000000, 450000000, true },
-	{ 480000000, 520000000, false },	// the receive-only extension: last, in force only while switched on
+	{ 480000000, 1120000000, false },	// the receive-only extension: last, in force only while switched on
 };
 static bool rx_ext_on;
 static const char *const names[] = { "L", "M", "H" };
@@ -48,7 +48,8 @@ int main(void)
 	board_rx_ext_set(true);
 	CHECK(board_band_count() == 5 && board_in_band(500000000, false) && !board_in_band(500000000, true));
 	CHECK(board_tx_band(500000000) < 0);
-	CHECK(!board_in_band(520000001, false));
+	CHECK(board_in_band(1120000000, false) && !board_in_band(1120000000, true));
+	CHECK(board_tx_band(1120000000) < 0 && !board_in_band(1120000001, false));
 	board_rx_ext_set(false);
 	CHECK(board_band_count() == 4 && !board_in_band(500000000, false));
 	if (failures) {

@@ -248,7 +248,7 @@ caller refused, and waits on a busy inbound channel.
 
 | Follower | Codeplug (`p25_trunk_cfg_t`) |
 |---|---|
-| `wacn`, `sysid`, `nac` | `sys.wacn`, `sys.sysid`, `sys.cc_nac` (their "any" values are any here too) |
+| `wacn`, `sysid`, `nac` | `sys.wacn`, `sys.sysid`, `sys.cc_nac` (their "any" values are any here too, and so is 0) |
 | `flags`: `SKIP_ENC`, `PLAN_ONLY`, `ALL_GROUPS`, `NO_REG` | `sys.options` (bits 0, 1, 2), `follow_all` |
 | `flags`: `TX` | the tag allows transmit, not `listen_only`, `unit_id` and `talk_group` set |
 | `unit_id`, `talk_group` | `unit_id` (the P25 settings' `unit_id` first, as on a conventional channel), `talk_group` |

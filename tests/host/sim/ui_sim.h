@@ -70,6 +70,7 @@ void sim_worst(bool on);
 // two texts on top of each other, a box drawn over part of a text. Each problem is one line of text
 #define SIM_LAYOUT_MAX	16
 int sim_layout_issues(char out[][160], int max);
+int sim_text_height(const char *text);
 
 // State for checks
 typedef struct {

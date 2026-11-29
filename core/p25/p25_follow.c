@@ -220,8 +220,8 @@ static void accept(p25_follow_t *f, uint16_t nac, uint32_t now)
 		f->view.reg = P25_REG_IDLE;	// this one may have an inbound frequency
 }
 
-static bool any_wacn(const p25_follow_cfg_t *c) { return c->wacn > 0xFFFFFu; }
-static bool any_sysid(const p25_follow_cfg_t *c) { return c->sysid > 0xFFFu; }
+static bool any_wacn(const p25_follow_cfg_t *c) { return c->wacn == 0 || c->wacn > 0xFFFFFu; } // 0 hears any
+static bool any_sysid(const p25_follow_cfg_t *c) { return c->sysid == 0 || c->sysid > 0xFFFu; } // 0 hears any
 
 // ── Following ──
 static bool group_wanted(const p25_follow_t *f, uint16_t tg, uint32_t now)

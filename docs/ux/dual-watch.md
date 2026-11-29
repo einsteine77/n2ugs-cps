@@ -91,10 +91,9 @@ back to A  Back stop"; otherwise "# options  Back stop".
 
 **The wait after a call** (one receiver): when a call or signal ends, the receiver stays on that channel for the
 reply, 1 s by default (**Settings › Talk › Dual watch delay**, 0.5-5 s). During the wait it takes short looks at the
-other channel. A signal found there is not played and doesn't take the receiver away from the reply: that pane says
-**Busy** in green at the right of its second row (its tag outline turns green where it isn't the selected one). When
-the wait ends the watch goes on and the busy channel is heard. Without this, the other channel went unheard for the
-whole wait, and with a conversation on one channel it was seldom checked at all.
+other channel. A carrier sets **Busy** in green at the right of that pane's second row, and the receiver returns to the
+reply channel. If the digital engine starts playing a call during a look, the receiver stays with that call. The watch
+alternates again when the reply wait ends.
 
 <img src="screens/240x320/home_dual_busy.png" width="200" alt="Busy on A during the wait after a call on B">
 

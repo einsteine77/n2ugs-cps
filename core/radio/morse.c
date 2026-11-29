@@ -2,6 +2,7 @@
 // Copyright (c) 2026 The RadioFoundry Authors
 // Morse timing (morse.h)
 #include <string.h>
+#include "config.h"
 #include "radio/morse.h"
 
 // ITU-R M.1677-1 characters: a leading 1 marker, then the elements MSB first (0 dot, 1 dash)
@@ -162,3 +163,10 @@ bool morse_poll(morse_t *m, uint32_t now_ms)
 	}
 	return m->key;
 }
+
+#if CONFIG_CW
+bool morse_preview_next(morse_t *m, bool *key, uint8_t *units)
+{
+	return next_segment(m, key, units);
+}
+#endif

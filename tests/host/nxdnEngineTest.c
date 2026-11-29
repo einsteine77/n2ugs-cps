@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // The NXDN engine (core/nxdn/nxdn_engine.c) and the air interface session under it: two engines on two made-up
 // providers whose transmit queues feed each other's receivers a chunk at a time. A call from one is heard by the
 // other with its fields and its voice in order; an encoder that stalls is covered with silence and never underruns
@@ -14,6 +15,9 @@
 #include "nxdn/nxdn_engine.h"
 #include "air/air_syms.h"
 #include "air/air_softmodem.h"
+#if CONFIG_AIR_AES
+#include "dmr/ambe/ambeFec.h"
+#endif
 
 static int failures, checks;
 #define CHECK(c, ...) do { checks++; if (!(c)) { failures++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -147,7 +151,8 @@ PROVIDER(0)
 PROVIDER(1)
 
 // ── The two radios ──
-static const uint8_t silence[NXDN_EHR_BYTES] = { 0xA5, 0x5A, 0xA5, 0x5A, 0xA5, 0x5A, 0xA5, 0x5A, 0xA5 };
+// The EHR silence pattern with its FEC (NXDN TS 1-A 7.2.1.2): a valid frame, as the AES cipher needs (below)
+static const uint8_t silence[NXDN_EHR_BYTES] = { 0xB9, 0xE8, 0x81, 0x52, 0x61, 0x73, 0x00, 0x2A, 0x6B };
 #define VMAX	240
 typedef struct {
 	nxdn_engine_t e;
@@ -179,13 +184,24 @@ static bool h_tx_voice(uint8_t ehr[NXDN_EHR_BYTES], void *ctx)
 	memcpy(ehr, x->enc[x->enc_taken++], NXDN_EHR_BYTES);
 	return true;
 }
-static const nxdn_engine_hooks_t hooks = { h_start, h_update, h_voice, h_end, h_tx_voice };
+static const nxdn_engine_hooks_t hooks = { .rx_start = h_start, .rx_update = h_update, .rx_voice = h_voice, .rx_end = h_end,
+					   .tx_voice = h_tx_voice };
 
 static void encode(radio_t *x, uint8_t n)
 {
 	while (n-- && x->enc_made < VMAX) {
+#if CONFIG_AIR_AES
+		// Frames whose FEC is whole, as a vocoder makes them: the cipher corrects the FEC before it decrypts, so
+		// random bytes would come back as the nearest code word
+		uint8_t bits[AMBE_PARAM_BITS];
+
+		for (uint8_t k = 0; k < AMBE_PARAM_BITS; k++)
+			bits[k] = (uint8_t)(rng() & 1u);
+		ambeFecEncode(bits, x->enc[x->enc_made]);
+#else
 		for (uint8_t k = 0; k < NXDN_EHR_BYTES; k++)
 			x->enc[x->enc_made][k] = (uint8_t)rng();
+#endif
 		x->enc_made++;
 	}
 }
@@ -478,6 +494,60 @@ static void testSquelch(void)
 	nxdn_engine_end(&r[1].e);
 }
 
+// A TX destination of 0 is no destination: it goes out as all-call (issues #21, #23; legacy 333739d)
+static void testAllCall(void)
+{
+	nxdn_engine_cfg_t cfg = base_cfg(false);
+
+	// No talkgroup (tx_dst 0, group call): the far end hears all-call, not destination 0
+	cfg.tx_dst = 0;
+	begin(0, &cfg, &hooks);
+	cfg.unit_id = 2002;
+	begin(1, &cfg, &hooks);
+	over(20, 0, 0);
+	CHECK(r[1].starts == 1 && r[1].call.vcall.dst == NXDN_ID_ALL && r[1].call.vcall.call_type == NXDN_CALL_GROUP,
+	      "no talkgroup: starts %u dst %u type %u", r[1].starts, r[1].call.vcall.dst, r[1].call.vcall.call_type);
+	nxdn_engine_end(&r[0].e);
+	nxdn_engine_end(&r[1].e);
+
+	// An individual call to unit 0 is the same non-call: group all-call, not an individual call to 0
+	cfg.tx_call_type = NXDN_CALL_INDIVIDUAL;
+	cfg.tx_dst = 0;
+	begin(0, &cfg, &hooks);
+	cfg.unit_id = 2002;
+	begin(1, &cfg, &hooks);
+	over(20, 0, 0);
+	CHECK(r[1].starts == 1 && r[1].call.vcall.dst == NXDN_ID_ALL && r[1].call.vcall.call_type == NXDN_CALL_GROUP,
+	      "individual to unit 0: starts %u dst %u type %u", r[1].starts, r[1].call.vcall.dst,
+	      r[1].call.vcall.call_type);
+	nxdn_engine_end(&r[0].e);
+	nxdn_engine_end(&r[1].e);
+
+	// The set() path, mid-session: a group call whose destination is cleared to 0 goes out as all-call
+	cfg = base_cfg(false);
+	begin(0, &cfg, &hooks);
+	cfg.unit_id = 2002;
+	begin(1, &cfg, &hooks);
+	cfg.tx_dst = 0;
+	nxdn_engine_set(&r[0].e, &cfg);
+	over(20, 0, 0);
+	CHECK(r[1].starts == 1 && r[1].call.vcall.dst == NXDN_ID_ALL && r[1].call.vcall.call_type == NXDN_CALL_GROUP,
+	      "set to 0: starts %u dst %u type %u", r[1].starts, r[1].call.vcall.dst, r[1].call.vcall.call_type);
+	nxdn_engine_end(&r[0].e);
+	nxdn_engine_end(&r[1].e);
+
+	// A real group still goes out as that group, not all-call
+	cfg = base_cfg(false);
+	begin(0, &cfg, &hooks);
+	cfg.unit_id = 2002;
+	begin(1, &cfg, &hooks);
+	over(20, 0, 0);
+	CHECK(r[1].starts == 1 && r[1].call.vcall.dst == 77 && r[1].call.vcall.call_type == NXDN_CALL_GROUP,
+	      "group 77: starts %u dst %u", r[1].starts, r[1].call.vcall.dst);
+	nxdn_engine_end(&r[0].e);
+	nxdn_engine_end(&r[1].e);
+}
+
 // ── A call through a modeled discriminator tap and the soft modem (as airSoftmodemTest's channel model) ──
 #define FS		240000
 #define SPAN		8
@@ -679,11 +749,162 @@ static void testSoftModem(void)
 	       last_whole >= 0 ? sigmas[last_whole] : -1.0, last_found >= 0 ? sigmas[last_found] : -1.0);
 }
 
+
+#if CONFIG_AIR_AES
+// ── AES-256 voice (docs/spec/air-encryption.md 3): the header carries the first IV, each session's second SACCH superframe the next ──
+static uint8_t iv_calls;
+static bool h_tx_iv(uint8_t iv[8], void *ctx)
+{
+	(void)ctx;
+	for (uint8_t k = 0; k < 8; k++)
+		iv[k] = (uint8_t)(0x21 + 5 * k + 17 * iv_calls);
+	iv_calls++;
+	return true;
+}
+static const nxdn_engine_hooks_t hooks_aes = { .rx_start = h_start, .rx_update = h_update, .rx_voice = h_voice,
+					       .rx_end = h_end, .tx_voice = h_tx_voice, .tx_iv = h_tx_iv };
+static uint8_t keyA[32], keyB[32];
+
+static void testAes(bool rate9600)
+{
+	nxdn_engine_cfg_t tx = base_cfg(rate9600), rx = base_cfg(rate9600);
+	uint16_t first, bad;
+	const char *name = rate9600 ? "9600" : "4800";
+
+	for (uint8_t i = 0; i < 32; i++) {
+		keyA[i] = (uint8_t)(i * 5 + 9);
+		keyB[i] = (uint8_t)(i * 13 + 2);
+	}
+	tx.aes_key = keyA;
+	tx.aes_kid = 6;
+	tx.aes_tx = true;
+	rx.unit_id = 2002;
+	rx.aes_key = keyA;
+	rx.aes_kid = 6;
+	// 1. An encrypted over: radio 1 holds the key, and every frame arrives as the encoder made it
+	begin(0, &tx, &hooks_aes);
+	begin(1, &rx, &hooks);
+	over(100, 0, 0);
+	CHECK(r[1].call.vcall.cipher == NXDN_CIPHER_AES && r[1].call.vcall.key_id == 6 && r[1].call.iv && r[1].call.decrypt,
+	      "%s aes: cipher %u key %u iv %d decrypt %d", name, r[1].call.vcall.cipher, r[1].call.vcall.key_id, r[1].call.iv, r[1].call.decrypt);
+	bad = check_order(&r[1], &r[0], &first);
+	CHECK(bad == 0 && first == 0 && r[1].nvoice >= r[0].enc_made && r[0].enc_made >= 60, "%s aes: %u frames made, %u heard, %u wrong", name, r[0].enc_made, r[1].nvoice, bad);
+
+	// 2. Another key, another key id, no key: no frame is the sender's (the first), and (the others) none is handed on
+	rx.aes_key = keyB;
+	begin(0, &tx, &hooks_aes);
+	begin(1, &rx, &hooks);
+	over(60, 0, 0);
+	bad = check_order(&r[1], &r[0], &first);
+	CHECK(r[1].nvoice > 0 && bad >= r[1].nvoice / 2, "%s: wrong key: %u frames, %u of them not what was sent", name, r[1].nvoice, bad);
+	rx.aes_key = keyA;
+	rx.aes_kid = 7;
+	begin(0, &tx, &hooks_aes);
+	begin(1, &rx, &hooks);
+	over(60, 0, 0);
+	CHECK(r[1].starts == 0 && r[1].nvoice == 0, "%s: other key id: silent (%u starts, %u frames)", name, r[1].starts, r[1].nvoice);
+	rx.aes_key = NULL;
+	rx.aes_kid = 6;
+	begin(0, &tx, &hooks_aes);
+	begin(1, &rx, &hooks);
+	over(60, 0, 0);
+	CHECK(r[1].starts == 0 && r[1].nvoice == 0, "%s: no key: silent (%u starts, %u frames)", name, r[1].starts, r[1].nvoice);
+
+	// 3. Encryption asked for and no key: PTT refused
+	tx.aes_key = NULL;
+	begin(0, &tx, &hooks_aes);
+	CHECK(!nxdn_engine_tx_prepare(&r[0].e), "%s: aes_tx without a key: no transmission", name);
+	tx.aes_key = keyA;
+	// 4. Late entry: radio 1 starts 33 periods in, with no header. It waits for a VCALL_IV in a SACCH, then decrypts
+	// from the session that IV starts, every frame right
+	rx.aes_key = keyA;
+	begin(0, &tx, &hooks_aes);
+	begin(1, &rx, &hooks);
+	CHECK(nxdn_engine_tx_prepare(&r[0].e), "late: prime");
+	prov[0].keyed = true;
+	CHECK(nxdn_engine_tx_go(&r[0].e), "late: go");
+	for (uint16_t n = 0; n < 300; n++) {
+		if (n == 33)
+			begin(1, &rx, &hooks);
+		if (n == 100)
+			nxdn_engine_tx_stop(&r[0].e);
+		if (n < 100)
+			encode(&r[0], (uint8_t)(1 + (n & 1)));
+		steps(1);
+		if (nxdn_engine_tx_state(&r[0].e) == AIR_TX_DONE) {
+			prov[0].keyed = false;
+			nxdn_engine_tx_clear(&r[0].e);
+			break;
+		}
+	}
+	steps(20);
+	bad = check_order(&r[1], &r[0], &first);
+	CHECK(r[1].call.decrypt && r[1].nvoice >= 20 && bad == 0 && first > 0,
+	      "%s: late entry: decrypt %d, %u frames heard from frame %u, %u wrong", name, r[1].call.decrypt, r[1].nvoice, first, bad);
+}
+#endif
+
+#if CONFIG_NXDN_SCRAMBLER
+static uint16_t h_scramble_key(uint8_t id, void *ctx)
+{
+	(void)ctx;
+	return id == 6 ? 12345u : 0;
+}
+
+static void testScramble(bool rate9600)
+{
+	nxdn_engine_hooks_t has_key = hooks;
+	nxdn_engine_cfg_t tx = base_cfg(rate9600), rx = base_cfg(rate9600);
+	uint16_t first;
+	nxdn_engine_view_t v;
+
+	has_key.scramble_key = h_scramble_key;
+	tx.scramble_tx = true;
+	tx.scramble_kid = 6;
+	rx.unit_id = 2002;
+	begin(0, &tx, &has_key);
+	begin(1, &rx, &has_key);
+	over(80, 10, 22);
+	CHECK(r[1].call.vcall.cipher == NXDN_CIPHER_SCRAMBLE && r[1].call.vcall.key_id == 6 && !r[1].call.iv,
+	      "scrambler advertises its own cipher and key ID without an AES IV");
+	CHECK(r[1].nvoice >= 40 && check_order(&r[1], &r[0], &first) == 0 && first == 0,
+	      "scrambler restores voice and filler through a full transmission");
+
+	begin(0, &tx, &has_key);
+	begin(1, &rx, &hooks);
+	over(40, 0, 0);
+	nxdn_engine_view(&r[1].e, &v);
+	CHECK(v.rx.vcall.cipher == NXDN_CIPHER_SCRAMBLE && r[1].starts == 0 && r[1].nvoice == 0,
+	      "no receive key: call is visible without audio");
+	begin(0, &tx, &hooks);
+	CHECK(!nxdn_engine_tx_prepare(&r[0].e) && nxdn_engine_tx_state(&r[0].e) == AIR_TX_IDLE && prov[0].qn == 0,
+	      "no transmit key: no clear fallback or queued symbols");
+	tx.trunk = true;
+	begin(0, &tx, &has_key);
+	CHECK(!nxdn_engine_tx_prepare(&r[0].e), "scrambler does not transmit on Type-C");
+#if CONFIG_AIR_AES
+	tx.trunk = false;
+	tx.aes_tx = true;
+	begin(0, &tx, &has_key);
+	CHECK(!nxdn_engine_tx_prepare(&r[0].e), "ambiguous AES and scrambler selection is refused");
+#endif
+}
+#endif
+
 int main(void)
 {
 	testCall(false);
 	testCall(true);
+#if CONFIG_AIR_AES
+	testAes(false);
+	testAes(true);
+#endif
+#if CONFIG_NXDN_SCRAMBLER
+	testScramble(false);
+	testScramble(true);
+#endif
 	testSquelch();
+	testAllCall();
 	testSoftModem();
 	printf("nxdnEngineTest: %d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;

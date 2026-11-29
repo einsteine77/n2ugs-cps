@@ -65,11 +65,16 @@ typedef struct {
 	uint32_t caps;
 	const band_t *bands;
 	uint8_t band_count;
+	// Optional analog FM range with selectable channel bandwidth. Points to an enabled RX-only entry in bands.
+	const band_t *nfm_rx_band;
+	// Optional board allocation inside the broadcast tuner's hardware range (an RX-only entry in bands).
+	const band_t *bcast_rx_band;
 	// Optional: the last rx_ext_count entries of bands are a receive-only range past the radio's rated bands, in force
 	// only while *rx_ext_on (Settings > Advanced, off by default; docs/spec/radio-features.md). Read the table through
 	// board_band_count(), and never set tx on these entries
 	uint8_t rx_ext_count;
 	bool *rx_ext_on;
+	const band_t *manual_fm_tx_band; // optional band where only manual FM PTT may transmit
 	uint8_t power_count;
 	const char *const *power_names;	// short labels for the status line, power_count entries
 	// Optional: the labels per band, where a level's power differs between bands (a top level of 45 W on one band and
@@ -105,6 +110,7 @@ typedef struct {
 	const hal_dmr_modem_t *dmr;	// NULL on FM-only radios
 	const hal_audio_t *audio;
 	const hal_vocoder_t *vocoder;
+	uint8_t *dmr_replay;		// optional volatile AMBE replay buffer, never exposed by the debug link
 	const hal_stream_t *host_port;	// the link to a host computer (MMDVM hotspot, CPS); NULL if none
 	// Optional: line i of a board diagnostics page (raw readings for bench checks); false past the last line
 	bool (*diag_line)(uint8_t i, char *buf, uint8_t len);
@@ -183,9 +189,23 @@ static inline bool board_has_battery(void)
 	return (board.caps & CAP_NO_BATTERY) == 0;
 }
 
+static inline bool board_nfm_rx_only(uint32_t hz)
+{
+	const band_t *band = board.nfm_rx_band;
+	return band != NULL && hz >= band->lo_hz && hz <= band->hi_hz;
+}
+
+static inline bool board_manual_fm_tx_only(uint32_t hz)
+{
+	const band_t *band = board.manual_fm_tx_band;
+	return band != NULL && hz >= band->lo_hz && hz <= band->hi_hz;
+}
+
 // hz is in one of the radio's bands (board.bands), and one that may transmit when need_tx
 static inline bool board_in_band(uint32_t hz, bool need_tx)
 {
+	if (need_tx && board_nfm_rx_only(hz))
+		return false;
 	for (uint8_t i = 0; i < board_band_count(); i++) {
 		const band_t *b = &board.bands[i];
 		if (hz >= b->lo_hz && hz <= b->hi_hz && (b->tx || !need_tx)) {

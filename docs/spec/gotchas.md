@@ -192,7 +192,11 @@ is unmasked, but a line still high after its request was taken never interrupts 
 and rises. A modem request whose cause stays set (the system interrupt handler stops after four passes with causes
 still listed) leaves its source silent for good. A dead timeslot interrupt means no repeater wake-up is ever sent. Rule: drop every pending modem request at each receiver restart and after a stalled
 transmission; drop a system request pending for 50 ms with no handler run; count both and keep the first one's PIC
-state (`modem-hrc7000.md` 3.3). Radios: the HR_C7000 boards; one report.
+state (`modem-hrc7000.md` 3.3). An air session (P25, NXDN) halts the slot engine and that check with it, so a lost
+FM copy request there, or the modem's system source left masked at the PIC, leaves receive deaf until the session
+closes (suspected in #923; the masked source measured so, the lost request not reproduced): the session's poll sets
+the copy up again and unmasks the modem sources after 200 ms with no half (`airp.copy_restarts`, the first one's PIC
+words in `airp.copy_lost_regs`). Radios: the HR_C7000 boards; one report.
 
 **2.10 A receiver restart in the middle of a burst.**
 Symptom: a direct answer in the other timeslot, right after our terminator (30 ms after its start), was lost: decoded but with BS sync, its timeslot
@@ -322,6 +326,13 @@ receive worked. Rule: change the chip's settings with the state at idle and ente
 `fd6818sh` does (`FD6818SH_STATE_IDLE`, then the new state). The band word is the chip's band, not the radio's: a
 word from another of the chip's bands leaves the receiver deaf with every other register right. Radios: boards with
 the FD6818 as the transceiver.
+
+**3.18 Leave no FM sub-audio on in DMR.** Symptom: after a channel change or a scan that passed an FM channel with a
+receive CTCSS or DCS tone, every DMR, NXDN, P25 and YSF over keyed and counted as sent but nobody decoded it, until a
+restart; on the power-on channel it worked. Cause: the FD6818's sub-audio register 0x51 kept the FM channel's receive
+tone, and its bit 15 also turns on the chip's sub-audio transmitter, so the tone rode on the 4FSK. Rule: the RF chip
+driver turns the sub-audio off when it enters DMR (`fd6818_set_mode`; `fd6818sh_dmr_mode` already does), not each
+board's tune path. Radios: boards with the FD6818 as the transceiver. Test: `test_dmr_tone_off` (fd6818Test).
 
 ## 4. AMBE codec calling
 
@@ -867,7 +878,9 @@ pattern (16.5) and stopped when it was pulled out; whether a cable that sends do
 Symptom: the zone scan never held on a DMR call already in progress (HIL 2026-10-10). Cause: the noise reading follows
 the 30 ms bursts, so the reading at the end of the dwell, or any poll of the probe, often fell between two bursts and
 the probe ended at once; and a 700 ms probe was shorter than a late entry that has to wait for a second superframe's LC
-(about 1.1 s from the retune). Rule: a carrier seen in the last 150 ms counts; bursts with the channel's color code
+(about 1.1 s from the retune). DMR zone and VFO scans sample between regular polls to cover both slots on a fast
+50 ms visit. With incomplete sampling they allow the third regular poll at 75 ms. A carrier seen in the last
+150 ms counts; bursts with the channel's color code
 extend the probe to 1.5 s (`docs/spec/radio-features.md` 2).
 
 **17.2 A DMR retune without a receiver restart keeps the last transmitter's slot timing.**

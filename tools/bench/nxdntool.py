@@ -54,7 +54,7 @@ BIN = os.path.join(ROOT, "build", "bench", "nxdntool")
 
 def build():
     srcs = [os.path.join(SRC, "nxdntool.c"), os.path.join(SRC, "Makefile")]
-    for d in ("core/nxdn", "core/air", "core/fec"):
+    for d in ("core/nxdn", "core/air", "core/fec", "core/crypto", "core/dmr/ambe"):
         p = os.path.join(ROOT, d)
         srcs += [os.path.join(p, f) for f in os.listdir(p) if f.endswith((".c", ".h"))]
     if not os.path.exists(BIN) or os.path.getmtime(BIN) < max(os.path.getmtime(s) for s in srcs):

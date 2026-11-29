@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // The receive-only bands in the radio core (docs/spec/airband-and-broadcast.md): air band AM (3, CONFIG_AM_RX) and
 // broadcast FM (4, CONFIG_BCAST_FM). Which channels are received in AM or on the broadcast receiver, both are receive
 // only (PTT, split TX, DMR and the hotspot refused there), the squelch on the signal strength with no sub-audio, the
@@ -15,6 +16,7 @@
 #include "sim/dmr_sim_modem.h"
 #include "settings/settings.h"
 #include "codeplug/codeplug_kv.h"	// the settings area fakes
+#include "codeplug/codeplug_modes.h"
 
 static int failures;
 static int checks;
@@ -25,18 +27,22 @@ static uint32_t now;
 static struct {
 	uint32_t rx_hz;
 	int rx_calls, am_calls, tx_calls;
+	uint32_t tx_hz;
 	bool am;		// the receiver is in AM (rx_am since the last rx / set_mode)
 	radio_bw_t am_bw;
+	radio_bw_t fm_bw;
 	bool audio;
 	uint32_t sig_hz;	// a signal on this frequency ...
 	int16_t sig_rssi;	// ... at this strength
 	bool am_refuse;		// rx_am returns false
+	bool am_unsupported;	// this RF revision has no manual AM
 } hw;
 
 // The broadcast receiver: powered, tuned, its audio and volume, and a station at bc_sig_khz with bc_rssi
 static struct {
 	bool on, audio, dead;
 	uint32_t khz, sig_khz;
+	uint32_t settle_ms, tuned_ms;
 	uint8_t rssi, volume;
 	int power_calls, tune_calls;
 } bc;
@@ -57,6 +63,7 @@ static bool b_tune(uint32_t khz)
 {
 	bc.tune_calls++;
 	bc.khz = khz;
+	bc.tuned_ms = now;
 	return bc.on;
 }
 static bool b_seek(bool up) { (void)up; return false; }
@@ -68,6 +75,7 @@ static bool b_status(bcast_status_t *st)
 	}
 	memset(st, 0, sizeof(*st));
 	st->khz = bc.khz;
+	st->tuning = now - bc.tuned_ms < bc.settle_ms;
 	st->rssi = bc.sig_khz != 0 && bc.sig_khz == bc.khz ? bc.rssi : 5;
 	return true;
 }
@@ -81,9 +89,9 @@ static void r_init(void) {}
 static void r_set_mode(radio_mode_t m) { (void)m; hw.am = false; }
 static bool r_rx(uint32_t hz, radio_bw_t bw, const subtone_t *t)
 {
-	(void)bw;
 	(void)t;
 	hw.rx_hz = hz;
+	hw.fm_bw = bw;
 	hw.rx_calls++;
 	hw.am = false;
 	return true;
@@ -99,12 +107,16 @@ static bool r_rx_am(uint32_t hz, radio_bw_t bw)
 	hw.am_bw = bw;
 	return true;
 }
+static bool r_rx_am_vfo_ok(uint32_t hz)
+{
+	return !hw.am_unsupported && board_in_band(hz, true) && !board_manual_fm_tx_only(hz);
+}
 static bool r_tx(uint32_t hz, radio_bw_t bw, uint8_t p, const subtone_t *t)
 {
-	(void)hz;
 	(void)bw;
 	(void)p;
 	(void)t;
+	hw.tx_hz = hz;
 	hw.tx_calls++;
 	return true;
 }
@@ -132,7 +144,7 @@ static void r_status(radio_status_t *st)
 static void r_audio(bool on) { hw.audio = on; }
 static const hal_radio_t fake_radio = {
 	.init = r_init, .set_mode = r_set_mode, .rx = r_rx, .tx = r_tx, .tx_off = r_tx_off, .status = r_status,
-	.audio = r_audio, .rx_am = r_rx_am,
+	.audio = r_audio, .rx_am = r_rx_am, .rx_am_vfo_ok = r_rx_am_vfo_ok,
 };
 
 static void p_led(uint8_t which, bool on) { (void)which; (void)on; }
@@ -148,22 +160,33 @@ static bool v_present(void) { return true; }
 static void v_reset(void) {}
 static void v_encode(const int16_t *pcm, uint8_t *bits) { (void)pcm; memset(bits, 0, VOCODER_BITS); }
 static void v_decode(const uint8_t *bits, int16_t *pcm) { (void)bits; memset(pcm, 0, VOCODER_FRAME_SAMPLES * 2); }
-static const hal_vocoder_t fake_vocoder = { v_present, v_reset, v_encode, v_decode, NULL, NULL, NULL, NULL, NULL };
+static const hal_vocoder_t fake_vocoder = { v_present, v_reset, v_encode, v_decode, NULL, NULL, NULL, NULL, NULL,
+					    NULL, NULL, NULL };
 
 // A band table with the air band and the broadcast band: RX-only bands below the VHF transmit band
 static const band_t bands[] = {
 	{ 136000000, 174000000, true },
 	{ 400000000, 480000000, true },
 	{ 108000000, 136000000, false },
-	{ 65000000, 108000000, false },
+	{ 88000001, 108000000, false },
+	{ 66000000, 88000000, false },
+	{ 220000000, 230000000, true },
+	{ 240000000, 270000000, false },
+	{ 174000000, 400000000, false },
 };
+static bool extended_rx = true;
 static const char *const power_names[] = { "L", "M", "H" };
 
 const board_t board = {
 	.name = "fake-am",
 	.caps = CAP_AM_RX | CAP_BCAST_FM | CAP_DMR,
 	.bands = bands,
-	.band_count = 4,
+	.band_count = sizeof(bands) / sizeof(bands[0]),
+	.rx_ext_count = 1,
+	.rx_ext_on = &extended_rx,
+	.nfm_rx_band = &bands[4],
+	.manual_fm_tx_band = &bands[5],
+	.bcast_rx_band = &bands[3],
 	.bcast = &fake_bcast,
 	.power_count = 3,
 	.power_names = power_names,
@@ -316,6 +339,12 @@ static void test_helpers(void)
 	CHECK(radio_am_channel(&ch));
 	ch.mode = RADIO_MODE_DMR;
 	CHECK(!radio_am_channel(&ch));
+	// A channel of the AM kind is AM on any frequency, once the radio runs it as FM (radio_am_take takes the stand-in)
+	channel_t am = { .rx_hz = 250000000, .mode = RADIO_MODE_DMR, .kind = CODEPLUG_KIND_AM, .rx_only = true };
+	CHECK(!radio_am_channel(&am) && radio_am_take(&am) && am.mode == RADIO_MODE_FM && radio_am_channel(&am));
+	am.kind = CODEPLUG_KIND_NONE;
+	CHECK(!radio_am_channel(&am) && !radio_am_take(&am));
+	CHECK(codeplug_kind_built(CODEPLUG_KIND_AM) && !strcmp(codeplug_kind_name(CODEPLUG_KIND_AM), "AM"));
 	// 8.33 kHz: the exact 25/3 kHz grid, snapping first; other steps add
 	CHECK(radio_am_step(118000000, 1, RADIO_AM_STEP_833) == 118008333);
 	CHECK(radio_am_step(118008333, 1, RADIO_AM_STEP_833) == 118016667);
@@ -333,7 +362,8 @@ static void test_helpers(void)
 
 	// Broadcast: the receiver's range, FM channels only, TX refused there, its grid, the squelch scale and volume
 	CHECK(radio_bcast_capable());
-	CHECK(radio_bcast_band(65000000) && radio_bcast_band(101100000) && radio_bcast_band(108000000));
+	CHECK(!radio_bcast_band(65000000) && !radio_bcast_band(88000000) && radio_bcast_band(88000010));
+	CHECK(radio_bcast_band(101100000) && radio_bcast_band(108000000));
 	CHECK(!radio_bcast_band(64990000) && !radio_bcast_band(108050000) && !radio_bcast_band(146520000));
 	ch = (channel_t){ .rx_hz = 101100000, .mode = RADIO_MODE_FM };
 	CHECK(radio_bcast_channel(&ch));
@@ -383,6 +413,41 @@ static void test_am_channel(void)
 	CHECK(sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_AM && hw.tx_calls == 0);
 	ptt(false);
 	CHECK(sm.view.state == RS_IDLE);
+}
+
+// A channel of the AM kind (a tag over the DMR stand-in record) is received in AM wherever it is: here 146.520, in
+// no air band, and never transmits
+static void test_am_kind(void)
+{
+	start();
+	chans[3].kind = CODEPLUG_KIND_AM;
+	chans[3].mode = RADIO_MODE_DMR;
+	chans[3].rx_only = true;
+	req(RREQ_ZONE_POS, 2);	// Simplex 146.520
+	run(100);
+	CHECK(sm.view.am && hw.am && hw.rx_hz == 146520000);
+	CHECK(sm.view.ch.mode == RADIO_MODE_FM && sm.view.ch.kind == CODEPLUG_KIND_AM);
+	hw.sig_hz = 146520000;
+	hw.sig_rssi = -50;
+	run(100);
+	CHECK(sm.view.state == RS_RX && hw.audio);
+	hw.sig_hz = 0;
+	run(100);
+	ptt(true);
+	CHECK(sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_AM && hw.tx_calls == 0);
+	ptt(false);
+	// The tag gone, the same record is the FM channel it was: no AM, and it transmits
+	chans[3].kind = CODEPLUG_KIND_NONE;
+	chans[3].mode = RADIO_MODE_FM;
+	chans[3].rx_only = false;
+	req(RREQ_ZONE_POS, 1);
+	run(50);
+	req(RREQ_ZONE_POS, 2);
+	run(100);
+	CHECK(!sm.view.am && !hw.am && sm.view.ch.mode == RADIO_MODE_FM);
+	ptt(true);
+	CHECK(sm.view.state == RS_TX && hw.tx_calls == 1);
+	ptt(false);
 }
 
 static void test_tone_ignored(void)
@@ -469,6 +534,78 @@ static void test_board_refuses(void)
 	CHECK(!sm.view.am && hw.rx_hz == 127850000);
 	ptt(true);
 	CHECK(sm.view.tx_deny == TXDENY_AM && hw.tx_calls == 0);
+	ptt(false);
+}
+
+static void test_manual_am(void)
+{
+	start();
+	const radio_req_t am = { RREQ_MODE, RADIO_MODE_FM, VFO_VARIANT_AM };
+	radio_sm_request(&sm, &am, now);
+	CHECK(sm.view.am && !sm.view.vfo_am);	// memory channel: keep automatic air band
+	req(RREQ_VFO_SET, 146520000);
+	req(RREQ_VFO_TX, 147120000);
+	req(RREQ_TONE, radio_tone_arg(RADIO_TONE_RX, (subtone_t){ TONE_CTCSS, 1000 }));
+	req(RREQ_MODE, RADIO_MODE_DMR);
+	hw.am_unsupported = true;
+	radio_sm_request(&sm, &am, now);
+	CHECK(!sm.view.vfo_am && sm.view.ch.mode == RADIO_MODE_DMR);
+	hw.am_unsupported = false;
+	radio_sm_request(&sm, &am, now);
+	CHECK(sm.view.vfo_am && sm.view.am && hw.am && sm.view.ch.rx_only && sm.view.tone_ok);
+	CHECK(sm.view.ch.mode == RADIO_MODE_FM && hw.rx_hz == 146520000);
+	hw.sig_hz = 146520000;
+	hw.sig_rssi = -48;
+	run(100);
+	CHECK(sm.view.state == RS_RX && hw.audio);
+	req(RREQ_VFO_TX, 146960000);
+	CHECK(sm.view.ch.tx_hz == 147120000);
+	ptt(true);
+	CHECK(sm.view.tx_deny == TXDENY_AM && hw.tx_calls == 0);
+	req(RREQ_MODE, RADIO_MODE_FM);
+	CHECK(sm.view.vfo_am && hw.tx_calls == 0);	// release PTT before making the VFO transmit-capable again
+	ptt(false);
+	req(RREQ_HS_ENTER, 146520000);
+	CHECK(!sm.hotspot && hw.tx_calls == 0);
+
+	// A hardware refusal or a frequency outside the AM range must never enable FM TX.
+	hw.am_refuse = true;
+	req(RREQ_VFO_SET, 146550000);
+	CHECK(sm.view.vfo_am && !sm.view.am && !hw.am && sm.view.ch.rx_only && !sm.view.tone_ok);
+	ptt(true);
+	CHECK(sm.view.tx_deny == TXDENY_AM && hw.tx_calls == 0);
+	ptt(false);
+	hw.am_refuse = false;
+	req(RREQ_VFO_SET, 227500000);
+	CHECK(sm.view.vfo_am && !sm.view.am && !hw.am && sm.view.ch.rx_only);
+	ptt(true);
+	CHECK(sm.view.tx_deny == TXDENY_AM && hw.tx_calls == 0);
+	ptt(false);
+	req(RREQ_VFO_SET, 105700000);
+	CHECK(sm.view.vfo_am && !sm.view.am && sm.view.bcast);
+	req(RREQ_VFO_SET, 118100000);
+	CHECK(sm.view.vfo_am && sm.view.am && hw.am);
+	req(RREQ_MODE, RADIO_MODE_FM);
+	CHECK(!sm.view.vfo_am && sm.view.am && hw.am);
+	ptt(true);
+	CHECK(sm.view.tx_deny == TXDENY_AM && hw.tx_calls == 0);
+	ptt(false);
+
+	req(RREQ_VFO_SET, 70125000);
+	radio_sm_request(&sm, &am, now);
+	CHECK(!sm.view.vfo_am && !sm.view.am && sm.view.ch.rx_only);
+	req(RREQ_VFO_SET, 435000000);
+	radio_sm_request(&sm, &am, now);
+	CHECK(sm.view.vfo_am && sm.view.am && hw.am && hw.rx_hz == 435000000);
+	req(RREQ_VFO, 0);
+	CHECK(!sm.view.vfo_am && sm.view.am);
+	req(RREQ_VFO, 1);
+	CHECK(sm.view.vfo_am && sm.view.am && hw.am && hw.rx_hz == 435000000);
+
+	req(RREQ_MODE, RADIO_MODE_FM);
+	CHECK(!sm.view.vfo_am && !sm.view.am && !hw.am && !sm.view.ch.rx_only);
+	ptt(true);
+	CHECK(sm.view.state == RS_TX && hw.tx_calls == 1 && hw.tx_hz == 435000000);
 	ptt(false);
 }
 
@@ -590,13 +727,16 @@ static void test_bcast_step(void)
 static void test_bcast_vfo(void)
 {
 	start();
-	req(RREQ_VFO_SET, 99900000);
+	req(RREQ_VFO_SET, 105700000);
 	run(50);
-	CHECK(sm.view.vfo && sm.view.bcast && bc.khz == 99900);
+	CHECK(sm.view.vfo && sm.view.bcast && bc.khz == 105700);
+	ptt(true);
+	CHECK(sm.view.tx_deny == TXDENY_BCAST && hw.tx_calls == 0);
+	ptt(false);
 	CHECK(sm.view.vfo_step_hz == 200000);	// auto: the default 200 kHz in the broadcast band
 	req(RREQ_VFO_STEP, 1);
 	run(30);
-	CHECK(sm.view.ch.rx_hz == 100100000 && bc.khz == 100100);
+	CHECK(sm.view.ch.rx_hz == 105900000 && bc.khz == 105900);
 	// A frequency typed in between the odd tenths is heard there; the knob takes it back to the odd ones
 	req(RREQ_VFO_SET, 90200000);
 	run(30);
@@ -667,18 +807,215 @@ static void test_bcast_vfo(void)
 	CHECK(sm.view.am && sm.view.ch.mode == RADIO_MODE_FM);
 }
 
+#if CONFIG_SCAN
+static void test_bcast_scan(void)
+{
+	start();
+	req(RREQ_VFO_SET, 107900000);
+	bc.sig_khz = 88100;
+	bc.rssi = 70;
+	bc.settle_ms = 2u * RADIO_POLL_MS;
+	req(RREQ_SCAN, RSCAN_TOGGLE);
+	CHECK(sm.view.scan == SCAN_VFO && sm.view.bcast && bc.khz == 88100);
+	run(RADIO_POLL_MS);
+	CHECK(sm.view.scan_phase == SCAN_PH_LISTEN && bc.khz == 88100 && !bc.audio);
+	run(RADIO_POLL_MS);
+	CHECK(sm.view.scan_phase == SCAN_PH_HOLD && sm.view.state == RS_RX && bc.audio && bc.khz == 88100);
+	req(RREQ_SCAN, RSCAN_STOP);
+
+	// A manually entered off-grid frequency should not shift the scan's channel grid.
+	bc.settle_ms = 0;
+	req(RREQ_VFO_SET, 90250000);
+	req(RREQ_SCAN, RSCAN_TOGGLE);
+	CHECK(sm.view.scan == SCAN_VFO && bc.khz == 90300);
+	req(RREQ_SCAN, RSCAN_CANCEL);
+	CHECK(sm.view.ch.rx_hz == 90250000);
+
+	// At 100 kHz spacing, the scan wraps before leaving the broadcast receiver for air-band AM.
+	radio_settings_t s = sm.set;
+	s.bcast_step = RADIO_BCAST_STEP_100;
+	radio_sm_set_settings(&sm, &s, now);
+	int am_calls = hw.am_calls;
+	req(RREQ_VFO_SET, 107900000);
+	req(RREQ_SCAN, RSCAN_TOGGLE);
+	CHECK(sm.view.scan == SCAN_VFO && sm.view.bcast && bc.khz == 88100);
+	CHECK(hw.am_calls == am_calls && hw.tx_calls == 0);
+	req(RREQ_SCAN, RSCAN_STOP);
+
+	// A tuner that fails to settle should not leave the scan stuck on one frequency.
+	bc.settle_ms = 1000;
+	req(RREQ_VFO_SET, 90150000);
+	req(RREQ_SCAN, RSCAN_TOGGLE);
+	CHECK(bc.khz == 90200);
+	run(250);
+	CHECK(sm.view.scan == SCAN_VFO && bc.khz == 90300);
+}
+#endif
+
+static void test_low_fm_band(void)
+{
+	start();
+	req(RREQ_VFO_SET, 146520000);
+	req(RREQ_BANDWIDTH, RADIO_BW_25K);
+	CHECK(hw.fm_bw == RADIO_BW_25K);
+	req(RREQ_MODE, RADIO_MODE_DMR);
+	CHECK(sm.view.ch.mode == RADIO_MODE_DMR);
+
+	const uint32_t frequencies[] = { 66000000, 70125000, 88000000 };
+	for (unsigned i = 0; i < sizeof frequencies / sizeof frequencies[0]; i++) {
+		uint32_t hz = frequencies[i];
+		req(RREQ_VFO_SET, (int32_t)hz);
+		run(50);
+		CHECK(sm.view.vfo && sm.view.ch.mode == RADIO_MODE_FM && sm.view.ch.rx_only);
+		CHECK(hw.rx_hz == hz && hw.fm_bw == RADIO_BW_25K && !hw.am && !bc.on && !sm.view.bcast);
+		req(RREQ_BANDWIDTH, RADIO_BW_12K5);
+		CHECK(sm.view.ch.bw == RADIO_BW_12K5 && hw.fm_bw == RADIO_BW_12K5);
+		CHECK(sm.view.vfo_step_hz == 12500);
+		req(RREQ_BANDWIDTH, RADIO_BW_25K);
+		CHECK(sm.view.ch.bw == RADIO_BW_25K && hw.fm_bw == RADIO_BW_25K);
+		CHECK(sm.view.vfo_step_hz == 25000);
+		req(RREQ_MODE, RADIO_MODE_DMR);
+		req(RREQ_VFO_TX, 146520000);
+		CHECK(sm.view.ch.bw == RADIO_BW_25K && sm.view.ch.mode == RADIO_MODE_FM && sm.view.ch.tx_hz == hz);
+		ptt(true);
+		CHECK(sm.view.tx_deny == TXDENY_RX_ONLY && hw.tx_calls == 0);
+		ptt(false);
+	}
+	CHECK(!board_nfm_rx_only(65999990) && !board_nfm_rx_only(88000010));
+	req(RREQ_VFO_SET, 146520000);
+	CHECK(!sm.view.ch.rx_only && hw.fm_bw == RADIO_BW_25K);
+	req(RREQ_VFO_SET, 118100000);
+	CHECK(hw.am && sm.view.am);
+
+	add(3, "Low band", 70125000, 146520000, RADIO_MODE_DMR);
+	chans[3].kind = CODEPLUG_KIND_AM;	// a stored tag cannot override the receive-only FM profile
+	chans[3].bw = RADIO_BW_12K5;
+	req(RREQ_ZONE_POS, 2);
+	hw.sig_hz = 70125000;
+	run(100);
+	CHECK(!sm.view.vfo && sm.view.ch.kind == CODEPLUG_KIND_NONE && sm.view.ch.rx_only);
+	CHECK(sm.view.state == RS_RX && hw.audio && !hw.am && !bc.on && hw.fm_bw == RADIO_BW_12K5);
+	ptt(true);
+	CHECK(sm.view.tx_deny == TXDENY_RX_ONLY && hw.tx_calls == 0);
+	ptt(false);
+	CHECK(chans[3].kind == CODEPLUG_KIND_AM && chans[3].tx_hz == 146520000);
+
+	add(4, "FM wide", 70125000, 70125000, RADIO_MODE_FM);
+	chans[4].bw = RADIO_BW_25K;
+	chans[4].rx_only = true;
+	req(RREQ_ZONE_POS, 3);
+	run(100);
+	CHECK(sm.view.ch.rx_only && sm.view.ch.bw == RADIO_BW_25K && hw.fm_bw == RADIO_BW_25K);
+	req(RREQ_BANDWIDTH, RADIO_BW_12K5);
+	CHECK(sm.view.ch.bw == RADIO_BW_12K5 && hw.fm_bw == RADIO_BW_12K5);
+	req(RREQ_ZONE_POS, 2);
+	req(RREQ_ZONE_POS, 3);
+	CHECK(sm.view.ch.bw == RADIO_BW_25K && hw.fm_bw == RADIO_BW_25K);
+	ptt(true);
+	CHECK(sm.view.tx_deny == TXDENY_RX_ONLY && hw.tx_calls == 0);
+	ptt(false);
+
+	add(5, "Split to low band", 146520000, 70125000, RADIO_MODE_FM);
+	req(RREQ_ZONE_POS, 4);
+	ptt(true);
+	CHECK(sm.view.tx_deny == TXDENY_RX_ONLY && hw.tx_calls == 0);
+	ptt(false);
+	CHECK(!radio_sm_hotspot_freq_ok(70125000, 146520000));
+	CHECK(!radio_sm_hotspot_freq_ok(146520000, 70125000));
+
+	add(4, "Unavailable FM", 9000000, 9000000, RADIO_MODE_FM);
+	req(RREQ_ZONE_POS, 3);
+	CHECK(sm.view.zone_pos == 4 && hw.rx_hz == 146520000);
+}
+
+static void test_satcom_memory(void)
+{
+	start();
+	board_rx_ext_set(false);
+	req(RREQ_ZONE_POS, 2);
+	CHECK(hw.rx_hz == 146520000);
+	add(4, "Satcom", 255550000, 255550000, RADIO_MODE_FM);
+	chans[4].rx_only = true;
+	req(RREQ_ZONE_POS, 3);
+	CHECK(!sm.view.vfo && sm.view.channel_number == 4 && sm.view.zone_pos == 3);
+	CHECK(sm.view.ch.rx_hz == 255550000 && hw.rx_hz == 255550000);
+	ptt(true);
+	CHECK(sm.view.tx_deny == TXDENY_RX_ONLY && hw.tx_calls == 0);
+	ptt(false);
+	req(RREQ_ZONE_POS, 2);
+	req(RREQ_CH_STEP, 1);
+	CHECK(sm.view.channel_number == 4 && hw.rx_hz == 255550000);
+	CHECK(board_in_band(240000000, false) && board_in_band(270000000, false));
+	CHECK(!board_in_band(239999990, false) && !board_in_band(270000010, false));
+	CHECK(!board_in_band(255550000, true));
+	board_rx_ext_set(true);
+	CHECK(board_in_band(270000010, false) && !board_in_band(255550000, true));
+}
+
+static void test_bench_tx_band(void)
+{
+	start();
+	CHECK(!board_in_band(219999999, true) && board_in_band(220000000, true));
+	CHECK(board_in_band(230000000, true) && !board_in_band(230000001, true));
+	CHECK(!radio_sm_hotspot_freq_ok(227500000, 227500000));
+
+	req(RREQ_VFO_SET, 227500000);
+	run(100);
+	CHECK(sm.view.vfo && hw.rx_hz == 227500000);
+	ptt(true);
+	CHECK(sm.view.state == RS_TX && hw.tx_calls == 1 && hw.tx_hz == 227500000);
+	ptt(false);
+
+	req(RREQ_MODE, RADIO_MODE_DMR);
+	run(100);
+	CHECK(sm.view.ch.mode == RADIO_MODE_DMR);
+	ptt(true);
+	CHECK(sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_MODE && hw.tx_calls == 1);
+	ptt(false);
+
+	req(RREQ_MODE, RADIO_MODE_FM);
+	req(RREQ_VFO_SET, 220000000);
+	run(100);
+	CHECK(hw.rx_hz == 220000000);
+	ptt(true);
+	CHECK(sm.view.state == RS_TX && hw.tx_calls == 2 && hw.tx_hz == 220000000);
+	ptt(false);
+
+	chans[3].rx_hz = chans[3].tx_hz = 230000000;
+	req(RREQ_ZONE_POS, 2);
+	run(100);
+	ptt(true);
+	CHECK(sm.view.state == RS_TX && hw.tx_calls == 3 && hw.tx_hz == 230000000);
+	ptt(false);
+
+	req(RREQ_VFO_SET, 230012500);
+	run(100);
+	CHECK(hw.rx_hz == 230012500);
+	ptt(true);
+	CHECK(sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_BAND && hw.tx_calls == 3);
+	ptt(false);
+}
+
 int main(void)
 {
+	test_satcom_memory();
+	test_bench_tx_band();
 	test_helpers();
 	test_am_channel();
+	test_am_kind();
 	test_tone_ignored();
 	test_fm_and_dmr();
 	test_board_refuses();
+	test_manual_am();
 	test_vfo_steps();
 	test_bcast_channel();
 	test_bcast_dead();
 	test_bcast_step();
 	test_bcast_vfo();
+	test_low_fm_band();
+#if CONFIG_SCAN
+	test_bcast_scan();
+#endif
 	printf("# radioListenBandsTest: %d checks, %s\n", checks, failures ? "FAILED" : "PASSED");
 	return failures != 0;
 }

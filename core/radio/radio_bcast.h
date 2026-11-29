@@ -27,6 +27,8 @@
 
 // This radio has a broadcast receiver the core may use (CAP_BCAST_FM and board.bcast)
 bool radio_bcast_capable(void);
+// Inclusive broadcast allocation in Hz; call only on a broadcast-capable board.
+void radio_bcast_limits(uint32_t *lo, uint32_t *hi);
 // hz is in the broadcast receiver's range on this radio (false when there is none)
 bool radio_bcast_band(uint32_t hz);
 // The channel (or the VFO's settings) is heard on the broadcast receiver: an FM channel in its range

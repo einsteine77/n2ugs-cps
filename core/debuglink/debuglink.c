@@ -5,6 +5,10 @@
 // requests are queued, injected keys are timed by the input task).
 #include <string.h>
 #include "config.h"
+#include "settings/settings_pin.h"
+#if CONFIG_DMR_REPLAY
+#include "dmr/ambe/ambeVoice.h"
+#endif
 #include "radio/beep.h"
 #include "board.h"
 #include "hal_time.h"
@@ -128,7 +132,7 @@ static bool summary_line(uint8_t i, char *buf, uint8_t len)
 	switch (i) {
 	case 0:
 		dl_fmt(buf, len, "radio %s %s ch %u '%s' %u.%05u %s%s",
-		       v->ch.mode == RADIO_MODE_NXDN ? "NXDN" : v->ch.mode == RADIO_MODE_P25 ? "P25" : v->ch.mode == RADIO_MODE_DMR ? "DMR" : "FM", v->vfo ? "VFO" : "MEM", v->channel_number, v->ch.name, (unsigned)(v->ch.rx_hz / 1000000u),
+		       v->ch.mode == RADIO_MODE_M17 ? "M17" : v->ch.mode == RADIO_MODE_YSF ? "YSF" : v->ch.mode == RADIO_MODE_NXDN ? "NXDN" : v->ch.mode == RADIO_MODE_P25 ? "P25" : v->ch.mode == RADIO_MODE_DMR ? "DMR" : "FM", v->vfo ? "VFO" : "MEM", v->channel_number, v->ch.name, (unsigned)(v->ch.rx_hz / 1000000u),
 		       (unsigned)((v->ch.rx_hz % 1000000u) / 10u), state_name((uint8_t)v->state),
 		       v->hotspot ? " HOTSPOT" : "");
 		return true;
@@ -208,6 +212,7 @@ static size_t cmd_reset(uint8_t *out)
 	debuglink_dmr_data_reset();
 	debuglink_p25_reset();
 	debuglink_nxdn_reset();
+	debuglink_ysf_reset();
 	uint32_t now = hal_millis();
 	dlog("debuglink: counters reset");
 	out[0] = DL_ST_OK;
@@ -235,6 +240,14 @@ static size_t cmd_version(uint8_t *out, size_t cap)
 	dl_text_kv_str(&t, "board", board.name);
 	dl_text(&t, "features=%s%s\n", build_modes_now(), build_features_now());
 	dl_text_kv_str(&t, "codec", debuglink_codec_id(board.vocoder));
+#if CONFIG_STARTUP_PIN
+#if CONFIG_CPS_FAST
+	if (settings_read_pin_available())
+		dl_text(&t, "cps_read_pin=1\n");
+#endif
+	if (!settings_programming_allowed())
+		dl_text(&t, "programming_locked=1\n");
+#endif
 	if (d != NULL) {
 		dl_text(&t, "display=%ux%ux%u\ninset=%u,%u,%u,%u\n", d->width, d->height, d->bpp, d->inset_top,
 			d->inset_bottom, d->inset_left, d->inset_right);
@@ -642,6 +655,12 @@ static size_t cmd_read_mem(const uint8_t *req, uint16_t len, uint8_t *out, size_
 	if (n == 0 || n > DL_MEM_READ_MAX || 5u + n > cap) {
 		return status_only(out, DL_ST_BAD_ARG);
 	}
+#if CONFIG_DMR_REPLAY
+	// The local recording is never a debug-link resource. Also refuse reads that straddle its edge.
+	uintptr_t replay = (uintptr_t)board.dmr_replay;
+	if (replay != 0 && addr < replay + AMBE_REPLAY_BYTES && (uint64_t)addr + n > replay)
+		return status_only(out, DL_ST_REFUSED);
+#endif
 	// The address windows are the platform's
 	if (board.system == NULL || board.system->read == NULL || board.system->mem_window == NULL) {
 		return status_only(out, DL_ST_UNAVAILABLE);
@@ -797,6 +816,10 @@ static size_t cmd_storage(const uint8_t *req, uint16_t len, uint8_t *out, size_t
 
 static size_t handle(uint8_t cmd, const uint8_t *req, uint16_t len, uint8_t *out, size_t cap)
 {
+#if CONFIG_STARTUP_PIN
+	if (cmd != DL_CMD_PING && cmd != DL_CMD_VERSION && cmd != DL_CMD_CODEPLUG && !settings_programming_allowed())
+		return status_only(out, DL_ST_REFUSED);
+#endif
 	switch (cmd) {
 	case DL_CMD_PING:
 		out[0] = DL_ST_OK;

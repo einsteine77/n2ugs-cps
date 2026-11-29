@@ -44,6 +44,7 @@ typedef struct {
 	bool down;
 	bool long_done;		// LONG already sent for this hold
 	bool dtmf;		// this hold went to the DTMF callback (no gestures until it ends)
+	bool injected;	// origin of this hold, retained through release
 } input_key_t;
 
 typedef struct {
@@ -51,6 +52,7 @@ typedef struct {
 	uint8_t keymap_len;
 	bool started;
 	uint32_t raw_prev;	// last raw sample (debounce: a bit counts once two samples agree)
+	uint32_t physical_prev;	// confirm a physical press separately from the merged mask
 	uint32_t held;		// debounced mask
 	uint32_t ignore;	// keys held at start-up, ignored until released (no TX from a PTT held at power-on)
 	uint32_t last_activity_ms;
@@ -112,7 +114,10 @@ static inline uint32_t input_inj_scan(input_inj_state_t *s, uint32_t now)
 }
 
 void input_engine_init(input_engine_t *e, const keymap_entry_t *keymap, uint8_t keymap_len, uint32_t now_ms);
-// One scan: raw key mask and encoder detents since the last call
+// One scan: actual keypad and software-injected masks, tracked separately until the release.
+void input_engine_step_sources(input_engine_t *e, uint32_t physical, uint32_t injected, int8_t enc,
+			       bool enc_injected, uint32_t now_ms, input_emit_t emit, void *ctx);
+// One scan with only physical inputs.
 // Gesture timing in ms (0 = the defaults); keys held now keep their LONG / REPEAT state
 void input_engine_set_timing(input_engine_t *e, uint16_t long_ms, uint16_t repeat_ms);
 // The DTMF keys' callback (NULL: none)

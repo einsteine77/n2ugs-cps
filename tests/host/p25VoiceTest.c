@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "p25/p25Voice.h"
+#include "radio/digital_rx_trim.h"
 
 static int failures, checks;
 #define CHECK(c, ...) do { checks++; if (!(c)) { failures++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -67,7 +68,7 @@ static void begin(void)
 	p25VoiceResetStats();
 	running = spk_on = false;
 	starts = stops = 0;
-	p25VoiceBegin(&vmem);
+	p25VoiceBegin(&vmem, P25_VOICE_PRIME);
 }
 
 static void testPlayback(void)
@@ -125,6 +126,33 @@ static void testPlayback(void)
 	p25VoiceEnd();
 	CHECK(!running && stops == 1 && !spk_on, "end did not stop the stream");
 }
+
+#if CONFIG_DIGITAL_RX_TRIM
+static void testRxTrim(void)
+{
+	int16_t mic[AUDIO_BLOCK_SAMPLES] = { 0 }, spk[AUDIO_BLOCK_SAMPLES];
+	uint32_t peak = 0;
+	p25_voice_stats_t stats;
+
+	begin();
+	hk->rx_start(NULL, NULL);
+	ldu(0);
+	digital_rx_trim_set(DIGITAL_RX_TRIM_MAX);
+	for (int i = 0; i < P25_VOICE_LEAD + P25_VOICE_FRAMES; i++) {
+		p25VoiceAudioBlock(mic, spk, NULL);
+		for (unsigned j = 0; j < AUDIO_BLOCK_SAMPLES; j++) {
+			uint32_t amplitude = (uint32_t)abs(spk[j]);
+			if (amplitude > peak)
+				peak = amplitude;
+		}
+	}
+	p25VoiceGetStats(&stats);
+	CHECK(peak > 0 && peak == stats.rx_peak >> DIGITAL_RX_TRIM_MAX,
+	      "attenuated speaker peak %u, decoder peak %u", (unsigned)peak, (unsigned)stats.rx_peak);
+	digital_rx_trim_set(0);
+	p25VoiceEnd();
+}
+#endif
 
 static void testBadAndOverflow(void)
 {
@@ -232,20 +260,26 @@ static void mic_block(int16_t *mic, int amp)
 }
 
 // One block while transmitting: the speaker must stay silent
-static void tx_blocks(int n, int amp)
+static uint32_t tx_blocks(int n, int amp)
 {
 	int16_t mic[AUDIO_BLOCK_SAMPLES], spk[AUDIO_BLOCK_SAMPLES];
+	uint32_t peak = 0;
 
 	for (int i = 0; i < n; i++) {
 		mic_block(mic, amp);
 		memset(spk, 0x55, sizeof spk);
 		p25VoiceAudioBlock(mic, spk, NULL);
-		for (int k = 0; k < AUDIO_BLOCK_SAMPLES; k++)
+		for (int k = 0; k < AUDIO_BLOCK_SAMPLES; k++) {
+			uint32_t a = (uint32_t)(mic[k] < 0 ? -mic[k] : mic[k]);
+			if (a > peak)
+				peak = a;
 			if (spk[k] != 0) {
 				CHECK(false, "speaker not silent while transmitting");
-				return;
+				return peak;
 			}
+		}
 	}
+	return peak;
 }
 
 static void testTransmit(void)
@@ -265,7 +299,7 @@ static void testTransmit(void)
 	// The engine takes each frame as it is made: all of them arrive, and they say what the mic heard
 	imbe_state_reset(&st);
 	for (int i = 0; i < 30; i++) {
-		tx_blocks(1, 6000);
+		tx_blocks(1, 1000);
 		while (hk->tx_voice(f, NULL)) {
 			got++;
 			if (imbe_unpack(&st, f, &pr) == IMBE_FRAME_OK && i >= 4) {
@@ -284,7 +318,7 @@ static void testTransmit(void)
 	      (unsigned)s.tx_encoded, (unsigned)s.tx_dropped);
 	CHECK(s.tx_mic_peak > 6000 && s.tx_mic_peak < 32768, "mic peak %u", (unsigned)s.tx_mic_peak);
 	// The engine not taking them: the queue fills, the rest are dropped, the encoder keeps running
-	tx_blocks(P25_VOICE_TX_QUEUE + 3, 6000);
+	tx_blocks(P25_VOICE_TX_QUEUE + 3, 1000);
 	p25VoiceGetStats(&s);
 	CHECK(s.tx_encoded == 30 + P25_VOICE_TX_QUEUE + 3 && s.tx_dropped == 3, "full queue: %u encoded, %u dropped",
 	      (unsigned)s.tx_encoded, (unsigned)s.tx_dropped);
@@ -305,17 +339,41 @@ static void testTransmit(void)
 	p25VoiceTx(false);
 	p25VoiceTx(true);
 	mic_n = 0;
-	tx_blocks(2, 1000);
+	uint32_t raw = tx_blocks(2, 250);
 	p25VoiceGetStats(&s);
 	uint32_t unity = s.tx_mic_peak;
+	CHECK(unity == 4 * raw, "12 dB transmit calibration: raw peak %u, encoder input %u", (unsigned)raw, (unsigned)unity);
 	p25VoiceTx(false);
 	p25VoiceSetMicGain(8);
 	p25VoiceTx(true);
 	mic_n = 0;
-	tx_blocks(2, 1000);
+	tx_blocks(2, 250);
 	p25VoiceGetStats(&s);
 	CHECK(unity > 1000 && s.tx_mic_peak >= 2 * unity - 16 && s.tx_mic_peak <= 2 * unity, "mic peak %u, with gain %u",
 	      (unsigned)unity, (unsigned)s.tx_mic_peak);
+	// A loud talker at the default gain: the calibration alone puts the block past full scale, and the
+	// limiter must round the peak 4:1 above its knee, not leave a flat top at the rail
+	p25VoiceTx(false);
+	p25VoiceSetMicGain(5);
+	p25VoiceTx(true);
+	mic_n = 0;
+	raw = tx_blocks(2, 2500);
+	p25VoiceGetStats(&s);
+	{
+		const uint32_t knee = 24576;	// P25_TX_KNEE
+		uint32_t over = 4 * raw;
+		uint32_t want = over > knee ? knee + (over - knee) / 4 : over;
+		CHECK(over > 32767, "the loud block would not reach the rail without the limiter: raw peak %u", (unsigned)raw);
+		CHECK(s.tx_mic_peak >= want - 2 && s.tx_mic_peak <= want && s.tx_mic_peak < 32767,
+		      "limited peak %u, expected %u (raw %u)", (unsigned)s.tx_mic_peak, (unsigned)want, (unsigned)raw);
+	}
+	// Maximum gain on a loud block still saturates; it must not wrap around into quiet or negative samples
+	p25VoiceTx(false);
+	p25VoiceSetMicGain(10);
+	p25VoiceTx(true);
+	tx_blocks(1, 6000);
+	p25VoiceGetStats(&s);
+	CHECK(s.tx_mic_peak >= 32767, "maximum gain did not saturate a loud block: %u", (unsigned)s.tx_mic_peak);
 	p25VoiceSetMicGain(5);
 	p25VoiceTx(false);
 	// Reception after it: a call plays as before (the decoder starts over)
@@ -329,11 +387,39 @@ static void testTransmit(void)
 	CHECK(!running, "a transmission started the stream with P25 off");
 }
 
+static void testCallSequenceWrap(void)
+{
+	bool heard = false;
+
+	begin();
+	for (unsigned i = 0; i < UINT8_MAX; i++) {
+		hk->rx_start(NULL, NULL);
+		p25VoicePoll();
+		hk->rx_end(NULL);
+		block();
+	}
+	// A pause for TX stops the PCM stream but keeps the running engine's call count.
+	p25VoicePause();
+	CHECK(!running, "the PCM stream paused");
+	hk->rx_start(NULL, NULL);
+	ldu(0);
+	hk->rx_end(NULL);
+	p25VoicePoll();
+	CHECK(running, "the call at sequence wrap starts PCM again");
+	for (int i = 0; running && i < P25_VOICE_LEAD + P25_VOICE_FRAMES; i++)
+		heard |= block();
+	CHECK(heard, "the call at sequence wrap reaches the PCM output");
+}
+
 int main(void)
 {
 	p25VoiceInit(&audio);
 	hk = p25VoiceHooks();
 	testPlayback();
+#if CONFIG_DIGITAL_RX_TRIM
+	testRxTrim();
+#endif
+	testCallSequenceWrap();
 	testBadAndOverflow();
 	testShortCallAndNewCall();
 	testMixerAndTx();

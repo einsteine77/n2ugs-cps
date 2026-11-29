@@ -151,6 +151,11 @@ static void test_codeplug(void)
 	CHECK(named(0, "All channels") && holds(0, (const uint16_t[]){ 1, 2, 3, 4, 5, 6, 20, 21 }, 8));
 	CHECK(named(1, "Local") && holds(1, (const uint16_t[]){ 20, 1, 3 }, 3));
 
+	zone_op_t priority = { .kind = ZONE_OP_PRIORITY, .zone = 1, .from = 1, .channel = 1 };
+	CHECK(zone_edit_apply(&priority, NULL) == ZONE_EDIT_OK);
+	boot_again();
+	CHECK(codeplug_zone(1, &z) && z.priority == 1);
+	CHECK(codeplug_zone(0, &z) && z.priority == 0);
 	// Add, move, remove
 	uint32_t s0 = codeplug_serial();
 	CHECK(zone_edit_insert(1, 1, 21) == ZONE_EDIT_OK);
@@ -164,6 +169,7 @@ static void test_codeplug(void)
 	CHECK(zone_edit_move(1, 4, -1) == ZONE_EDIT_OK && holds(1, (const uint16_t[]){ 21, 20, 1, 2, 3 }, 5));
 	CHECK(zone_edit_move(1, 4, 1) == ZONE_EDIT_EDGE && zone_edit_move(1, 0, -1) == ZONE_EDIT_EDGE);
 	CHECK(zone_edit_remove(1, 2) == ZONE_EDIT_OK && holds(1, (const uint16_t[]){ 21, 20, 2, 3 }, 4));
+	CHECK(codeplug_zone(1, &z) && z.priority == 0);
 	CHECK(zone_edit_remove(1, 4) == ZONE_EDIT_NO_CHANNEL);
 	CHECK(codeplug_channel(1, &c));		// removed from the zone only: the channel stays
 

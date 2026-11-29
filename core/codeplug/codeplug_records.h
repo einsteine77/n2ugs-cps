@@ -99,6 +99,13 @@ int codeplug_target_list(codeplug_ref_t ref, uint8_t kind, codeplug_rec_head_t *
 // The traffic key of system with this algorithm and key id: its octets into key (at most cap); their length, -1 when
 // there is none
 int codeplug_traffic_key(uint8_t system, uint8_t alg, uint16_t key_id, uint8_t *key, uint16_t cap);
+// Select the next or previous installed ID of matching algorithm and length. -1 is
+// the clear/default entry at either end. Reads only record headers.
+int codeplug_key_step(uint8_t alg, uint8_t bytes, int32_t current, int dir, uint16_t min, uint16_t max);
+static inline int codeplug_aes_key_step(uint8_t alg, int32_t current, int dir, uint16_t min, uint16_t max)
+{
+	return codeplug_key_step(alg, 32, current, dir, min, max);
+}
 // A reference from the 4 octets a record stores
 codeplug_ref_t codeplug_ref_at(const uint8_t *p);
 #endif

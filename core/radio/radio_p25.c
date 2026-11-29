@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // P25 conventional on a channel, the radio core's side (radio_p25.h)
 #include "config.h"
 #if CONFIG_P25	// the whole file
@@ -10,6 +11,12 @@
 #include "p25/p25_codeplug.h"
 #include "codeplug/codeplug_modes.h"
 #include "radio/radio_bands.h"
+#if CONFIG_AIR_AES
+#include "codeplug/codeplug_tag.h"
+#include "codeplug/codeplug_records.h"
+#include "crypto/air_nonce.h"
+#include "hal_time.h"
+#endif
 #if CONFIG_IMBE
 #include "p25/p25Voice.h"
 #endif
@@ -48,6 +55,9 @@ _Static_assert(RADIO_P25_TRUNK_HUNT == P25_FOLLOW_HUNT && RADIO_P25_TRUNK_CONTRO
 // trunked channel the follower too, and its set-up as the codeplug gives it, read before the voice path starts
 typedef struct {
 	p25_engine_t eng;
+#if CONFIG_AIR_AES
+	uint8_t enc_key[AES256_KEY_BYTES];	// the channel's key (the engine's cfg.enc_key points here)
+#endif
 #if CONFIG_P25_TRUNK
 	p25_trunk_t trunk;
 	union {
@@ -81,6 +91,9 @@ static const radio_p25_settings_t defaults = {
 	.unit_call = false, .tx_dst = 1, .unit_id = 0,
 };
 static radio_p25_settings_t set;
+// Quick's channel-only fields. A mask, not a whole replacement block: saving one field never rewrites the others.
+static radio_p25_settings_t quick;
+static uint8_t quick_mask;
 static p25_mem_t *mem;			// while running
 static radio_p25_stats_t stats;
 static p25_call_stats_t call_base;	// the call layer's counters when the engine started (they restart with it)
@@ -96,6 +109,7 @@ static bool ttx;			// the follower's transmit side is on
 void radio_p25_init(const hal_audio_t *audio)
 {
 	set = defaults;
+	quick_mask = 0;
 	mem = NULL;
 #if CONFIG_IMBE
 	p25VoiceInit(audio);
@@ -109,15 +123,46 @@ void radio_p25_settings(radio_p25_settings_t *out)
 	*out = set;
 }
 
+static void settings_clean(radio_p25_settings_t *s)
+{
+	s->rx_nac &= 0xFFFu;
+	s->tx_nac &= 0xFFFu;
+	s->unit_id &= 0xFFFFFFu;
+	s->tx_dst &= s->unit_call ? 0xFFFFFFu : 0xFFFFu;
+	if (s->talkaround > RADIO_P25_TA_OFF)
+		s->talkaround = RADIO_P25_TA_AUTO;
+}
+
 void radio_p25_set_settings(const radio_p25_settings_t *s)
 {
 	set = *s;
-	set.rx_nac &= 0xFFFu;
-	set.tx_nac &= 0xFFFu;
-	set.unit_id &= 0xFFFFFFu;
-	set.tx_dst &= set.unit_call ? 0xFFFFFFu : 0xFFFFu;
-	if (set.talkaround > RADIO_P25_TA_OFF)
-		set.talkaround = RADIO_P25_TA_AUTO;
+	settings_clean(&set);
+}
+
+void radio_p25_set_quick(const radio_p25_settings_t *s, uint8_t mask, bool vfo)
+{
+	radio_p25_settings_t *to = vfo ? &set : &quick;
+	if (mask & RADIO_P25_QUICK_NAC) {
+		to->rx_nac = s->rx_nac;
+		to->tx_nac = s->tx_nac;
+	}
+	if (mask & RADIO_P25_QUICK_TG) {
+		to->unit_call = false;
+		to->tx_dst = s->tx_dst;
+	}
+	settings_clean(to);
+	quick_mask = vfo ? 0 : (uint8_t)(quick_mask | mask);
+}
+
+uint8_t radio_p25_quick_settings(radio_p25_settings_t *out)
+{
+	*out = quick;
+	return quick_mask;
+}
+
+void radio_p25_clear_quick(void)
+{
+	quick_mask = 0;
 }
 
 // What PTT calls: talk group or unit dst
@@ -130,7 +175,41 @@ static void talk_lc(p25_lc_t *lc, bool unit, uint32_t dst)
 		lc->tgid = (uint16_t)dst;
 }
 
+static bool monitor;		// digital monitor: radio_p25_monitor
+
+void radio_p25_monitor(bool on)
+{
+	monitor = on;
+}
+
+// Digital monitor takes the receive squelch off: any NAC, every talk group and unit call. What is sent stays
+static void params_monitor(p25_engine_cfg_t *cfg)
+{
+	if (monitor) {
+		cfg->rx_nac = P25_NAC_ANY;
+		cfg->rx_tgid = 0;
+	}
+}
+
+static void params_channel(const channel_t *ch, uint16_t number, uint32_t own_id, p25_engine_cfg_t *cfg);
+
 void radio_p25_params(const channel_t *ch, uint16_t number, uint32_t own_id, p25_engine_cfg_t *cfg)
+{
+	params_channel(ch, number, own_id, cfg);
+	params_monitor(cfg);
+}
+
+static void params_quick(p25_engine_cfg_t *cfg)
+{
+	if (quick_mask & RADIO_P25_QUICK_NAC) {
+		cfg->rx_nac = quick.rx_nac;
+		cfg->tx_nac = quick.tx_nac;
+	}
+	if (quick_mask & RADIO_P25_QUICK_TG)
+		talk_lc(&cfg->tx_lc, false, quick.tx_dst);	// Talk to a group; the RX filter/list stays as it was
+}
+
+static void params_channel(const channel_t *ch, uint16_t number, uint32_t own_id, p25_engine_cfg_t *cfg)
 {
 	p25_conv_cfg_t cc;
 
@@ -141,13 +220,24 @@ void radio_p25_params(const channel_t *ch, uint16_t number, uint32_t own_id, p25
 		// us; a channel that calls a unit or everyone keeps only the last two
 		cfg->rx_nac = cc.conv.rx_nac;
 		cfg->tx_nac = cc.conv.tx_nac;
+		cfg->enc_tx = cc.conv.aes || cc.conv.des;
+#if CONFIG_AIR_AES
+		cfg->enc_alg = cc.conv.des ? P25_ALGID_DES_OFB : P25_ALGID_AES256;
+		cfg->enc_kid = cc.conv.kid;
+#endif
 		if (cc.conv.squelch == P25_SQUELCH_SELECTIVE)
 			cfg->rx_tgid = cc.target_unit ? (uint16_t)P25_TGID_EVERYONE : (uint16_t)cc.target;
-		cfg->unit_id = (set.unit_id != 0 ? set.unit_id : cc.unit_id) & 0xFFFFFFu;
+		cfg->unit_id = (ch->dmr_id == 0 && set.unit_id != 0 ? set.unit_id : cc.unit_id) & 0xFFFFFFu;
 		talk_lc(&cfg->tx_lc, cc.target_unit, cc.target);
 		cfg->talkaround = cc.talkaround;
+		params_quick(cfg);
 		return;
 	}
+	cfg->enc_tx = number == 0 && (ch->vfo_digital & VFO_DIG_P25_AES) != 0;
+#if CONFIG_AIR_AES
+	cfg->enc_alg = P25_ALGID_AES256;
+	cfg->enc_kid = ch->vfo_p25_kid;
+#endif
 	cfg->rx_nac = set.rx_nac;
 	cfg->tx_nac = set.tx_nac;
 	cfg->rx_tgid = set.rx_tgid;
@@ -155,6 +245,7 @@ void radio_p25_params(const channel_t *ch, uint16_t number, uint32_t own_id, p25
 	talk_lc(&cfg->tx_lc, set.unit_call, set.tx_dst);
 	cfg->talkaround = set.talkaround == RADIO_P25_TA_ON ||
 			  (set.talkaround == RADIO_P25_TA_AUTO && (ch->tx_hz == ch->rx_hz || ch->tx_hz == 0));
+	params_quick(cfg);
 }
 
 // The engine's configuration as settings: what the screen, the view and the debug link show
@@ -521,9 +612,41 @@ void radio_p25_trunk_burst_drop(void)
 }
 #endif
 
+#if CONFIG_AIR_AES
+// A traffic key must match the configured algorithm, key id and size. If it is unavailable,
+// the engine mutes the call on receive and refuses encrypted PTT.
+static void load_key(p25_mem_t *m, p25_engine_cfg_t *cfg)
+{
+	uint8_t bytes = p25_cipher_key_bytes(cfg->enc_alg);
+
+	cfg->enc_key = NULL;
+	memset(m->enc_key, 0, sizeof m->enc_key);	// the nonce generator reads a full AES-sized seed
+	if (cfg->enc_tx && bytes &&
+	    codeplug_traffic_key(CODEPLUG_SYSTEM_NONE, cfg->enc_alg, cfg->enc_kid, m->enc_key, bytes) == bytes)
+		cfg->enc_key = m->enc_key;
+}
+
+// A message indicator for an encrypted transmission that no other has had with this key (air_nonce.h)
+static bool tx_mi(uint8_t mi[P25_MI_CIPHER_BYTES], void *ctx)
+{
+	p25_mem_t *m = mem;
+	uint8_t n[AES_BLOCK_BYTES];
+
+	(void)ctx;
+	if (m == NULL || m->eng.cfg.enc_key == NULL)
+		return false;
+	air_nonce(m->eng.cfg.enc_key, hal_millis(), n);
+	memcpy(mi, n, P25_MI_CIPHER_BYTES);
+	return p25_aes_mi_valid(mi);
+}
+#endif
+
 bool radio_p25_begin(const channel_t *ch, uint16_t number, uint32_t own_id)
 {
 	p25_engine_cfg_t cfg;
+#if CONFIG_AIR_AES
+	p25_engine_hooks_t ah;
+#endif
 	static const p25_engine_hooks_t no_voice;
 	const p25_engine_hooks_t *hooks = &no_voice;
 
@@ -553,9 +676,17 @@ bool radio_p25_begin(const channel_t *ch, uint16_t number, uint32_t own_id)
 	} else
 #endif
 		radio_p25_params(ch, number, own_id, &cfg);
+#if CONFIG_AIR_AES
+	load_key(mem, &cfg);
+#endif
 #if CONFIG_IMBE
-	p25VoiceBegin(&mem->voice);
+	p25VoiceBegin(&mem->voice, P25_VOICE_PRIME);
 	hooks = p25VoiceHooks();
+#endif
+#if CONFIG_AIR_AES
+	ah = *hooks;
+	ah.tx_mi = tx_mi;
+	hooks = &ah;
 #endif
 #if CONFIG_P25_TRUNK
 	if (trunk) {
@@ -671,10 +802,13 @@ void radio_p25_apply(const channel_t *ch, uint16_t number, uint32_t own_id)
 		return;		// (a trunked channel's parameters are its system's, and the follower sets the squelch)
 	}
 	radio_p25_params(ch, number, own_id, &cfg);
+#if CONFIG_AIR_AES
+	load_key(mem, &cfg);
+#endif
 	p25_engine_set(&mem->eng, &cfg);
 }
 
-// What the screen shows of the parameters: the NAC heard and what PTT calls. Those in force while the engine runs (a
+// What the screen shows of the parameters: the NACs and what PTT calls. Those in force while the engine runs (a
 // stored channel's own), else the settings
 static void settings_view(radio_p25_view_t *n)
 {
@@ -683,6 +817,10 @@ static void settings_view(radio_p25_view_t *n)
 	if (mem != NULL)
 		cfg_settings(&mem->eng.cfg, &s);
 	n->rx_nac = s.rx_nac;
+	n->tx_nac = s.tx_nac;
+#if CONFIG_AIR_AES
+	n->tx_encrypted_ready = mem != NULL && mem->eng.cfg.enc_tx && mem->eng.cfg.enc_key != NULL;
+#endif
 	n->talk = s.tx_dst;
 	if (s.unit_call)
 		n->flags |= RADIO_P25_TALK_UNIT;
@@ -719,8 +857,10 @@ bool radio_p25_poll(radio_p25_view_t *v)
 		if (ev.rx_played)
 			n.flags |= RADIO_P25_PLAYED;
 	}
-	if (ev.rx.have_alg && ev.rx.algid != P25_ALGID_CLEAR)
+	if ((ev.rx.have_alg || ev.rx_active) && ev.rx.algid != P25_ALGID_CLEAR) {
 		n.flags |= RADIO_P25_ENC;
+		n.enc_alg = ev.rx.algid;
+	}
 	if (ev.rx.late)
 		n.flags |= RADIO_P25_LATE;
 	bool unit = ev.rx.have_lc && ev.rx.lc.lcf == P25_LCF_UNIT;
@@ -785,16 +925,31 @@ bool radio_p25_tx_prepare(void)
 		trunk_tx_nac(mem);
 	}
 #endif
+	if (!radio_p25_trunked())
+		air_session_tx_preamble(&mem->eng.session, 0x77, 200);
 	if (!p25_engine_tx_prepare(&mem->eng)) {
 		return false;
 	}
-	voice_tx(true);
+#if CONFIG_IMBE
+	p25VoicePause();
+#endif
 	return true;
 }
 
 bool radio_p25_tx_go(void)
 {
-	return mem != NULL && p25_engine_tx_go(&mem->eng);
+	if (mem == NULL || !p25_engine_tx_go(&mem->eng))
+		return false;
+	if (!mem->eng.tx_ended) {	// a trunking signalling burst has no microphone stream
+		voice_tx(true);
+#if CONFIG_IMBE
+		if (board.audio != NULL && !p25VoiceStreaming()) {
+			radio_p25_tx_abort();
+			return false;
+		}
+#endif
+	}
+	return true;
 }
 
 void radio_p25_tx_stop(void)
@@ -828,7 +983,7 @@ void radio_p25_tx_clear(void)
 
 const radio_air_ops_t radio_p25_air = {
 	radio_p25_running, NULL, radio_p25_tx_prepare, radio_p25_tx_go, radio_p25_tx_stop, radio_p25_tx_abort,
-	radio_p25_tx_state, radio_p25_tx_clear,
+	radio_p25_tx_state, radio_p25_tx_clear, NULL,
 };
 
 #ifndef HAL_VOCODER_LEND_BYTES

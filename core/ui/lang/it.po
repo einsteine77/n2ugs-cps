@@ -128,6 +128,16 @@ msgid "Off or out of range: try later"
 msgstr "Spenta o fuori portata: riprova"
 
 #: core/ui/ui_app.c
+msgctxt "POS_QUERY_NO_FIX"
+msgid "No usable fix"
+msgstr "Posizione GPS non valida"
+
+#: core/ui/ui_app.c
+msgctxt "POS_QUERY_NO_REPORT"
+msgid "No position received"
+msgstr "Nessuna posizione ricevuta"
+
+#: core/ui/ui_app.c
 msgctxt "HOTSPOT_BANNER_STARTED_BY_HOST"
 msgid "Hotspot started by host"
 msgstr "Hotspot avviato dal PC"
@@ -146,16 +156,6 @@ msgstr "Salvataggio non riuscito: riprova"
 msgctxt "ALERT_BANNER_ANSWERED"
 msgid " answered the alert"
 msgstr " ha risposto all'avviso"
-
-#: core/ui/ui_app.c
-msgctxt "AUTOOFF_BANNER_FAILED"
-msgid "Couldn't switch off"
-msgstr "Spegnimento non riuscito"
-
-#: core/ui/ui_app.c
-msgctxt "AUTOOFF_BANNER_TURN_KNOB_OFF"
-msgid "Turn the knob off"
-msgstr "Gira la manopola su off"
 
 #: core/ui/ui_app.c
 msgctxt "SHARE_BANNER_CHANNEL_FROM"
@@ -364,8 +364,8 @@ msgstr "Chiam. rapida "
 
 #: core/ui/ui_app.c
 msgctxt "DIAL_TOAST_IS_EMPTY"
-msgid " is empty: set it in qdmr"
-msgstr " è vuota: impostala in qdmr"
+msgid " unavailable"
+msgstr " non disponibile"
 
 #: core/ui/ui_app.c
 msgctxt "HOME_TOAST_REPLY_ENDED"
@@ -382,10 +382,25 @@ msgctxt "QUICK_TOAST_CANT_TX_THERE"
 msgid "Can't transmit there"
 msgstr "Non si può trasmettere lì"
 
+#: core/ui/ui_app.c core/ui/ui_menus.c
+msgctxt "WHY_NOT_IN_BUILD"
+msgid "Not in this build"
+msgstr "Non incluso in questa versione"
+
 #: core/ui/ui_app.c
 msgctxt "WHY_COLOR_CODE_NOT_IN_BUILD"
 msgid "Color code: not in this build"
 msgstr "Color code: non in questa build"
+
+#: core/ui/ui_app.c core/ui/ui_menus.c
+msgctxt "CHAN_TOAST_NAC_REPEATER"
+msgid "F7F is for repeaters"
+msgstr "F7F è per i ripetitori"
+
+#: core/ui/ui_app.c
+msgctxt "QUICK_WHY_DSTAR_WIDTH_FIXED"
+msgid "D-STAR bandwidth is fixed"
+msgstr "Larghezza D-STAR fissa"
 
 #: core/ui/ui_app.c
 msgctxt "QUICK_WHY_FM_ONLY_DMR_CHANNEL"
@@ -402,10 +417,10 @@ msgctxt "QUICK_WHY_FM_ONLY_NXDN_CHANNEL"
 msgid "FM only: this is NXDN"
 msgstr "Solo FM: questo è NXDN"
 
-#: core/ui/ui_app.c core/ui/ui_menus.c
-msgctxt "WHY_NOT_IN_BUILD"
-msgid "Not in this build"
-msgstr "Non incluso in questa versione"
+#: core/ui/ui_app.c
+msgctxt "QUICK_WHY_FM_ONLY_YSF_CHANNEL"
+msgid "FM only: this is YSF"
+msgstr "Solo FM: questo è YSF"
 
 #: core/ui/ui_app.c core/ui/ui_menus.c
 msgctxt "WHY_PRIVACY_NOT_IN_BUILD"
@@ -437,6 +452,11 @@ msgctxt "QUICK_TOAST_TONE_KEYS"
 msgid "Up/Dn tone  # TX/RX"
 msgstr "Su/Giù tono  # TX/RX"
 
+#: core/ui/ui_app.c core/ui/ui_menus.c
+msgctxt "CHAN_TOAST_NO_AES_KEY"
+msgid "Load AES-256 keys with the CPS"
+msgstr ""
+
 #: core/ui/ui_app.c
 msgctxt "QUICK_WHY_AM_ONLY_AIR_BAND"
 msgid "AM only in the air band"
@@ -446,6 +466,21 @@ msgstr "Solo AM in banda aerea"
 msgctxt "QUICK_WHY_FM_ONLY_BROADCAST"
 msgid "FM only in the broadcast band"
 msgstr "Solo FM in banda broadcast"
+
+#: core/ui/ui_app.c
+msgctxt "QUICK_TOAST_TRUNK_ALL"
+msgid "Trunk: every group"
+msgstr "Trunk: tutti i gruppi"
+
+#: core/ui/ui_app.c
+msgctxt "QUICK_TOAST_TRUNK_GROUP"
+msgid "Trunk: this group"
+msgstr "Trunk: questo gruppo"
+
+#: core/ui/ui_app.c
+msgctxt "QUICK_TOAST_TRUNK_OFF"
+msgid "Trunk off"
+msgstr "Trunk spento"
 
 #: core/ui/ui_app.c
 msgctxt "QUICK_TOAST_VOX_OFF"
@@ -563,6 +598,11 @@ msgid "No match: Back deletes a key"
 msgstr "Nessun risultato: Indietro cancella"
 
 #: core/ui/ui_app.c
+msgctxt "DMR_DIAL_TITLE"
+msgid "DMR dial: "
+msgstr "Componi DMR: "
+
+#: core/ui/ui_app.c
 msgctxt "SET_TOAST_RX_PAST_BANDS"
 msgid "Receive only. Sensitivity not rated"
 msgstr "Solo ricezione. Sensibilità non specificata"
@@ -611,6 +651,21 @@ msgstr "Tasti sbloccati"
 msgctxt "TALK_WHY_DMR_CHANNELS_ONLY"
 msgid "Talk target: DMR channels only"
 msgstr "Destinaz.: solo canali DMR"
+
+#: core/ui/ui_app.c
+msgctxt "DMR_REPLAY_OFF"
+msgid "Enable Record calls first"
+msgstr "Attiva Registra chiamate"
+
+#: core/ui/ui_app.c
+msgctxt "DMR_REPLAY_EMPTY"
+msgid "No recording"
+msgstr "Nessuna registrazione"
+
+#: core/ui/ui_app.c
+msgctxt "DMR_REPLAY_BUSY"
+msgid "Wait for idle digital channel"
+msgstr "Attendi un canale digitale libero"
 
 #: core/ui/ui_app.c core/ui/ui_menus.c
 msgctxt "SET_LABEL_TG_NAME_FIRST"
@@ -761,6 +816,11 @@ msgstr "Cina"
 msgctxt "APRS_VALUE_REGION_CUSTOM"
 msgid "Custom"
 msgstr "Personal."
+
+#: core/ui/ui_aprs.c
+msgctxt "APRS_VALUE_REGION_BRAZIL"
+msgid "Brazil"
+msgstr "Brasile"
 
 #: core/ui/ui_aprs.c
 msgctxt "APRS_WHY_NO_CALLSIGN"
@@ -1297,6 +1357,16 @@ msgctxt "FIND_HINT"
 msgid "PTT talk  OK open  # more"
 msgstr "PTT parla  OK apri  # altro"
 
+#: core/ui/ui_find.c
+msgctxt "DMR_DIAL_HINT"
+msgid "PTT once  OK use  # more"
+msgstr "PTT una volta  OK usa  # altro"
+
+#: core/ui/ui_find.c
+msgctxt "DMR_DIAL_EMPTY"
+msgid "Enter 1 to 16777214"
+msgstr "Digita da 1 a 16777214"
+
 #: core/ui/ui_gps.c
 msgctxt "GPS_TITLE_STATUS"
 msgid "Status"
@@ -1316,6 +1386,11 @@ msgstr "Segnale"
 msgctxt "WORD_GRID"
 msgid "Grid"
 msgstr "Griglia"
+
+#: core/ui/ui_gps.c
+msgctxt "GPS_TITLE_CLOCK"
+msgid "Clock"
+msgstr "Orologio"
 
 #: core/ui/ui_gps.c
 msgctxt "GPS_VALUE_GOOD"
@@ -1358,6 +1433,16 @@ msgid "No signal"
 msgstr "Nessun segnale"
 
 #: core/ui/ui_gps.c
+msgctxt "GPS_LABEL_LAT"
+msgid "Lat"
+msgstr "Lat"
+
+#: core/ui/ui_gps.c
+msgctxt "GPS_LABEL_LON"
+msgid "Lon"
+msgstr "Lon"
+
+#: core/ui/ui_gps.c
 msgctxt "GPS_BODY_USED"
 msgid " used, "
 msgstr " usati, "
@@ -1371,16 +1456,6 @@ msgstr " visti"
 msgctxt "GPS_LABEL_SATS"
 msgid "Sats"
 msgstr "Sat"
-
-#: core/ui/ui_gps.c
-msgctxt "GPS_LABEL_LAT"
-msgid "Lat"
-msgstr "Lat"
-
-#: core/ui/ui_gps.c
-msgctxt "GPS_LABEL_LON"
-msgid "Lon"
-msgstr "Lon"
 
 #: core/ui/ui_gps.c
 msgctxt "GPS_LABEL_ALT"
@@ -1397,7 +1472,7 @@ msgctxt "GPS_EMPTY_NO_SATELLITES"
 msgid "No satellites yet"
 msgstr "Ancora nessun satellite"
 
-#: core/ui/ui_gps.c core/ui/ui_menus.c core/ui/ui_screens.c
+#: core/ui/ui_gps.c core/ui/ui_menus.c
 msgctxt "PART_OF"
 msgid " of "
 msgstr " di "
@@ -1411,6 +1486,11 @@ msgstr " nel fix"
 msgctxt "GPS_EMPTY_NO_FIX"
 msgid "No fix yet"
 msgstr "Ancora nessun fix"
+
+#: core/ui/ui_gps.c
+msgctxt "GPS_LABEL_DATE"
+msgid "Date"
+msgstr "Data"
 
 #: core/ui/ui_gps.c
 msgctxt "GPS_WHY_NO_GPS_OR_OFF"
@@ -1541,6 +1621,21 @@ msgstr "Avviso chiamata: non in questa build"
 msgctxt "WHY_POS_REQUESTS_NOT_IN_BUILD"
 msgid "Position requests: not in this build"
 msgstr "Richieste posizione: non in questa build"
+
+#: core/ui/ui_menus.c
+msgctxt "POS_QUERY_NEEDS_DMR"
+msgid "Use a transmit-enabled DMR channel"
+msgstr "Usa un canale DMR con TX"
+
+#: core/ui/ui_menus.c
+msgctxt "POS_QUERY_WAIT"
+msgid "Requesting position"
+msgstr "Richiesta di posizione"
+
+#: core/ui/ui_menus.c
+msgctxt "POS_QUERY_BUSY"
+msgid "Position request busy"
+msgstr "Richiesta di posizione in corso"
 
 #: core/ui/ui_menus.c
 msgctxt "ACT_TOAST_ALREADY_IN_CONTACTS"
@@ -2092,6 +2187,16 @@ msgctxt "CHAN_LABEL_RATE"
 msgid "Rate"
 msgstr "Velocità"
 
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_DEST"
+msgid "Destination"
+msgstr "Destinazione"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_TRUNK"
+msgid "Trunk"
+msgstr "Trunking"
+
 #: core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "WORD_RX_ONLY"
 msgid "RX only"
@@ -2118,6 +2223,26 @@ msgid "Tone burst"
 msgstr "Tono di apertura"
 
 #: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_ID_TYPE"
+msgid "ID type"
+msgstr "Tipo di ID"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_SEND_ID"
+msgid "Send ID"
+msgstr "Invia ID"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_OWN_ID"
+msgid "Own ID"
+msgstr "ID proprio"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_DECODE_IDS"
+msgid "Decode IDs"
+msgstr "Decodifica ID"
+
+#: core/ui/ui_menus.c
 msgctxt "CHAN_LABEL_COLOR_CODE"
 msgid "Color code"
 msgstr "Color code"
@@ -2136,11 +2261,6 @@ msgstr "Contatto TX"
 msgctxt "CHAN_LABEL_RX_GROUP_LIST"
 msgid "RX group list"
 msgstr "Lista gruppi RX"
-
-#: core/ui/ui_menus.c
-msgctxt "CHAN_LABEL_OWN_ID"
-msgid "Own ID"
-msgstr "ID proprio"
 
 #: core/ui/ui_menus.c
 msgctxt "CHAN_LABEL_DIRECT_MODE"
@@ -2178,6 +2298,26 @@ msgid "Battery saver"
 msgstr "Risparmio batt."
 
 #: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_DMR_PRIVACY"
+msgid "Privacy"
+msgstr ""
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_DMR_KEY"
+msgid "Key ID"
+msgstr ""
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_AES_KEY"
+msgid "AES-256 key"
+msgstr ""
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_NXDN_SCRAMBLER"
+msgid "NXDN scrambler"
+msgstr "Scrambler NXDN"
+
+#: core/ui/ui_menus.c
 msgctxt "CHAN_ROW_TUNE_TO"
 msgid "Tune to this ch"
 msgstr "Vai a questo canale"
@@ -2198,6 +2338,26 @@ msgid "Talkaround"
 msgstr "Diretto"
 
 #: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_P25_TARGET"
+msgid "Talkgroup / unit"
+msgstr "Gruppo / unità"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_DATA_TYPE"
+msgid "Data type"
+msgstr "Tipo di dati"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_VALUE_TRUNK_ALL"
+msgid "All groups"
+msgstr "Tutti i gruppi"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_VALUE_TRUNK_GROUP"
+msgid "Group"
+msgstr "Gruppo"
+
+#: core/ui/ui_menus.c
 msgctxt "VALUE_YES"
 msgid "Yes"
 msgstr "Sì"
@@ -2206,6 +2366,21 @@ msgstr "Sì"
 msgctxt "VALUE_NO"
 msgid "No"
 msgstr "No"
+
+#: core/ui/ui_menus.c
+msgctxt "VALUE_AT_START"
+msgid "At start"
+msgstr "All'inizio"
+
+#: core/ui/ui_menus.c
+msgctxt "VALUE_AT_END"
+msgid "At end"
+msgstr "Alla fine"
+
+#: core/ui/ui_menus.c
+msgctxt "VALUE_START_AND_END"
+msgid "Start and end"
+msgstr "Inizio e fine"
 
 #: core/ui/ui_menus.c
 msgctxt "CHAN_VALUE_SCAN_SKIPPED"
@@ -2238,6 +2413,11 @@ msgid "Receive only band: set FM"
 msgstr "Banda solo RX: metti FM"
 
 #: core/ui/ui_menus.c
+msgctxt "CHAN_WHY_DSTAR_ROUTE"
+msgid "Check URCALL, RPT1 and RPT2"
+msgstr "Controlla URCALL, RPT1 e RPT2"
+
+#: core/ui/ui_menus.c
 msgctxt "CHAN_WHY_PICK_TX_CONTACT"
 msgid "Pick a TX contact first"
 msgstr "Scegli prima un contatto TX"
@@ -2266,11 +2446,6 @@ msgstr "Gli ID arrivano a 16776415"
 msgctxt "CHAN_TOAST_DCS_DIGITS"
 msgid "DCS codes use digits 0-7"
 msgstr "Codici DCS: cifre 0-7"
-
-#: core/ui/ui_menus.c
-msgctxt "CHAN_TOAST_NAC_REPEATER"
-msgid "F7F is for repeaters"
-msgstr "F7F è per i ripetitori"
 
 #: core/ui/ui_menus.c
 msgctxt "CHAN_TOAST_NXDN_ID_MAX"
@@ -2371,6 +2546,11 @@ msgstr "Scartare le modifiche a questo canale?"
 msgctxt "DISCARD_TITLE"
 msgid "Unsaved Changes"
 msgstr "Modifiche non salvate"
+
+#: core/ui/ui_menus.c
+msgctxt "DISCARD_TITLE_MODE"
+msgid "Change the mode?"
+msgstr "Cambiare modalità?"
 
 #: core/ui/ui_menus.c
 msgctxt "DISCARD_TITLE_DMR"
@@ -2613,14 +2793,19 @@ msgid "OK choose  Back cancel"
 msgstr "OK scegli  Indietro annulla"
 
 #: core/ui/ui_menus.c
-msgctxt "CHAN_TITLE_TX_CONTACT"
-msgid "TX Contact"
-msgstr "Contatto TX"
+msgctxt "CHAN_TOAST_P25_TG_RANGE"
+msgid "P25 talkgroups: 1-65535"
+msgstr "Gruppi P25: 1-65535"
 
 #: core/ui/ui_menus.c
 msgctxt "CHAN_TITLE_RX_GROUP_LIST"
 msgid "RX Group List"
 msgstr "Lista gruppi RX"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_TITLE_TX_CONTACT"
+msgid "TX Contact"
+msgstr "Contatto TX"
 
 #: core/ui/ui_menus.c
 msgctxt "HINT_OK_PICK_FIND_BACK"
@@ -2901,6 +3086,11 @@ msgstr "ID DMR"
 msgctxt "VALUE_NOT_SET"
 msgid "Not set"
 msgstr "Non impostato"
+
+#: core/ui/ui_menus.c
+msgctxt "MYID_LABEL_SPLASH_PREVIEW"
+msgid "Preview splash"
+msgstr "Anteprima avvio"
 
 #: core/ui/ui_menus.c
 msgctxt "MYID_LABEL_RADIO_NAME"
@@ -3413,6 +3603,46 @@ msgid "Zones/Chs Received"
 msgstr "Zone/Can. ricevuti"
 
 #: core/ui/ui_menus.c
+msgctxt "TOOLS_ROW_ZONE_SCAN_SPEED"
+msgid "Zone scan speed"
+msgstr ""
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_RX_PAST_BANDS"
+msgid "RX past bands"
+msgstr "RX fuori banda"
+
+#: core/ui/ui_menus.c
+msgctxt "TOOLS_ROW_SCAN_LOW"
+msgid "Scan low"
+msgstr "Limite inferiore"
+
+#: core/ui/ui_menus.c
+msgctxt "TOOLS_ROW_SCAN_HIGH"
+msgid "Scan high"
+msgstr "Limite superiore"
+
+#: core/ui/ui_menus.c
+msgctxt "TONE_SCAN_TITLE"
+msgid "Tone search"
+msgstr "Cerca tono"
+
+#: core/ui/ui_menus.c core/ui/ui_rssi.c
+msgctxt "RSSI_GRAPH_TITLE"
+msgid "RSSI graph"
+msgstr "Grafico RSSI"
+
+#: core/ui/ui_menus.c
+msgctxt "MSCAN_TITLE"
+msgid "Monitor Scan"
+msgstr "Scansione vicina"
+
+#: core/ui/ui_menus.c
+msgctxt "MORSE_TOOL_TITLE"
+msgid "Morse"
+msgstr "Morse"
+
+#: core/ui/ui_menus.c
 msgctxt "WORD_DUAL_WATCH"
 msgid "Dual watch"
 msgstr "Doppio ascolto"
@@ -3426,6 +3656,261 @@ msgstr "Rete"
 msgctxt "TOOLS_VALUE_USB_SERIAL"
 msgid "Serial"
 msgstr "Seriale"
+
+#: core/ui/ui_menus.c
+msgctxt "TONE_SCAN_WHY_FM"
+msgid "Select an FM channel and stop scanning"
+msgstr "Seleziona un canale FM e interrompi la scansione"
+
+#: core/ui/ui_menus.c
+msgctxt "MSCAN_UNKNOWN"
+msgid "Unidentified"
+msgstr "Non identificato"
+
+#: core/ui/ui_menus.c
+msgctxt "MSCAN_DIGITAL"
+msgid "Digital"
+msgstr "Digitale"
+
+#: core/ui/ui_menus.c
+msgctxt "MSCAN_ALL"
+msgid "All modes"
+msgstr "Tutti i modi"
+
+#: core/ui/ui_menus.c
+msgctxt "MSCAN_RESTORE_FAULT"
+msgid "Restore failed. TX locked."
+msgstr "Ripristino fallito. TX bloccata."
+
+#: core/ui/ui_menus.c
+msgctxt "MSCAN_RECEIVING"
+msgid "Listening. TX locked."
+msgstr "In ascolto. TX bloccata."
+
+#: core/ui/ui_menus.c
+msgctxt "MSCAN_PAUSED"
+msgid "Paused. TX locked."
+msgstr "In pausa. TX bloccata."
+
+#: core/ui/ui_menus.c
+msgctxt "MSCAN_VERIFYING"
+msgid "Checking the signal"
+msgstr "Verifica del segnale"
+
+#: core/ui/ui_menus.c
+msgctxt "MSCAN_SWEEPING"
+msgid "Sweeping. TX locked."
+msgstr "Scansione. TX bloccata."
+
+#: core/ui/ui_menus.c
+msgctxt "MSCAN_START"
+msgid "Start sweep"
+msgstr "Avvia scansione"
+
+#: core/ui/ui_menus.c
+msgctxt "MSCAN_BAND"
+msgid "Band"
+msgstr "Banda"
+
+#: core/ui/ui_menus.c
+msgctxt "MSCAN_STEP"
+msgid "Frequency step"
+msgstr "Passo di frequenza"
+
+#: core/ui/ui_menus.c
+msgctxt "MSCAN_THRESHOLD"
+msgid "RSSI threshold"
+msgstr "Soglia RSSI"
+
+#: core/ui/ui_menus.c
+msgctxt "MSCAN_CONTINUE"
+msgid "Continue"
+msgstr "Continua"
+
+#: core/ui/ui_menus.c
+msgctxt "MSCAN_PAUSE"
+msgid "Pause"
+msgstr "Pausa"
+
+#: core/ui/ui_menus.c
+msgctxt "MSCAN_SKIP"
+msgid "Skip frequency"
+msgstr "Salta frequenza"
+
+#: core/ui/ui_menus.c
+msgctxt "MSCAN_SAVE_FM"
+msgid "Save as FM RX Only"
+msgstr "Salva FM solo RX"
+
+#: core/ui/ui_menus.c
+msgctxt "MSCAN_SAVE"
+msgid "Save RX Only"
+msgstr "Salva solo RX"
+
+#: core/ui/ui_menus.c
+msgctxt "MSCAN_STOP"
+msgid "Stop sweep"
+msgstr "Ferma scansione"
+
+#: core/ui/ui_menus.c
+msgctxt "MSCAN_STATION"
+msgid "Station"
+msgstr "Stazione"
+
+#: core/ui/ui_menus.c
+msgctxt "MSCAN_SAVE_POSTED"
+msgid "Saving RX-only channel"
+msgstr "Salvataggio canale solo RX"
+
+#: core/ui/ui_menus.c
+msgctxt "MSCAN_START_FAILED"
+msgid "Sweep couldn't start"
+msgstr "Avvio scansione non riuscito"
+
+#: core/ui/ui_menus.c
+msgctxt "MSCAN_ENTER_FREQ"
+msgid "Type MHz digits, then OK"
+msgstr "Digita i MHz, poi OK"
+
+#: core/ui/ui_menus.c
+msgctxt "MSCAN_WRONG_RANGE"
+msgid "Frequency outside sweep band"
+msgstr "Frequenza fuori banda"
+
+#: core/ui/ui_menus.c
+msgctxt "MORSE_TOOL_REFUSED"
+msgid "Need idle FM; check TX permissions"
+msgstr "FM a riposo, verifica TX"
+
+#: core/ui/ui_menus.c
+msgctxt "MORSE_TOOL_RF_STATUS"
+msgid "Sending FM Morse"
+msgstr "Trasmissione Morse FM"
+
+#: core/ui/ui_menus.c
+msgctxt "MORSE_TOOL_SEND_CQ"
+msgid "Send CQ (FM)"
+msgstr "Invia CQ"
+
+#: core/ui/ui_menus.c
+msgctxt "MORSE_TOOL_SEND_CALL"
+msgid "Send callsign (FM)"
+msgstr "Invia nominativo"
+
+#: core/ui/ui_menus.c
+msgctxt "MORSE_TOOL_SEND_73"
+msgid "Send 73 (FM)"
+msgstr "Invia 73"
+
+#: core/ui/ui_menus.c
+msgctxt "MORSE_TOOL_SEND_MSG"
+msgid "Send message (FM)"
+msgstr "Invia messaggio"
+
+#: core/ui/ui_menus.c
+msgctxt "MORSE_TOOL_SEND_FAILED"
+msgid "Couldn't send Morse message"
+msgstr "Invio Morse non riuscito"
+
+#: core/ui/ui_menus.c
+msgctxt "MORSE_TOOL_KEY_HINT"
+msgid "Hold Monitor for local tone"
+msgstr "Tieni Monitor per il tono"
+
+#: core/ui/ui_menus.c
+msgctxt "MORSE_TOOL_LOCAL"
+msgid "Local playback only"
+msgstr "Solo riproduzione locale"
+
+#: core/ui/ui_menus.c
+msgctxt "MORSE_TOOL_ENVELOPE"
+msgid "RSSI envelope RX"
+msgstr "RX con inviluppo RSSI"
+
+#: core/ui/ui_menus.c
+msgctxt "MORSE_TOOL_RX"
+msgid "Decode Morse"
+msgstr "Decodifica Morse"
+
+#: core/ui/ui_menus.c
+msgctxt "MORSE_TOOL_TEXT"
+msgid "Decoded text"
+msgstr "Testo ricevuto"
+
+#: core/ui/ui_menus.c
+msgctxt "MORSE_TOOL_SPEED"
+msgid "Speed"
+msgstr "Velocità"
+
+#: core/ui/ui_menus.c
+msgctxt "MORSE_TOOL_PITCH"
+msgid "Sidetone"
+msgstr "Tono locale"
+
+#: core/ui/ui_menus.c
+msgctxt "MORSE_TOOL_KEY"
+msgid "Practice key"
+msgstr "Tasto di pratica"
+
+#: core/ui/ui_menus.c
+msgctxt "MORSE_TOOL_CQ"
+msgid "Play CQ"
+msgstr "Riproduci CQ"
+
+#: core/ui/ui_menus.c
+msgctxt "MORSE_TOOL_CALL"
+msgid "Play callsign"
+msgstr "Riproduci nominativo"
+
+#: core/ui/ui_menus.c
+msgctxt "MORSE_TOOL_73"
+msgid "Play 73"
+msgstr "Riproduci 73"
+
+#: core/ui/ui_menus.c
+msgctxt "MORSE_TOOL_CUSTOM"
+msgid "Play message"
+msgstr "Riproduci messaggio"
+
+#: core/ui/ui_menus.c
+msgctxt "MORSE_TOOL_PLAY_FAILED"
+msgid "Couldn't play Morse message"
+msgstr "Riproduzione Morse non riuscita"
+
+#: core/ui/ui_menus.c
+msgctxt "SIGNAL_TOOLS_TITLE"
+msgid "Signal tools"
+msgstr "Segnali"
+
+#: core/ui/ui_menus.c
+msgctxt "TONE_SCAN_ROW_CTCSS"
+msgid "Search CTCSS"
+msgstr "Cerca CTCSS"
+
+#: core/ui/ui_menus.c
+msgctxt "TONE_SCAN_ROW_DCS"
+msgid "Search DCS"
+msgstr "Cerca DCS"
+
+#: core/ui/ui_menus.c
+msgctxt "TONE_SCAN_ROW_APPLY"
+msgid "Use for RX"
+msgstr "Usa in RX"
+
+#: core/ui/ui_menus.c
+msgctxt "TONE_SCAN_STATUS_WAIT"
+msgid "Waiting for carrier"
+msgstr "In attesa di portante"
+
+#: core/ui/ui_menus.c
+msgctxt "TONE_SCAN_STATUS_CHECK"
+msgid "Checking tones"
+msgstr "Controllo dei toni"
+
+#: core/ui/ui_menus.c
+msgctxt "TONE_SCAN_STATUS_NONE"
+msgid "No matching tone"
+msgstr "Nessun tono trovato"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_VALUE_BACKLIGHT_10S_DIM"
@@ -3453,6 +3938,16 @@ msgid "Never"
 msgstr "Mai"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_VALUE_ACCENT_PINK"
+msgid "Pink"
+msgstr "Rosa"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_STYLE_CENTERED"
+msgid "Centered Home"
+msgstr "Home centrata"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_VALUE_THEME_DARK"
 msgid "Dark"
 msgstr "Scuro"
@@ -3467,7 +3962,7 @@ msgctxt "SET_VALUE_THEME_HIGH_CONTRAST"
 msgid "High contrast"
 msgstr "Alto contrasto"
 
-#: core/ui/ui_menus.c
+#: core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "VALUE_DEFAULT"
 msgid "Default"
 msgstr "Predefinito"
@@ -3501,11 +3996,6 @@ msgstr "Azzurro"
 msgctxt "SET_VALUE_ACCENT_PURPLE"
 msgid "Purple"
 msgstr "Viola"
-
-#: core/ui/ui_menus.c
-msgctxt "SET_VALUE_ACCENT_PINK"
-msgid "Pink"
-msgstr "Rosa"
 
 #: core/ui/ui_menus.c
 msgctxt "VALUE_3_MIN"
@@ -3587,6 +4077,11 @@ msgctxt "KEYFN_VALUE_TG_NAME_NUMBER"
 msgid "TG name / number"
 msgstr "Nome / numero TG"
 
+#: core/ui/ui_menus.c
+msgctxt "KEYFN_VALUE_DMR_REPLAY"
+msgid "Replay call"
+msgstr "Riproduci chiamata"
+
 #: core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "TITLE_EMERGENCY"
 msgid "Emergency"
@@ -3616,6 +4111,21 @@ msgstr "Prima copia"
 msgctxt "SET_VALUE_SFR_RX_DUAL_PATH"
 msgid "Dual-path RX"
 msgstr "RX doppia via"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_EMPTY_CHANNEL_DWELL"
+msgid "Empty-channel dwell"
+msgstr ""
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_PERMIT_CHIRP"
+msgid "Chirp"
+msgstr "Trillo"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_PERMIT_TRIPLE"
+msgid "Triple beep"
+msgstr "Triplo bip"
 
 #: core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "TITLE_VOLUME"
@@ -3674,13 +4184,41 @@ msgstr "Voce guida"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_MESSAGE_TONE"
-msgid "Message tone"
-msgstr "Tono messaggio"
+msgid "Message / alert tones"
+msgstr "Toni messaggi e avvisi"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_VIBRATE"
 msgid "Vibrate"
 msgstr "Vibrazione"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_TALK_PERMIT_SOUND"
+msgid "Talk permit sound"
+msgstr "Suono via libera"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_ROGER_BEEP"
+msgid "FM roger beep"
+msgstr "Bip finale FM"
+
+msgctxt "SET_VALUE_FM_ROGER_CLASSIC"
+msgid "Classic"
+msgstr "Classico"
+
+msgctxt "SET_LABEL_FM_ROGER_MDC_ID"
+msgid "MDC roger ID"
+msgstr "ID MDC del roger"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_DIGITAL_RX_LEVEL"
+msgid "Digital RX level"
+msgstr "Livello RX digitale"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_SCAN_AMBER"
+msgid "Scan amber"
+msgstr "Ambra in scansione"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_BRIGHTNESS"
@@ -3716,6 +4254,41 @@ msgstr "Testo grande"
 msgctxt "SET_LABEL_HINT_ROW"
 msgid "Hint row"
 msgstr "Riga suggerim."
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_VISUAL_STYLE"
+msgid "Visual style"
+msgstr "Stile visivo"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_LARGE_CHANNEL_NAME"
+msgid "Large channel name"
+msgstr "Nome canale grande"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_STATUS_LEDS"
+msgid "Status LEDs"
+msgstr "LED di stato"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_SCAN_CHANNEL_NUMBER"
+msgid "Scan channel number"
+msgstr "N. canale in scan"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_HOME_ZONE"
+msgid "Zone name on Home"
+msgstr "Zona nella schermata Home"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_HOME_TEXT_COLOR"
+msgid "Home text color"
+msgstr "Colore testo Home"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_HOME_COMPACT_DUAL"
+msgid "Hide second watch pane"
+msgstr "Nascondi il secondo canale"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_LANGUAGE"
@@ -3791,6 +4364,11 @@ msgstr "Ricezione SFR"
 msgctxt "SET_LABEL_SFR_CW_ID"
 msgid "SFR CW ID"
 msgstr "ID CW SFR"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_DMR_RECORDING"
+msgid "Record calls"
+msgstr "Registra chiamate"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_PRIVACY_KEY_TYPE"
@@ -3933,9 +4511,29 @@ msgid "Up/Down on Home"
 msgstr "Su/Giù in Home"
 
 #: core/ui/ui_menus.c
-msgctxt "SET_ROW_DMR_ID_AND_NAME"
-msgid "DMR ID and name"
-msgstr "ID DMR e nome"
+msgctxt "SET_ROW_DMR_ID_NAME_SPLASH"
+msgid "DMR ID, name, splash"
+msgstr "ID DMR, nome, avvio"
+
+#: core/ui/ui_menus.c
+msgctxt "PIN_MENU_CHANGE"
+msgid "Set or change startup PIN"
+msgstr "Imposta il PIN di avvio"
+
+#: core/ui/ui_menus.c
+msgctxt "PIN_MENU_REMOVE"
+msgid "Remove startup PIN"
+msgstr "Rimuovi il PIN di avvio"
+
+#: core/ui/ui_menus.c
+msgctxt "PIN_MENU_CPS_SETUP"
+msgid "Set or remove programming lock"
+msgstr "Configura il blocco CPS"
+
+#: core/ui/ui_menus.c
+msgctxt "PIN_MENU_CPS_ACCESS"
+msgid "Unlock or relock programming"
+msgstr "Sblocca o blocca il CPS"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_ROW_FACTORY_RESET"
@@ -3946,11 +4544,6 @@ msgstr "Ripristino fabbrica"
 msgctxt "SET_ROW_CRASH_LOG"
 msgid "Crash log"
 msgstr "Log crash"
-
-#: core/ui/ui_menus.c
-msgctxt "SET_LABEL_RX_PAST_BANDS"
-msgid "RX past bands"
-msgstr "RX fuori banda"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_ROW_FREQ_TRIM"
@@ -4173,9 +4766,9 @@ msgid "Listen"
 msgstr "Ascolta"
 
 #: core/ui/ui_menus.c
-msgctxt "PICKER_ROW_TYPE_NUMBER"
-msgid "Type a number..."
-msgstr "Digita un numero..."
+msgctxt "PICKER_ROW_DIAL_NUMBER"
+msgid "Dial a number..."
+msgstr "Componi un numero..."
 
 #: core/ui/ui_menus.c
 msgctxt "PICKER_ROW_SELECT_CONTACT"
@@ -4267,6 +4860,96 @@ msgctxt "CPLUG_TITLE_OLD"
 msgid "Old codeplug"
 msgstr "Codeplug precedente"
 
+#: core/ui/ui_pin.c
+msgctxt "PIN_ENTER_STARTUP"
+msgid "Enter startup PIN"
+msgstr "Inserisci il PIN di avvio"
+
+#: core/ui/ui_pin.c
+msgctxt "PIN_RETRY_LATER"
+msgid "Wait before retrying"
+msgstr "Attendi prima di riprovare"
+
+#: core/ui/ui_pin.c
+msgctxt "PIN_WRONG"
+msgid "Incorrect PIN"
+msgstr "PIN errato"
+
+#: core/ui/ui_pin.c
+msgctxt "PIN_DIGIT_HINT"
+msgid "6 digits then OK"
+msgstr "6 cifre poi OK"
+
+#: core/ui/ui_pin.c
+msgctxt "PIN_UNAVAILABLE"
+msgid "PIN setup unavailable"
+msgstr "PIN non disponibile"
+
+#: core/ui/ui_pin.c
+msgctxt "PIN_NOT_SET"
+msgid "Startup PIN is off"
+msgstr "PIN di avvio disattivato"
+
+#: core/ui/ui_pin.c
+msgctxt "PIN_CPS_PROTECTION_OFF"
+msgid "Programming lock is off"
+msgstr "Blocco CPS disattivato"
+
+#: core/ui/ui_pin.c
+msgctxt "PIN_ENTER_NEW"
+msgid "Enter new startup PIN"
+msgstr "Nuovo PIN di avvio"
+
+#: core/ui/ui_pin.c
+msgctxt "PIN_ENTER_AGAIN"
+msgid "Repeat new PIN"
+msgstr "Ripeti il nuovo PIN"
+
+#: core/ui/ui_pin.c
+msgctxt "PIN_CPS_RELOCK"
+msgid "PIN to relock programming"
+msgstr "PIN per bloccare il CPS"
+
+#: core/ui/ui_pin.c
+msgctxt "PIN_CPS_ENTER"
+msgid "PIN for programming"
+msgstr "PIN per programmare"
+
+#: core/ui/ui_pin.c
+msgctxt "PIN_CPS_DISABLE"
+msgid "PIN to remove lock"
+msgstr "PIN per rimuovere il blocco"
+
+#: core/ui/ui_pin.c
+msgctxt "PIN_CPS_ENABLE"
+msgid "PIN to lock programming"
+msgstr "PIN per bloccare il CPS"
+
+#: core/ui/ui_pin.c
+msgctxt "PIN_ENTER_CURRENT"
+msgid "Enter current PIN"
+msgstr "PIN attuale"
+
+#: core/ui/ui_pin.c
+msgctxt "PIN_CPS_LOCKED"
+msgid "Programming locked"
+msgstr "Programmazione bloccata"
+
+#: core/ui/ui_pin.c
+msgctxt "PIN_CPS_UNLOCKED"
+msgid "Programming unlocked"
+msgstr "Programmazione sbloccata"
+
+#: core/ui/ui_pin.c
+msgctxt "PIN_MISMATCH"
+msgid "PINs do not match"
+msgstr "I PIN non coincidono"
+
+#: core/ui/ui_pin.c
+msgctxt "PIN_SET"
+msgid "Startup PIN is on"
+msgstr "PIN di avvio attivato"
+
 #: core/ui/ui_position.c
 msgctxt "POS_LABEL_LATITUDE"
 msgid "Latitude"
@@ -4281,6 +4964,11 @@ msgstr "Longitudine"
 msgctxt "POS_TOAST_RANGE"
 msgid "Up to 90 N/S, 180 E/W"
 msgstr "Fino a 90 N/S, 180 E/O"
+
+#: core/ui/ui_rssi.c
+msgctxt "RSSI_GRAPH_HINT"
+msgid "Up/Down Time  OK Scale"
+msgstr "Su/Giù Tempo  OK Scala"
 
 #: core/ui/ui_screens.c
 msgctxt "TOP_STATE_IDLE"
@@ -4358,6 +5046,11 @@ msgid "No TX frequency"
 msgstr "Nessuna frequenza TX"
 
 #: core/ui/ui_screens.c
+msgctxt "HOME_CHIP_DMON"
+msgid "DMon"
+msgstr "DMon"
+
+#: core/ui/ui_screens.c
 msgctxt "HOME_CHIP_AIR_BAND_AM"
 msgid "Air Band AM"
 msgstr "Aereo AM"
@@ -4366,6 +5059,11 @@ msgstr "Aereo AM"
 msgctxt "HOME_CHIP_BROADCAST_FM"
 msgid "Broadcast FM"
 msgstr "FM broadcast"
+
+#: core/ui/ui_screens.c
+msgctxt "HOME_CHIP_CPU_SLOW"
+msgid "CPU slow"
+msgstr "CPU lenta"
 
 #: core/ui/ui_screens.c
 msgctxt "HW_BODY_RESTART_TO_APPLY"
@@ -4471,6 +5169,11 @@ msgstr "Banco aria: PTT off"
 msgctxt "DENY_WHY_AIR_NO_TX"
 msgid "This mode: receive only"
 msgstr "Questo modo: solo RX"
+
+#: core/ui/ui_screens.c
+msgctxt "DENY_WHY_CPU"
+msgid "CPU too slow for voice"
+msgstr "CPU troppo lenta per la voce"
 
 #: core/ui/ui_screens.c
 msgctxt "DENY_WHY_P25T_NO_CC"
@@ -4648,64 +5351,9 @@ msgid "Roam"
 msgstr "Roam"
 
 #: core/ui/ui_screens.c
-msgctxt "HOME_CHIP_DMON"
-msgid "DMon"
-msgstr "DMon"
-
-#: core/ui/ui_screens.c
 msgctxt "HOME_CHIP_PRIVACY"
 msgid "Priv"
 msgstr "Priv"
-
-#: core/ui/ui_screens.c
-msgctxt "CALL_BODY_PRIVATE_ID"
-msgid "Private "
-msgstr "Privata "
-
-#: core/ui/ui_screens.c
-msgctxt "STATE_TALKING"
-msgid "TALKING"
-msgstr "TRASM."
-
-#: core/ui/ui_screens.c
-msgctxt "CALL_STATE_WAKING_RPT"
-msgid "WAKING RPT"
-msgstr "RPT SVEGL."
-
-#: core/ui/ui_screens.c
-msgctxt "CALL_STATE_WAITING"
-msgid "WAITING"
-msgstr "ATTESA"
-
-#: core/ui/ui_screens.c
-msgctxt "CALL_STATE_ADMITTED"
-msgid "ADMITTED"
-msgstr "AMMESSO"
-
-#: core/ui/ui_screens.c
-msgctxt "CALL_STATE_ENDING"
-msgid "ENDING"
-msgstr "FINE"
-
-#: core/ui/ui_screens.c
-msgctxt "CALL_BODY_TO_PRIVATE"
-msgid " Private"
-msgstr " Privata"
-
-#: core/ui/ui_screens.c
-msgctxt "CALL_BODY_TO_GROUP"
-msgid " Group"
-msgstr " Gruppo"
-
-#: core/ui/ui_screens.c
-msgctxt "CALL_HINT_FINISHING"
-msgid "Finishing the call"
-msgstr "Fine della chiamata"
-
-#: core/ui/ui_screens.c
-msgctxt "CALL_HINT_RELEASE_PTT"
-msgid "Release PTT to stop"
-msgstr "Rilascia PTT per fermare"
 
 #: core/ui/ui_screens.c
 msgctxt "CALL_CHIP_LATE"
@@ -4748,6 +5396,11 @@ msgid "SENDING"
 msgstr "INVIO"
 
 #: core/ui/ui_screens.c
+msgctxt "STATE_TALKING"
+msgid "TALKING"
+msgstr "TRASM."
+
+#: core/ui/ui_screens.c
 msgctxt "ACTIVITY_BODY_LEFT_OF"
 msgid " left of "
 msgstr " su "
@@ -4766,6 +5419,11 @@ msgstr "Non puoi trasmettere"
 msgctxt "ACTIVITY_BODY_TX_WAITS"
 msgid "Transmit waits for it"
 msgstr "Niente TX fino ad allora"
+
+#: core/ui/ui_screens.c
+msgctxt "ACTIVITY_BODY_LAST_ID"
+msgid "Last ID "
+msgstr "Ultimo ID "
 
 #: core/ui/ui_screens.c
 msgctxt "ACTIVITY_BODY_LAST"
@@ -4816,6 +5474,46 @@ msgstr "{Indietro: gruppo canale|Indietro predef.}"
 msgctxt "HOME_HINT_VFO"
 msgid "0-9 freq  * Quick  Up/Dn"
 msgstr "0-9 freq  * Rapido  Su/Giù"
+
+#: core/ui/ui_screens.c
+msgctxt "CALL_HINT_RELEASE_PTT"
+msgid "Release PTT to stop"
+msgstr "Rilascia PTT per fermare"
+
+#: core/ui/ui_screens.c
+msgctxt "CALL_STATE_WAKING_RPT"
+msgid "WAKING RPT"
+msgstr "RPT SVEGL."
+
+#: core/ui/ui_screens.c
+msgctxt "CALL_STATE_WAITING"
+msgid "WAITING"
+msgstr "ATTESA"
+
+#: core/ui/ui_screens.c
+msgctxt "CALL_STATE_ADMITTED"
+msgid "ADMITTED"
+msgstr "AMMESSO"
+
+#: core/ui/ui_screens.c
+msgctxt "CALL_STATE_ENDING"
+msgid "ENDING"
+msgstr "FINE"
+
+#: core/ui/ui_screens.c
+msgctxt "CALL_HINT_FINISHING"
+msgid "Finishing the call"
+msgstr "Fine della chiamata"
+
+#: core/ui/ui_screens.c
+msgctxt "CALL_BODY_PRIVATE_ID"
+msgid "Private "
+msgstr "Privata "
+
+#: core/ui/ui_screens.c
+msgctxt "CALL_BODY_TO_GROUP"
+msgid " Group"
+msgstr " Gruppo"
 
 #: core/ui/ui_screens.c
 msgctxt "DUAL_BODY_HEARD"
@@ -5028,6 +5726,21 @@ msgid "{TX freq|TXFreq}"
 msgstr "{Freq. TX|FreqTX}"
 
 #: core/ui/ui_screens.c
+msgctxt "QUICK_LABEL_CODE"
+msgid "Code"
+msgstr ""
+
+#: core/ui/ui_screens.c
+msgctxt "QUICK_LABEL_DEST"
+msgid "{Destination|Dest}"
+msgstr ""
+
+#: core/ui/ui_screens.c
+msgctxt "QUICK_LABEL_TRUNK"
+msgid "Trunk"
+msgstr "Trunk"
+
+#: core/ui/ui_screens.c
 msgctxt "QUICK_LABEL_TONE_TX"
 msgid "Tone TX"
 msgstr "Tono TX"
@@ -5043,9 +5756,19 @@ msgid "Copy"
 msgstr "Copia"
 
 #: core/ui/ui_screens.c
+msgctxt "QUICK_VALUE_FIXED_WIDTH"
+msgid "6.25k"
+msgstr "6.25k"
+
+#: core/ui/ui_screens.c
 msgctxt "QUICK_VALUE_ALL"
 msgid "All"
 msgstr "Tutti"
+
+#: core/ui/ui_screens.c
+msgctxt "QUICK_VALUE_TRUNK_GROUP"
+msgid "Grp"
+msgstr "Grp"
 
 #: core/ui/ui_screens.c
 msgctxt "QUICK_HINT_SPLIT"
@@ -5061,6 +5784,11 @@ msgstr "  OK imposta"
 msgctxt "QUICK_TITLE"
 msgid "Quick"
 msgstr "Rapido"
+
+#: core/ui/ui_screens.c
+msgctxt "SIGNAL_TOOLS_HINT"
+msgid "# Signal tools"
+msgstr "# Segnali"
 
 #: core/ui/ui_screens.c
 msgctxt "QUICK_HINT"
@@ -5086,6 +5814,11 @@ msgstr "Scrittura codeplug non riuscita: non salvato"
 msgctxt "STORE_ERR_CHANNEL_READ"
 msgid "Couldn't read the channel: not saved"
 msgstr "Lettura canale non riuscita: non salvato"
+
+#: core/ui/ui_svc_storage.c
+msgctxt "STORE_ERR_TARGET_NOT_STORED"
+msgid "Not a stored contact: for now only"
+msgstr "Non è un contatto salvato: solo per ora"
 
 #: core/ui/ui_svc_storage.c
 msgctxt "STORE_ERR_ZONE_FULL"
@@ -5116,11 +5849,6 @@ msgstr "Quel canale non c'è più"
 msgctxt "STORE_ERR_TARGET_CHANNEL_READ"
 msgid "Couldn't read the channel: for now only"
 msgstr "Lettura canale non riuscita: solo per ora"
-
-#: core/ui/ui_svc_storage.c
-msgctxt "STORE_ERR_TARGET_NOT_STORED"
-msgid "Not a stored contact: for now only"
-msgstr "Non è un contatto salvato: solo per ora"
 
 #: core/ui/ui_svc_storage.c
 msgctxt "STORE_ERR_TARGET_NOT_WRITTEN"
@@ -5166,3 +5894,11 @@ msgstr "Zona non leggibile qui"
 msgctxt "SHARE_ERR_OFFER_GONE"
 msgid "The offer is gone"
 msgstr "L'offerta non c'è più"
+
+msgctxt "SET_LABEL_SCAN_RESUME_DELAY"
+msgid "Resume after call"
+msgstr "Riprendi dopo la chiamata"
+
+msgctxt "SET_LABEL_DMR_ROGER"
+msgid "DMR Motorola roger"
+msgstr "Roger Motorola DMR"

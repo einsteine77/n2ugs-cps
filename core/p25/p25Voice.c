@@ -2,6 +2,7 @@
 // Copyright (c) 2026 The RadioFoundry Authors
 // P25 voice: engine frames <-> full-rate decoder <-> PCM blocks (p25Voice.h)
 #include "config.h"
+#include "radio/digital_rx_trim.h"
 #if CONFIG_P25 && CONFIG_IMBE	// the whole file
 #include "p25Voice.h"
 
@@ -29,7 +30,7 @@ static imbe_mem_t dec;			// the decoder's pointers into mem
 static imbe_enc_mem_t enc;		// the encoder's: the decoder's prediction state and scratch, its own history
 
 // Queue: producer the provider's task (head), consumer the audio callback (tail)
-static uint8_t rx_head, rx_tail;
+static uint8_t rx_head, rx_tail, rx_prime;
 // Call boundaries, written by the provider's task only: a start bumps the sequence, an end copies it
 static uint8_t rx_seq, rx_end_seq;
 
@@ -38,6 +39,8 @@ static uint8_t rx_seq, rx_end_seq;
 static uint8_t tx_gen;
 static uint8_t tx_head, tx_tail;
 static uint16_t mic_gain_q8 = 256;	// p25VoiceSetMicGain: the mic samples times this / 256 before encoding
+#define P25_TX_PREAMP	4u		// 12 dB PCM calibration into the software IMBE encoder, with the limiter below
+#define P25_TX_KNEE	24576		// 3/4 scale: above it peaks are compressed 4:1 toward the rail, not clipped flat
 
 // Audio callback state
 static uint8_t cb_tx_gen;		// the transmission the encoder runs for (even: none)
@@ -55,7 +58,8 @@ static void rx_start(const p25_call_t *c, void *ctx)
 {
 	(void)c;
 	(void)ctx;
-	STORE(rx_seq, (uint8_t)(rx_seq + 1));
+	uint8_t next = (uint8_t)(rx_seq + 1u);
+	STORE(rx_seq, next == 0 ? 1u : next);	// zero means no call yet to p25VoicePoll
 }
 
 static void rx_update(const p25_call_t *c, void *ctx)
@@ -164,7 +168,7 @@ static void rx_block(int16_t *spk)
 		return;
 	}
 	if (!cb_primed) {
-		if (queued < P25_VOICE_PRIME && !(ended && queued > 0)) {
+		if (queued < rx_prime && !(ended && queued > 0)) {
 			if (ended) {
 				cb_live = false;	// a call that ended before playing anything
 			}
@@ -216,12 +220,19 @@ static void rx_block(int16_t *spk)
 static void tx_block(uint8_t g, const int16_t *mic)
 {
 	int16_t scaled[AUDIO_BLOCK_SAMPLES];
-	uint16_t gain = LOAD(mic_gain_q8);
+	uint32_t gain = P25_TX_PREAMP * LOAD(mic_gain_q8);
 	uint32_t peak = 0;
 
 	for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++) {
-		int32_t v = gain == 256 ? mic[i] : ((int32_t)mic[i] * gain) / 256;
+		int32_t v = ((int32_t)mic[i] * (int32_t)gain) / 256;
 
+		// Over the knee (a loud talker, a high mic-gain step: the calibration alone puts a strong vowel past
+		// full scale) compress 4:1 toward the rail. The peaks stay rounded where a hard clip left a flat
+		// top, and the flat top was the strain in the transmitted audio
+		if (v > P25_TX_KNEE)
+			v = P25_TX_KNEE + (v - P25_TX_KNEE) / 4;
+		else if (v < -P25_TX_KNEE)
+			v = -P25_TX_KNEE + (v + P25_TX_KNEE) / 4;
 		v = v > 32767 ? 32767 : v < -32768 ? -32768 : v;
 		scaled[i] = (int16_t)v;
 		if ((uint32_t)(v < 0 ? -v : v) > peak) {
@@ -263,6 +274,7 @@ void p25VoiceAudioBlock(const int16_t *mic, int16_t *spk, void *ctx)
 		if (g != cb_tx_gen) {
 			cb_tx_gen = g;
 			stats.tx_mic_peak = 0;
+			speaker(false);
 			imbe_enc_init(&enc);
 		}
 		tx_block(g, mic);
@@ -274,6 +286,7 @@ void p25VoiceAudioBlock(const int16_t *mic, int16_t *spk, void *ctx)
 			imbe_dec_init(&dec);
 		}
 		rx_block(spk);
+		digital_rx_trim_apply(spk);
 	}
 	p25_voice_mixer_t mix = LOAD(mixer);
 	if (mix != NULL && mix(spk)) {
@@ -294,10 +307,11 @@ void p25VoiceInit(const hal_audio_t *audio)
 	aud = audio;
 }
 
-void p25VoiceBegin(p25_voice_mem_t *m)
+void p25VoiceBegin(p25_voice_mem_t *m, uint8_t frames_per_burst)
 {
 	// The stream is stopped (p25VoiceEnd) and the engine not started: nothing else touches this state now
 	rx_head = rx_tail = 0;
+	rx_prime = frames_per_burst;
 	rx_seq = rx_end_seq = 0;
 	tx_head = tx_tail = 0;
 	tx_gen = cb_tx_gen = 0;
@@ -343,7 +357,7 @@ void p25VoiceSetMicGain(uint8_t step)
 	STORE(mic_gain_q8, q8[step > 10 ? 10 : step]);
 }
 
-void p25VoiceEnd(void)
+void p25VoicePause(void)
 {
 	if (streaming && aud != NULL) {
 		aud->stop();
@@ -352,6 +366,12 @@ void p25VoiceEnd(void)
 		}
 	}
 	streaming = false;
+	cb_speaker = false;
+}
+
+void p25VoiceEnd(void)
+{
+	p25VoicePause();
 	STORE(mem, (p25_voice_mem_t *)NULL);
 }
 

@@ -10,6 +10,9 @@
 #include "aprs/aprs_int.h"
 #include "aprs/hdlc.h"
 #include "aprs/kiss.h"
+#if CONFIG_MDC1200
+#include "mdc/mdc1200.h"
+#endif
 #include "board.h"
 #if CONFIG_APRS_RX
 #include "usbaudio/audio_mux.h"
@@ -36,10 +39,10 @@ static uint8_t rf_block(void);
 // --- Configuration ---
 
 static const uint32_t region_hz[APRS_REGION_COUNT] = {
-	144390000u, 144800000u, 145175000u, 144575000u, 144660000u, 144640000u, 0u,
+	144390000u, 144800000u, 145175000u, 144575000u, 144660000u, 144640000u, 0u, 145570000u,
 };
 static const char *const region_names[APRS_REGION_COUNT] = { "N America", "Europe", "Australia", "New Zealand",
-							      "Japan", "China", "Custom" };
+							      "Japan", "China", "Custom", "Brazil" };
 static const char *const path_texts[APRS_PATH_COUNT] = { "", "WIDE1-1", "WIDE1-1,WIDE2-1", "WIDE2-1", "WIDE2-2" };
 
 uint32_t aprs_region_hz(uint8_t region)
@@ -779,6 +782,10 @@ void aprs_rx_frame(const uint8_t *frame, size_t n, uint32_t now_ms)
 	bool ok = ax25_decode(frame, n, &f) && f.control == AX25_CONTROL_UI && f.pid == AX25_PID_NONE;
 	LOCK();
 	aprs_s.now = now_ms;
+	if (frame && n && n <= sizeof aprs_s.last_frame) {
+		memcpy(aprs_s.last_frame, frame, n);
+		aprs_s.last_frame_len = (uint16_t)n;
+	}
 	if (!ok) {
 		aprs_s.v.rx_bad++;
 		UNLOCK();
@@ -823,9 +830,65 @@ static void demod_frame(const uint8_t *frame, size_t n, void *ctx)
 	aprs_rx_frame(frame, n, aprs_s.now);
 }
 
+#if CONFIG_DUAL_WATCH
+#define RX_PACKET_GAP_MS	75u	// bridge a board audio half and the radio poll, and cover closing flags
+#define RX_PACKET_MAX_MS	3000u	// a maximum stuffed AX.25 frame takes under 2.65 s at 1200 baud
+
+aprs_rx_packet_t aprs_rx_packet(uint32_t now_ms)
+{
+	if (!aprs_s.rx_running || !aprs_s.rx_packet_seen || now_ms - aprs_s.rx_packet_last_ms >= RX_PACKET_GAP_MS)
+		return APRS_RX_PACKET_NONE;
+	return now_ms - aprs_s.rx_packet_ms < RX_PACKET_MAX_MS ? APRS_RX_PACKET_ACTIVE : APRS_RX_PACKET_EXPIRED;
+}
+#endif
+
+bool aprs_sonde_snapshot(imet_view_t *out, uint32_t *hz, bool *active)
+{
+	if (!out || !hz || !active)
+		return false;
+	LOCK();
+	*out = aprs_s.sonde.view;
+	*hz = aprs_s.sonde_hz;
+	*active = aprs_s.sonde_running && aprs_s.rx_running;
+	UNLOCK();
+	return *hz != 0;
+}
+
+bool aprs_scope_snapshot(int16_t out[APRS_SCOPE_SAMPLES], uint32_t *seq, uint32_t *stamp)
+{
+	if (!out || !seq || !stamp)
+		return false;
+	LOCK();
+	bool ready = aprs_s.scope_count == APRS_SCOPE_SAMPLES;
+	if (ready) {
+		memcpy(out, aprs_s.scope_samples, sizeof aprs_s.scope_samples);
+		*seq = aprs_s.scope_seq;
+		*stamp = aprs_s.scope_stamp;
+	}
+	UNLOCK();
+	return ready;
+}
+
 void aprs_rx_audio(const int16_t *s, size_t n, uint32_t now_ms)
 {
 	aprs_s.now = now_ms;
+	// Keep the newest 64 consecutive samples. Do not hold the lock through demod_frame.
+	if (n) {
+		LOCK();
+		size_t k = n > APRS_SCOPE_SAMPLES ? APRS_SCOPE_SAMPLES : n;
+		size_t keep = aprs_s.scope_count;
+		if (keep + k > APRS_SCOPE_SAMPLES)
+			keep = APRS_SCOPE_SAMPLES - k;
+		memmove(aprs_s.scope_samples,
+			aprs_s.scope_samples + aprs_s.scope_count - keep, keep * sizeof *s);
+		memcpy(aprs_s.scope_samples + keep, s + n - k, k * sizeof *s);
+		aprs_s.scope_count = (uint8_t)(keep + k);
+		if (aprs_s.scope_count == APRS_SCOPE_SAMPLES) {
+			aprs_s.scope_seq++;
+			aprs_s.scope_stamp = now_ms;
+		}
+		UNLOCK();
+	}
 	for (size_t i = 0; i < n; i++) {
 		uint16_t m = (uint16_t)(s[i] < 0 ? -(int32_t)s[i] : s[i]);
 		if (m > aprs_s.rx_peak) {
@@ -833,6 +896,18 @@ void aprs_rx_audio(const int16_t *s, size_t n, uint32_t now_ms)
 		}
 	}
 	afsk_demod(&aprs_s.demod, s, n);
+#if CONFIG_DUAL_WATCH
+	for (int i = 0; i < AFSK_PATHS; i++) {
+		if (aprs_s.demod.path[i].hdlc.flags >= 2u) {
+			if (!aprs_s.rx_packet_seen || now_ms - aprs_s.rx_packet_last_ms >= RX_PACKET_GAP_MS) {
+				aprs_s.rx_packet_ms = now_ms;
+				aprs_s.rx_packet_seen = true;
+			}
+			aprs_s.rx_packet_last_ms = now_ms;
+			break;
+		}
+	}
+#endif
 }
 
 // The receive audio: the board's own AFSK receive path, else FM receive audio on the shared PCM stream (boards whose
@@ -852,17 +927,59 @@ static bool rx_by_stream(void)
 // try routes the receiver and back
 #define RX_RETRY_MS	1000u
 
+uint32_t aprs_rx_freq(void)
+{
+	return aprs_s.cfg.rx_on ? aprs_cfg_freq(&aprs_s.cfg) : 0u;
+}
+
+void aprs_rx_stop(void)
+{
+	aprs_s.rx_retry_wait = false;
+#if CONFIG_DUAL_WATCH
+	aprs_s.rx_packet_seen = false;
+#endif
+	if (!aprs_s.rx_running)
+		return;
+	if (rx_by_board()) {
+		if (board.afsk->rx_stop != NULL)
+			board.afsk->rx_stop();
+	} else {
+		audio_mux_aprs_rx(false);
+	}
+	aprs_s.rx_running = false;
+	LOCK();
+	aprs_s.sonde_running = false;
+	aprs_s.scope_count = 0;
+	UNLOCK();
+}
+
 // The receive path: on while receiving FM with the setting on (radio task, outside the lock)
 void aprs_ax25_rx_service(const aprs_radio_t *r, uint32_t now_ms)
 {
 	const hal_afsk_t *h = board.afsk;
 	bool own = rx_by_board();
-	bool want = aprs_s.cfg.rx_on && r->fm_rx && r->rx_hz != 0 && r->rx_hz == aprs_cfg_freq(&aprs_s.cfg) &&
-		    (own || rx_by_stream());
+	bool sonde = r->sonde_rx && r->fm_rx && r->rx_hz >= 400150000u && r->rx_hz <= 406000000u &&
+		     (own ? h->rx_rate_hz == 8000u : rx_by_stream());
+	bool want = sonde || (r->fm_rx && r->rx_hz != 0 &&
+			     r->rx_hz == aprs_rx_freq() && (own || rx_by_stream()));
+	if (aprs_s.rx_running && (aprs_s.sonde_running != sonde ||
+	    (sonde && aprs_s.sonde_hz != r->rx_hz)))
+		aprs_rx_stop();
+	if (!want) {
+		aprs_rx_stop();
+		return;
+	}
 	// The wait only after a refusal: an old rx_retry_ms compared 24.8 days later would read as in the future
-	if (want && !aprs_s.rx_running && (!aprs_s.rx_retry_wait || (int32_t)(now_ms - aprs_s.rx_retry_ms) >= 0)) {
+	if (!aprs_s.rx_running && (!aprs_s.rx_retry_wait || (int32_t)(now_ms - aprs_s.rx_retry_ms) >= 0)) {
 		aprs_s.rx_peak = 0;
-		aprs_s.rx_running = afsk_demod_init(&aprs_s.demod, own ? h->rx_rate_hz : 8000u, demod_frame, NULL);
+		if (sonde) {
+			LOCK();
+			imet_init(&aprs_s.sonde);
+			aprs_s.sonde_hz = r->rx_hz;
+			aprs_s.scope_count = 0;
+			UNLOCK();
+		}
+		aprs_s.rx_running = sonde || afsk_demod_init(&aprs_s.demod, own ? h->rx_rate_hz : 8000u, demod_frame, NULL);
 		if (aprs_s.rx_running && own) {
 			aprs_s.rx_running = h->rx_start();
 			aprs_s.rx_retry_wait = !aprs_s.rx_running;
@@ -873,25 +990,26 @@ void aprs_ax25_rx_service(const aprs_radio_t *r, uint32_t now_ms)
 		} else if (aprs_s.rx_running) {
 			audio_mux_aprs_rx(true);
 		}
-	} else if (!want && aprs_s.rx_running) {
-		if (own) {
-			if (h->rx_stop != NULL) {
-				h->rx_stop();
-			}
-		} else {
-			audio_mux_aprs_rx(false);
-		}
-		aprs_s.rx_running = false;
-	}
-	if (!want) {
-		aprs_s.rx_retry_wait = false;	// a refusal's wait is for the try it followed, not a later one
+		LOCK();
+		aprs_s.sonde_running = sonde && aprs_s.rx_running;
+		UNLOCK();
 	}
 	if (aprs_s.rx_running) {
 		uint16_t n = (uint16_t)(sizeof(aprs_s.rxbuf) / sizeof(aprs_s.rxbuf[0]));
 		uint16_t k;
 		while ((k = own ? h->rx_read(aprs_s.rxbuf, n) : (uint16_t)audio_mux_aprs_read(aprs_s.rxbuf, n)) != 0) {
-			aprs_rx_audio(aprs_s.rxbuf, k, now_ms);
+			if (sonde) {
+				LOCK();
+				imet_feed(&aprs_s.sonde, aprs_s.rxbuf, k, now_ms);
+				UNLOCK();
+			} else {
+				aprs_rx_audio(aprs_s.rxbuf, k, now_ms);
+			}
 		}
+#if CONFIG_DUAL_WATCH
+		if (now_ms - aprs_s.rx_packet_last_ms >= RX_PACKET_GAP_MS)
+			aprs_s.rx_packet_seen = false;
+#endif
 	}
 }
 #endif
@@ -917,6 +1035,25 @@ void aprs_rx_stats(aprs_rx_stats_t *out)
 }
 #endif
 
+#if CONFIG_MDC1200 && CONFIG_APRS_RX
+bool aprs_rx_claims(uint32_t rx_hz)
+{
+	return aprs_s.rx_running || (aprs_s.cfg.rx_on && rx_hz != 0 && rx_hz == aprs_cfg_freq(&aprs_s.cfg));
+}
+
+void *aprs_rx_scratch(size_t *size)
+{
+	*size = sizeof(aprs_s.demod);
+	return &aprs_s.demod;
+}
+
+int16_t *aprs_rx_samples(uint16_t *n)
+{
+	*n = (uint16_t)(sizeof(aprs_s.rxbuf) / sizeof(aprs_s.rxbuf[0]));
+	return aprs_s.rxbuf;
+}
+#endif
+
 bool aprs_rx_listening(void)
 {
 #if CONFIG_APRS_RX
@@ -933,6 +1070,15 @@ bool aprs_rf_pending(void)
 	UNLOCK();
 	return p;
 }
+
+#if CONFIG_MDC1200
+_Static_assert(sizeof(aprs_s.tones) >= MDC1200_BURST_BYTES, "a MDC-1200 burst fits the APRS tone buffer");
+
+uint8_t *aprs_rf_scratch(void)
+{
+	return aprs_s.tones;
+}
+#endif
 
 bool aprs_rf_take(aprs_rf_job_t *job, uint32_t now_ms)
 {
@@ -1140,6 +1286,18 @@ uint8_t aprs_station_count(void)
 {
 	LOCK();
 	uint8_t n = aprs_s.nst;
+	UNLOCK();
+	return n;
+}
+
+size_t aprs_last_frame(uint8_t *out, size_t max)
+{
+	LOCK();
+	size_t n = aprs_s.last_frame_len;
+	if (!out || n > max)
+		n = 0;
+	else if (n)
+		memcpy(out, aprs_s.last_frame, n);
 	UNLOCK();
 	return n;
 }

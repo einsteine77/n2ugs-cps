@@ -32,7 +32,9 @@
 // the dual Home's layout table (dual_choose) live in frames of their own to stay below it, as a 4 bpp panel's palette
 // lookup adds 48 bytes under every fill. 504 words leave the 208 byte port overhead, the 128 byte margin and 8 bytes.
 // Every word here is RAM on all radios: raise it only by what the check shows
+#ifndef UI_TASK_STACK_WORDS
 #define UI_TASK_STACK_WORDS	504
+#endif
 
 #define SPLASH_MS		1000
 #define FRAME_MIN_MS		50	// at most 20 redraws a second
@@ -70,9 +72,13 @@ static void set_backlight(uint8_t pct)
 
 static uint8_t backlight_target(uint32_t now)
 {
+	if (ui_app_soft_off())
+		return 0;	// soft off: the failed switch-off woke the light (input_inject_wake); keep it dark until a key wakes it
 	uint32_t idle = input_idle_ms();
 	uint32_t since_radio = now - radio_active_ms;
-	if (since_radio < idle)
+	if (ui_app_rssi_graph_open())
+		idle = 0;
+	else if (since_radio < idle)
 		idle = since_radio;
 	// Dim and off times from the radio's settings (Display > Backlight Dim/Off), dimmer on a low battery
 	return radio_backlight_pct(ui_app_brightness(), idle);
@@ -109,12 +115,19 @@ static void ui_task(void *arg)
 	input_event_t ev;
 
 	if (have_fb) {
+#if CONFIG_UI_KAWAII
+		ui_visual_style_set((uint8_t)ui_svc_setting_get(UI_SET_CLASSIC_STYLE));
+#endif
+#if CONFIG_UI_COLOR
+		ui_theme_set((uint8_t)ui_svc_setting_get(UI_SET_THEME));
+		ui_accent_set((uint8_t)ui_svc_setting_get(UI_SET_ACCENT));
+#endif
 		ui_layout_init();
 		char line1[17], line2[17];
 		ui_svc_boot_text(line1, line2);
 		// the release name when this is one (v26.11), else the commit
 		gfx_frame_begin();
-		ui_draw_splash(board.name, RFOUNDRY_RELEASE[0] != '\0' ? RFOUNDRY_RELEASE : RFOUNDRY_GIT, line1, line2);
+		ui_draw_user_splash(board.name, RFOUNDRY_RELEASE[0] != '\0' ? RFOUNDRY_RELEASE : RFOUNDRY_GIT, line1, line2);
 		gfx_flush();
 	}
 	ui_app_init();
@@ -156,13 +169,14 @@ static void ui_task(void *arg)
 			was_off = was_off && ui_app_backlight_hold() < 0;	// a key wakes the light, but not in the tests
 #endif
 			set_backlight(ui_app_brightness());
-			if (!was_off || ev.action == ACT_PTT || ev.action == ACT_MONITOR)
-				ui_app_key(&ev);
+			if (!was_off || ev.action == ACT_PTT || ev.action == ACT_MONITOR || ui_app_soft_off())
+				ui_app_key(&ev);	// soft off: the first key wakes the radio (ui_app_key consumes it)
 			dirty = true;
 		}
 		now = hal_millis();
 		s = radio_view_serial();
-		if (s != serial) {	// and after it: what the key changed shows in this pass
+		// The graph takes the latest sample even when the home meter did not change.
+		if (s != serial || ui_app_rssi_graph_open()) {
 			serial = s;
 			radio_get_view(&view);
 		}

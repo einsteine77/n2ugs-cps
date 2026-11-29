@@ -1,0 +1,296 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 lyra XE1POC
+// M17 on a channel, the radio core's side (radio_m17.h)
+#include "config.h"
+#if CONFIG_M17	// the whole file
+#include <string.h>
+#include "board.h"
+#include "radio/radio.h"
+#include "radio/radio_m17.h"
+#include "radio/radio_bands.h"
+#include "m17/m17_engine.h"
+#include "m17/m17_codeplug.h"
+#include "m17/m17_voice.h"
+#include "codeplug/codeplug_modes.h"
+
+// M17's memory while it runs: the engine, then Codec 2's arena, then the codec's stack. Where the vocoder lends its
+// code window (HAL_VOCODER_WINDOW: idle while no DMR voice runs, and M17 is no DMR voice) M17 keeps no RAM of its
+// own; elsewhere (the host tests) a static block holds the engine and the arena, and the codec runs on the caller's
+// stack
+#define ENG_BYTES	((sizeof(m17_engine_t) + 7u) & ~(size_t)7u)
+#define MEM_BYTES	(ENG_BYTES + M17_VOICE_ARENA)
+#ifndef HAL_VOCODER_WINDOW
+static uint64_t own_mem[MEM_BYTES / 8];
+#endif
+static bool window;			// the vocoder's window is lent to us
+static m17_engine_t *eng;		// while running
+
+// The memory for a session: false when there is none of the size (no lending vocoder, or a window too small)
+static bool mem_get(uint8_t **mem, size_t *len)
+{
+#ifdef HAL_VOCODER_WINDOW
+	*mem = NULL;
+	if (board.vocoder != NULL && board.vocoder->lend_window != NULL) {
+		*mem = board.vocoder->lend_window(len);
+		window = true;
+	}
+	if (*mem == NULL || ((uintptr_t)*mem & 7u) != 0 || *len < MEM_BYTES + M17_VOICE_STACK)
+		return false;
+#else
+	*mem = (uint8_t *)own_mem;
+	*len = sizeof(own_mem);
+#endif
+	return true;
+}
+
+static void mem_put(void)
+{
+	if (window && board.vocoder->reclaim_window != NULL)
+		board.vocoder->reclaim_window();
+	window = false;
+}
+static radio_m17_settings_t set;
+static bool monitor;
+
+void radio_m17_init(const hal_audio_t *audio)
+{
+	memset(&set, 0, sizeof(set));
+	strcpy(set.dest, M17_DEST_ALL);
+	eng = NULL;
+	m17VoiceInit(audio);
+}
+
+void radio_m17_settings(radio_m17_settings_t *out)
+{
+	*out = set;
+}
+
+void radio_m17_set_settings(const radio_m17_settings_t *s)
+{
+	set = *s;
+	set.can &= M17_CAN_MAX;
+	set.dest[M17_CALLSIGN_LEN] = '\0';
+	if (set.dest[0] == '\0')
+		strcpy(set.dest, M17_DEST_ALL);
+}
+
+uint32_t radio_m17_fit(void)
+{
+	return board.air != NULL ? m17_engine_fit(board.air) : 0;
+}
+
+bool radio_m17_fits(void)
+{
+	return (radio_m17_fit() & (AIR_FIT_RX | AIR_FIT_TX)) != 0;
+}
+
+bool radio_m17_take(channel_t *ch)
+{
+	if (ch->kind != CODEPLUG_KIND_M17 || !radio_m17_fits() || radio_listen_band(ch->rx_hz))
+		return false;
+	ch->mode = RADIO_MODE_M17;
+	ch->bw = RADIO_BW_12K5;
+	return true;
+}
+
+void radio_m17_monitor(bool on)
+{
+	monitor = on;
+}
+
+// The engine's configuration for channel ch at number (0: the VFO): a live stored M17 channel's tag, else the settings
+static void params(const channel_t *ch, uint16_t number, m17_engine_cfg_t *c)
+{
+	m17_conv_t cv = { .can = set.can };
+	char src[M17_CALLSIGN_LEN + 1];
+
+	strcpy(cv.dest, set.dest);
+	if (number != 0)
+		m17_conv_load(number, ch, &cv);
+	m17_source_load(src);
+	c->tx_can = cv.can;
+	c->rx_can = monitor ? M17_CAN_ANY : cv.can;
+	c->src = m17_addr_encode(src);
+	c->dst = m17_dest_encode(cv.dest);
+}
+
+bool radio_m17_begin(const channel_t *ch, uint16_t number)
+{
+	m17_engine_cfg_t cfg;
+	uint8_t *mem;
+	size_t len;
+
+	radio_m17_end();
+	params(ch, number, &cfg);
+	if (board.air == NULL || m17_engine_fit(board.air) == 0)
+		return false;
+	if (!mem_get(&mem, &len)) {
+		mem_put();
+		return false;
+	}
+	eng = (m17_engine_t *)(void *)mem;
+	void *top = NULL;
+	m17_voice_runner_t run = NULL;
+#ifdef HAL_VOCODER_WINDOW
+	// The codec's stack: the rest of the window, from its top (8-byte aligned) down
+	top = (void *)((uintptr_t)(mem + len) & ~(uintptr_t)7u);
+	run = board.vocoder->call_on_stack;
+#endif
+	m17VoiceBegin(mem + ENG_BYTES, M17_VOICE_ARENA, run, top, board.air->now_us);
+	if (!m17_engine_begin(eng, board.air, &cfg, m17VoiceHooks(), NULL)) {
+		m17VoiceEnd();
+		eng = NULL;
+		mem_put();
+		return false;
+	}
+	return true;
+}
+
+void radio_m17_end(void)
+{
+	if (eng == NULL)
+		return;
+	m17_engine_end(eng);	// the provider closed: no hook runs after this
+	m17VoiceEnd();		// the stream stopped: the codec is done with the memory
+	eng = NULL;
+	mem_put();
+}
+
+bool radio_m17_running(void)
+{
+	return eng != NULL;
+}
+
+void radio_m17_retuned(void)
+{
+	if (eng != NULL)
+		m17_engine_retuned(eng);
+}
+
+void radio_m17_apply(const channel_t *ch, uint16_t number)
+{
+	m17_engine_cfg_t cfg;
+
+	if (eng == NULL || m17_engine_tx_state(eng) != AIR_TX_IDLE)
+		return;
+	params(ch, number, &cfg);
+	m17_engine_set(eng, &cfg);
+}
+
+// Microseconds as tenths of a millisecond, saturated
+static uint16_t t10(uint32_t us)
+{
+	return (uint16_t)(us / 100u > 0xFFFFu ? 0xFFFFu : us / 100u);
+}
+
+bool radio_m17_poll(radio_m17_view_t *v)
+{
+	m17_engine_view_t ev;
+	radio_m17_view_t n;
+
+	if (eng == NULL) {
+		n = *v;		// the last call heard stays
+		n.flags = 0;
+		n.tx = AIR_TX_IDLE;
+		strcpy(n.talk, set.dest);
+		n.tx_can = set.can;
+	} else {
+		m17VoicePoll();
+		m17_engine_view(eng, &ev);
+		memset(&n, 0, sizeof(n));
+		n.flags = RADIO_M17_ON;
+		if (ev.rx_active)
+			n.flags |= RADIO_M17_RX;
+		if (ev.rx_active && ev.rx_played)
+			n.flags |= RADIO_M17_PLAYED;
+		if (ev.rx.late)
+			n.flags |= RADIO_M17_LATE;
+		n.tx = ev.tx;
+		n.can = (uint8_t)M17_TYPE_CAN(ev.rx.type);
+		n.tx_can = eng->cfg.tx_can;
+		strcpy(n.src, ev.rx.src);
+		strcpy(n.dst, ev.rx.dst);
+		m17_addr_decode(eng->cfg.dst, n.talk);
+	}
+	n.fit = (uint16_t)radio_m17_fit();
+	m17_voice_stats_t vs;
+	m17VoiceGetStats(&vs);
+	n.enc_t10 = t10(vs.enc_us_max);
+	n.dec_t10 = t10(vs.dec_us_max);
+	if (m17VoiceSlow())
+		n.flags |= RADIO_M17_SLOW;
+	bool changed = memcmp(&n, v, sizeof(n)) != 0;
+	*v = n;
+	return changed;
+}
+
+// ── Transmit: the radio_air_ops_t table ──
+static bool m17_no_tx(void)
+{
+	return eng != NULL && (eng->session.fit & AIR_FIT_TX) == 0;
+}
+
+static bool m17_tx_prepare(void)
+{
+	if (eng == NULL || !m17_engine_tx_prepare(eng))
+		return false;
+	m17VoicePause();	// the RX PCM stream ends while the modem still owns it, as YSF's VW path
+	return true;
+}
+
+static bool m17_tx_go(void)
+{
+	if (eng == NULL || !m17_engine_tx_go(eng))
+		return false;
+	// The provider is in the TX PHY: the microphone stream starts now, so its encoder belongs to this call
+	m17VoiceTx(true);
+	if (!m17VoiceStreaming()) {
+		m17VoiceTx(false);
+		m17_engine_tx_abort(eng);
+		return false;
+	}
+	return true;
+}
+
+static void m17_tx_stop(void)
+{
+	if (eng != NULL) {
+		m17VoiceTx(false);	// the engine sends the last frame (silence if none is ready) and the EoT
+		m17_engine_tx_stop(eng);
+	}
+}
+
+static void m17_tx_abort(void)
+{
+	if (eng != NULL) {
+		m17VoiceTx(false);
+		m17_engine_tx_abort(eng);
+	}
+}
+
+// Cut a transmission that cannot keep up. Clearing TX stops PCM and allows the next PTT to retry.
+static uint8_t m17_tx_fault(void)
+{
+	return m17VoiceTxSlow() ? (uint8_t)TXDENY_CPU : (uint8_t)TXDENY_NONE;
+}
+
+static uint8_t m17_tx_state(void)
+{
+	return eng != NULL ? (uint8_t)m17_engine_tx_state(eng) : (uint8_t)AIR_TX_IDLE;
+}
+
+static void m17_tx_clear(void)
+{
+	if (eng != NULL) {
+		m17VoiceTx(false);
+		m17_engine_tx_clear(eng);
+		m17VoicePause();	// back in RX: the stream starts again with the next call heard (m17VoicePoll)
+	}
+}
+
+const radio_air_ops_t radio_m17_air = {
+	radio_m17_running, m17_no_tx, m17_tx_prepare, m17_tx_go, m17_tx_stop, m17_tx_abort, m17_tx_state, m17_tx_clear,
+	m17_tx_fault,
+};
+
+#endif	// CONFIG_M17

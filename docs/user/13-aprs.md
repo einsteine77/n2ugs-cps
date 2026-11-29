@@ -32,7 +32,7 @@ frequency, your position and its source, and when the next beacon goes out. If t
 |---|---|
 | Send position now | One position at once |
 | Automatic beacons | On: positions go out by themselves (see Triggers) |
-| Frequency | Your region: N America 144.390, Europe 144.800, Australia 145.175, New Zealand 144.575, Japan 144.660, China 144.640 MHz, or Custom (`tools/rfoundry_debug.py aprs set region custom`, then `aprs set freq_hz 144390000`) |
+| Frequency | Your region: N America 144.390, Europe 144.800, Australia 145.175, New Zealand 144.575, Japan 144.660, China 144.640, Brazil 145.570 MHz, or Custom (`tools/rfoundry_debug.py aprs set region custom`, then `aprs set freq_hz 144390000`) |
 | Power | As channel: APRS transmits at the radio's current power level. Or pick a level of its own, for example a low one for a nearby digipeater. Dimmed on radios that can't send APRS over the air |
 | Path | How far digipeaters pass your packets on: None, WIDE1-1, WIDE1-1,WIDE2-1 (the default), WIDE2-1 or WIDE2-2. See Path below. Dimmed on radios that can't send APRS over the air |
 | Interval | How often: Off, 1, 2, 5, 10 or 30 minutes |
@@ -166,6 +166,8 @@ seconds, so there are three pages.
 
 "No GPS, or it is off" means the radio has no GPS or **Settings > Location > GPS** is off. A first fix outdoors takes
 from a few seconds to a few minutes; indoors there may be none.
+Turning GPS off clears the displayed measurements. After switching it back on, **Position** fills in the readings
+as the receiver sends them. Check **Sky** to see which satellite systems the receiver reports.
 
 ## With a computer (KISS and iGate)
 

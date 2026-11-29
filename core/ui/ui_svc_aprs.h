@@ -18,6 +18,12 @@ bool ui_svc_aprs_send_message(const char *to, const char *text, uint8_t flags);
 uint8_t ui_svc_aprs_msg_count(void);
 bool ui_svc_aprs_msg(uint8_t i, aprs_msg_t *out, bool read);
 bool ui_svc_aprs_msg_delete(uint8_t i);
+size_t ui_svc_aprs_last_frame(uint8_t *out, size_t max);
+#if CONFIG_APRS_RX
+bool ui_svc_aprs_scope(int16_t out[APRS_SCOPE_SAMPLES], uint32_t *seq, uint32_t *stamp, aprs_rx_stats_t *stats);
+bool ui_svc_aprs_sonde(imet_view_t *out, uint32_t *hz, bool *active);
+#endif
+uint32_t ui_svc_gps_distance(int32_t lat1, int32_t lon1, int32_t lat2, int32_t lon2);
 uint8_t ui_svc_aprs_station_count(void);
 bool ui_svc_aprs_station(uint8_t i, aprs_station_t *out);
 bool ui_svc_aprs_station_find(const char *call, aprs_station_t *out);

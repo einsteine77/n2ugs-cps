@@ -158,7 +158,7 @@ FM channels:
 |---|---|---|
 | `bandwidth`: `Narrow`, `Wide` | 12.5 or 25 kHz | |
 | `rxTone`, `txTone` | Tones | |
-| `squelch` | Squelch level | qdmr's 1-10 is doubled onto the record's 1-21; `0` and `!default` are the radio's default. The export halves it |
+| `squelch` | Squelch level | qdmr's 1-10 is doubled onto the record's 1-21; `0` and `!default` are the radio's default. The export halves it. RadioFoundry's per-channel always-open value (record byte 22) has no qdmr equivalent and exports as `!default`, with a conversion note |
 | `extended.reverseBurst` | Dropped | |
 
 The SFR settings (flag, bytes A and B) have no qdmr counterpart; the export leaves them out and says so.

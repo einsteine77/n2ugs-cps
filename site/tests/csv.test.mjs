@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { CodeplugImage, CODEPLUG_SPAN } from "../static/js/codeplug/image.js";
 import { decode, encode, empty, newChannel, newContact } from "../static/js/codeplug/model.js";
 import { parse, stringify, detect, exportTable, importTable, exportAll, importAll, ORDER } from "../static/js/codeplug/csv.js";
+import { setKind } from "../static/js/codeplug/channelmodes.js";
 
 const DIR = process.env.RFOUNDRY_SITE_FIXTURES || "build/site-tests";
 const sim = () => decode(CodeplugImage.from(new Uint8Array(readFileSync(join(DIR, "codeplug_sim.bin"))).slice(0, CODEPLUG_SPAN)));
@@ -63,6 +64,113 @@ test("all tables into a blank codeplug give the same records", () => {
 	assert.deepEqual(strip(view(n)), strip(view(m)));
 	// and the blank codeplug's image decodes to the same again
 	assert.deepEqual(strip(view(decode(encode(n)))), strip(view(m)));
+});
+
+test("CSV carries the per-channel always-open squelch sentinel", () => {
+	const m = empty();
+	const r = importTable(m, "Name,RX Frequency,Squelch\nMonitor,146.52,22\n", "channels");
+	assert.deepEqual(r.problems, []);
+	assert.equal(m.channels[0].squelch, 22);
+	const row = parse(exportTable(m, "channels"))[1];
+	assert.equal(row[parse(exportTable(m, "channels"))[0].indexOf("Squelch")], "22");
+});
+
+test("YSF channels keep their channel mode, voice fields and transmit permission in CSV and on disk", () => {
+	const source = empty();
+	const csv = "YSF Destination,RX Only,YSF TX DG-ID,Name,Mode,RX Frequency,YSF DT,Deviation,RX DG-ID\n"
+		+ "CQCQCQ,Yes,45,Fusion,YSF,446.125,VW,Wide,17\n"
+		+ "ALL,No,,Fusion DN,C4FM,146.58,DN,Narrow,3\n";
+	assert.deepEqual(importTable(source, csv, "channels").problems, []);
+	const imported = empty();
+	assert.deepEqual(importTable(imported, exportTable(source, "channels"), "channels").problems, []);
+	const channels = decode(encode(imported)).channels;
+	assert.deepEqual(channels.map(({ kind, tagTx, params }) => ({ kind, tagTx, params })), [
+		{ kind: 6, tagTx: false, params: { dt: 3, narrow: false, rxDgid: 17, txDgid: 45, dest: "CQCQCQ" } },
+		{ kind: 6, tagTx: true, params: { dt: 2, narrow: true, rxDgid: 3, txDgid: 3, dest: "ALL" } },
+	]);
+});
+
+test("A partial CSV preserves an existing YSF mode and transmit permission", () => {
+	const m = empty();
+	importTable(m, "Name,Mode,RX Frequency,RX Only,YSF DT,RX DG-ID\nRelay,Yaesu System Fusion,446.125,Yes,DN,17\n");
+	for (const partial of ["Name,RX Frequency\nRelay,446.25\n", "Name,RX Frequency,Mode,RX Only\nRelay,446.30,,\n"]) {
+		assert.deepEqual(importTable(m, partial).problems, []);
+		const [c] = decode(encode(m)).channels;
+		assert.equal(c.kind, 6);
+		assert.equal(c.tagTx, false);
+		assert.equal(c.params.dt, 2);
+		assert.equal(c.params.rxDgid, 17);
+	}
+	const records = m.channels;
+	for (const table of [undefined, "channels"]) {
+		assert.throws(() => importTable(m, "Relay,446.30,YSF\n", table), { code: "not_a_table" });
+		assert.equal(m.channels, records);
+	}
+});
+
+test("An invalid explicit channel mode cannot create a default FM channel", () => {
+	const m = empty();
+	const result = importTable(m, "Name,RX Frequency,Mode\nRelay,446.125,YSF-unknown\n");
+	assert.equal(result.added, 0);
+	assert.equal(result.problems[0].skipped, true);
+	assert.equal(m.channels.length, 0);
+	assert.equal(importTable(m, "Name,RX Frequency,Mode\nRelay,446.125,FM\n").added, 1);
+	assert.equal(m.channels[0].mode, "fm");
+});
+
+test("CSV carries a conventional NXDN channel instead of dropping it to FM", () => {
+	const m = empty();
+	const text = [
+		"Name,Mode,RX Frequency (MHz),TX Frequency (MHz),NXDN Squelch,RX RAN,TX RAN,RX Only",
+		"NXDN,NXDN 4800,446.08625,446.08625,Selective,9,5,No",
+	].join("\n");
+	const r = importTable(m, text, "channels");
+	assert.deepEqual(r.problems, []);
+	const c = m.channels[0];
+	assert.equal(c.kind, 4);
+	assert.equal(c.mode, "dmr", "the record under the NXDN tag is the safe stand-in");
+	assert.equal(c.rxOnly, true);
+	assert.equal(c.tagTx, true);
+	assert.deepEqual(c.params, { rate9600: false, squelch: 1, rxRan: 9, txRan: 5, aes: false, keyId: 0, trunk: false, trunkAll: false, planBaseHz: 0, planSpacingHz: 0 });
+
+	// The encoded tag comes back as NXDN, and export keeps its rate, RANs, squelch and transmit permission.
+	const back = decode(encode(m));
+	const b = back.channels[0];
+	assert.equal(b.kind, 4);
+	assert.equal(b.tagTx, true);
+	assert.deepEqual(b.params, { rate9600: false, squelch: 1, rxRan: 9, txRan: 5, aes: false, keyId: 0, trunk: false, trunkAll: false, planBaseHz: 0, planSpacingHz: 0 });
+	const rows = parse(exportTable(back, "channels"));
+	const col = (name) => rows[0].indexOf(name);
+	assert.equal(rows[1][col("Mode")], "NXDN 4800");
+	assert.equal(rows[1][col("NXDN Squelch")], "Selective");
+	assert.equal(rows[1][col("RX RAN")], "9");
+	assert.equal(rows[1][col("TX RAN")], "5");
+	assert.equal(rows[1][col("RX Only")], "No");
+
+	// NXDN alone and the common rate names are accepted too; neither becomes an FM channel with a warning.
+	for (const word of ["NXDN", "NXDN96", "NXDN 9600", "NXDN48", "NXDN 4800"]) {
+		const n = empty();
+		const rr = importTable(n, `Name,Mode,RX Frequency (MHz),TX Frequency (MHz)\nNXDN,${word},446.08625,446.08625\n`, "channels");
+		assert.deepEqual(rr.problems, [], word);
+		assert.equal(n.channels[0].kind, 4, word);
+		assert.equal(n.channels[0].params.rate9600, !word.includes("48") && !word.includes("4800"), word);
+	}
+});
+
+test("CSV export and import keep an existing NXDN channel's mode fields", () => {
+	const m = empty();
+	const c = newChannel({ number: 11, name: "NXDN", rxHz: 446086250, txHz: 446086250, rxOnly: false });
+	m.channels.push(c);
+	setKind(m, c, 4);
+	c.params = { ...c.params, rate9600: true, squelch: 0, rxRan: 22, txRan: 22 };
+	const text = exportTable(m, "channels");
+	const n = empty();
+	const r = importTable(n, text, "channels");
+	assert.deepEqual(r.problems, []);
+	assert.equal(n.channels[0].kind, 4);
+	assert.equal(n.channels[0].params.rate9600, true);
+	assert.deepEqual([n.channels[0].params.squelch, n.channels[0].params.rxRan, n.channels[0].params.txRan], [0, 22, 22]);
+	assert.equal(n.channels[0].tagTx, true);
 });
 
 test("rows match records by number, then name; a renamed contact keeps its channels", () => {
@@ -166,4 +274,88 @@ test("unknown headers are listed, and a file of no table is refused", () => {
 	assert.deepEqual(r.unknown, ["Favorite Color"]);
 	assert.equal(detect("Foo,Bar\n1,2\n"), null);
 	assert.throws(() => importTable(m, "Foo,Bar\n1,2\n"), { code: "not_a_table" });
+});
+
+// An FM channel's signaling ID (open-firmware-cps.md 7.3.3.2; the multi-mode derivative)
+test("FM signaling ID: record layout, CSV round trip, the other modes keep their own ID", async () => {
+	const { encodeChannel, decodeChannel, blankChannel } = await import("../static/js/codeplug/records.js");
+	// none: the bytes a channel without its own ID has
+	const plain = encodeChannel(newChannel({ name: "FM" }), blankChannel());
+	assert.deepEqual([plain[0x26] & 0x80, plain[0x27], plain[0x28], plain[0x29]], [0, 0x00, 0x16, 0x00]);
+	assert.deepEqual([decodeChannel(plain).aniType, decodeChannel(plain).aniId], [0, 0]);
+	// MDC-1200, ID 1A2B, sent at the start and the end
+	const mdc = newChannel({ name: "Dispatch", rxHz: 155475000, txHz: 155475000, aniType: 1, aniSend: 3, aniId: 0x1A2B });
+	const r = encodeChannel(mdc, blankChannel());
+	assert.deepEqual([r[0x26] & 0x80, r[0x27], r[0x28], r[0x29]], [0x80, 0xB1, 0x1A, 0x2B]);
+	const back = decodeChannel(r);
+	assert.deepEqual([back.aniType, back.aniSend, back.aniDecode, back.aniId, back.dmrId], [1, 3, false, 0x1A2B, 0]);
+	// the decode option is kept as it is
+	r[0x27] = 0xD1;
+	const dec = decodeChannel(r);
+	assert.deepEqual([dec.aniSend, dec.aniDecode], [1, true]);
+	assert.equal(encodeChannel(dec, r)[0x27], 0xD1);
+	// a type this version doesn't know reads as none, and its bytes stay as they are (saved again, they are written back);
+	// a DMR ID left on an FM channel is not a signaling ID and stays
+	r[0x27] = 0x97;
+	assert.deepEqual([decodeChannel(r).aniType, decodeChannel(r).dmrId], [0, 0x971A2B]);
+	assert.deepEqual([...encodeChannel(decodeChannel(r), r).slice(0x27, 0x2A)], [0x97, 0x1A, 0x2B]);
+	r.set([0x2F, 0x7D, 0x99], 0x27);
+	const left = decodeChannel(r);
+	assert.deepEqual([left.aniType, left.dmrId], [0, 0x2F7D99]);
+	assert.deepEqual([...encodeChannel(left, r).slice(0x27, 0x2A)], [0x2F, 0x7D, 0x99]);
+	// a kind's unit ID of 0x800000 or more reads as a signaling ID; channelmodes.js gives the bytes back as the number
+	// they were (a P25 or NXDN channel keeps its unit ID there)
+	const { aniByte } = await import("../static/js/codeplug/records.js");
+	r.set([0x91, 0x1A, 0x2B], 0x27);
+	const unit = decodeChannel(r);
+	assert.deepEqual([unit.aniType, unit.aniSend, unit.dmrId], [1, 1, 0]);
+	assert.equal(((aniByte(unit) << 16) | unit.aniId) >>> 0, 0x911A2B);
+	// a DMR channel's ID is its own: the FM fields are not written there
+	const dmr = encodeChannel({ ...mdc, mode: "dmr", dmrId: 3112345 }, blankChannel());
+	assert.deepEqual([...dmr.slice(0x27, 0x2A)], [0x2F, 0x7D, 0x99]);
+	assert.equal(decodeChannel(dmr).aniType, 0);
+
+	const m = empty();
+	m.channels.push({ ...mdc, number: 1 }, newChannel({ name: "FM", number: 2 }));
+	const text = exportTable(m, "channels");
+	const rows = parse(text);
+	const col = (row, name) => row[rows[0].indexOf(name)];
+	assert.deepEqual([col(rows[1], "ID Type"), col(rows[1], "Send ID"), col(rows[1], "MDC ID")], ["MDC-1200", "Both", "1A2B"]);
+	assert.deepEqual([col(rows[1], "Decode ID"), col(rows[2], "Decode ID")], ["No", ""]);
+	assert.deepEqual([col(rows[2], "ID Type"), col(rows[2], "Send ID"), col(rows[2], "MDC ID")], ["", "", ""]);
+	const n = empty();
+	assert.deepEqual(importTable(n, text).problems, []);
+	assert.deepEqual([n.channels[0].aniType, n.channels[0].aniSend, n.channels[0].aniId], [1, 3, 0x1A2B]);
+	assert.equal(n.channels[1].aniType, 0);
+	// typed by hand: the words in any case, the ID in hex; a blank cell keeps the value
+	const typed = empty();
+	const ok = importTable(typed, "Name,RX Frequency (MHz),ID Type,Send ID,MDC ID\nA,155.475,mdc-1200,start,beef\nB,155.475,,,\n");
+	assert.deepEqual(ok.problems, []);
+	// decode alone: a channel that only listens for IDs needs none of its own
+	const listen = empty();
+	assert.deepEqual(importTable(listen, "Name,RX Frequency (MHz),ID Type,Decode ID\nL,155.475,MDC-1200,yes\n").problems, []);
+	assert.deepEqual([listen.channels[0].aniType, listen.channels[0].aniDecode, listen.channels[0].aniSend, listen.channels[0].aniId], [1, true, 0, 0]);
+	const { encodeChannel: enc, blankChannel: blank } = await import("../static/js/codeplug/records.js");
+	assert.equal(enc(listen.channels[0], blank())[0x27], 0xC1);
+	assert.deepEqual([typed.channels[0].aniType, typed.channels[0].aniSend, typed.channels[0].aniId], [1, 1, 0xBEEF]);
+	assert.equal(typed.channels[1].aniType, 0);
+	const bad = importTable(empty(), "Name,RX Frequency (MHz),ID Type,MDC ID\nX,155.475,five-tone,12345\n");
+	assert.deepEqual(bad.problems.map((p) => p.code).sort(), ["bad_value", "range"]);
+});
+
+// model.encode writes a channel record only when a field it compares (CHANNEL_KEYS) differs from the image, so every
+// signaling ID field has to be compared: a change to only one of them must still reach the image
+test("FM signaling ID: changing any one field alone is written to the image", () => {
+	const first = sim();
+	const fm = first.channels.find((c) => c.mode === "fm");
+	assert.ok(fm, "the simulated codeplug has an FM channel");
+	Object.assign(fm, { aniType: 1, aniSend: 1, aniId: 0x1A2B });
+	let img = encode(first);
+	for (const change of [{ aniSend: 3 }, { aniDecode: true }, { aniId: 0xBEEF }, { aniType: 0 }]) {
+		const m = decode(img);
+		Object.assign(m.channels.find((c) => c.number === fm.number), change);
+		const next = encode(m);
+		assert.notDeepEqual(next.bytes, img.bytes, JSON.stringify(change));
+		img = next;
+	}
 });

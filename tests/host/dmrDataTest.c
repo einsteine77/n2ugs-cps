@@ -104,7 +104,9 @@ static void testTMSRoundTrip(bool group, int preambles)
 	dmrDataUDP_t udp;
 	CHECK(dmrDataGetUDP(&dmrDataRxPacket, &udp));
 	CHECK(udp.appPort == DMR_UDP_PORT_TMS);
-	CHECK(udp.length == (int)(6 + (2 * strlen(text))));
+	CHECK(udp.length == (int)(10 + (2 * strlen(text))));
+	const uint8_t prefixAndText[] = { 0x0D, 0x00, 0x0A, 0x00, 'H', 0x00, 'e', 0x00 };
+	CHECK(udp.length >= 14 && memcmp(&udp.payload[6], prefixAndText, sizeof(prefixAndText)) == 0);
 
 	dmrDataTMS_t tms;
 	CHECK(dmrDataDecodeTMS(udp.payload, udp.length, &tms));
@@ -250,6 +252,33 @@ static void testRawPacket(void)
 	CHECK(dmrDataRxPacket.length == 2 && memcmp(dmrDataRxPacket.data, data, 2) == 0);
 	CHECK(!dmrDataGetUDP(&dmrDataRxPacket, &udp) && !dmrDataGetIP(&dmrDataRxPacket, &ip));
 	dumpBursts("raw-short-data", bursts, n);
+}
+
+static void testTMSTextUDP(void)
+{
+	uint8_t datagram[DMR_TMS_UDP_MAX + 2];
+	uint8_t *l4 = &datagram[1];
+	// UDP header, TMS header, CR LF, then both characters. Confirmed sends use this datagram builder.
+	const uint8_t expected[] = {
+		0x0F, 0xA7, 0x0F, 0xA7, 0x00, 0x16, 0x00, 0x00,
+		0x00, 0x0C, 0xE0, 0x00, 0x85, 0x04, 0x0D, 0x00, 0x0A, 0x00, 'A', 0x00, 'B', 0x00,
+	};
+	int length = dmrDataTMSUDP("AB", 5, true, l4);
+	CHECK(length == sizeof(expected) && memcmp(l4, expected, sizeof(expected)) == 0);
+
+	// Preserve the 140-character limit and leave the bytes adjacent to the caller's buffer untouched.
+	char text[142];
+	memset(text, 'X', sizeof(text) - 1);
+	text[139] = 'Z';
+	text[141] = '\0';
+	memset(datagram, 0xA5, sizeof(datagram));
+	length = dmrDataTMSUDP(text, 5, true, l4);
+	CHECK(length == DMR_TMS_UDP_MAX && length == 298);
+	CHECK(l4[4] == 0x01 && l4[5] == 0x2A && l4[8] == 0x01 && l4[9] == 0x20);
+	CHECK(datagram[0] == 0xA5 && datagram[sizeof(datagram) - 1] == 0xA5);
+	dmrDataTMS_t tms;
+	CHECK(dmrDataDecodeTMS(&l4[8], length - 8, &tms));
+	CHECK(strlen(tms.text) == 140 && memcmp(tms.text, text, 140) == 0);
 }
 
 static void testTMSAck(void)
@@ -815,7 +844,7 @@ static void testAirtime(void)
 	int arsLen = dmrDataBuildARSRegistration(9991234, ars);
 	struct { const char *what; int payload; int header3; } t[] = {
 		{ "ARS registration (7 digit ID)", arsLen, 9 },
-		{ "TMS, 16 characters", 6 + 32, 5 },		// ID 98 both ways
+		{ "TMS, 16 characters", 10 + 32, 5 },		// ID 98 both ways
 		{ "TMS ACK", 5, 5 },
 		{ "LRRP immediate answer with a position", 26, 9 },
 		{ "SNMP GET, 60 octets", 60, 9 },
@@ -1127,6 +1156,7 @@ int main(void)
 	testTMSRates();
 	testIPPackets();
 	testRawPacket();
+	testTMSTextUDP();
 	testTMSAck();
 	testReferenceVectors();
 	testARS();

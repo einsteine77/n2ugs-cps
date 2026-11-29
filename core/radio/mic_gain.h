@@ -38,7 +38,12 @@ static inline bool mic_gain_available(void)
 }
 
 void radio_set_mic_gain(uint8_t step);
-// The step last set (MIC_GAIN_UNITY until the first call)
+// Keep the manual setting for D-STAR while the DMR vocoder handles AGC.
+void radio_set_mic_gain_with_agc(uint8_t step, bool agc);
+// The effective step for the board and DMR (MIC_GAIN_UNITY while AGC is enabled).
 uint8_t radio_mic_gain(void);
+#if CONFIG_DSTAR
+uint8_t radio_dstar_mic_gain(void);
+#endif
 
 #endif

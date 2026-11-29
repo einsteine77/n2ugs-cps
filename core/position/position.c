@@ -27,8 +27,10 @@ static struct {
 	fix_t gps;
 	bool gps_off;		// Settings > Location > GPS is off: the board's fix doesn't count (position_gps_enable)
 	bool gps_heard;		// the board GPS has sent a valid sentence (fix or not), last at gps_heard_ms
-	uint32_t gps_heard_ms;
+	bool gps_motion;	// speed belongs to a valid RMC received since the last loss of fix
 	uint8_t gps_sats;	// satellites used, from its last GGA
+	uint32_t gps_heard_ms;
+	uint32_t gps_motion_ms;
 	uint16_t gps_hdop10;	// ... and its dilution x 10, 0xFFFF unknown
 #if CONFIG_GPS_SKY
 	nmea_sky_t sky;		// the satellites (GSV, GSA) for the GPS screen
@@ -301,6 +303,12 @@ void position_nmea(const char *s, size_t n, bool gps, uint32_t now_ms)
 	if (gps && pos) {
 		p.gps_heard = true;
 		p.gps_heard_ms = now_ms;
+		if (!x.fix) {
+			p.gps_motion = false;
+		} else if (x.kind == NMEA_RMC) {
+			p.gps_motion = x.speed_kn10 != 0xFFFFu;
+			p.gps_motion_ms = now_ms;
+		}
 		if (x.kind == NMEA_GGA) {
 			p.gps_sats = x.sats;
 			p.gps_hdop10 = x.hdop10;
@@ -348,8 +356,10 @@ void position_gps_enable(bool on)
 	LOCK();
 	p.gps_off = !on;
 	if (!on) {
-		p.gps.valid = false;
-		p.gps_heard = false;
+		clear_fix(&p.gps);
+		p.gps_heard = p.gps_motion = false;
+		p.gps_sats = 0;
+		p.gps_hdop10 = 0xFFFFu;
 #if CONFIG_GPS_SKY
 		nmea_sky_init(&p.sky);
 #endif
@@ -368,9 +378,12 @@ bool position_gps(position_gps_t *out, uint32_t now_ms)
 		out->lon = p.gps.f.lon;
 		out->alt_m = p.gps.f.alt_m;
 		out->hdop10 = p.gps_hdop10;
-		out->speed_kmh = p.gps.f.speed_kmh;
-		out->course = p.gps.f.course;
+		bool motion = out->fix && p.gps_motion &&
+			(int32_t)(now_ms - p.gps_motion_ms) < (int32_t)POSITION_STALE_MS;
+		out->speed_kmh = motion ? p.gps.f.speed_kmh : 0xFFFFu;
+		out->course = motion ? p.gps.f.course : 0xFFFFu;
 		out->utc_hms = p.gps.f.utc_hms;
+		out->date = p.gps.f.date;
 #if CONFIG_GPS_SKY
 		out->mode = p.sky.mode;
 		out->in_view = p.sky.n;

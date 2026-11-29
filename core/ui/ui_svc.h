@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // What the UI needs from packages it doesn't own, as thin calls. ui_svc_stub.c defines every one weakly with a
 // harmless "not in this build" behavior, so the UI builds and runs alone; the owning package defines the real one
 // (a strong definition replaces the weak one at link time). docs/spec/ui.md lists who owns what.
@@ -21,6 +22,19 @@
 #if CONFIG_NXDN
 #include "nxdn/nxdn_codeplug.h"
 #endif
+#if CONFIG_YSF
+#include "ysf/ysf_codeplug.h"
+#endif
+#if CONFIG_M17
+#include "m17/m17_codeplug.h"
+#endif
+#if CONFIG_DSTAR
+#include "dstar/dstar_codeplug.h"
+#endif
+
+// Position format values stored in settings_t.pos_format.
+enum { UI_POS_DEGREES, UI_POS_DMS, UI_POS_GRID, UI_POS_UTM };
+#define UI_POS_FORMAT_MAX (CONFIG_GPS_UTM ? UI_POS_UTM : UI_POS_GRID)
 
 // The UI services' one radio view copy (the UI task's only; too big for its stack). A service fetches it with
 // radio_get_view and reads it before returning: nothing may hold it across a call into another service
@@ -51,6 +65,10 @@ extern radio_view_t ui_svc_view;
 #define UI_FEAT_REF_TRIM	(1u << 20)	// a reference trim (hal_radio_t.ref_trim, radio/ref_trim.h): Freq trim setting
 #define UI_FEAT_P25		(1u << 22)	// P25 on this board (CONFIG_P25, radio_p25_fits): the VFO's mode tile offers it
 #define UI_FEAT_NXDN		(1u << 23)	// NXDN on this board (CONFIG_NXDN, radio_nxdn_fits): the same
+#define UI_FEAT_YSF		(1u << 24)	// YSF on this board (CONFIG_YSF, radio_ysf_fits): the same
+#define UI_FEAT_M17		(1u << 25)	// M17 on this board (CONFIG_M17, radio_m17_fits): the same
+#define UI_FEAT_DSTAR		(1u << 26)
+#define UI_FEAT_LRRP		(1u << 28)	// DMR immediate position request
 uint32_t ui_svc_features(void);
 // The parts of it each package reports (ui_svc_features ORs them): dmr-voice / radio core, dmr-data, storage-cps,
 // radio-features
@@ -76,13 +94,26 @@ void ui_svc_focus_target(uint32_t id, bool private_call);
 // --- On-the-fly channel changes (temporary, P7) ---
 bool ui_svc_dmr_timeslot(uint8_t ts);
 bool ui_svc_dmr_color_code(uint8_t cc);
+// The P25 NAC, NXDN RAN or YSF DG-ID of the channel or VFO in use (the mode decides which), and the talk group
+// (P25/NXDN) or destination (YSF) PTT calls; false: not a mode or channel these apply to (a trunked channel's too)
+bool ui_svc_air_code(uint32_t code);
+bool ui_svc_air_target(uint32_t id);
+// The NXDN VFO's trunking (RADIO_NXDN_TRUNK_*); false: not an NXDN VFO, or not in this build
+bool ui_svc_nxdn_trunk(uint8_t mode);
+bool ui_svc_ysf_destination(const char *dest);
+bool ui_svc_ysf_dt(uint8_t dt);
 // The VFO's SFR role (CONFIG_SFR, sfr.md 4): a as a channel's SFR byte A; false: not in this build
 bool ui_svc_vfo_sfr(uint8_t a);
+bool ui_svc_vfo_mode(uint8_t mode, uint8_t variant);
+bool ui_svc_vfo_aes(uint8_t mode, int32_t kid);
 bool ui_svc_mode(uint8_t mode);			// radio_mode_t: the VFO's mode (a channel's goes through Copy to VFO)
 // A channel mode's name as the screens show it (radio_mode_t). A name, never translated
 static inline const char *ui_mode_name(uint8_t mode)
 {
-	return mode == RADIO_MODE_DMR ? "DMR" : mode == RADIO_MODE_P25 ? "P25" : mode == RADIO_MODE_NXDN ? "NXDN" : "FM";
+	if (mode == RADIO_MODE_YSF)
+		return "YSF";
+	return mode == RADIO_MODE_DMR ? "DMR" : mode == RADIO_MODE_P25 ? "P25" : mode == RADIO_MODE_NXDN ? "NXDN" :
+	       mode == RADIO_MODE_M17 ? "M17" : mode == RADIO_MODE_DSTAR ? "D-STAR" : "FM";
 }
 // Copy to VFO: the channel on view into the VFO, which opens (CONFIG_VFO). Returns a radio_vfo_copy_t: VFO_COPY_OK
 // when the request went to the radio core, else why nothing changed
@@ -98,8 +129,8 @@ bool ui_svc_save_channel(void);
 // copy of a channel of a kind takes its mode with it (channel-modes.md 2.4). false: a write is still going on, or no
 // codeplug storage in this build
 bool ui_svc_write_channel(uint16_t number, const channel_t *ch, uint16_t from);
-#if CONFIG_P25 || CONFIG_NXDN
-// A P25 or NXDN channel's own settings, its tag's parameter block (p25-codeplug.md 2, nxdn-codeplug.md 2)
+#if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF || CONFIG_DSTAR
+// An air mode channel's own settings, stored in its tag's parameter block (channel-modes.md).
 typedef union {
 #if CONFIG_P25
 	p25_conv_t p25;
@@ -107,11 +138,23 @@ typedef union {
 #if CONFIG_NXDN
 	nxdn_conv_t nxdn;
 #endif
+#if CONFIG_YSF
+	ysf_conv_t ysf;
+#endif
+#if CONFIG_M17
+	m17_conv_t m17;
+#endif
+#if CONFIG_DSTAR
+	dstar_route_t dstar;
+#endif
 } ui_air_conv_t;
-// ui_svc_write_channel for a P25 or NXDN channel (ch's kind, or a plain one in that mode) with conv as its block: the
-// channel editor's NAC, RAN and rate. A plain channel takes its talk target and talkaround from the radio's settings
-// as it does without conv
+// ui_svc_write_channel for a P25, NXDN or YSF channel (ch's kind, or a plain one in that mode) with conv as its block:
+// the channel editor's NAC, RAN and rate, or YSF's DG-ID, data type, deviation and destination. A plain channel takes
+// its talk target and talkaround from the radio's settings as it does without conv
 bool ui_svc_write_channel_air(uint16_t number, const channel_t *ch, uint16_t from, const ui_air_conv_t *conv);
+// The same for a channel the editor's Mode row made P25, NXDN or YSF: it is no mode the radio is in, so its own talk
+// target and talkaround are kept, not replaced by the radio's P25 or NXDN settings
+bool ui_svc_write_channel_air_own(uint16_t number, const channel_t *ch, uint16_t from, const ui_air_conv_t *conv);
 #endif
 #if CONFIG_CONTACT_EDIT
 // Store a contact (the contact editor, ui.md 2.4) at index 1..CODEPLUG_CONTACTS_MAX, as a storage job. false: a write
@@ -176,7 +219,7 @@ bool ui_svc_t3_cli(uint32_t gw, char *out, size_t len);
 #endif
 
 // --- Beeps (radio-features): the radio sounds key beeps only when its key_beep setting is on ---
-typedef enum { UI_BEEP_KEY, UI_BEEP_ERROR, UI_BEEP_MESSAGE, UI_BEEP_BATTERY_LOW } ui_beep_t;
+typedef enum { UI_BEEP_KEY, UI_BEEP_ERROR, UI_BEEP_MESSAGE, UI_BEEP_BATTERY_LOW, UI_BEEP_CALL_ALERT } ui_beep_t;
 void ui_svc_beep(uint8_t beep);
 // --- Vibration (radio-features 4.1): a pattern on the board's motor; the UI asks only when Settings > Sound >
 // Vibrate is on. Weak no-op without CONFIG_VIBRATE ---
@@ -210,6 +253,7 @@ bool ui_svc_msg_delete(uint16_t i);
 // Queue a text message; the result comes back as a ui_notify() event
 bool ui_svc_msg_send(uint32_t dst, bool group, const char *text);
 bool ui_svc_radio_check(uint32_t id);
+bool ui_svc_request_position(uint32_t id);
 bool ui_svc_call_alert(uint32_t id);
 // ARS registration with the presence server (Settings > Connections > Data services), as dmrArsState_t
 enum { UI_ARS_OFF, UI_ARS_REGISTERING, UI_ARS_REGISTERED, UI_ARS_REFUSED, UI_ARS_NO_ANSWER };
@@ -227,6 +271,7 @@ typedef struct {
 	uint16_t hdop10;	// horizontal dilution x 10, 0xFFFF unknown
 	uint16_t speed_kmh, course;	// 0xFFFF unknown
 	uint32_t utc_hms;	// hhmmss, 0xFFFFFFFF unknown
+	uint32_t utc_date;	// GPS RMC ddmmyy, 0 unknown
 } ui_position_t;
 bool ui_svc_position(ui_position_t *out);	// false: no GPS on this radio (or off)
 // One satellite for the GPS screen's sky plot and signal bars
@@ -411,9 +456,26 @@ typedef enum {
 	// ... and two kept where they already were: the scan stop tone (radio_settings_t.scan_beep, off by default) and
 	// the emergency tone for an alert heard (dmr_emergency_settings_t.rx_tone, CONFIG_DMR_EMERGENCY)
 	UI_SET_SCAN_TONE,
+	// Tools > Zone scan speed: empty-channel dwell, ms; independent of the VFO / dual-watch scan_dwell_ms
+	UI_SET_ZONE_SCAN_DWELL,
 	UI_SET_EMERGENCY_TONE,
+	UI_SET_CLASSIC_STYLE,	// UI_STYLE_* visual style (CONFIG_UI_KAWAII)
+	UI_SET_HOME_NAME_FIRST,	// primary text on Pink Home (CONFIG_UI_KAWAII)
+	UI_SET_RADIO_LED_MODE,	// radio_led_mode_t (Settings > Display)
+	UI_SET_VFO_SCAN_LOW, UI_SET_VFO_SCAN_HIGH,	// saved VFO bounds in Hz
+	UI_SET_PERMIT_STYLE, UI_SET_ROGER_BEEP,	// radio_settings_t (Settings > Sound)
+	UI_SET_HOME_ZONE, UI_SET_HOME_TEXT_COLOR, UI_SET_HOME_COMPACT_DUAL,
+	UI_SET_DIGITAL_RX_TRIM,	// decoded digital voice level (Settings > Sound), in dB
+	UI_SET_DMR_REPLAY,	// session-only recording opt-in
+	UI_SET_SCAN_DELAY_MS,	// Tools > Zone scan speed: wait after a received call
+	UI_SET_DMR_ROGER,	// local Motorola-style PTT release tone
+	UI_SET_FM_ROGER_MDC_ID,
+	UI_SET_SCAN_CHANNEL_NUMBER,
 	UI_SET_COUNT
 } ui_setting_t;
+
+// UI_SET_CLASSIC_STYLE values. Keep the stored values for Pink and RadioFoundry.
+enum { UI_STYLE_PINK, UI_STYLE_RADIOFOUNDRY, UI_STYLE_CENTERED, UI_STYLE_COUNT };
 
 // UI_SET_ACCENT values: the theme's own highlight (blue), or one of seven. Color displays only
 enum {
@@ -438,6 +500,7 @@ typedef enum {
 				// failed after retries
 	UI_EV_CALL_ALERT,	// call alert received from id
 	UI_EV_RADIO_CHECK,	// answer to our radio check: ok, ms
+	UI_EV_POSITION_RESULT,	// ok: coordinates in text; index 1: answer without a fix; else no report
 	UI_EV_PRIVATE_CALL,	// a private call to us from id started
 	UI_EV_EMERGENCY,	// emergency received from id
 	UI_EV_HOTSPOT_STARTED,	// the host started hotspot mode

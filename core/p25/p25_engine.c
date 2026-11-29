@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // P25 conventional voice on a channel (p25_engine.h).
 #include "p25_engine.h"
 
@@ -33,7 +34,7 @@ static bool wanted(const p25_engine_t *e, const p25_call_t *c)
 
 static void rx_fields(p25_engine_t *e, const p25_call_t *c, bool start)
 {
-	bool play = wanted(e, c) && c->algid == P25_ALGID_CLEAR;
+	bool play = wanted(e, c) && (c->algid == P25_ALGID_CLEAR || c->decrypt);
 
 #if CONFIG_P25_TRUNK
 	if (e->hooks.rx_call)
@@ -173,6 +174,9 @@ bool p25_engine_begin(p25_engine_t *e, const hal_air_t *air, const p25_engine_cf
 	e->hooks = *hooks;
 	e->ctx = ctx;
 	p25_call_rx_init(&e->rx, cfg->rx_nac, &sink, e);
+#if CONFIG_AIR_AES
+	p25_call_rx_set_key(&e->rx, cfg->enc_key, cfg->enc_kid, cfg->enc_alg);
+#endif
 #if CONFIG_P25_TRUNK
 	e->rx.rx.trunk = cfg->trunk;
 #endif
@@ -201,6 +205,9 @@ void p25_engine_set(p25_engine_t *e, const p25_engine_cfg_t *cfg)
 {
 	e->cfg = *cfg;
 	e->rx.rx.nac = cfg->rx_nac;
+#if CONFIG_AIR_AES
+	p25_call_rx_set_key(&e->rx, cfg->enc_key, cfg->enc_kid, cfg->enc_alg);
+#endif
 #if CONFIG_P25_TRUNK
 	e->rx.rx.trunk = cfg->trunk;
 #endif
@@ -216,7 +223,22 @@ bool p25_engine_tx_prepare(p25_engine_t *e)
 	if (air_session_tx_state(&e->session) == AIR_TX_IDLE) {
 		lc.src = e->cfg.unit_id;
 		e->tx_stop = e->tx_ended = false;
-		p25_call_tx_begin(&e->tx, e->cfg.tx_nac, &lc, e->cfg.talkaround ? P25_SS_TALKAROUND : P25_SS_UNKNOWN);
+		if (e->cfg.enc_tx) {
+#if CONFIG_AIR_AES
+			uint8_t mi[P25_MI_CIPHER_BYTES];
+
+			// Encryption asked for and not possible: nothing goes out, in the clear least of all
+			if (e->cfg.enc_key == NULL || !p25_cipher_key_bytes(e->cfg.enc_alg) ||
+			    !e->hooks.tx_mi || !e->hooks.tx_mi(mi, e->ctx) || !p25_aes_mi_valid(mi))
+				return false;
+			p25_call_tx_begin_enc(&e->tx, e->cfg.tx_nac, &lc, e->cfg.talkaround ? P25_SS_TALKAROUND : P25_SS_UNKNOWN,
+					      e->cfg.enc_key, e->cfg.enc_kid, e->cfg.enc_alg, mi);
+#else
+			return false;
+#endif
+		} else {
+			p25_call_tx_begin(&e->tx, e->cfg.tx_nac, &lc, e->cfg.talkaround ? P25_SS_TALKAROUND : P25_SS_UNKNOWN);
+		}
 	}
 	return air_session_tx_prime(&e->session);
 }

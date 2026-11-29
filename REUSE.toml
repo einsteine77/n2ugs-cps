@@ -19,3 +19,9 @@ SPDX-License-Identifier = "MIT"
 path = ["stub/*.bin"]
 SPDX-FileCopyrightText = "2026 The RadioFoundry Authors"
 SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["core/codec2/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2009-2026 David Rowe and the Codec 2 contributors"
+SPDX-License-Identifier = "LGPL-2.1-only"

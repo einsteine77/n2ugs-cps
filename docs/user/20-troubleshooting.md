@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 Open25-DM32 Authors -->
 
 # Troubleshooting
 
@@ -51,6 +52,26 @@ also from the installer's [manual install kit](02-installing.md#install-from-the
 | qdmr, rfoundry or a hotspot host doesn't find the radio's serial port | USB is in network mode. Switch back in **Tools > USB network**, or turn off **Settings > Connections > USB network at start** and restart. The debug link and MMDVM also answer on UDP port 3334 ([USB network](15-usb-network.md#serial-tools-in-network-mode)) |
 | In network mode the computer gets no address | The radio goes back to serial when the computer doesn't set the adapter up within 10 s. Check that the computer shows a new network adapter, then switch again |
 
+## P25 and NXDN through a hotspot
+
+- **P25 shows a caller without audio.** Match the hotspot's NAC and reflector talkgroup. On a channel with selective
+  squelch, press **Monitor** during a clear call to try receiving its group. The `p25.played` field shows whether
+  the firmware selected the call for playback. If selected, compare the `p25.voice_bad`, `p25v.frames`, and
+  `p25v.peak` readings before and after speech. This distinguishes filtering, damaged voice frames and a
+  problem after decoding. [WPSD P25](https://manual.wpsd.radio/modes/p25/)
+- **The hotspot drops the P25 reflector at the end of an over.** Keep the MMDVMHost log from the RF start through
+  the end, including BER, and the gateway log around the disconnect. A conventional group call ends with a basic
+  P25 terminator that has no destination field. The RF and gateway records help locate where a different
+  destination appeared. Try the WPSD P25 Manager's **10 - Parrot** with a group contact for TG 10.
+- **The hotspot shows no NXDN RF call.** Match the modem's NXDN rate and the channel's TX RAN. Set the radio's
+  assigned NXDN unit ID in the CPS, separately from its DMR ID. Match the reflector group to the channel and
+  check the MMDVMHost RF log. [WPSD NXDN](https://manual.wpsd.radio/modes/nxdn/)
+
+For weak or intermittent decode, compare the modem's known RX/TX offsets and a measured carrier offset before
+changing [Freq trim](17-settings.md#advanced-last-row). Include the radio and modem firmware versions, receive and transmit
+frequencies, mode and rate, NAC or RAN, talkgroup, and whether DMR worked through the same modem. With the programming
+cable, `tools/rfoundry_debug.py view --section p25` or `--section nxdn` reads the firmware counters.
+
 ## Settings are not kept
 
 If settings go back to their defaults after a restart, and qdmr writes fail, the radio has found another firmware's
@@ -92,3 +113,6 @@ screen.png` saves one over USB.
 
 If the radio restarted by itself, look at **Settings > Advanced > Crash log** ([Settings](17-settings.md#crash-log))
 and copy its lines into the issue. Developers get the whole record with `tools/rfoundry_debug.py crash`.
+
+For gaps in received digital speech, include the mode, signal strength and whether they occur throughout the call or
+only at its beginning or end.

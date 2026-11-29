@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // The radio core's state machine (core/radio/radio_sm.c) against a fake board and a fake codeplug
 #include "input/input.h"
 #include "input/keyassign.h"
@@ -16,6 +17,8 @@
 #include "radio/tones.h"
 #include "dmr/call/dmr_call.h"
 #include "dmr/call/dmr_lc.h"
+#include "dmr/fec/dmrFec.h"
+#include "hotspot/dmrDataFrame.h"
 #include "dmr/ambe/ambeVoice.h"
 #include "sim/dmr_sim_modem.h"
 #include "radio/radio_hotspot.h"
@@ -48,6 +51,7 @@
 #include "fuzz.h"
 #include "position/position.h"
 #include "radio/beep.h"
+#include "rf/fd6818/fd6818.h"
 
 static int failures;
 static int checks;
@@ -74,10 +78,25 @@ static struct {
 
 static void r_init(void) {}
 static radio_mode_t hw_mode;
+#if CONFIG_MONITOR_SCAN
+static bool scan_hw_rx_only;
+static uint32_t scan_failed_hz;
+static bool r_monitor_rx_only(bool on)
+{
+	if (on && hw.keyed)
+		return false;
+	scan_hw_rx_only = on;
+	return true;
+}
+#endif
 // As on the DM-1701: the modem starts only with the board in DMR mode (dm1701_dmr_enter)
 static void r_set_mode(radio_mode_t m) { hw_mode = m; hw.set_mode_calls++; sim.refuse_start = m != RADIO_MODE_DMR; }
 static bool r_rx(uint32_t hz, radio_bw_t bw, const subtone_t *t)
 {
+#if CONFIG_MONITOR_SCAN
+	if (scan_failed_hz && hz == scan_failed_hz)
+		return false;
+#endif
 	hw.rx_hz = hz;
 	hw.rx_bw = bw;
 	hw.rx_tone = *t;
@@ -148,7 +167,11 @@ static int16_t ref_trim_ppb = 1;	// ref_trim: the last trim (1: never called)
 static bool r_ref_trim(int16_t ppb) { ref_trim_ppb = ppb; return true; }
 static hal_radio_t fake_radio = { .init = r_init, .set_mode = r_set_mode, .rx = r_rx, .tx = r_tx, .tx_off = r_tx_off,
 					.status = r_status, .audio = r_audio, .tx_tone = r_tx_tone,
-					.tx_tone_key = r_tx_tone_key, .tx_dtmf = r_tx_dtmf, .ref_trim = r_ref_trim };
+					.tx_tone_key = r_tx_tone_key, .tx_dtmf = r_tx_dtmf, .ref_trim = r_ref_trim
+#if CONFIG_MONITOR_SCAN
+					, .monitor_rx_only = r_monitor_rx_only
+#endif
+};
 
 // (fake_radio.volume is set by test_soft_volume only)
 static void p_led(uint8_t which, bool on) { hw.led[which] = on; }
@@ -163,10 +186,34 @@ static struct {
 	int starts, stops;
 	bool pcm;
 	bool feed;		// run() hands the callback a 20 ms microphone block, as a driver does (off: no blocks)
+	bool feed_signal;
 	audio_block_cb_t cb;
 	void *ctx;
 } aud;
-static bool a_start(audio_block_cb_t cb, void *ctx) { aud.cb = cb; aud.ctx = ctx; aud.started = true; aud.starts++; return true; }
+#if CONFIG_AIR
+static bool air_clock_handoff, air_audio_start_fail;
+#endif
+#if CONFIG_APRS_RX && CONFIG_P25 && CONFIG_NXDN && CONFIG_YSF
+static bool fm_capture;
+static bool afsk_rx_start(void) { fm_capture = true; return true; }
+static void afsk_rx_stop(void) { fm_capture = false; }
+static uint16_t afsk_rx_read(int16_t *buf, uint16_t n) { (void)buf; (void)n; return 0; }
+static const hal_afsk_t fake_afsk = {
+	.rx_start = afsk_rx_start, .rx_stop = afsk_rx_stop, .rx_read = afsk_rx_read, .rx_rate_hz = 8000,
+};
+#endif
+static bool a_start(audio_block_cb_t cb, void *ctx)
+{
+#if CONFIG_AIR
+	if (air_audio_start_fail)
+		return false;
+#endif
+	aud.cb = cb;
+	aud.ctx = ctx;
+	aud.started = true;
+	aud.starts++;
+	return true;
+}
 static void a_stop(void) { aud.started = false; aud.stops++; }
 static void a_pcm(bool on) { aud.pcm = on; }
 static const hal_audio_t fake_audio = { .start = a_start, .stop = a_stop, .speaker_pcm = a_pcm };
@@ -174,7 +221,18 @@ static const hal_audio_t fake_audio = { .start = a_start, .stop = a_stop, .speak
 static bool codec_present;
 static bool v_present(void) { return codec_present; }
 static void v_reset(void) {}
-static void v_encode(const int16_t *pcm, uint8_t *bits) { (void)pcm; memset(bits, 0, VOCODER_BITS); }
+#if CONFIG_YSF
+static void (*v_encode_hook)(const int16_t *pcm, uint8_t *bits);
+#endif
+static void v_encode(const int16_t *pcm, uint8_t *bits)
+{
+	(void)pcm;
+	memset(bits, 0, VOCODER_BITS);
+#if CONFIG_YSF
+	if (v_encode_hook != NULL)
+		v_encode_hook(pcm, bits);
+#endif
+}
 // Each frame the decoder is given, to a test that looks (the NXDN voice path's check)
 static void (*v_decode_hook)(const uint8_t *bits);
 static void v_decode(const uint8_t *bits, int16_t *pcm)
@@ -206,7 +264,7 @@ static void *v_lend(size_t *len)
 #define v_lend NULL
 #endif
 static const hal_vocoder_t fake_vocoder = { v_present, v_reset, v_encode, v_decode, NULL, v_options, v_set_options,
-					    NULL, v_lend };
+					    NULL, v_lend, NULL, NULL, NULL };
 static const char *codec_profile;
 static const char *v_profile(void) { return codec_profile; }
 static uint8_t p_mic(void) { return 0; }
@@ -218,7 +276,7 @@ static const band_t bands[] = {
 	{ 108000000, 135999999, false },	// receive only
 	{ 136000000, 174000000, true },
 	{ 400000000, 480000000, true },
-	{ 480000000, 520000000, false },	// the receive-only extension (test_rx_ext), off unless a test turns it on
+	{ 480000000, 1120000000, false },	// the receive-only extension (test_rx_ext), off unless a test turns it on
 };
 static bool rx_ext_on;
 static const char *const power_names[] = { "L", "M", "H" };
@@ -275,6 +333,29 @@ typedef struct {
 	uint32_t keyed_violations;	// board.air modulated with the transmitter off (hal_air.h rule 3)
 } fake_air_t;
 static fake_air_t fair[2];
+static uint32_t air_clock_step;		// microseconds board.air's clock moves at each read (a slow codec, test_m17)
+#if (CONFIG_P25 && CONFIG_NXDN && CONFIG_YSF) || CONFIG_M17 || CONFIG_DSTAR
+static const char *interop_dir;
+static FILE *interop_capture;
+
+static void capture_start(const char *name)
+{
+	if (!interop_dir)
+		return;
+	char path[512];
+	snprintf(path, sizeof path, "%s/%s.bin", interop_dir, name);
+	interop_capture = fopen(path, "wb");
+	CHECK(interop_capture != NULL);
+}
+
+static void capture_end(void)
+{
+	if (interop_capture) {
+		CHECK(fclose(interop_capture) == 0);
+		interop_capture = NULL;
+	}
+}
+#endif
 static bool air_nofit;			// board.air can't carry P25
 static uint32_t air_rng = 0x1234567;
 
@@ -390,6 +471,11 @@ static void air_step1(uint8_t i)
 		return;
 	}
 	air_tx_chunk_t c = p->q[0];
+#if (CONFIG_P25 && CONFIG_NXDN && CONFIG_YSF) || CONFIG_M17 || CONFIG_DSTAR
+	if (i == 0 && interop_capture)
+		for (uint16_t n = 0; n < c.nsyms; n++)
+			fputc(air_sym_get(c.syms, n), interop_capture);
+#endif
 	memmove(p->q, p->q + 1, (size_t)(--p->qn) * sizeof(c));
 	p->sent += c.nsyms;
 #if CONFIG_P25_TRUNK
@@ -418,6 +504,10 @@ static uint32_t air_fit(uint8_t i, const air_profile_t *pr)
 }
 static bool air_open(uint8_t i, air_event_cb_t cb, void *ctx)
 {
+#if CONFIG_APRS_RX && CONFIG_P25 && CONFIG_NXDN && CONFIG_YSF
+	if (i == 0 && fm_capture)
+		return false;	// the HR_C7000 provider and the FM tap share the copy interrupt
+#endif
 	fake_air_t *p = &fair[i];
 	uint32_t opens = p->opens, closes = p->closes;
 	memset(p, 0, sizeof(*p));
@@ -429,7 +519,20 @@ static bool air_open(uint8_t i, air_event_cb_t cb, void *ctx)
 	return true;
 }
 static void air_close(uint8_t i) { fair[i].open = fair[i].on = false; fair[i].cb = NULL; fair[i].qn = 0; fair[i].closes++; }
-static bool air_begin(uint8_t i) { if (fair[i].qn == 0 || !fair[i].open) return false; fair[i].on = true; fair[i].started = false; fair[i].begins++; return true; }
+static bool air_begin(uint8_t i)
+{
+	if (fair[i].qn == 0 || !fair[i].open)
+		return false;
+#if CONFIG_AIR
+	// Model an audio clock handoff that invalidates a stream opened before the TX PHY.
+	if (i == 0 && air_clock_handoff)
+		aud.started = false;
+#endif
+	fair[i].on = true;
+	fair[i].started = false;
+	fair[i].begins++;
+	return true;
+}
 static bool air_queue(uint8_t i, const air_tx_chunk_t *c)
 {
 	if (fair[i].qn == AIR_DEPTH) {
@@ -451,7 +554,7 @@ static void air_abort(uint8_t i) { fair[i].qn = 0; fair[i].on = false; fair[i].a
 	static uint8_t air_space##i(void) { return (uint8_t)(AIR_DEPTH - fair[i].qn); } \
 	static void air_end##i(void) { air_end(i); } \
 	static void air_abort##i(void) { air_abort(i); } \
-	static uint32_t air_now##i(void) { return fair[i].now_us; } \
+	static uint32_t air_now##i(void) { return fair[i].now_us += air_clock_step; } \
 	static bool air_load##i(uint32_t *w, uint32_t *s) { *w = 1000u + i; *s = 20000u; return true; } \
 	static const hal_air_t fake_air##i = { air_fit##i, air_open##i, air_close##i, air_restart##i, air_begin##i, air_queue##i, \
 					       air_space##i, air_end##i, air_abort##i, air_now##i, NULL, NULL, air_load##i, NULL, AIR_CHUNK, \
@@ -463,11 +566,15 @@ static void air_step(void);	// with the far radio's engine, below
 static bool far_on_air(void) { return false; }
 #endif
 
+#if CONFIG_DMR_REPLAY
+static uint8_t replay_storage[AMBE_REPLAY_BYTES];
+#endif
+
 const board_t board = {
 	.name = "fake",
 	.hwopts = fake_hwopts,
 	.hwopt_count = 1,
-	.caps = CAP_GPS,
+	.caps = CAP_GPS | (CONFIG_AM_RX ? CAP_AM_RX : 0),
 	.gps = &fake_gps,
 	.bands = bands,
 	.band_count = 4,
@@ -488,6 +595,12 @@ const board_t board = {
 	.dmr = &sim_modem,
 	.audio = &fake_audio,
 	.vocoder = &fake_vocoder,
+#if CONFIG_DMR_REPLAY
+	.dmr_replay = replay_storage,
+#endif
+#if CONFIG_APRS_RX && CONFIG_P25 && CONFIG_NXDN && CONFIG_YSF
+	.afsk = &fake_afsk,
+#endif
 #if CONFIG_AIR
 	.air = &fake_air0,
 #endif
@@ -582,9 +695,21 @@ static void kv_t3_clear(void)
 	kv_t3_n = 0;
 	kv_serial++;
 }
+// The signaling tones' records (sigtone.h): one per event, kv_sig_len -1 when the key is absent
+static int16_t kv_sig_len[SIG_EV_COUNT] = { -1, -1, -1 };
+static uint8_t kv_sig[SIG_EV_COUNT][SIG_REC_LEN];
+static bool kv_is_sig(uint16_t key) { return key >= CODEPLUG_KEY_SIG_BEGIN && key <= CODEPLUG_KEY_SIG_IDLE; }
 static bool kv_is_tone(uint16_t key) { return key >= CODEPLUG_KEY_CALL_END_TONE && key <= CODEPLUG_KEY_TX_DENY_TONE; }
 int codeplug_kv_get(uint16_t key, void *buf, uint16_t max)
 {
+	if (kv_is_sig(key)) {
+		int e = key - CODEPLUG_KEY_SIG_BEGIN;
+		if (kv_sig_len[e] < 0) {
+			return -1;
+		}
+		memcpy(buf, kv_sig[e], max < (uint16_t)kv_sig_len[e] ? max : (uint16_t)kv_sig_len[e]);
+		return kv_sig_len[e];
+	}
 	for (uint8_t i = 0; i < kv_t3_n; i++) {
 		if (kv_t3[i].key == key) {
 			memcpy(buf, kv_t3[i].v, max < kv_t3[i].len ? max : kv_t3[i].len);
@@ -609,11 +734,32 @@ int codeplug_kv_get(uint16_t key, void *buf, uint16_t max)
 // One set: the ARS server as a u32, a tone as one byte
 static bool kv_set(uint16_t key, const uint8_t *v, uint16_t len)
 {
+	if (kv_is_sig(key)) {
+		// A record is set from the front (CODEPLUG_KV_HEAD): the bytes after it stay
+		int e = key - CODEPLUG_KEY_SIG_BEGIN;
+		bool head = (len & CODEPLUG_KV_HEAD) != 0;
+		len &= (uint16_t)~CODEPLUG_KV_HEAD;
+		if (len > SIG_REC_LEN) {
+			return false;
+		}
+		if (!head || kv_sig_len[e] < 0) {
+			memset(kv_sig[e], 0, SIG_REC_LEN);
+			kv_sig_len[e] = (int16_t)len;
+		} else if (len > kv_sig_len[e]) {
+			kv_sig_len[e] = (int16_t)len;
+		}
+		memcpy(kv_sig[e], v, len);
+		kv_serial++;
+		return true;
+	}
 	if (kv_is_tone(key) && len == 1) {
 		kv_tone[key - CODEPLUG_KEY_CALL_END_TONE] = v[0];
 	} else if (key == CODEPLUG_KEY_ARS_SERVER && len == 4) {
 		kv_ars_present = true;
 		kv_ars = v[0] | (uint32_t)v[1] << 8 | (uint32_t)v[2] << 16 | (uint32_t)v[3] << 24;
+	} else if (key >= 0x100u) {
+		kv_t3_set(key, v, (uint8_t)len);	// record keys, including the conventional digital channel tags
+		return true;
 	} else {
 		return false;
 	}
@@ -621,9 +767,26 @@ static bool kv_set(uint16_t key, const uint8_t *v, uint16_t len)
 	return true;
 }
 uint8_t codeplug_kv_serial(void) { return kv_serial; }
-// The tag layer's writes (codeplug_tag.c): none in these tests
-bool codeplug_kv_set(uint16_t key, const void *value, uint16_t len) { (void)key; (void)value; (void)len; return false; }
-bool codeplug_kv_remove(uint16_t key) { (void)key; return false; }
+// The tag layer's writes (codeplug_tag.c): record keys only
+bool codeplug_kv_set(uint16_t key, const void *value, uint16_t len)
+{
+	return !kv_held && kv_set(key, value, len);
+}
+bool codeplug_kv_remove(uint16_t key)
+{
+	if (kv_held) {
+		return false;
+	}
+	for (uint8_t i = 0; i < kv_t3_n; i++) {
+		if (kv_t3[i].key == key) {
+			memmove(&kv_t3[i], &kv_t3[i + 1], (kv_t3_n - i - 1u) * sizeof(kv_t3[0]));
+			kv_t3_n--;
+			kv_serial++;
+			return true;
+		}
+	}
+	return false;
+}
 // The walk: c->at the next single key to try, up to CODEPLUG_KEY_TX_DENY_TONE, then the Tier III keys in order
 void codeplug_kv_begin(codeplug_kv_cursor_t *c, uint16_t lo, uint16_t hi)
 {
@@ -635,7 +798,7 @@ void codeplug_kv_begin(codeplug_kv_cursor_t *c, uint16_t lo, uint16_t hi)
 }
 int codeplug_kv_next(codeplug_kv_cursor_t *c, uint16_t *key, void *buf, uint16_t max)
 {
-	for (; !c->done && c->at <= c->hi && c->at <= CODEPLUG_KEY_TX_DENY_TONE; c->at++) {
+	for (; !c->done && c->at <= c->hi && c->at <= CODEPLUG_KEY_SIG_IDLE; c->at++) {
 		int n = codeplug_kv_get(c->at, buf, max);
 		if (n >= 0) {
 			*key = c->at++;
@@ -672,7 +835,8 @@ bool codeplug_set_dmr_id(uint32_t id)
 	return true;
 }
 void codeplug_boot_text(char line1[CODEPLUG_NAME_LEN + 1], char line2[CODEPLUG_NAME_LEN + 1]) { line1[0] = line2[0] = 0; }
-void codeplug_radio_name(char out[CODEPLUG_NAME_LEN + 1]) { out[0] = 0; }
+static const char *cp_radio_name = "";
+void codeplug_radio_name(char out[CODEPLUG_NAME_LEN + 1]) { strcpy(out, cp_radio_name); }
 #if CONFIG_APRS_AFSK
 // APRS (radioCoreTestAprs): no APRS channel in the codeplug
 bool codeplug_aprs(uint8_t n, codeplug_aprs_t *out) { memset(out, 0, sizeof(*out)); return false; }
@@ -745,6 +909,10 @@ bool codeplug_dmr_settings(codeplug_dmr_settings_t *out)
 bool dmr_iddb_lookup(uint32_t id, char *out, size_t len)
 {
 	iddb_lookups++;
+	if (id == 1001 || id == 2001) {
+		snprintf(out, len, "%s", id == 1001 ? "WX1P25" : "WX2NX");
+		return true;
+	}
 	if (id != 9995555) {
 		return false;
 	}
@@ -784,8 +952,13 @@ static void add(uint16_t n, const char *name, uint32_t hz, uint8_t mode, bool rx
 	used[n] = true;
 }
 
+// P25 and NXDN tests that check keying as PTT goes down turn the talk permit off (it plays before keying there):
+// setup_codeplug_p25 / setup_codeplug_nxdn set it, start() applies it, test_air_permit has the permit itself
+static bool air_permit_off;
+
 static void setup_codeplug(void)
 {
+	air_permit_off = false;
 	memset(used, 0, sizeof(used));
 	add(1, "Simplex", 146520000, RADIO_MODE_FM, false, CODEPLUG_POWER_DEFAULT);
 	add(2, "Weather", 162550000, RADIO_MODE_FM, true, CODEPLUG_POWER_DEFAULT);
@@ -872,6 +1045,8 @@ static void start(void)
 	rx_signal(120, true);
 	now = 1000;
 	radio_sm_init(&sm, now);
+	if (air_permit_off)
+		sm.set.talk_permit = false;
 }
 
 static void test_startup(void)
@@ -1077,6 +1252,116 @@ static void test_squelch(void)
 	rx_signal(10, true);
 	poll_for(RADIO_POLL_MS);
 	CHECK(sm.view.state == RS_IDLE && !hw.audio);
+}
+
+// A stored channel squelch wins over the radio default. Zero is explicitly always open, temporary changes clear
+// back to it, and the codeplug's 1-21 scale maps onto the radio's 1-9 control.
+static void test_channel_squelch(void)
+{
+	setup_codeplug();
+	chans[1].squelch = CODEPLUG_SQUELCH_OPEN;
+	start();
+	CHECK(sm.view.squelch == 0 && !sm.view.temporary);
+	rx_signal(UINT8_MAX, true);
+	poll_for(RADIO_POLL_MS);
+	CHECK(sm.view.state == RS_RX && hw.audio);
+	boot();
+	CHECK(sm.view.squelch == 0 && !sm.view.temporary);
+
+	req(RREQ_ZONE_POS, 1);		// a default channel still follows the radio setting
+	CHECK(sm.view.squelch == RADIO_SQUELCH_DEFAULT);
+	req(RREQ_ZONE_POS, 0);
+	CHECK(sm.view.squelch == 0);
+	req(RREQ_SQUELCH, 1);
+	CHECK(sm.view.squelch == 1 && sm.view.temporary);
+	req(RREQ_SQUELCH, -1);		// back at the channel's own zero: no temporary change left
+	CHECK(sm.view.squelch == 0 && !sm.view.temporary);
+	req(RREQ_SQUELCH, 1);
+	req(RREQ_CLEAR_TEMP, 0);
+	CHECK(sm.view.squelch == 0 && !sm.view.temporary);
+
+	chans[1].squelch = 4;
+	req(RREQ_ZONE_POS, 1);
+	req(RREQ_ZONE_POS, 0);
+	CHECK(sm.view.squelch == 2);
+	chans[1].squelch = 21;
+	req(RREQ_ZONE_POS, 1);
+	req(RREQ_ZONE_POS, 0);
+	CHECK(sm.view.squelch == RADIO_SQUELCH_MAX);
+	chans[1].squelch = CODEPLUG_SQUELCH_DEFAULT;
+	req(RREQ_ZONE_POS, 1);
+	req(RREQ_ZONE_POS, 0);
+	CHECK(sm.view.squelch == RADIO_SQUELCH_DEFAULT && !sm.view.temporary);
+	chans[4].squelch = CODEPLUG_SQUELCH_OPEN;	// an unused byte on a digital channel changes nothing
+	req(RREQ_ZONE_POS, 3);
+	CHECK(sm.view.ch.mode == RADIO_MODE_DMR && sm.view.squelch == RADIO_SQUELCH_DEFAULT);
+	setup_codeplug();
+}
+
+static void test_fm_squelch_level_one_margin(void)
+{
+	setup_codeplug();
+	start();
+	req(RREQ_SQUELCH, 1 - RADIO_SQUELCH_DEFAULT);
+
+	rx_signal(65, true);
+	poll_for(RADIO_POLL_MS);
+	CHECK(sm.view.state == RS_IDLE && !hw.audio);	// the default threshold is still 64
+	fake_radio.fm_squelch_l1_margin = 2;
+	rx_signal(66, true);
+	poll_for(RADIO_POLL_MS);
+	CHECK(sm.view.state == RS_IDLE && !hw.audio);	// a reading exactly at the opening line stays shut
+	rx_signal(65, true);
+	poll_for(RADIO_POLL_MS);
+	CHECK(sm.view.state == RS_RX && hw.audio);	// a weak carrier in the board's opening margin
+	rx_signal(66, true);
+	poll_for(3 * RADIO_POLL_MS);
+	CHECK(sm.view.state == RS_RX && hw.audio);	// the hysteresis still holds through a small fade
+	rx_signal(68, true);
+	poll_for(RADIO_SQL_CLOSE_POLLS * RADIO_POLL_MS);
+	CHECK(sm.view.state == RS_IDLE && !hw.audio);	// the weakest documented idle noise still closes it
+
+	req(RREQ_SQUELCH, 1);
+	rx_signal(61, true);
+	poll_for(RADIO_POLL_MS);
+	CHECK(sm.view.state == RS_IDLE && !hw.audio);	// level 2 still opens below 61
+	rx_signal(60, true);
+	poll_for(RADIO_POLL_MS);
+	CHECK(sm.view.state == RS_RX && hw.audio);
+
+	req(RREQ_ZONE, 2);
+	req(RREQ_CH_STEP, 1);				// RX DCS 754
+	req(RREQ_SQUELCH, 1 - sm.view.squelch);
+	rx_signal(65, false);
+	poll_for(RADIO_TONE_ON_POLLS * RADIO_POLL_MS);
+	CHECK(sm.view.state == RS_IDLE && !hw.audio);
+	rx_signal(65, true);
+	poll_for(RADIO_TONE_ON_POLLS * RADIO_POLL_MS);
+	CHECK(sm.view.state == RS_RX && hw.audio);	// a larger carrier margin still requires the RX tone
+	fake_radio.fm_squelch_l1_margin = 0;
+}
+
+static void test_dm32_fm_squelch(void)
+{
+	static const struct { uint32_t hz; uint8_t signal, idle; } cases[] = {
+		{ 146520000u, 42, 52 }, { 446000000u, 34, 43 },
+	};
+	for (unsigned i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+		setup_codeplug();
+		chans[1].rx_hz = chans[1].tx_hz = cases[i].hz;
+		start();
+		rx_signal(fd6818_dm32_fm_noise(cases[i].idle, cases[i].hz), true);
+		poll_for(RADIO_POLL_MS);
+		CHECK(sm.view.state == RS_IDLE && !hw.audio);
+		CHECK(fd6818_noise(cases[i].signal) >= radio_sm_squelch_open_below(sm.view.squelch));
+		rx_signal(fd6818_dm32_fm_noise(cases[i].signal, cases[i].hz), true);
+		poll_for(RADIO_POLL_MS);
+		CHECK(sm.view.squelch == RADIO_SQUELCH_DEFAULT && sm.view.state == RS_RX && hw.audio);
+		rx_signal(fd6818_dm32_fm_noise(cases[i].idle, cases[i].hz), true);
+		poll_for(RADIO_SQL_CLOSE_POLLS * RADIO_POLL_MS);
+		CHECK(sm.view.state == RS_IDLE && !hw.audio);
+	}
+	setup_codeplug();
 }
 
 static void test_tx(void)
@@ -1553,8 +1838,11 @@ static void run(uint32_t ms)
 #endif
 		}
 		if (aud.feed && aud.started && aud.cb != NULL && now % 20 == 0) {
-			static const int16_t mic[AUDIO_BLOCK_SAMPLES];
+			int16_t mic[AUDIO_BLOCK_SAMPLES] = { 0 };
 			int16_t spk[AUDIO_BLOCK_SAMPLES];
+			if (aud.feed_signal)
+				for (unsigned i = 0; i < AUDIO_BLOCK_SAMPLES; i++)
+					mic[i] = (int16_t)((int)((now * 8u + i) % 64u) * 140 - 4480);
 			aud.cb(mic, spk, aud.ctx);
 		}
 		if (now % RADIO_TICK_MS == 0) {
@@ -1637,6 +1925,70 @@ static void dmr_start(bool codec)
 	req(RREQ_ZONE_POS, 3);		// channel 4: DMR, CC 2, TS 1, talk target TG 201, listen list 1
 	run(50);
 }
+
+#if CONFIG_AIR_AES && CONFIG_DMR_PRIVACY
+static void test_dmr_channel_privacy(void)
+{
+	static const uint8_t traffic[] = { CODEPLUG_SYSTEM_NONE, 0x21, 15, 0, 0, 0x37, 0x33, 0x74, 0xAB, 0xE8 };
+	static const uint8_t aes128[] = { CODEPLUG_SYSTEM_NONE, 0x24, 98, 0, 0, 0x64, 0xEE, 0x89, 0x7F,
+		0x9A, 0x16, 0x60, 0x7D, 0xA5, 0x63, 0x44, 0x04, 0x1D, 0x0B, 0x71, 0x6C };
+	static const uint8_t aes256[5 + 32] = { CODEPLUG_SYSTEM_NONE, 0x25, 98, 0, 0, 0xA5 };
+	static const struct { uint8_t type, key; bool privacy, tx; } tests[] = {
+		{ CP_DMR_PRIV_BASIC, 179, true, true },
+		{ CP_DMR_PRIV_OFF, 0, false, true },
+		{ CP_DMR_PRIV_ENHANCED, 15, true, true },
+		{ CP_DMR_PRIV_ENHANCED, 14, true, false },
+		{ CP_DMR_PRIV_BASIC, 0, true, false },
+		{ CP_DMR_PRIV_AES128, 98, true, true },
+		{ CP_DMR_PRIV_AES128, 15, true, false },
+		{ CP_DMR_PRIV_AES, 98, true, true },
+	};
+
+	setup_codeplug();
+	channel_t channel = chans[4];
+	kv_t3_set(CODEPLUG_KEY_TRAFFIC, traffic, sizeof traffic);
+	kv_t3_set(CODEPLUG_KEY_TRAFFIC + 1, aes128, sizeof aes128);
+	kv_t3_set(CODEPLUG_KEY_TRAFFIC + 2, aes256, sizeof aes256);
+	zones[0].count = sizeof tests / sizeof tests[0];
+	for (unsigned i = 0; i < sizeof tests / sizeof tests[0]; i++) {
+		unsigned n = 1 + i;
+		chans[n] = channel;
+		chans[n].dmr_privacy = tests[i].type;
+		chans[n].dmr_privacy_key = tests[i].key;
+		used[n] = true;
+		zones[0].channels[i] = (uint16_t)n;
+	}
+	codec_present = true;
+	start();
+	for (unsigned i = 0; i < sizeof tests / sizeof tests[0]; i++) {
+		req(RREQ_ZONE_POS, (int32_t)i);
+		req(RREQ_DMR_HEAR_ALL, 1);
+		CHECK(sm.view.dmr.privacy == tests[i].privacy);
+		uint8_t tx_privacy = !tests[i].tx || !tests[i].privacy ? RDMR_PRIVACY_NONE :
+			tests[i].type == CP_DMR_PRIV_BASIC ? RDMR_PRIVACY_BASIC : RDMR_PRIVACY_CIPHER;
+		CHECK(sm.view.dmr.tx_privacy == tx_privacy);
+		unsigned first = sim.air_count;
+		req(RREQ_PTT, 1);
+		run(660);
+		if (tests[i].tx)
+			CHECK(sm.view.dmr.state == RDMR_TX && sm.view.dmr.call.encrypted == tests[i].privacy);
+		req(RREQ_PTT, 0);
+		run(580);
+		CHECK((sim.air_count > first) == tests[i].tx);
+		if (!tests[i].tx || sim.air_count == first)
+			continue;
+		CHECK(sim.air[first].kind == DMR_BURST_VOICE_LC_HEADER);
+		CHECK(((sim.air[first].payload[2] & DMR_SVC_PRIVACY) != 0) == tests[i].privacy);
+		if (tx_privacy == RDMR_PRIVACY_CIPHER) {
+			uint8_t alg = tests[i].type == CP_DMR_PRIV_ENHANCED ? 0x21 : tests[i].type == CP_DMR_PRIV_AES128 ? 0x24 : 0x25;
+			CHECK(sim.air[first + 3].kind == DMR_BURST_PI_HEADER && sim.air[first + 3].payload[0] == alg &&
+			      sim.air[first + 3].payload[2] == tests[i].key);
+		}
+	}
+	kv_t3_clear();
+	setup_codeplug();
+}
+#endif
 
 static void test_dmr_rx(void)
 {
@@ -1742,6 +2094,100 @@ static void test_dmr_channel_change_view(void)
 	CHECK(d->ts == 1 && d->cc == 2 && !d->rmo);
 }
 
+// Recent activity belongs to the channel that heard it. Clear both the radio-wide timestamp and the DMR stack's
+// last-heard record, including when the next DMR channel has the same CC/TS and configure sees no RF change.
+static void test_activity_cleared_on_channel_change(void)
+{
+	dmr_start(false);
+	const radio_dmr_view_t *d = &sm.view.dmr;
+	hear_call(true, 201, 9991234, 2, 1, true);
+	CHECK(d->last_ms != 0 && d->last.src == 9991234 && sm.view.last_rx_ms != 0);
+
+	chans[1].mode = RADIO_MODE_DMR;
+	chans[1].rx_hz = 438600000;
+	chans[1].tx_hz = 433600000;
+	chans[1].color_code = 2;
+	chans[1].timeslot = 1;
+	reload_channel();
+	req(RREQ_ZONE_POS, 0);
+	CHECK(sm.view.channel_number == 1 && d->cc == 2 && d->ts == 1);
+	CHECK(d->last_ms == 0 && d->last.src == 0 && sm.view.last_rx_ms == 0);
+	run(50);	// the stack must not publish the old channel's record again
+	CHECK(d->last_ms == 0 && d->last.src == 0 && sm.view.last_rx_ms == 0);
+
+	req(RREQ_CH_STEP, 1);	// channel 2, FM
+	CHECK(sm.view.ch.mode == RADIO_MODE_FM && d->last_ms == 0 && sm.view.last_rx_ms == 0);
+	uint8_t thr = radio_sm_squelch_open_below(RADIO_SQUELCH_DEFAULT);
+	rx_signal(thr - 10, true);
+	poll_for(RADIO_POLL_MS);
+	CHECK(sm.view.state == RS_RX);
+	rx_signal(thr + RADIO_SQL_HYST_DB, true);
+	poll_for(2 * RADIO_POLL_MS);
+	CHECK(sm.view.state == RS_IDLE && sm.view.last_rx_ms != 0);
+	req(RREQ_VFO, 1);
+	CHECK(sm.view.vfo && sm.view.last_rx_ms == 0 && d->last_ms == 0);
+	req(RREQ_VFO, 0);
+	CHECK(!sm.view.vfo && sm.view.last_rx_ms == 0 && d->last_ms == 0);
+	setup_codeplug();
+}
+
+#if CONFIG_P25 && CONFIG_NXDN && CONFIG_YSF
+// The HR_C7000 builds DMR bursts in hardware. Re-create its mobile-station
+// framing around the LC and voice payloads sent by the simulated PTT.
+static void capture_dmr(void)
+{
+	capture_start("dmr");
+	if (!interop_capture)
+		return;
+
+	const uint8_t ms_voice_sync[] = {0x7F, 0x7D, 0x5D, 0xD5, 0x7D, 0xFD};
+	for (unsigned i = 0; i < sim.air_count; i++) {
+		const sim_air_t *burst = &sim.air[i];
+		uint8_t frame[DMR_FEC_BURST_BYTES] = {0};
+
+		if (burst->kind == DMR_BURST_VOICE) {
+			uint8_t middle[6];
+			if (burst->voice_index == 0) {
+				memcpy(middle, ms_voice_sync, sizeof middle);
+			} else {
+				uint16_t emb = dmrFecEmbEncode(sim.cfg.cc, false, burst->lcss);
+				middle[0] = (uint8_t)(emb >> 8);
+				memcpy(middle + 1, burst->emb, sizeof burst->emb);
+				middle[5] = (uint8_t)emb;
+			}
+
+			CHECK(burst->len == DMR_VOICE_BYTES);
+			memcpy(frame, burst->payload, 14);
+			frame[13] &= 0xF0;
+			for (unsigned j = 0; j < sizeof middle; j++) {
+				frame[13 + j] |= middle[j] >> 4;
+				frame[14 + j] = (uint8_t)(middle[j] << 4);
+			}
+			frame[19] |= burst->payload[13] & 0x0F;
+			memcpy(frame + 20, burst->payload + 14, 13);
+		} else {
+			bool header = burst->kind == DMR_BURST_VOICE_LC_HEADER;
+			CHECK(header || burst->kind == DMR_BURST_TERMINATOR_LC);
+			dmrBurst_t data = {
+				.dataType = header ? DMR_TYPE_VOICE_LC_HEADER : DMR_TYPE_TERMINATOR_LC,
+				.length = DMR_LC_FULL_BYTES,
+			};
+			dmr_lc_encode_full(burst->payload, header ? DMR_RS_MASK_VOICE_HEADER : DMR_RS_MASK_TERMINATOR,
+			                   data.payload);
+			CHECK(dmrDataBurstToFrame(&data, sim.cfg.cc, frame));
+		}
+
+		for (unsigned j = 0; j < sizeof frame; j++)
+			for (int shift = 6; shift >= 0; shift -= 2)
+				fputc((frame[j] >> shift) & 3, interop_capture);
+		// Simplex MS occupies one 27.5 ms burst every 60 ms at 4800 symbols/s.
+		for (unsigned j = sizeof frame * 4; j < 288; j++)
+			fputc(4, interop_capture);
+	}
+	capture_end();
+}
+#endif
+
 static void test_dmr_tx(void)
 {
 	dmr_start(true);
@@ -1768,6 +2214,9 @@ static void test_dmr_tx(void)
 	}
 	CHECK(!early && sm.view.state == RS_IDLE && hw.tx_off_calls == 1 && !sim.tx_active && !hw.led[LED_RED]);
 	CHECK(sim.air[sim.air_count - 1].kind == DMR_BURST_TERMINATOR_LC);
+#if CONFIG_P25 && CONFIG_NXDN && CONFIG_YSF
+	capture_dmr();
+#endif
 	run(100);
 	CHECK(hw.tx_off_calls == 1);
 
@@ -1913,6 +2362,73 @@ static void test_vfo_quick_settings_kept(void)
 	setup_codeplug();
 }
 
+#if CONFIG_NXDN || CONFIG_YSF
+static void test_vfo_digital(void)
+{
+	setup_codeplug();
+	start();
+	req(RREQ_VFO, 1);
+#if CONFIG_NXDN
+	radio_nxdn_settings_t n;
+	CHECK(ui_svc_vfo_mode(RADIO_MODE_NXDN, VFO_VARIANT_FIRST));
+	CHECK(radio_nxdn_in_force(&n) && !n.rate9600);
+	CHECK(ui_svc_vfo_mode(RADIO_MODE_NXDN, VFO_VARIANT_SECOND));
+	CHECK(radio_nxdn_in_force(&n) && n.rate9600);
+#if CONFIG_AIR_AES
+	CHECK(ui_svc_vfo_aes(RADIO_MODE_NXDN, 0));
+	CHECK(sm.view.ch.vfo_nxdn_key == 1);
+#endif
+#endif
+#if CONFIG_P25 && CONFIG_AIR_AES
+	CHECK(ui_svc_vfo_mode(RADIO_MODE_P25, VFO_VARIANT_DEFAULT));
+	CHECK(ui_svc_vfo_aes(RADIO_MODE_P25, 65535));
+	CHECK((sm.view.ch.vfo_digital & VFO_DIG_P25_AES) && sm.view.ch.vfo_p25_kid == 65535);
+#endif
+#if CONFIG_DMR_PRIVACY && CONFIG_AIR_AES
+	CHECK(ui_svc_vfo_mode(RADIO_MODE_DMR, VFO_VARIANT_DEFAULT));
+	CHECK(ui_svc_vfo_aes(RADIO_MODE_DMR, 7));
+	CHECK(sm.view.ch.dmr_privacy_key == 7 && sm.view.dmr.privacy);
+	CHECK(!(sm.view.ch.vfo_digital & VFO_DIG_DMR_AES128));
+	CHECK(ui_svc_vfo_aes(RADIO_MODE_DMR, VFO_DMR_AES128_ID_BASE + 98));
+	CHECK(sm.view.ch.dmr_privacy_key == 98 && (sm.view.ch.vfo_digital & VFO_DIG_DMR_AES128));
+#endif
+#if CONFIG_YSF
+	radio_ysf_settings_t y;
+	CHECK(ui_svc_vfo_mode(RADIO_MODE_YSF, VFO_VARIANT_FIRST));
+	CHECK(radio_ysf_in_force(&y) && !y.narrow);
+	CHECK(ui_svc_vfo_mode(RADIO_MODE_YSF, VFO_VARIANT_SECOND));
+	CHECK(radio_ysf_in_force(&y) && y.narrow);
+#endif
+	boot();
+	CHECK(sm.view.vfo);
+#if CONFIG_NXDN
+	CHECK((sm.view.ch.vfo_digital & VFO_DIG_NXDN_MASK) == VFO_VARIANT_SECOND);
+#if CONFIG_AIR_AES
+	CHECK(sm.view.ch.vfo_nxdn_key == 1);
+#endif
+#endif
+#if CONFIG_P25 && CONFIG_AIR_AES
+	CHECK((sm.view.ch.vfo_digital & VFO_DIG_P25_AES) && sm.view.ch.vfo_p25_kid == 65535);
+#endif
+#if CONFIG_YSF
+	CHECK(sm.view.ch.mode == RADIO_MODE_YSF && radio_ysf_in_force(&y) && y.narrow);
+#endif
+#if CONFIG_DMR_PRIVACY && CONFIG_AIR_AES
+	CHECK(sm.view.ch.dmr_privacy_key == 98 && (sm.view.ch.vfo_digital & VFO_DIG_DMR_AES128));
+	CHECK(ui_svc_vfo_mode(RADIO_MODE_DMR, VFO_VARIANT_DEFAULT));
+	CHECK(ui_svc_vfo_aes(RADIO_MODE_DMR, -1));
+	CHECK((sm.view.ch.vfo_digital & VFO_DIG_DMR_OFF) && !sm.view.dmr.privacy);
+	CHECK(!(sm.view.ch.vfo_digital & VFO_DIG_DMR_AES128));
+	CHECK(ui_svc_vfo_aes(RADIO_MODE_DMR, -2));
+	CHECK(!(sm.view.ch.vfo_digital & VFO_DIG_DMR_OFF));
+#endif
+	req(RREQ_VFO, 0);
+	settings_defaults(settings_begin());
+	settings_end(now);
+	setup_codeplug();
+}
+#endif
+
 #if !CONFIG_VFO_DMR
 // Without the DMR VFO (CONFIG_VFO_DMR=0) the VFO is analog and every DMR request in it is refused
 static void test_vfo_no_dmr(void)
@@ -2010,7 +2526,7 @@ static void test_vfo_dmr(void)
 	CHECK(debuglink_radio_feature_op(DL_OP_DMR_FIELDS, (const uint8_t[]){ 1, 0xFF, 0 }, 3) == DL_ST_OK);
 	CHECK(sm.view.ch.mode == RADIO_MODE_DMR && sim.started);
 #endif
-	// NXDN (3) the same; past NXDN: a bad argument
+	// NXDN (3) the same
 	CHECK(debuglink_radio_feature_op(DL_OP_DMR_FIELDS, (const uint8_t[]){ 3, 0xFF, 0 }, 3) ==
 	      (CONFIG_NXDN ? DL_ST_OK : DL_ST_UNAVAILABLE));
 #if CONFIG_NXDN
@@ -2018,7 +2534,22 @@ static void test_vfo_dmr(void)
 	CHECK(debuglink_radio_feature_op(DL_OP_DMR_FIELDS, (const uint8_t[]){ 1, 0xFF, 0 }, 3) == DL_ST_OK);
 	CHECK(sm.view.ch.mode == RADIO_MODE_DMR && sim.started && !radio_nxdn_running());
 #endif
-	CHECK(debuglink_radio_feature_op(DL_OP_DMR_FIELDS, (const uint8_t[]){ 4, 0xFF, 0 }, 3) == DL_ST_BAD_ARG);
+	// YSF (4) and M17 (5) the same; past M17: a bad argument
+	CHECK(debuglink_radio_feature_op(DL_OP_DMR_FIELDS, (const uint8_t[]){ 4, 0xFF, 0 }, 3) ==
+	      (CONFIG_YSF ? DL_ST_OK : DL_ST_UNAVAILABLE));
+#if CONFIG_YSF
+	CHECK(sm.view.ch.mode == RADIO_MODE_YSF && radio_ysf_running() && !sim.started);
+	CHECK(debuglink_radio_feature_op(DL_OP_DMR_FIELDS, (const uint8_t[]){ 1, 0xFF, 0 }, 3) == DL_ST_OK);
+	CHECK(sm.view.ch.mode == RADIO_MODE_DMR && sim.started && !radio_ysf_running());
+#endif
+	CHECK(debuglink_radio_feature_op(DL_OP_DMR_FIELDS, (const uint8_t[]){ 5, 0xFF, 0 }, 3) ==
+	      (CONFIG_M17 ? DL_ST_OK : DL_ST_UNAVAILABLE));
+#if CONFIG_M17
+	CHECK(sm.view.ch.mode == RADIO_MODE_M17 && radio_m17_running() && !sim.started);
+	CHECK(debuglink_radio_feature_op(DL_OP_DMR_FIELDS, (const uint8_t[]){ 1, 0xFF, 0 }, 3) == DL_ST_OK);
+	CHECK(sm.view.ch.mode == RADIO_MODE_DMR && sim.started && !radio_m17_running());
+#endif
+	CHECK(debuglink_radio_feature_op(DL_OP_DMR_FIELDS, (const uint8_t[]){ 6, 0xFF, 0 }, 3) == DL_ST_BAD_ARG);
 	CHECK(debuglink_radio_feature_op(DL_OP_DMR_FIELDS, (const uint8_t[]){ 0xFF, 16, 0 }, 3) == DL_ST_BAD_ARG);
 	CHECK(debuglink_radio_feature_op(DL_OP_DMR_FIELDS, (const uint8_t[]){ 0xFF, 0xFF, 3 }, 3) == DL_ST_BAD_ARG);
 	CHECK(debuglink_radio_feature_op(DL_OP_DMR_FIELDS, (const uint8_t[]){ 0xFF, 0xFF }, 2) == DL_ST_BAD_ARG);
@@ -2767,13 +3298,52 @@ static void test_persist(void)
 	radio_sm_set_settings(&sm, &rs, now);
 	settings_t cur;
 	settings_read(&cur);
-	CHECK(cur.rs_stored == 1 && cur.rs_tot_s == 45 && cur.rs_vox_level == 10);
+	CHECK(cur.rs_stored == 1 && cur.rs_tot_s == 45 && cur.rs_vox_level == 10 &&
+	      (cur.rs_flags & SETTINGS_RS_SCAN_DWELL_SET) && cur.zone_scan_dwell_25ms == 1);
 	boot();
-	CHECK(sm.set.tot_s == 45 && !sm.set.key_beep && sm.set.roger_beep && sm.set.vox_level == 10);
-	settings_begin()->rs_stored = 0;	// never set: the defaults
+	CHECK(sm.set.tot_s == 45 && !sm.set.key_beep && sm.set.roger_beep && sm.set.vox_level == 10 &&
+	      sm.set.zone_scan_dwell_ms == RADIO_ZONE_SCAN_DWELL_MS);
+	// Preserve a saved 50 ms zone option when reloading
+	st = settings_begin();
+	st->zone_scan_dwell_25ms = 2;
 	settings_end(now);
 	boot();
-	CHECK(sm.set.tot_s == RADIO_TOT_DEFAULT_S && sm.set.key_beep && !sm.set.roger_beep);
+	CHECK(sm.set.zone_scan_dwell_ms == 50);
+	// An old record's legacy 150 ms default migrates to the fast default;
+	// explicitly saving 150 ms after that keeps the user's choice.
+	st = settings_begin();
+	st->rs_flags &= (uint8_t)~SETTINGS_RS_SCAN_DWELL_SET;
+	st->rs_scan_dwell_ms = 150;
+	settings_end(now);
+	boot();
+	CHECK(sm.set.scan_dwell_ms == RADIO_SCAN_DWELL_MS && RADIO_SCAN_DWELL_MS == 25);
+	rs = sm.set;
+	rs.scan_dwell_ms = 150;
+	radio_sm_set_settings(&sm, &rs, now);
+	boot();
+	CHECK(sm.set.scan_dwell_ms == 150);
+	// The previous release's 75 ms default migrates to 25 ms too
+	rs = sm.set;
+	rs.scan_dwell_ms = 75;
+	radio_sm_set_settings(&sm, &rs, now);
+	boot();
+	CHECK(sm.set.scan_dwell_ms == RADIO_SCAN_DWELL_MS && RADIO_SCAN_DWELL_MS == 25);
+	// The zone-only value survives a reboot and leaves the general VFO/dual dwell alone
+	rs = sm.set;
+	rs.zone_scan_dwell_ms = 100;
+	radio_sm_set_settings(&sm, &rs, now);
+	settings_read(&cur);
+	CHECK(cur.zone_scan_dwell_25ms == 4);
+	boot();
+	CHECK(sm.set.zone_scan_dwell_ms == 100 && sm.set.scan_dwell_ms == RADIO_SCAN_DWELL_MS);
+	st = settings_begin();
+	st->rs_stored = 0;	// never set: the defaults
+	st->zone_scan_dwell_25ms = 0;	// an old record: no zone-only value yet
+	settings_end(now);
+	boot();
+	CHECK(sm.set.tot_s == RADIO_TOT_DEFAULT_S && sm.set.key_beep && !sm.set.roger_beep &&
+	      sm.set.scan_dwell_ms == RADIO_SCAN_DWELL_MS &&
+	      sm.set.zone_scan_dwell_ms == RADIO_ZONE_SCAN_DWELL_MS);
 
 	// The DMR data service's settings: saved when they change, back after a reboot
 	dmrDataSettings_t ds;
@@ -3556,6 +4126,24 @@ void radio_req_nxdn_settings(const radio_nxdn_settings_t *s)
 	radio_nxdn_set_settings(s);
 	req(RREQ_NXDN_SET, 0);
 }
+void radio_req_nxdn_quick(const radio_nxdn_settings_t *s, uint8_t mask)
+{
+	radio_nxdn_set_quick(s, mask, sm.view.vfo);
+	req(RREQ_NXDN_SET, mask);
+}
+#endif
+#if CONFIG_YSF
+// As radio_task.c does it: the settings to the module, the request to the state machine
+void radio_req_ysf_settings(const radio_ysf_settings_t *s)
+{
+	radio_ysf_set_settings(s);
+	req(RREQ_YSF_SET, 0);
+}
+void radio_req_ysf_quick(const radio_ysf_settings_t *s, uint8_t mask)
+{
+	radio_ysf_set_quick(s, mask, sm.view.vfo);
+	req(RREQ_YSF_SET, mask);
+}
 #endif
 // Not under test here: debuglink_view_radio.c, linked for the volume operation, refers to them
 void radio_req_scan_dual(uint16_t pos) { (void)pos; }
@@ -3596,6 +4184,13 @@ bool radio_get_dual(radio_dual_ref_t ref[2], uint8_t *sel, uint8_t *at)
 	return sm.scan.kind == SCAN_DUAL;
 }
 void radio_req_roam(uint8_t cmd) { req(RREQ_ROAM, cmd); }
+#if CONFIG_DMR_REPLAY
+bool radio_req_dmr_replay(radio_dmr_replay_cmd_t cmd)
+{
+	req(RREQ_DMR_REPLAY, cmd);
+	return true;
+}
+#endif
 void radio_req_beep(uint8_t b) { req(RREQ_BEEP, b); }
 void radio_req_beep_after(uint8_t b, uint32_t delay_ms)
 {
@@ -3609,9 +4204,22 @@ void radio_req_dmr_timeslot(uint8_t ts) { req(RREQ_DMR_TS, ts); }
 void radio_req_dmr_color_code(uint8_t cc) { req(RREQ_DMR_CC, cc); }
 void radio_req_vfo_sfr(uint8_t a) { req(RREQ_VFO_SFR, a); }
 void radio_req_mode(uint8_t mode) { req(RREQ_MODE, mode); }
+void radio_req_vfo_mode(uint8_t mode, uint8_t variant)
+{
+	radio_sm_request(&sm, &(radio_req_t){ .type = RREQ_MODE, .arg = mode, .arg2 = variant }, now);
+}
+void radio_req_vfo_aes(uint8_t mode, int32_t kid)
+{
+	radio_sm_request(&sm, &(radio_req_t){ .type = RREQ_VFO_AES, .arg = kid, .arg2 = mode }, now);
+}
 #if CONFIG_P25
 // As radio_task.c: the settings copied in, then the request
 void radio_req_p25_settings(const radio_p25_settings_t *s) { radio_p25_set_settings(s); req(RREQ_P25_SET, 0); }
+void radio_req_p25_quick(const radio_p25_settings_t *s, uint8_t mask)
+{
+	radio_p25_set_quick(s, mask, sm.view.vfo);
+	req(RREQ_P25_SET, mask);
+}
 #endif
 void radio_req_vfo_copy(void) { req(RREQ_VFO_COPY, 0); }
 radio_vfo_copy_t radio_req_vfo_copy_checked(void)
@@ -3821,6 +4429,8 @@ static void test_position(void)
 {
 	static const char gga[] = "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47";
 	static const char rmc[] = "$GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W*6A";
+	static const char nofix[] = "$GPGGA,123519,,,,,0,05,,,M,,M,,*6E";
+	static const char still[] = "$GPRMC,123519,A,4807.038,N,01131.000,E,000.0,084.4,230394,003.1,W*6E";
 	lrrpPosition_t lp;
 	ui_position_t up;
 	int32_t lat, lon;
@@ -3908,6 +4518,39 @@ static void test_position(void)
 	// Settings > Location > GPS off: the fix goes at once
 	position_gps_enable(false);
 	CHECK(!ui_svc_position(&up) && !dmrDataServiceOwnPosition(&lp));
+	position_gps_enable(true);
+	// GGA gives a valid position again, but not speed or heading from before GPS was turned off.
+	position_nmea(gga, strlen(gga), true, now);
+	CHECK(ui_svc_position(&up) && up.fix && up.speed_kmh == 0xFFFFu && up.course == 0xFFFFu);
+	// A fresh GGA does not keep an older RMC's motion valid after its normal expiry.
+	position_nmea(rmc, strlen(rmc), true, now - POSITION_STALE_MS + 1);
+	position_nmea(gga, strlen(gga), true, now);
+	CHECK(ui_svc_position(&up) && up.fix && up.speed_kmh == 41 && up.course == 84);
+	run(10);
+	CHECK(ui_svc_position(&up) && up.fix && up.speed_kmh == 0xFFFFu && up.course == 0xFFFFu);
+	// Reacquiring after a lost fix may also produce GGA before the next RMC.
+	position_nmea(rmc, strlen(rmc), true, now);
+	position_nmea(nofix, strlen(nofix), true, now);
+	CHECK(ui_svc_position(&up) && !up.fix);
+	position_nmea(gga, strlen(gga), true, now);
+	CHECK(ui_svc_position(&up) && up.fix && up.speed_kmh == 0xFFFFu && up.course == 0xFFFFu);
+	position_nmea(still, strlen(still), true, now);
+	CHECK(ui_svc_position(&up) && up.fix && up.speed_kmh == 0 && up.course == 0xFFFFu);
+
+	// A mixed-constellation RMC can arrive before the new GGA after power-up.
+	static const char gn_rmc[] = "$GNRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W*74";
+	static const char gn_gga[] = "$GNGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*59";
+	position_gps_enable(false);
+	position_gps_enable(true);
+	position_nmea(gn_rmc, strlen(gn_rmc), true, now);
+	CHECK(ui_svc_position(&up) && up.fix && up.sats == 0 && up.hdop10 == 0xFFFFu && !up.alt_ok);
+	position_nmea(gn_gga, strlen(gn_gga), true, now);
+	CHECK(ui_svc_position(&up) && up.fix && up.sats == 8 && up.hdop10 == 9 && up.alt_ok && up.alt_m == 545);
+	position_gps_enable(false);
+	position_gps_enable(true);
+	position_nmea(gn_gga, strlen(gn_gga), true, now);
+	CHECK(dmrDataServiceOwnPosition(&lp) && lp.utcYear == 0);
+	position_gps_enable(false);
 	position_gps_enable(true);
 
 	// A radio without a GPS: the fixed position typed in Settings > Location is what LRRP answers with and what
@@ -4427,6 +5070,19 @@ static void test_ui_glue(void)
 	ui_svc_apply(UI_SET_TALK_PERMIT, 1);
 	run(20);
 	CHECK(sm.set.talk_permit);
+	// A CPS write updates the live settings. Removing a record restores the built-in event behavior.
+	sig_rec_t begin = { .dmr = SIG_OUT_LOCAL, .fm = SIG_OUT_OFF, .hz = { 1570 }, .ms10 = { 4 } };
+	sig_rec_encode(&begin, kv_sig[SIG_EV_BEGIN]);
+	kv_sig_len[SIG_EV_BEGIN] = SIG_REC_LEN;
+	kv_serial++;
+	run(20);
+	CHECK(sm.signaling[SIG_EV_BEGIN].dmr == SIG_OUT_LOCAL && sm.signaling[SIG_EV_BEGIN].fm == SIG_OUT_OFF &&
+	      sm.signaling[SIG_EV_BEGIN].hz[0] == 1570 && sm.signaling[SIG_EV_BEGIN].ms10[0] == 4);
+	kv_sig_len[SIG_EV_BEGIN] = -1;
+	kv_serial++;
+	run(20);
+	CHECK(sm.signaling[SIG_EV_BEGIN].dmr == SIG_OUT_DEFAULT && sm.signaling[SIG_EV_BEGIN].fm == SIG_OUT_DEFAULT &&
+	      sm.signaling[SIG_EV_BEGIN].hz[0] == 0 && sm.signaling[SIG_EV_BEGIN].ms10[0] == 0);
 	// Settings > Sound tones. The four keyed ones (docs/spec/codeplug-settings.md 5.2): on while absent; a set writes
 	// a one-byte bool key with no codeplug reload, and the radio core saves the tone as the radio's own
 	static const uint8_t tone_ids[] = { UI_SET_CALL_END_TONE, UI_SET_TOT_WARN_TONE, UI_SET_BATTERY_TONE,
@@ -4499,6 +5155,23 @@ static void test_ui_glue(void)
 	CHECK(debuglink_radio_feature_op(DL_OP_SETTING, (const uint8_t[]){ 36, 0x10, 0 }, 3) == DL_ST_BAD_ARG);
 	kv_tone[0] = -1;
 	n_ev = 0;
+	// Tools > Zone scan speed: every offered value reads back, reaches the core and is stored in 25 ms units
+	static const uint16_t zone_dwells[] = { 25, 50, 75, 100, 150, 250, 500 };
+	CHECK(ui_svc_setting_get(UI_SET_ZONE_SCAN_DWELL) == RADIO_ZONE_SCAN_DWELL_MS);
+	for (size_t i = 0; i < sizeof zone_dwells / sizeof zone_dwells[0]; i++) {
+		CHECK(ui_svc_setting_set(UI_SET_ZONE_SCAN_DWELL, zone_dwells[i]));
+		ui_svc_apply(UI_SET_ZONE_SCAN_DWELL, zone_dwells[i]);
+		run(20);
+		CHECK(sm.set.zone_scan_dwell_ms == zone_dwells[i] &&
+		      ui_svc_setting_get(UI_SET_ZONE_SCAN_DWELL) == zone_dwells[i]);
+		settings_read(&sv);
+		CHECK(sv.zone_scan_dwell_25ms == zone_dwells[i] / 25u);
+	}
+	CHECK(debuglink_radio_feature_op(DL_OP_SETTING, (const uint8_t[]){ 38, 150, 0 }, 3) == DL_ST_OK);
+	run(20);
+	CHECK(sm.set.zone_scan_dwell_ms == 150);
+	CHECK(debuglink_radio_feature_op(DL_OP_SETTING, (const uint8_t[]){ 38, 51, 0 }, 3) == DL_ST_BAD_ARG);
+	CHECK(debuglink_radio_feature_op(DL_OP_SETTING, (const uint8_t[]){ 38, 0xF5, 1 }, 3) == DL_ST_BAD_ARG);
 	// The scan stop tone is the radio core's (rs_flags), the emergency tone the emergency service's (em_flags)
 	CHECK(ui_svc_setting_get(UI_SET_SCAN_TONE) == 0);
 	CHECK(ui_svc_setting_set(UI_SET_SCAN_TONE, 1));
@@ -4632,7 +5305,7 @@ static void test_ui_settings(void)
 	CHECK(ui_svc_setting_set(UI_SET_AUTO_LOCK_S, 99999) && ui_svc_setting_get(UI_SET_AUTO_LOCK_S) == 3600);
 	CHECK(ui_svc_setting_set(UI_SET_LONG_PRESS_MS, 10) && ui_svc_setting_get(UI_SET_LONG_PRESS_MS) == 200);
 	CHECK(ui_svc_setting_set(UI_SET_REPEAT_MS, 5000) && ui_svc_setting_get(UI_SET_REPEAT_MS) == 1000);
-	CHECK(ui_svc_setting_set(UI_SET_POS_FORMAT, 9) && ui_svc_setting_get(UI_SET_POS_FORMAT) == 2);
+	CHECK(ui_svc_setting_set(UI_SET_POS_FORMAT, 9) && ui_svc_setting_get(UI_SET_POS_FORMAT) == UI_POS_FORMAT_MAX);
 	CHECK(ui_svc_setting_set(UI_SET_POS_SEND_S, -1) && ui_svc_setting_get(UI_SET_POS_SEND_S) == 0);
 	CHECK(ui_svc_setting_set(UI_SET_GPS, 0) && ui_svc_setting_get(UI_SET_GPS) == 0);
 	CHECK(ui_svc_setting_set(UI_SET_THEME, -3) && ui_svc_setting_get(UI_SET_THEME) == 0);
@@ -4932,7 +5605,8 @@ static void test_soft_volume(void)
 	CHECK(debuglink_is_feature_op(DL_OP_VOLUME));	// the dispatcher routes it here
 	// VERSION's codec=: a codec stopped for a stub upload (present() false) still reports its profile from flash
 	{
-		const hal_vocoder_t pv = { v_present, v_reset, v_encode, v_decode, v_profile, NULL, NULL, NULL, NULL };
+		const hal_vocoder_t pv = { v_present, v_reset, v_encode, v_decode, v_profile, NULL, NULL, NULL, NULL, NULL,
+					   NULL, NULL };
 		bool was = codec_present;
 		CHECK(strcmp(debuglink_codec_id(NULL), "none") == 0);
 		codec_present = false;
@@ -5388,11 +6062,143 @@ static void test_rx_ext(void)
 	CHECK(sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_BAND && hw.tx_calls == tx0);
 	req(RREQ_PTT, 0);
 	run(20);
+	// Above 1 GHz the same 32-bit path tunes RX, while PTT is still denied before the hardware TX hook
+	req(RREQ_VFO_SET, 1120000000);
+	run(20);
+	CHECK(sm.view.vfo && sm.view.ch.rx_hz == 1120000000 && board_in_band(1120000000, false));
+	tx0 = hw.tx_calls;
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_BAND && hw.tx_calls == tx0);
+	req(RREQ_PTT, 0);
+	run(20);
+	CHECK(!board_in_band(1120000001, false));
 	board_rx_ext_set(false);
-	CHECK(!board_in_band(500000000, false));
+	CHECK(!board_in_band(500000000, false) && !board_in_band(1120000000, false));
 	req(RREQ_RELOAD, 0);	// what turning it off in Settings does: a VFO left past the table returns to a band
 	run(20);
 	CHECK(sm.view.vfo && board_in_band(sm.view.ch.rx_hz, false));
+}
+
+#if CONFIG_P25
+static void setup_codeplug_p25(void);
+static void p25_defaults(void);
+#endif
+
+// Past the table every mode the build has is accepted, not FM only: the extension is receive-only, and that is the
+// whole of it — PTT is denied there whatever the mode, exactly as on FM
+static void test_rx_ext_modes(void)
+{
+	setup_codeplug();
+	start();
+	req(RREQ_VFO, 1);
+	run(20);
+	board_rx_ext_set(true);
+	int tx0;
+	static const uint32_t ext_hz[] = { 500000000, 1120000000 };
+	for (unsigned f = 0; f < sizeof(ext_hz) / sizeof(ext_hz[0]); f++) {
+		req(RREQ_VFO_SET, (int)ext_hz[f]);
+		run(50);
+		CHECK(sm.view.vfo && sm.view.ch.rx_hz == ext_hz[f]);
+#if CONFIG_DMR && CONFIG_VFO_DMR
+		req(RREQ_MODE, RADIO_MODE_DMR);
+		run(50);
+		CHECK(sm.view.ch.mode == RADIO_MODE_DMR);
+		tx0 = hw.tx_calls;
+		req(RREQ_PTT, 1);
+		CHECK(sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_BAND && hw.tx_calls == tx0);
+		req(RREQ_PTT, 0);
+		run(20);
+		req(RREQ_MODE, RADIO_MODE_FM);
+		run(50);
+		CHECK(sm.view.ch.mode == RADIO_MODE_FM);
+#endif
+#if CONFIG_P25
+		req(RREQ_MODE, RADIO_MODE_P25);
+		run(50);
+		CHECK(sm.view.ch.mode == RADIO_MODE_P25 && radio_p25_running());
+		tx0 = hw.tx_calls;
+		req(RREQ_PTT, 1);
+		CHECK(sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_BAND && hw.tx_calls == tx0);
+		req(RREQ_PTT, 0);
+		run(20);
+		req(RREQ_MODE, RADIO_MODE_FM);
+		run(50);
+#endif
+#if CONFIG_NXDN
+		req(RREQ_MODE, RADIO_MODE_NXDN);
+		run(50);
+		CHECK(sm.view.ch.mode == RADIO_MODE_NXDN && radio_nxdn_running());
+		tx0 = hw.tx_calls;
+		req(RREQ_PTT, 1);
+		CHECK(sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_BAND && hw.tx_calls == tx0);
+		req(RREQ_PTT, 0);
+		run(20);
+		req(RREQ_MODE, RADIO_MODE_FM);
+		run(50);
+#endif
+#if CONFIG_YSF
+		req(RREQ_MODE, RADIO_MODE_YSF);
+		run(50);
+		CHECK(sm.view.ch.mode == RADIO_MODE_YSF && radio_ysf_running());
+		tx0 = hw.tx_calls;
+		req(RREQ_PTT, 1);
+		CHECK(sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_BAND && hw.tx_calls == tx0);
+		req(RREQ_PTT, 0);
+		run(20);
+		req(RREQ_MODE, RADIO_MODE_FM);
+		run(50);
+#endif
+#if CONFIG_M17
+		req(RREQ_MODE, RADIO_MODE_M17);
+		run(50);
+		CHECK(sm.view.ch.mode == RADIO_MODE_M17 && radio_m17_running());
+		tx0 = hw.tx_calls;
+		req(RREQ_PTT, 1);
+		CHECK(sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_BAND && hw.tx_calls == tx0);
+		req(RREQ_PTT, 0);
+		run(20);
+		req(RREQ_MODE, RADIO_MODE_FM);
+		run(50);
+#endif
+		(void)tx0;
+	}
+	board_rx_ext_set(false);
+	req(RREQ_RELOAD, 0);
+	run(20);
+#if CONFIG_DMR
+	// A stored channel past 1 GHz keeps its mode: the record holds it (codeplugEditTest round-trips it), the tuner
+	// takes it while the extension is on, and PTT is the band's refusal, not RX Only's
+	setup_codeplug();
+	add(3, "DMR GHz", 1120000000, RADIO_MODE_DMR, false, 2);
+	start();
+	board_rx_ext_set(true);
+	req(RREQ_ZONE_POS, 2);
+	run(50);
+	CHECK(!sm.view.vfo && sm.view.ch.rx_hz == 1120000000 && sm.view.ch.mode == RADIO_MODE_DMR);
+	tx0 = hw.tx_calls;
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_BAND && hw.tx_calls == tx0);
+	req(RREQ_PTT, 0);
+	run(20);
+	board_rx_ext_set(false);
+#endif
+#if CONFIG_P25
+	setup_codeplug_p25();
+	add(3, "P25 GHz", 1120000000, RADIO_MODE_P25, false, 2);
+	start();
+	p25_defaults();
+	board_rx_ext_set(true);
+	req(RREQ_ZONE_POS, 2);
+	run(50);
+	CHECK(!sm.view.vfo && sm.view.ch.rx_hz == 1120000000 && sm.view.ch.mode == RADIO_MODE_P25 &&
+	      radio_p25_running());
+	tx0 = hw.tx_calls;
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_BAND && hw.tx_calls == tx0);
+	req(RREQ_PTT, 0);
+	run(20);
+	board_rx_ext_set(false);
+#endif
 }
 
 // ---- Error paths: the radio refuses to key, a channel without a TX frequency, retuning or scanning while
@@ -5589,7 +6395,7 @@ static void test_factory_reset(void)
 	CHECK(settings_flush());
 	n_ev = 0;
 	CHECK(ui_svc_factory_reset());
-	sim_flash_cut_after(440);	// the settings records (page 1: 180 + 4 bytes, page 0: 252 + 4) go in, the native erase fails
+	sim_flash_cut_after(sizeof(settings_t) + 40u);	// two pages, each with a 16-byte header and 4-byte commit
 	storage_job_poll();
 	sim_flash_power_on();
 	CHECK(n_ev == 1 && strstr(tr_en(last_ev.why), "native") != NULL);
@@ -6094,8 +6900,25 @@ static void far_start(const p25_call_t *c, void *ctx) { (void)ctx; far_heard.sta
 static void far_update(const p25_call_t *c, void *ctx) { (void)ctx; far_heard.call = *c; }
 static void far_voice(const uint8_t imbe[P25_IMBE_BYTES], uint8_t errs, void *ctx) { (void)imbe; (void)errs; (void)ctx; far_heard.voice++; }
 static void far_end(void *ctx) { (void)ctx; far_heard.ends++; }
+#if CONFIG_AIR_AES
+static const uint8_t *far_key;		// the far radio's AES-256 key (NULL: none), its key id
+static uint16_t far_kid;
+static uint8_t far_mi_calls;
+static bool far_mi(uint8_t mi[P25_MI_CIPHER_BYTES], void *ctx)
+{
+	(void)ctx;
+	for (uint8_t k = 0; k < P25_MI_CIPHER_BYTES; k++)
+		mi[k] = (uint8_t)(0x5A + 3 * k + 29 * far_mi_calls);
+	far_mi_calls++;
+	return true;
+}
+#endif
 static const p25_engine_hooks_t far_hooks = { .rx_start = far_start, .rx_update = far_update, .rx_voice = far_voice,
-						.rx_end = far_end };
+						.rx_end = far_end,
+#if CONFIG_AIR_AES
+						.tx_mi = far_mi
+#endif
+};
 
 static void far_step(void)
 {
@@ -6110,6 +6933,12 @@ static void far_begin(uint16_t nac, uint32_t unit, bool unit_call, uint32_t dst)
 {
 	p25_engine_cfg_t c = { .rx_nac = P25_NAC_ANY, .tx_nac = nac, .unit_id = unit, .silence = imbe_silence,
 			       .talkaround = true };
+#if CONFIG_AIR_AES
+	c.enc_alg = P25_ALGID_AES256;
+	c.enc_key = far_key;
+	c.enc_kid = far_kid;
+	c.enc_tx = far_key != NULL;
+#endif
 	if (unit_call) {
 		c.tx_lc.lcf = P25_LCF_UNIT;
 		c.tx_lc.dst = dst;
@@ -6158,6 +6987,7 @@ static void p25_view_text(char *buf, size_t cap)
 static void setup_codeplug_p25(void)
 {
 	setup_codeplug();
+	air_permit_off = true;
 	add(3, "P25 simp", 446100000, RADIO_MODE_P25, false, 2);	// zone Local, position 2
 	radio_p25_reset_stats();
 	p25VoiceResetStats();
@@ -6209,6 +7039,7 @@ static void test_p25_rx(void)
 	run(600);
 	CHECK(sm.view.state == RS_RX && (v->flags & (RADIO_P25_RX | RADIO_P25_PLAYED)) == (RADIO_P25_RX | RADIO_P25_PLAYED));
 	CHECK(!(v->flags & (RADIO_P25_ENC | RADIO_P25_UNIT | RADIO_P25_LATE)));
+	CHECK(strcmp(sm.view.air_src_name, "WX1P25") == 0);
 	CHECK(v->nac == P25_NAC_DEFAULT && v->src == 1001 && v->dst == 77);
 	CHECK(hw.led[LED_GREEN] && !hw.audio && radio_view_wakes(&sm.view));	// voice is PCM, not the FM speaker path
 	CHECK(aud.started);			// the voice stream plays it
@@ -6290,6 +7121,76 @@ static void test_p25_rx(void)
 	aud.feed = false;
 }
 
+// Digital monitor on P25: the monitor key's release latches it, and the squelch then hears every NAC and every call
+// (a talk group, another NAC, a unit call to someone else); the second release and a retune take it off again
+static void test_p25_monitor(void)
+{
+	const radio_p25_view_t *v = &sm.view.p25;
+	radio_p25_settings_t s;
+	p25_voice_stats_t vs;
+
+	setup_codeplug_p25();
+	start();
+	p25_defaults();
+	aud.feed = true;
+	req(RREQ_ZONE_POS, 2);
+	p25VoiceGetStats(&vs);
+	uint32_t heard = vs.rx_in;	// frames the voice path took so far (the stream's own state outlives start())
+	radio_p25_settings(&s);
+	s.rx_tgid = 5;		// selective: talk group 5 on our NAC
+	radio_req_p25_settings(&s);
+	far_begin(0x123, 1003, false, 77);	// another system, another talk group
+	far_call(400);
+	CHECK(sm.view.state == RS_IDLE && !sm.view.dmr.hear_all_latch);
+
+	req(RREQ_MONITOR, 1);			// the press does nothing (as on DMR): the release toggles
+	run(30);
+	CHECK(!sm.view.dmr.hear_all_latch);
+	req(RREQ_MONITOR, 0);
+	run(50);
+	CHECK(sm.view.dmr.hear_all_latch && radio_p25_running());
+	far_begin(0x123, 1003, false, 77);
+	CHECK(p25_engine_tx_prepare(&far_eng) && p25_engine_tx_go(&far_eng));
+	far_tx = true;
+	run(600);
+	CHECK(sm.view.state == RS_RX && (v->flags & RADIO_P25_PLAYED) && v->nac == 0x123 && v->dst == 77);
+	CHECK(hw.led[LED_GREEN]);
+	p25VoiceGetStats(&vs);
+	CHECK(vs.rx_in > heard);		// its voice reached the voice path
+	heard = vs.rx_in;
+	p25_engine_tx_stop(&far_eng);
+	run(600);
+	// A unit call to someone else plays too
+	far_begin(P25_NAC_DEFAULT, 1004, true, 4242);
+	CHECK(p25_engine_tx_prepare(&far_eng) && p25_engine_tx_go(&far_eng));
+	far_tx = true;
+	run(600);
+	CHECK((v->flags & (RADIO_P25_PLAYED | RADIO_P25_UNIT)) == (RADIO_P25_PLAYED | RADIO_P25_UNIT) && v->dst == 4242);
+	p25_engine_tx_stop(&far_eng);
+	run(600);
+
+	req(RREQ_MONITOR, 1);
+	req(RREQ_MONITOR, 0);			// off again: the squelch is the channel's
+	run(50);
+	CHECK(!sm.view.dmr.hear_all_latch);
+	p25VoiceGetStats(&vs);
+	heard = vs.rx_in;
+	far_begin(0x123, 1003, false, 77);
+	far_call(400);
+	p25VoiceGetStats(&vs);
+	CHECK(sm.view.state == RS_IDLE && vs.rx_in == heard);
+	// The latch is the channel's: a retune drops it
+	req(RREQ_MONITOR, 0);
+	run(50);
+	CHECK(sm.view.dmr.hear_all_latch);
+	req(RREQ_ZONE_POS, 1);
+	run(50);
+	CHECK(!sm.view.dmr.hear_all_latch);
+	p25_defaults();
+	far_stop();
+	aud.feed = false;
+}
+
 static void test_p25_tx(void)
 {
 	radio_p25_stats_t st;
@@ -6345,12 +7246,12 @@ static void test_p25_tx(void)
 	s.unit_id = 777;
 	s.tx_nac = 0x2A0;
 	radio_req_p25_settings(&s);
-	run(300);
+	run(520);
 	CHECK(far_heard.call.lc.src == own_dmr_id);	// this one goes on as it began
 	req(RREQ_PTT, 0);
 	run(500);
 	req(RREQ_PTT, 1);
-	run(400);
+	run(620);
 	CHECK(far_heard.call.nac == 0x2A0 && far_heard.call.lc.lcf == P25_LCF_UNIT && far_heard.call.lc.dst == 4321 &&
 	      far_heard.call.lc.src == 777);
 	req(RREQ_PTT, 0);
@@ -6379,6 +7280,36 @@ static void test_p25_tx(void)
 	CHECK(sm.view.state == RS_IDLE && !hw.keyed);
 	far_stop();
 }
+
+#if CONFIG_BEEP
+// The talk permit on a P25 channel (Motorola ASTRO 25: three 910 Hz beeps): PTT plays it with the channel still
+// receiving and nothing keyed, then keys; let go during it, nothing is keyed at all
+static void test_air_permit(void)
+{
+	const beep_seg_t *segs;
+
+	CHECK(beep_pattern(BEEP_TX_PERMIT_DV, &segs) == 5 && segs[0].hz == 910 && segs[2].hz == 910 && segs[4].hz == 910);
+	setup_codeplug_p25();
+	start();
+	sm.set.talk_permit = true;
+	p25_defaults();
+	req(RREQ_ZONE_POS, 2);
+	run(100);
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.state != RS_TX && !hw.keyed && hw.tx_calls == 0 && sm.air_permit_ms != 0 && !hw.led[LED_RED]);
+	run(700);
+	CHECK(sm.view.state == RS_TX && hw.keyed && hw.tx_calls == 1 && sm.air_permit_ms == 0);
+	req(RREQ_PTT, 0);
+	run(600);
+	CHECK(sm.view.state == RS_IDLE && !hw.keyed);
+	req(RREQ_PTT, 1);
+	run(50);
+	req(RREQ_PTT, 0);
+	run(800);
+	CHECK(sm.view.state == RS_IDLE && !hw.keyed && hw.tx_calls == 1 && sm.air_permit_ms == 0);
+	p25_defaults();
+}
+#endif
 
 static void test_p25_denied(void)
 {
@@ -6706,6 +7637,10 @@ static void test_p25_scan(void)
 	CHECK(p25_engine_tx_prepare(&far_eng) && p25_engine_tx_go(&far_eng));
 	far_tx = true;
 	CHECK(scan_holds_on(3, 4000, &visits));
+	// The header can make the scan hold before voice link control supplies the caller's unit ID.
+	for (int i = 0; i < 20 && v->src == 0; i++) {
+		run(RADIO_POLL_MS);
+	}
 	CHECK(radio_p25_running() && (v->flags & RADIO_P25_PLAYED) && v->dst == 201 && v->src == 1001);
 	run(2000);
 	CHECK(sm.view.channel_number == 3 && sm.view.scan_phase == SCAN_PH_HOLD && hw.led[LED_GREEN]);
@@ -6713,7 +7648,9 @@ static void test_p25_scan(void)
 	p25_engine_tx_stop(&far_eng);
 	run(600);
 	CHECK(!far_tx && sm.view.channel_number == 3 && sm.view.scan_phase == SCAN_PH_RESUME);
-	run(RADIO_SCAN_DELAY_MS + 600);
+	for (uint32_t t = 0; t < RADIO_SCAN_DELAY_MS + 600 && sm.view.channel_number == 3; t += RADIO_POLL_MS) {
+		run(RADIO_POLL_MS);
+	}
 	CHECK(sm.view.channel_number != 3 && sm.view.scan == SCAN_ZONE);
 	// Another talk group of the NAC (the channel's selective squelch): heard, not played, and the scan goes on
 	far_begin(0x2A0, 1002, false, 7);
@@ -6785,6 +7722,8 @@ static void test_p25_dual(void)
 	CHECK(sm.view.channel_number == 3 && sm.view.scan_phase == SCAN_PH_HOLD);
 	p25_engine_tx_stop(&far_eng);
 	run(600 + RADIO_DUAL_DELAY_MS + 600);
+	for (int i = 0; i < 10 && sm.view.channel_number != 1; i++)
+		run(RADIO_SCAN_DUAL_MIN_DWELL_MS);	// back on A within one short visit
 	CHECK(sm.view.scan == SCAN_DUAL && sm.view.channel_number == 1);	// back on A
 	// Another talk group: heard, not played, and the watch goes on
 	far_begin(0x2A0, 1002, false, 7);
@@ -6811,6 +7750,103 @@ static void test_p25_dual(void)
 	p25_defaults();
 }
 #endif
+#endif
+
+#if CONFIG_AIR_AES
+// AES-256 on a stored P25 channel (docs/spec/air-encryption.md): the channel names key id 7 of the keyring. A call
+// encrypted with that key plays; one with another key id is shown as encrypted and silent; PTT sends encrypted, which a
+// far radio holding the key hears and one without it does not; a channel whose key is not in the keyring is refused PTT
+static void test_p25_aes(void)
+{
+	static const uint8_t key[AES256_KEY_BYTES] = { 0x60, 0x3D, 0xEB, 0x10, 0x15, 0xCA, 0x71, 0xBE, 0x2B, 0x73, 0xAE, 0xF0, 0x85,
+						       0x7D, 0x77, 0x81, 0x1F, 0x35, 0x2C, 0x07, 0x3B, 0x61, 0x08, 0xD7, 0x2D, 0x98,
+						       0x10, 0xA3, 0x09, 0x14, 0xDF, 0xF4 };
+	uint8_t rec[CODEPLUG_TRAFFIC_HDR + AES256_KEY_BYTES] = { CODEPLUG_SYSTEM_NONE, P25_ALGID_AES256, 7, 0, 0 };
+	const radio_p25_view_t *v = &sm.view.p25;
+	p25_voice_stats_t vs;
+
+	setup_codeplug_p25();
+	add(3, "P25 enc", 446100000, RADIO_MODE_DMR, false, 2);	// zone Local, position 2
+	chans[3].kind = CODEPLUG_KIND_P25;
+	chans[3].system = 0xFF;
+	stored_p25[3] = (p25_conv_cfg_t){ .conv = { .rx_nac = 0x2A0, .tx_nac = 0x2A0, .squelch = P25_SQUELCH_NORMAL,
+						    .aes = true, .kid = 7 },
+					  .unit_id = 1234567, .target = 201, .target_unit = false, .talkaround = true };
+	start();
+	p25_defaults();
+	kv_t3_clear();
+	memcpy(&rec[CODEPLUG_TRAFFIC_HDR], key, sizeof key);
+	kv_t3_set(CODEPLUG_KEY_TRAFFIC, rec, sizeof rec);
+	aud.feed = true;
+	req(RREQ_ZONE_POS, 2);
+	run(100);
+	CHECK(sm.view.channel_number == 3 && radio_p25_running());
+	CHECK(v->tx_encrypted_ready);
+	p25VoiceGetStats(&vs);
+	uint32_t heard = vs.rx_in;
+
+	// A call encrypted with key id 7: played, its voice reaches the voice path
+	far_key = key;
+	far_kid = 7;
+	far_begin(0x2A0, 1001, false, 201);
+	CHECK(p25_engine_tx_prepare(&far_eng) && p25_engine_tx_go(&far_eng));
+	far_tx = true;
+	run(800);
+	CHECK(sm.view.state == RS_RX && (v->flags & (RADIO_P25_ENC | RADIO_P25_PLAYED)) == (RADIO_P25_ENC | RADIO_P25_PLAYED));
+	CHECK(v->src == 1001 && v->dst == 201 && hw.led[LED_GREEN]);
+	p25_engine_tx_stop(&far_eng);
+	run(600);
+	p25VoiceGetStats(&vs);
+	CHECK(vs.rx_in > heard + 9);
+	heard = vs.rx_in;
+
+	// Another key id: seen as encrypted, never played
+	far_kid = 8;
+	far_begin(0x2A0, 1001, false, 201);
+	CHECK(p25_engine_tx_prepare(&far_eng) && p25_engine_tx_go(&far_eng));
+	far_tx = true;
+	run(800);
+	CHECK(sm.view.state == RS_RX && (v->flags & (RADIO_P25_ENC | RADIO_P25_PLAYED)) == RADIO_P25_ENC && !hw.led[LED_GREEN]);
+	p25_engine_tx_stop(&far_eng);
+	run(600);
+	p25VoiceGetStats(&vs);
+	CHECK(vs.rx_in == heard);
+
+	// PTT: the call is encrypted. The far radio with the key hears it decrypted, voice and all
+	far_kid = 7;
+	far_begin(0x2A0, 1002, false, 201);
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.state == RS_TX && hw.keyed);
+	CHECK(v->tx_encrypted_ready && v->tx == AIR_TX_ON);
+	run(1000);
+	req(RREQ_PTT, 0);
+	run(500);
+	CHECK(sm.view.state == RS_IDLE && far_heard.starts == 1);
+	CHECK(far_heard.call.algid == P25_ALGID_AES256 && far_heard.call.kid == 7 && far_heard.call.decrypt && far_heard.voice >= 45);
+	// ... and one without it hears an encrypted call and none of its voice
+	far_key = NULL;
+	far_begin(0x2A0, 1002, false, 201);
+	req(RREQ_PTT, 1);
+	run(1000);
+	req(RREQ_PTT, 0);
+	run(500);
+	CHECK(far_heard.starts == 0 && far_heard.voice == 0 && far_heard.call.algid != P25_ALGID_AES256);	// not even played
+
+	// The key is not in the keyring: no call plays, and PTT is refused rather than sent in the clear
+	kv_t3_clear();
+	req(RREQ_ZONE_POS, 1);
+	run(100);
+	req(RREQ_ZONE_POS, 2);
+	run(100);
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_REFUSED && !hw.keyed);
+	CHECK(!v->tx_encrypted_ready);
+	req(RREQ_PTT, 0);
+	run(100);
+	far_key = NULL;
+	far_stop();
+	aud.feed = false;
+}
 #endif
 
 // A P25 conventional channel in the codeplug (kind 2, docs/spec/p25-codeplug.md 2): the radio runs it on its own
@@ -7008,6 +8044,102 @@ static void test_p25_stored(void)
 	CHECK(ui_svc_write_channel_air(1, &ed, 1, &air));
 	storage_job_poll();
 	CHECK(p25_saved.number == 0);
+	p25_defaults();
+	req(RREQ_MODE, RADIO_MODE_FM);
+	req(RREQ_VFO, 0);
+	far_stop();
+	memset(stored_p25, 0, sizeof(stored_p25));
+}
+
+// Quick's NAC and talk group on a stored P25 channel (information-architecture.md 5): the engine takes them for
+// now, dotted; the block is untouched until a save, which writes only the fields Quick changed. A talk group with
+// no stored contact stays for now, never silently TG 1
+static void test_p25_quick_stored(void)
+{
+	static char buf[4096];
+	const radio_p25_view_t *v = &sm.view.p25;
+
+	setup_codeplug_p25();
+	add(3, "P25 rptr", 446100000, RADIO_MODE_DMR, false, 2);
+	chans[3].tx_hz = 451100000;
+	chans[3].kind = CODEPLUG_KIND_P25;
+	chans[3].system = 0xFF;
+	stored_p25[3] = (p25_conv_cfg_t){ .conv = { 0x2A0, 0x2A1, P25_SQUELCH_SELECTIVE }, .unit_id = 1234567,
+					  .target = 201, .target_unit = false, .talkaround = false };
+	start();
+	p25_defaults();
+	req(RREQ_ZONE_POS, 2);
+	CHECK(sm.view.channel_number == 3 && radio_p25_running() && !(sm.view.temp & RADIO_TEMP_AIR));
+
+	// A NAC for now: both directions of the running engine, the stored block untouched
+	CHECK(ui_svc_air_code(0x293));
+	run(50);
+	CHECK((sm.view.temp & RADIO_TEMP_AIR) != 0 && sm.view.temporary && v->rx_nac == 0x293);
+	p25_view_text(buf, sizeof buf);
+	CHECK(strstr(buf, "p25.run.rx_nac=659\n") != NULL && strstr(buf, "p25.run.tx_nac=659\n") != NULL);
+	// A repeater's F7F and more than 12 bits are refused; F7E hears every NAC and keeps the TX NAC
+	CHECK(!ui_svc_air_code(P25_NAC_REPEAT_ANY) && !ui_svc_air_code(0x1000));
+	CHECK(ui_svc_air_code(P25_NAC_ANY));
+	run(50);
+	p25_view_text(buf, sizeof buf);
+	CHECK(strstr(buf, "p25.run.rx_nac=3966\n") != NULL && strstr(buf, "p25.run.tx_nac=659\n") != NULL);
+	// A talk group for now: what PTT calls; the receive filter stays the channel's
+	CHECK(ui_svc_air_target(9));
+	run(50);
+	CHECK(v->talk == 9 && !(v->flags & RADIO_P25_TALK_UNIT));
+	p25_view_text(buf, sizeof buf);
+	CHECK(strstr(buf, "p25.run.tx_dst=9\n") != NULL && strstr(buf, "p25.run.rx_tgid=201\n") != NULL &&
+	      strstr(buf, "p25.run.unit_call=0\n") != NULL);
+	CHECK(!ui_svc_air_target(0) && !ui_svc_air_target(0x10000));
+
+	// PTT calls the Quick NAC and talk group, our unit ID the channel's
+	far_begin(0x293, 1001, false, 9);
+	run(100);
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.state == RS_TX);
+	run(1000);
+	CHECK(far_heard.starts == 1 && far_heard.call.nac == 0x293 && far_heard.call.lc.src == 1234567 &&
+	      far_heard.call.lc.tgid == 9);
+	req(RREQ_PTT, 0);
+	run(600);
+
+	// Cleared: the channel's own NAC and talk group run again, nothing was written
+	radio_req_clear_temporary();
+	run(100);
+	CHECK(!(sm.view.temp & RADIO_TEMP_AIR) && !sm.view.temporary);
+	p25_view_text(buf, sizeof buf);
+	CHECK(strstr(buf, "p25.run.rx_nac=672\n") != NULL && strstr(buf, "p25.run.tx_dst=201\n") != NULL);
+
+	// Set again and saved: only the Quick fields land in the block, the rest of the channel stays
+	CHECK(ui_svc_air_code(0x293) && ui_svc_air_target(9));
+	run(50);
+	memset(&p25_saved, 0, sizeof p25_saved);
+	int w = cp_writes;
+	CHECK(ui_svc_save_channel());
+	storage_job_poll();
+	CHECK(cp_writes > w && p25_saved.number == 3);
+	CHECK(p25_saved.conv.rx_nac == 0x293 && p25_saved.conv.tx_nac == 0x293);
+	CHECK(p25_saved.conv.squelch == P25_SQUELCH_SELECTIVE && p25_saved.ch.kind == CODEPLUG_KIND_P25);
+	CHECK(p25_saved.ch.contact == 3);	// Local, the stored contact of TG 9
+	// (the harness's p25_conv_save records instead of rewriting the tag: what a reload would read)
+	stored_p25[3].conv.rx_nac = stored_p25[3].conv.tx_nac = 0x293;
+	stored_p25[3].target = 9;
+	run(100);
+	CHECK(!sm.view.temporary && v->rx_nac == 0x293 && v->talk == 9);
+
+	// A talk group with no stored contact is not saved: the change stays for now
+	CHECK(ui_svc_air_target(77));
+	run(50);
+	n_ev = 0;
+	w = cp_writes;
+	CHECK(ui_svc_save_channel());
+	storage_job_poll();
+	CHECK(cp_writes == w && n_ev == 1 && last_ev.kind == UI_EV_SAVE_FAILED &&
+	      strstr(tr_en(last_ev.why), "Not a stored contact") != NULL);
+	CHECK((sm.view.temp & RADIO_TEMP_AIR) != 0 && v->talk == 77);
+	radio_req_clear_temporary();
+	run(100);
+	CHECK(!sm.view.temporary && v->talk == 9);
 	p25_defaults();
 	req(RREQ_MODE, RADIO_MODE_FM);
 	req(RREQ_VFO, 0);
@@ -7503,7 +8635,15 @@ static void test_p25(void)
 	test_p25_trunk_tx();
 #endif
 	test_p25_rx();
+	test_p25_monitor();
+#if CONFIG_BEEP
+	test_air_permit();
+#endif
+#if CONFIG_AIR_AES
+	test_p25_aes();
+#endif
 	test_p25_stored();
+	test_p25_quick_stored();
 #if CONFIG_SCAN
 	test_p25_scan();
 #if CONFIG_DUAL_WATCH
@@ -7572,7 +8712,37 @@ static bool nf_tx(uint8_t ehr[NXDN_EHR_BYTES], void *ctx)
 	ambeFecEncode(bits, ehr);
 	return true;
 }
-static const nxdn_engine_hooks_t nfar_hooks = { nf_start, nf_update, nf_voice, nf_end, nf_tx };
+#if CONFIG_AIR_AES
+static const uint8_t *nfar_key;		// the far radio's AES-256 key (NULL: none), its key id
+static uint8_t nfar_kid;
+static uint8_t nfar_iv_calls;
+static bool nfar_iv(uint8_t iv[8], void *ctx)
+{
+	(void)ctx;
+	for (uint8_t k = 0; k < 8; k++)
+		iv[k] = (uint8_t)(0x44 + 9 * k + 31 * nfar_iv_calls);
+	nfar_iv_calls++;
+	return true;
+}
+#endif
+#if CONFIG_NXDN_SCRAMBLER
+static bool nfar_scramble_tx;
+static uint8_t nfar_scramble_id;
+static uint16_t nfar_scramble_key(uint8_t id, void *ctx)
+{
+	(void)ctx;
+	return id == 4 ? 0x1234 : id == 7 ? 0x3210 : id == 8 ? 0x1A2B : 0;
+}
+#endif
+static const nxdn_engine_hooks_t nfar_hooks = { .rx_start = nf_start, .rx_update = nf_update, .rx_voice = nf_voice,
+						.rx_end = nf_end, .tx_voice = nf_tx,
+#if CONFIG_AIR_AES
+						.tx_iv = nfar_iv,
+#endif
+#if CONFIG_NXDN_SCRAMBLER
+						.scramble_key = nfar_scramble_key,
+#endif
+};
 
 // The decoder's frames: how many came in the far radio's order (a repeat to conceal a gap is not counted)
 static uint8_t dec_next;
@@ -7607,6 +8777,15 @@ static void nfar_begin(bool rate9600, uint8_t ran, uint16_t unit, bool unit_call
 				.silence = dmr_ambe_silence };
 	uint8_t zero[VOCODER_BITS] = { 0 };
 
+#if CONFIG_AIR_AES
+	c.aes_key = nfar_key;
+	c.aes_kid = nfar_kid;
+	c.aes_tx = nfar_key != NULL;
+#endif
+#if CONFIG_NXDN_SCRAMBLER
+	c.scramble_tx = nfar_scramble_tx;
+	c.scramble_kid = nfar_scramble_id;
+#endif
 	ambeFecEncode(zero, zero_frame);
 	if (nfar_running) {
 		nxdn_engine_end(&nfar);
@@ -7648,6 +8827,7 @@ static void nxdn_view_text(char *buf, size_t cap)
 static void setup_codeplug_nxdn(void)
 {
 	setup_codeplug();
+	air_permit_off = true;
 	add(3, "NXDN", 446100000, RADIO_MODE_NXDN, false, 2);	// zone Local, position 2
 	radio_nxdn_reset_stats();
 	air_nofit = false;
@@ -7703,6 +8883,7 @@ static void test_nxdn_rx(void)
 	run(1000);
 	CHECK(sm.view.state == RS_RX && hw.led[LED_GREEN]);
 	CHECK((v->flags & (RADIO_NXDN_RX | RADIO_NXDN_PLAYED)) == (RADIO_NXDN_RX | RADIO_NXDN_PLAYED));
+	CHECK(strcmp(sm.view.air_src_name, "WX2NX") == 0);
 	CHECK(v->src == 2001 && v->dst == 20 && v->ran == 1 && !(v->flags & (RADIO_NXDN_UNIT | RADIO_NXDN_ENC)));
 	CHECK(dec_in_order >= 30);
 	nxdn_engine_tx_stop(&nfar);
@@ -7743,6 +8924,65 @@ static void test_nxdn_rx(void)
 	run(500);
 	nfar_stop();
 	nxdn_defaults();
+}
+
+// Digital monitor on NXDN: the monitor key's release latches it; every RAN and every call (another group, a call to
+// another unit) is then heard
+static void test_nxdn_monitor(void)
+{
+	const radio_nxdn_view_t *v = &sm.view.nxdn;
+	radio_nxdn_settings_t s = nxdn_default_set;
+
+	setup_codeplug_nxdn();
+	add(4, "NXDN-B", 446200000, RADIO_MODE_NXDN, false, 3);
+	start();
+	nxdn_defaults();
+	aud.feed = true;
+	req(RREQ_ZONE_POS, 2);
+	s.rx_ran = 5;		// RAN 5 only, group 30 only
+	s.rx_gid = 30;
+	radio_req_nxdn_settings(&s);
+	nfar_next = 0;
+	nfar_begin(true, 1, 2001, false, 20);	// RAN 1, group 20: neither
+	nfar_call(600);
+	CHECK(sm.view.state == RS_IDLE && !sm.view.dmr.hear_all_latch);
+
+	req(RREQ_MONITOR, 0);
+	run(50);
+	CHECK(sm.view.dmr.hear_all_latch && radio_nxdn_running());
+	CHECK(nxdn_engine_tx_prepare(&nfar) && nxdn_engine_tx_go(&nfar));
+	nfar_tx = true;
+	run(1000);
+	CHECK(sm.view.state == RS_RX && (v->flags & RADIO_NXDN_PLAYED) && v->ran == 1 && v->dst == 20);
+	CHECK(hw.led[LED_GREEN]);
+	nxdn_engine_tx_stop(&nfar);
+	run(500);
+	// A call to another unit is heard as well
+	nfar_begin(true, 1, 2002, true, 4242);
+	CHECK(nxdn_engine_tx_prepare(&nfar) && nxdn_engine_tx_go(&nfar));
+	nfar_tx = true;
+	run(1000);
+	CHECK((v->flags & (RADIO_NXDN_PLAYED | RADIO_NXDN_UNIT)) == (RADIO_NXDN_PLAYED | RADIO_NXDN_UNIT) && v->dst == 4242);
+	nxdn_engine_tx_stop(&nfar);
+	run(500);
+
+	req(RREQ_MONITOR, 0);			// off: RAN 5 and group 30 again
+	run(50);
+	CHECK(!sm.view.dmr.hear_all_latch);
+	nfar_begin(true, 1, 2001, false, 20);
+	nfar_call(600);
+	CHECK(sm.view.state == RS_IDLE);
+
+	// DMon is channel state, not mode state: another NXDN channel starts closed even without a DMR engine restart.
+	req(RREQ_MONITOR, 0);
+	run(50);
+	CHECK(sm.view.dmr.hear_all_latch);
+	req(RREQ_ZONE_POS, 3);
+	CHECK(sm.view.channel_number == 4 && sm.view.ch.mode == RADIO_MODE_NXDN);
+	CHECK(!sm.view.dmr.hear_all_latch && !sm.view.dmr.hear_all);
+	nfar_stop();
+	nxdn_defaults();
+	aud.feed = false;
 }
 
 static void test_nxdn_tx(void)
@@ -7928,13 +9168,32 @@ static void test_nxdn_mode(void)
 
 // The codec's side (core/nxdn/nxdn_codeplug.c, tested in nxdnCodeplugTest): a stored channel's set-up, by number
 static nxdn_conv_cfg_t stored_nxdn[NCH + 1];
+uint16_t nxdn_radio_unit_id(void)
+{
+	uint8_t b[2];
+	if (codeplug_kv_get(CODEPLUG_KEY_MODE_SET + CODEPLUG_KIND_NXDN, b, sizeof b) >= 2)
+		return (uint16_t)(b[0] | ((uint16_t)b[1] << 8));
+	return 1;
+}
+
 bool nxdn_conv_load(uint16_t number, const channel_t *ch, nxdn_conv_cfg_t *out)
 {
-	if (ch->kind != CODEPLUG_KIND_NXDN || number < 1 || number > NCH)
+	if (!nxdn_cp_kind(ch->kind) || number < 1 || number > NCH)
 		return false;
 	*out = stored_nxdn[number];
 	return true;
 }
+
+#if CONFIG_NXDN_SCRAMBLER
+void nxdn_scrambler_keyring(uint16_t keys[NXDN_CP_KID_MAX + 1u])
+{
+	for (uint8_t id = 0; id <= NXDN_CP_KID_MAX; id++) {
+		uint8_t seed[2];
+		keys[id] = codeplug_traffic_key(CODEPLUG_SYSTEM_NONE, NXDN_CIPHER_SCRAMBLE, id, seed, sizeof seed) == sizeof seed ?
+			   (uint16_t)(seed[0] | seed[1] << 8) : 0u;
+	}
+}
+#endif
 // A plain channel in NXDN saved as a stored one: the record and block it was given
 static struct { uint16_t number; channel_t ch; nxdn_conv_t conv; } nxdn_saved;
 bool nxdn_conv_save(uint16_t number, const channel_t *ch, const nxdn_conv_t *conv)
@@ -7946,6 +9205,46 @@ bool nxdn_conv_save(uint16_t number, const channel_t *ch, const nxdn_conv_t *con
 }
 
 #if CONFIG_SCAN
+#if CONFIG_AM_RX
+static bool nxdn_scan_am_rx(uint32_t hz, radio_bw_t bw)
+{
+	return r_rx(hz, bw, &(subtone_t){ TONE_NONE, 0 });
+}
+
+static void test_nxdn_vfo_scan_am(void)
+{
+	fake_radio.rx_am = nxdn_scan_am_rx;
+	for (uint8_t variant = VFO_VARIANT_FIRST; variant <= VFO_VARIANT_SECOND; variant++) {
+		setup_codeplug_nxdn();
+		start();
+		req(RREQ_VFO, 1);
+		req(RREQ_VFO_SET, 173987500);
+		req(RREQ_VFO_STEP_SIZE, 12500);
+		radio_req_vfo_mode(RADIO_MODE_NXDN, variant);
+		req(RREQ_SCAN, RSCAN_VFO);
+		CHECK(sm.scan.lo_hz == 137000000 && sm.scan.hi_hz == 174000000);
+		for (uint32_t elapsed = 0; elapsed < 1200; elapsed += RADIO_POLL_MS) {
+			run(RADIO_POLL_MS);
+			CHECK(sm.view.scan == SCAN_VFO && sm.view.ch.mode == RADIO_MODE_NXDN && !sm.view.am);
+			CHECK((sm.view.ch.vfo_digital & VFO_DIG_NXDN_MASK) == variant && radio_nxdn_running());
+			CHECK(hw.rx_hz >= 137000000);
+		}
+		CHECK(hw.rx_hz < 140000000);  // wrapped without tuning any AM frequencies
+		req(RREQ_SCAN, RSCAN_STOP);
+		CHECK(sm.view.ch.mode == RADIO_MODE_NXDN);
+
+		// A user range straddling the boundary keeps the original frequency raster.
+		radio_sm_request(&sm, &(radio_req_t){ RREQ_SCAN_VFO, 136991000, 137040000 }, now);
+		CHECK(sm.scan.lo_hz == 137003500 && sm.scan.hi_hz == 137040000);
+		CHECK(sm.view.scan == SCAN_VFO && sm.view.ch.mode == RADIO_MODE_NXDN);
+		req(RREQ_SCAN, RSCAN_STOP);
+		radio_sm_request(&sm, &(radio_req_t){ RREQ_SCAN_VFO, 136975000, 136995000 }, now);
+		CHECK(sm.view.scan == 0 && sm.view.ch.mode == RADIO_MODE_NXDN);
+	}
+	fake_radio.rx_am = NULL;
+}
+#endif
+
 // A zone scan over a stored NXDN channel (docs/spec/nxdn.md 6.4): it stops there, holds on a call that plays (once its
 // VCALL says so) and moves on from one that doesn't; a channel at a rate the board can't receive is left out
 static void test_nxdn_scan(void)
@@ -8041,6 +9340,8 @@ static void test_nxdn_dual(void)
 	CHECK(sm.view.channel_number == 3 && sm.view.scan_phase == SCAN_PH_HOLD);
 	nxdn_engine_tx_stop(&nfar);
 	run(600 + RADIO_DUAL_DELAY_MS + 600);
+	for (int i = 0; i < 10 && sm.view.channel_number != 1; i++)
+		run(RADIO_SCAN_DUAL_MIN_DWELL_MS);	// back on A within one short visit
 	CHECK(sm.view.scan == SCAN_DUAL && sm.view.channel_number == 1);
 	// Another group: not held
 	nfar_begin(true, 7, 2002, false, 21);
@@ -8079,8 +9380,166 @@ static void test_nxdn_dual(void)
 	CHECK(ui_svc_dual(NULL, 0) && sm.view.scan == SCAN_OFF);
 	setup_codeplug_nxdn();
 #endif
+	// Two NXDN96 channels keep independent digital-monitor latches while the receiver alternates
+	add(1, "NXDN A", 446100000, RADIO_MODE_NXDN, false, 0);
+	add(3, "NXDN B", 446200000, RADIO_MODE_NXDN, false, 2);
+	for (uint16_t n = 1; n <= 3; n += 2) {
+		chans[n].kind = CODEPLUG_KIND_NXDN;
+		chans[n].system = 0xFF;
+		stored_nxdn[n] = (nxdn_conv_cfg_t){ .conv = { .rate9600 = true, .rx_ran = 7, .tx_ran = 7,
+			.squelch = NXDN_SQUELCH_SELECTIVE }, .unit_id = 4321, .target = 20 };
+	}
+	start();
+	nxdn_defaults();
+	CHECK(ui_svc_dual(pair, 0) && sm.view.scan == SCAN_DUAL);
+	req(RREQ_DMR_HEAR_ALL, 1);
+	CHECK(sm.view.channel_number == 1 && sm.view.dmr.hear_all_latch);
+	for (int i = 0; i < 100 && sm.dual_at != 1; i++)
+		run(RADIO_POLL_MS);
+	CHECK(sm.dual_at == 1 && !sm.view.dmr.hear_all_latch);
+	CHECK(ui_svc_dual(pair, 1));
+	req(RREQ_DMR_HEAR_ALL, 1);
+	CHECK(sm.view.channel_number == 3 && sm.view.dmr.hear_all_latch);
+	uint8_t monitored = 0;
+	for (int i = 0; i < 500; i++) {
+		run(RADIO_POLL_MS);
+		if (sm.view.channel_number == 1 && sm.view.dmr.hear_all_latch)
+			monitored |= 1;
+		if (sm.view.channel_number == 3 && sm.view.dmr.hear_all_latch)
+			monitored |= 2;
+	}
+	CHECK(monitored == 3);
+
+	// Both slots closed again. If the dwell moves B -> A while Monitor is down, its release still belongs to B.
+	CHECK(ui_svc_dual(pair, 0));
+	req(RREQ_DMR_HEAR_ALL, 0);
+	CHECK(ui_svc_dual(pair, 1));
+	req(RREQ_DMR_HEAR_ALL, 0);
+	CHECK(sm.dual_at == 1 && sm.view.channel_number == 3 && !sm.view.dmr.hear_all_latch);
+	req(RREQ_MONITOR, 1);
+	for (int i = 0; i < 100 && sm.dual_at != 0; i++)
+		run(RADIO_POLL_MS);
+	CHECK(sm.dual_at == 0 && sm.view.channel_number == 1 && !sm.view.dmr.hear_all_latch);
+	req(RREQ_MONITOR, 0);
+	CHECK(sm.dual_at == 1 && sm.view.channel_number == 3 && sm.view.dmr.hear_all_latch);
+	CHECK(!sm.dual_keep[0].hear_all_latch);
+	CHECK(ui_svc_dual(NULL, 0) && sm.view.scan == SCAN_OFF);
+
+	// A stored DMR channel and a VFO NXDN channel must each restore their own monitor latch before tune.
+	add(1, "DMR A", 446100000, RADIO_MODE_DMR, false, 0);
+	start();
+	nxdn_defaults();
+	sm.vfo_ch.rx_hz = sm.vfo_ch.tx_hz = 446200000;
+	sm.vfo_ch.mode = RADIO_MODE_NXDN;
+	sm.vfo_seeded = true;
+	const ui_dual_ref_t mixed[2] = { a, { true, 0, sm.vfo_idx } };
+	CHECK(ui_svc_dual(mixed, 1) && sm.view.scan == SCAN_DUAL);
+	req(RREQ_MONITOR, 1);
+	req(RREQ_MONITOR, 0);
+	CHECK(sm.view.vfo && sm.view.ch.mode == RADIO_MODE_NXDN && sm.view.dmr.hear_all_latch);
+	uint8_t returned = 0;
+	for (int i = 0; i < 150; i++) {
+		run(RADIO_POLL_MS);
+		if (sm.view.vfo) {
+			CHECK(sm.view.ch.mode == RADIO_MODE_NXDN && sm.view.dmr.hear_all_latch);
+			returned |= 1;
+		} else {
+			CHECK(sm.view.ch.mode == RADIO_MODE_DMR && !sm.view.dmr.hear_all_latch);
+			returned |= 2;
+		}
+	}
+	CHECK(returned == 3 && sm.view.scan == SCAN_DUAL);
+
+	// Enable both sides in the mixed pair. Alternation must restore the receiving filters, too.
+	CHECK(ui_svc_dual(mixed, 0) && sm.view.dual_sel == 0);
+	req(RREQ_MONITOR, 1);
+	req(RREQ_MONITOR, 0);
+	CHECK(!sm.view.vfo && sm.view.dmr.hear_all_latch && sim.cc_filter == -1 && sim.locked_ts == 0);
+	returned = 0;
+	for (int i = 0; i < 100; i++) {
+		run(RADIO_POLL_MS);
+		CHECK(sm.view.dmr.hear_all_latch);
+		if (sm.view.vfo) {
+			radio_nxdn_settings_t cfg;
+			CHECK(radio_nxdn_in_force(&cfg) && cfg.rx_ran == NXDN_RAN_ANY && cfg.rx_gid == 0);
+			returned |= 1;
+		} else {
+			CHECK(sim.started && sim.cc_filter == -1 && sim.locked_ts == 0);
+			returned |= 2;
+		}
+	}
+	CHECK(returned == 3 && sm.view.scan == SCAN_DUAL);
+	for (int i = 0; i < 100 && sm.view.vfo; i++)
+		run(RADIO_POLL_MS);
+	CHECK(!sm.view.vfo);
+	hear_call(true, 3100, 9997777, 7, 1, false);
+	CHECK(sm.view.scan_phase == SCAN_PH_HOLD && sm.view.dmr.state == RDMR_RX && sm.view.dmr.call.dst == 3100);
+	run(600 + RADIO_DUAL_DELAY_MS);
+	CHECK(ui_svc_dual(NULL, 0) && sm.view.scan == SCAN_OFF);
+	setup_codeplug_nxdn();
 	far_hz = 0;
 	nfar_stop();
+	nxdn_defaults();
+}
+static void test_nxdn_dual_vfo_monitor(void)
+{
+	setup_codeplug_nxdn();
+	add(3, "NXDN memory", 446100000, RADIO_MODE_DMR, false, 2);
+	chans[3].kind = CODEPLUG_KIND_NXDN;
+	chans[3].system = 0xFF;
+	stored_nxdn[3] = (nxdn_conv_cfg_t){ .conv = { .rate9600 = true, .rx_ran = 7, .tx_ran = 7,
+						      .squelch = NXDN_SQUELCH_SELECTIVE },
+					    .unit_id = 4321, .target = 20 };
+	start();
+	req(RREQ_VFO, 1);
+	req(RREQ_VFO_SET, 446200000);
+	req(RREQ_MODE, RADIO_MODE_NXDN);
+	radio_nxdn_settings_t params = nxdn_default_set;
+	params.rx_ran = 7;
+	params.rx_gid = 20;
+	radio_req_nxdn_settings(&params);
+	const ui_dual_ref_t pair[2] = { { false, 0, 2 }, { true, 0, sm.vfo_idx } };
+	CHECK(ui_svc_dual(pair, 0) && sm.view.scan == SCAN_DUAL);
+	req(RREQ_MONITOR, 1);
+	req(RREQ_MONITOR, 0);
+	CHECK(sm.dual_at == 0 && sm.view.dmr.hear_all_latch && !sm.view.vfo);
+	for (int i = 0; i < 100 && sm.dual_at != 1; i++)
+		run(RADIO_POLL_MS);
+	CHECK(sm.dual_at == 1 && sm.view.vfo && !sm.view.dmr.hear_all_latch);
+	CHECK(radio_nxdn_in_force(&params) && params.rate9600 && params.rx_ran == 7 && params.rx_gid == 20);
+
+	CHECK(ui_svc_dual(pair, 1) && sm.view.dual_sel == 1);
+	req(RREQ_MONITOR, 1);
+	for (int i = 0; i < 100 && sm.dual_at != 0; i++)
+		run(RADIO_POLL_MS);
+	CHECK(sm.dual_at == 0 && !sm.view.vfo && sm.view.dmr.hear_all_latch);
+	req(RREQ_MONITOR, 0);
+	CHECK(sm.dual_at == 1 && sm.view.vfo && sm.view.dmr.hear_all_latch);
+	int visits[2] = { 0, 0 };
+	for (int i = 0; i < 100; i++) {
+		run(RADIO_POLL_MS);
+		CHECK(sm.view.dmr.hear_all_latch && radio_nxdn_in_force(&params) && params.rate9600 &&
+		      params.rx_ran == NXDN_RAN_ANY && params.rx_gid == 0);
+		visits[sm.dual_at]++;
+	}
+	CHECK(visits[0] > 0 && visits[1] > 0);
+
+	// Both slots hear a real decoded call outside the configured RAN and group, not only a changed view.
+	for (uint8_t i = 0; i < 2; i++) {
+		far_hz = i == 0 ? 446100000 : 446200000;
+		nfar_begin(true, 9, 2004, false, 23);
+		CHECK(nxdn_engine_tx_prepare(&nfar) && nxdn_engine_tx_go(&nfar));
+		nfar_tx = true;
+		for (int poll = 0; poll < 160 && !(sm.dual_at == i && sm.view.scan_phase == SCAN_PH_HOLD); poll++)
+			run(RADIO_POLL_MS);
+		CHECK(sm.dual_at == i && sm.view.scan_phase == SCAN_PH_HOLD && (sm.view.nxdn.flags & RADIO_NXDN_PLAYED) &&
+		      sm.view.nxdn.ran == 9 && sm.view.nxdn.dst == 23);
+		nxdn_engine_tx_stop(&nfar);
+		run(600 + RADIO_DUAL_DELAY_MS + 600);
+	}
+	far_hz = 0;
+	nfar_stop();
+	CHECK(ui_svc_dual(NULL, 0) && sm.view.scan == SCAN_OFF);
 	nxdn_defaults();
 }
 #endif
@@ -8088,6 +9547,103 @@ static void test_nxdn_dual(void)
 
 // An NXDN conventional channel in the codeplug (kind 4, docs/spec/nxdn-codeplug.md 2): the radio runs it on its own
 // parameters, not the settings; saved from the VFO it becomes one; parked where the board can't carry NXDN
+#if CONFIG_AIR_AES
+// AES-256 on a stored NXDN channel (docs/spec/air-encryption.md 3): the channel names key id 9 of the keyring. A call
+// encrypted with it plays, with another key id it is shown as encrypted and silent; PTT sends encrypted, which a far
+// radio holding the key hears decrypted and one without it does not; a channel whose key is not in the keyring is
+// refused PTT
+static void test_nxdn_aes(void)
+{
+	static const uint8_t key[AES256_KEY_BYTES] = { 0x60, 0x3D, 0xEB, 0x10, 0x15, 0xCA, 0x71, 0xBE, 0x2B, 0x73, 0xAE, 0xF0, 0x85,
+						       0x7D, 0x77, 0x81, 0x1F, 0x35, 0x2C, 0x07, 0x3B, 0x61, 0x08, 0xD7, 0x2D, 0x98,
+						       0x10, 0xA3, 0x09, 0x14, 0xDF, 0xF4 };
+	uint8_t rec[CODEPLUG_TRAFFIC_HDR + AES256_KEY_BYTES] = { CODEPLUG_SYSTEM_NONE, NXDN_CIPHER_AES, 9, 0, 0 };
+	const radio_nxdn_view_t *v = &sm.view.nxdn;
+
+	setup_codeplug_nxdn();
+	add(3, "NXDN enc", 446100000, RADIO_MODE_DMR, false, 2);
+	chans[3].kind = CODEPLUG_KIND_NXDN;
+	chans[3].system = 0xFF;
+	stored_nxdn[3] = (nxdn_conv_cfg_t){ .conv = { .rate9600 = true, .rx_ran = 7, .tx_ran = 7, .squelch = NXDN_SQUELCH_RAN,
+						      .aes = true, .kid = 9 },
+					    .unit_id = 4321, .target = 20, .target_unit = false };
+	start();
+	nxdn_defaults();
+	kv_t3_clear();
+	memcpy(&rec[CODEPLUG_TRAFFIC_HDR], key, sizeof key);
+	kv_t3_set(CODEPLUG_KEY_TRAFFIC, rec, sizeof rec);
+	aud.feed = true;
+	req(RREQ_ZONE_POS, 2);
+	run(100);
+	CHECK(sm.view.channel_number == 3 && radio_nxdn_running());
+	CHECK(v->tx_aes_ready);
+
+	// A call encrypted with key id 9: played, but not recorded.
+#if CONFIG_DMR_REPLAY
+	req(RREQ_DMR_REPLAY, RADIO_DMR_REPLAY_ON);
+#endif
+	nfar_key = key;
+	nfar_kid = 9;
+	nfar_begin(true, 7, 2001, false, 20);
+	CHECK(nxdn_engine_tx_prepare(&nfar) && nxdn_engine_tx_go(&nfar));
+	nfar_tx = true;
+	run(1200);
+	CHECK(sm.view.state == RS_RX && (v->flags & (RADIO_NXDN_ENC | RADIO_NXDN_PLAYED)) == (RADIO_NXDN_ENC | RADIO_NXDN_PLAYED));
+	CHECK(v->src == 2001 && v->dst == 20 && hw.led[LED_GREEN]);
+	nxdn_engine_tx_stop(&nfar);
+	run(500);
+#if CONFIG_DMR_REPLAY
+	CHECK(sm.view.dmr.replay_enabled && !sm.view.dmr.replay_ready);
+	req(RREQ_DMR_REPLAY, RADIO_DMR_REPLAY_OFF);
+#endif
+
+	// Another key id: shown as encrypted, never played
+	nfar_kid = 10;
+	nfar_begin(true, 7, 2001, false, 20);
+	CHECK(nxdn_engine_tx_prepare(&nfar) && nxdn_engine_tx_go(&nfar));
+	nfar_tx = true;
+	run(1200);
+	CHECK(sm.view.state == RS_RX && (v->flags & (RADIO_NXDN_ENC | RADIO_NXDN_PLAYED)) == RADIO_NXDN_ENC && !hw.led[LED_GREEN]);
+	nxdn_engine_tx_stop(&nfar);
+	run(500);
+
+	// PTT: encrypted. The far radio with the key hears the call decrypted; one without the key hears none of its voice
+	nfar_kid = 9;
+	nfar_begin(true, 7, 2002, false, 20);
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.state == RS_TX && hw.keyed);
+	CHECK(v->tx_aes_ready && v->tx == AIR_TX_ON);
+	run(1500);
+	req(RREQ_PTT, 0);
+	run(600);
+	CHECK(sm.view.state == RS_IDLE && nfar_heard.starts == 1);
+	CHECK(nfar_heard.call.vcall.cipher == NXDN_CIPHER_AES && nfar_heard.call.vcall.key_id == 9 && nfar_heard.call.decrypt &&
+	      nfar_heard.voice >= 40);
+	nfar_key = NULL;
+	nfar_begin(true, 7, 2002, false, 20);
+	req(RREQ_PTT, 1);
+	run(1500);
+	req(RREQ_PTT, 0);
+	run(600);
+	CHECK(nfar_heard.starts == 0 && nfar_heard.voice == 0);
+
+	// The key is not in the keyring: PTT is refused rather than sent in the clear
+	kv_t3_clear();
+	req(RREQ_ZONE_POS, 1);
+	run(100);
+	req(RREQ_ZONE_POS, 2);
+	run(100);
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_REFUSED && !hw.keyed);
+	CHECK(!v->tx_aes_ready);
+	req(RREQ_PTT, 0);
+	run(100);
+	nfar_key = NULL;
+	nfar_stop();
+	aud.feed = false;
+}
+#endif
+
 static void test_nxdn_stored(void)
 {
 	static char buf[4096];
@@ -8295,16 +9851,279 @@ static void test_nxdn_stored(void)
 	memset(stored_nxdn, 0, sizeof(stored_nxdn));
 }
 
+// Quick's RAN and talk group on a stored NXDN channel, as P25's: for now and dotted until a save, which writes
+// only the fields Quick changed
+static void test_nxdn_quick_stored(void)
+{
+	static char buf[4096];
+	const radio_nxdn_view_t *v = &sm.view.nxdn;
+
+	setup_codeplug_nxdn();
+	add(3, "NXDN rptr", 446100000, RADIO_MODE_DMR, false, 2);
+	chans[3].tx_hz = 451100000;
+	chans[3].kind = CODEPLUG_KIND_NXDN;
+	chans[3].system = 0xFF;
+	stored_nxdn[3] = (nxdn_conv_cfg_t){ .conv = { .rate9600 = true, .rx_ran = 7, .tx_ran = 8,
+					      .squelch = NXDN_SQUELCH_SELECTIVE },
+				    .unit_id = 4321, .target = 20, .target_unit = false };
+	start();
+	nxdn_defaults();
+	aud.feed = true;
+	req(RREQ_ZONE_POS, 2);
+	CHECK(sm.view.channel_number == 3 && radio_nxdn_running() && !(sm.view.temp & RADIO_TEMP_AIR));
+
+	// A RAN for now: both directions of the running engine (0 hears every RAN and keeps the TX RAN), 64 refused
+	CHECK(ui_svc_air_code(42));
+	run(50);
+	CHECK((sm.view.temp & RADIO_TEMP_AIR) != 0 && sm.view.temporary && v->rx_ran == 42 && v->tx_ran == 42);
+	nxdn_view_text(buf, sizeof buf);
+	CHECK(strstr(buf, "nxdn.run.rx_ran=42\n") != NULL && strstr(buf, "nxdn.run.tx_ran=42\n") != NULL);
+	CHECK(!ui_svc_air_code(64));
+	CHECK(ui_svc_air_code(0));
+	run(50);
+	nxdn_view_text(buf, sizeof buf);
+	CHECK(strstr(buf, "nxdn.run.rx_ran=0\n") != NULL && strstr(buf, "nxdn.run.tx_ran=42\n") != NULL);
+	// A talk group for now: what PTT calls; the receive filter stays the channel's
+	CHECK(ui_svc_air_target(9));
+	run(50);
+	CHECK(v->talk == 9 && !(v->flags & RADIO_NXDN_TALK_UNIT));
+	nxdn_view_text(buf, sizeof buf);
+	CHECK(strstr(buf, "nxdn.run.tx_dst=9\n") != NULL && strstr(buf, "nxdn.run.rx_gid=20\n") != NULL &&
+	      strstr(buf, "nxdn.run.unit_call=0\n") != NULL);
+	CHECK(!ui_svc_air_target(0) && !ui_svc_air_target(0x10000));
+
+	// PTT calls the Quick RAN and group, our unit ID the channel's
+	nfar_begin(true, 42, 2001, false, 9);
+	run(100);
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.state == RS_TX);
+	run(1500);
+	CHECK(nfar_heard.starts == 1 && nfar_heard.call.ran == 42 && nfar_heard.call.vcall.src == 4321 &&
+	      nfar_heard.call.vcall.dst == 9 && nfar_heard.call.vcall.call_type == NXDN_CALL_GROUP);
+	req(RREQ_PTT, 0);
+	run(500);
+
+	// Cleared: the channel's own RAN and group run again, nothing was written
+	radio_req_clear_temporary();
+	run(100);
+	CHECK(!(sm.view.temp & RADIO_TEMP_AIR) && !sm.view.temporary);
+	nxdn_view_text(buf, sizeof buf);
+	CHECK(strstr(buf, "nxdn.run.rx_ran=7\n") != NULL && strstr(buf, "nxdn.run.tx_dst=20\n") != NULL);
+
+	// Set again and saved: only the Quick fields land in the block, the rest of the channel stays
+	CHECK(ui_svc_air_code(42) && ui_svc_air_target(9));
+	run(50);
+	memset(&nxdn_saved, 0, sizeof nxdn_saved);
+	int w = cp_writes;
+	CHECK(ui_svc_save_channel());
+	storage_job_poll();
+	CHECK(cp_writes > w && nxdn_saved.number == 3);
+	CHECK(nxdn_saved.conv.rx_ran == 42 && nxdn_saved.conv.tx_ran == 42 && nxdn_saved.conv.rate9600);
+	CHECK(nxdn_saved.conv.squelch == NXDN_SQUELCH_SELECTIVE && nxdn_saved.ch.kind == CODEPLUG_KIND_NXDN);
+	CHECK(nxdn_saved.ch.contact == 3);	// Local, the stored contact of TG 9
+	// (the harness's nxdn_conv_save records instead of rewriting the tag: what a reload would read)
+	stored_nxdn[3].conv.rx_ran = stored_nxdn[3].conv.tx_ran = 42;
+	stored_nxdn[3].target = 9;
+	run(100);
+	CHECK(!sm.view.temporary && v->rx_ran == 42 && v->talk == 9);
+
+	// A talk group with no stored contact is not saved: the change stays for now
+	CHECK(ui_svc_air_target(77));
+	run(50);
+	n_ev = 0;
+	w = cp_writes;
+	CHECK(ui_svc_save_channel());
+	storage_job_poll();
+	CHECK(cp_writes == w && n_ev == 1 && last_ev.kind == UI_EV_SAVE_FAILED &&
+	      strstr(tr_en(last_ev.why), "Not a stored contact") != NULL);
+	CHECK((sm.view.temp & RADIO_TEMP_AIR) != 0 && v->talk == 77);
+	radio_req_clear_temporary();
+	run(100);
+	CHECK(!sm.view.temporary && v->talk == 9);
+	nxdn_defaults();
+	nfar_stop();
+	aud.feed = false;
+	memset(stored_nxdn, 0, sizeof(stored_nxdn));
+}
+
+static void test_nxdn_trunk_rx_only(void)
+{
+	setup_codeplug_nxdn();
+	start();
+	board_rx_ext_set(true);
+	req(RREQ_VFO, 1);
+	req(RREQ_VFO_SET, 851000000);
+	req(RREQ_MODE, RADIO_MODE_NXDN);
+	radio_nxdn_settings_t set = nxdn_default_set;
+	set.trunk = RADIO_NXDN_TRUNK_ALL;
+	radio_req_nxdn_settings(&set);
+	CHECK(sm.view.ch.rx_hz == 851000000 && sm.view.ch.tx_hz == 851000000);
+	CHECK(radio_nxdn_trunked() && !radio_nxdn_trunk_tx());
+	CHECK(sm.view.nxdn.tstate == RADIO_NXDN_TS_CONTROL);
+	int before = hw.tx_calls;
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_RX_ONLY);
+	req(RREQ_PTT, 0);
+	run(5000);
+	CHECK(hw.tx_calls == before);
+	uint8_t frame[NXDN_FRAME_BYTES] = {0};
+	uint8_t cac[NXDN_CAC_BYTES] = { 1, NXDN_MSG_SITE_INFO, 0x12, 0x34, 0x56 };
+	nxdn_frame_begin(frame, NXDN_LICH(NXDN_RF_RCCH, NXDN_USC_CAC, 0, NXDN_DIR_OUTBOUND));
+	nxdn_cac_put(frame, cac);
+	for (unsigned i = 0; i < 3; i++) {
+		air_deliver(&fair[0], frame, AIR_CHUNK);
+		fair[0].now_us += 30000;
+		air_deliver(&fair[0], frame + AIR_CHUNK / 4, NXDN_FRAME_SYMS - AIR_CHUNK);
+		fair[0].now_us += 10000;
+	}
+	run(RADIO_POLL_MS);
+	char buf[768];
+	dl_text_t t;
+	dl_text_init(&t, buf, sizeof buf);
+	debuglink_view_nxdn_trunk(&sm.view, &t);
+	CHECK(strstr(buf, "nxdn.trunk.cac_ok=3\n") && strstr(buf, "nxdn.trunk.cac_fail=0\n"));
+	CHECK(strstr(buf, "nxdn.trunk.site_known=1\n") && strstr(buf, "nxdn.trunk.location=123456\n"));
+	CHECK(strstr(buf, "nxdn.trunk.control_hz=851000000\n") && strstr(buf, "nxdn.trunk.listen_hz=851000000\n"));
+	CHECK(strstr(buf, "nxdn.trunk.tx_enabled=0\n") != NULL);
+	nxdn_defaults();
+	board_rx_ext_set(false);
+}
+
+static void test_nxdn_scrambler(void)
+{
+	setup_codeplug_nxdn();
+	add(3, "NXDN scrambler", 446100000, RADIO_MODE_DMR, false, 2);
+	chans[3].kind = CODEPLUG_KIND_NXDN_SCRAMBLER;
+	chans[3].system = CODEPLUG_SYSTEM_NONE;
+	stored_nxdn[3] = (nxdn_conv_cfg_t){ .conv = { .rate9600 = true, .scramble = true, .kid = 4, .tx_ran = 1 },
+					    .unit_id = 4321, .target = 20 };
+	start();
+	aud.feed = true;
+	int before = hw.tx_calls;
+#if CONFIG_NXDN_SCRAMBLER
+	const uint8_t key4[] = { CODEPLUG_SYSTEM_NONE, NXDN_CIPHER_SCRAMBLE, 4, 0, 0, 0x34, 0x12 };
+	const uint8_t key7[] = { CODEPLUG_SYSTEM_NONE, NXDN_CIPHER_SCRAMBLE, 7, 0, 0, 0x10, 0x32 };
+	kv_t3_clear();
+	kv_t3_set(CODEPLUG_KEY_TRAFFIC, key4, sizeof key4);
+	kv_t3_set(CODEPLUG_KEY_TRAFFIC + 1, key7, sizeof key7);
+#if CONFIG_DMR_REPLAY
+	req(RREQ_DMR_REPLAY, RADIO_DMR_REPLAY_ON);
+#endif
+	for (int rate = 0; rate <= 1; rate++) {
+		stored_nxdn[3].conv.rate9600 = rate != 0;
+		req(RREQ_ZONE_POS, 0);
+		req(RREQ_ZONE_POS, 2);
+		CHECK(radio_nxdn_running() && sm.view.ch.kind == CODEPLUG_KIND_NXDN_SCRAMBLER);
+		CHECK(((sm.view.nxdn.flags & RADIO_NXDN_9600) != 0) == (rate != 0));
+		nfar_scramble_tx = true;
+		nfar_scramble_id = 7; // RX uses the call's different installed key, not the TX selection.
+		nfar_begin(rate != 0, 1, 2001, false, 20);
+		CHECK(nxdn_engine_tx_prepare(&nfar) && nxdn_engine_tx_go(&nfar));
+		nfar_tx = true;
+		run(1100);
+		CHECK((sm.view.nxdn.flags & (RADIO_NXDN_ENC | RADIO_NXDN_PLAYED)) == (RADIO_NXDN_ENC | RADIO_NXDN_PLAYED));
+		nxdn_engine_tx_stop(&nfar);
+		run(550);
+#if CONFIG_DMR_REPLAY
+		CHECK(sm.view.dmr.replay_enabled && !sm.view.dmr.replay_ready);
+#endif
+		nfar_scramble_id = 8;
+		nfar_begin(rate != 0, 1, 2001, false, 20);
+		CHECK(nxdn_engine_tx_prepare(&nfar) && nxdn_engine_tx_go(&nfar));
+		nfar_tx = true;
+		run(1100);
+		CHECK((sm.view.nxdn.flags & (RADIO_NXDN_ENC | RADIO_NXDN_PLAYED)) == RADIO_NXDN_ENC);
+		nxdn_engine_tx_stop(&nfar);
+		run(550);
+		nfar_scramble_tx = false;
+		nfar_begin(rate != 0, 1, 2001, false, 20);
+		req(RREQ_PTT, 1);
+		CHECK(sm.view.state == RS_TX && hw.keyed);
+		run(1550);
+		req(RREQ_PTT, 0);
+		run(600);
+		CHECK(nfar_heard.call.vcall.cipher == NXDN_CIPHER_SCRAMBLE && nfar_heard.call.vcall.key_id == 4);
+		CHECK(nfar_heard.voice >= 30 && nfar_heard.enc >= 20);
+	}
+	nfar_stop();
+	before = hw.tx_calls;
+	// Deleting the stored key while still tuned refuses PTT without a channel change.
+	kv_t3_clear();
+#else
+	req(RREQ_ZONE_POS, 2);
+#endif
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.state == RS_TX_DENIED && !hw.keyed && hw.tx_calls == before);
+	CHECK(sm.view.tx_deny == (CONFIG_NXDN_SCRAMBLER ? TXDENY_REFUSED : TXDENY_MODE));
+	req(RREQ_PTT, 0);
+	nxdn_defaults();
+	memset(stored_nxdn, 0, sizeof stored_nxdn);
+}
+
+#if CONFIG_DMR_REPLAY
+static void test_nxdn_replay(void)
+{
+	setup_codeplug_nxdn();
+	start();
+	nxdn_defaults();
+	aud.feed = true;
+	req(RREQ_VFO, 1);
+	req(RREQ_VFO_SET, 446100000);
+	req(RREQ_DMR_REPLAY, RADIO_DMR_REPLAY_ON);
+	CHECK(sm.view.dmr.replay_enabled && !sm.view.dmr.replay_ready);
+	for (uint8_t variant = VFO_VARIANT_FIRST; variant <= VFO_VARIANT_SECOND; variant++) {
+		bool wide = variant == VFO_VARIANT_SECOND;
+		radio_req_vfo_mode(RADIO_MODE_NXDN, variant);
+		nfar_begin(wide, 1, 2001, false, 20);
+		nfar_next = 0;
+		nfar_call(1000);
+		run(350);
+		CHECK(sm.view.state == RS_IDLE && sm.view.dmr.replay_ready);
+		dec_next = 0;
+		dec_in_order = 0;
+		v_decode_hook = dec_hook;
+		req(RREQ_DMR_REPLAY, RADIO_DMR_REPLAY_PLAY);
+		CHECK(sm.view.dmr.replay_playing);
+		run(240);
+		CHECK(aud.pcm && dec_in_order >= 8 && !hw.keyed);
+		v_decode_hook = NULL;
+
+		// A private call interrupts replay and must never become the stored recording.
+		nfar_begin(wide, 1, 2002, true, 1);
+		nfar_call(800);
+		run(350);
+		CHECK(!sm.view.dmr.replay_playing && !sm.view.dmr.replay_ready && aud.started);
+	}
+	req(RREQ_DMR_REPLAY, RADIO_DMR_REPLAY_OFF);
+	CHECK(!sm.view.dmr.replay_enabled && !sm.view.dmr.replay_ready);
+	nfar_stop();
+}
+#endif
+
 static void test_nxdn(void)
 {
 	test_nxdn_rx();
+	test_nxdn_scrambler();
+	test_nxdn_trunk_rx_only();
+	test_nxdn_monitor();
+#if CONFIG_AIR_AES
+	test_nxdn_aes();
+#endif
 	test_nxdn_tx();
 	test_nxdn_mode();
 	test_nxdn_stored();
+	test_nxdn_quick_stored();
+#if CONFIG_DMR_REPLAY
+	test_nxdn_replay();
+#endif
 #if CONFIG_SCAN
 	test_nxdn_scan();
+#if CONFIG_AM_RX
+	test_nxdn_vfo_scan_am();
+#endif
 #if CONFIG_DUAL_WATCH
 	test_nxdn_dual();
+	test_nxdn_dual_vfo_monitor();
 #endif
 #endif
 	setup_codeplug();
@@ -8312,6 +10131,78 @@ static void test_nxdn(void)
 	run(50);
 	if (radio_nxdn_running()) {
 		radio_nxdn_end();
+	}
+}
+#endif
+
+#if CONFIG_YSF && CONFIG_P25 && CONFIG_IMBE
+#include "ysf/ysf_engine.h"
+
+static ysf_engine_t yfar;
+static bool yfar_running, yfar_tx;
+
+static bool yfar_ambe(uint8_t vch[9], void *ctx)
+{
+	(void)ctx;
+	memcpy(vch, dmr_ambe_silence, 9);
+	return true;
+}
+
+static bool yfar_imbe(uint8_t imbe[FEC_IMBE88_BYTES], void *ctx)
+{
+	(void)ctx;
+	memcpy(imbe, imbe_silence, FEC_IMBE88_BYTES);
+	return true;
+}
+
+static const ysf_engine_hooks_t yfar_hooks = { .tx_voice = yfar_ambe, .tx_vw = yfar_imbe };
+
+static void yfar_begin(uint8_t dt)
+{
+	ysf_engine_cfg_t c = { .dt = dt, .narrow = false, .silence = dmr_ambe_silence,
+		.silence_vw = imbe_silence };
+
+	if (yfar_running)
+		ysf_engine_end(&yfar);
+	memset(c.dest, ' ', sizeof c.dest);
+	memset(c.src, ' ', sizeof c.src);
+	memcpy(c.dest, "ALL", 3);
+	memcpy(c.src, "XE1XYZ", 6);
+	yfar_tx = false;
+	yfar_running = ysf_engine_begin(&yfar, &fake_air1, &c, &yfar_hooks, NULL);
+	CHECK(yfar_running);
+}
+
+static void yfar_start(void)
+{
+	CHECK(ysf_engine_tx_prepare(&yfar) && ysf_engine_tx_go(&yfar));
+	yfar_tx = true;
+}
+
+static void yfar_finish(void)
+{
+	ysf_engine_tx_abort(&yfar);
+	for (int i = 0; i < 50 && yfar_tx; i++)
+		run(10);
+	CHECK(!yfar_tx);
+	for (int i = 0; i < 200 && (sm.view.ysf.flags & RADIO_YSF_RX); i++)
+		run(20);
+	CHECK((sm.view.ysf.flags & RADIO_YSF_RX) == 0);
+}
+
+static void yfar_stop(void)
+{
+	if (yfar_running) {
+		ysf_engine_end(&yfar);
+		yfar_running = yfar_tx = false;
+	}
+}
+
+static void yfar_step(void)
+{
+	if (yfar_tx && ysf_engine_tx_state(&yfar) == AIR_TX_DONE) {
+		ysf_engine_tx_clear(&yfar);
+		yfar_tx = false;
 	}
 }
 #endif
@@ -8326,6 +10217,9 @@ static void air_step(void)
 #endif
 #if CONFIG_NXDN
 	nfar_step();
+#endif
+#if CONFIG_YSF && CONFIG_P25 && CONFIG_IMBE
+	yfar_step();
 #endif
 }
 #endif
@@ -8345,6 +10239,8 @@ static void t3_quiet(void)
 	}
 }
 
+static bool t3_noisy_control;
+
 static void t3_csbk_rx(const t3_csbk_t *p, int8_t ts)
 {
 	t3_quiet();
@@ -8358,11 +10254,20 @@ static void t3_csbk_rx(const t3_csbk_t *p, int8_t ts)
 	b.in_step = true;
 	b.len = T3_CSBK_BYTES;
 	CHECK(t3_csbk_build(p, T3_CRC_MASK_CSBK, b.payload));
+	if (t3_noisy_control) {
+		b.payload[3] ^= 0x08;
+		b.crc_ok = false;
+	}
 	sim_rx(&b);
 }
 
+static uint16_t t3_site_code;	// the TSCC's system code when not 0 (another network's), else t3_code()
+
 static uint16_t t3_code(void)
 {
+	if (t3_site_code != 0) {
+		return t3_site_code;
+	}
 	t3_syscode_t c = { T3_MODEL_SMALL, 5, 1, T3_PAR_A };
 	return t3_syscode_join(&c);
 }
@@ -9169,6 +11074,32 @@ static void test_t3_emergency_other_system(void)
 	t3_cp_done();
 }
 
+// The selected system uses the radio's DMR ID. A restart or codeplug reload must see that ID before selecting it.
+static void test_t3_radio_id(void)
+{
+	const uint32_t saved_id = own_dmr_id;
+	t3_cp_zone(T3_OPT_PRIVATE, 0, 0, NULL);
+	req(RREQ_ZONE, 2);
+	t3_site_run(600);
+	CHECK(sm.view.channel_number == 7 && radio_t3v.on && radio_t3v.state == T3_CAMPED);
+	run(50);
+	boot();
+	t3_site_run(600);
+	CHECK(sm.view.channel_number == 7 && !radio_t3v.unavail && radio_t3v.on && radio_t3v.state == T3_CAMPED);
+
+	t3_cp_done();
+	own_dmr_id = 0;
+	t3_cp_zone(T3_OPT_PRIVATE, 0, 0, NULL);
+	req(RREQ_ZONE, 2);
+	t3_site_run(600);
+	CHECK(sm.view.channel_number == 7 && radio_t3v.unavail && !radio_t3v.on);
+	own_dmr_id = saved_id;
+	req(RREQ_RELOAD, 0);
+	t3_site_run(600);
+	CHECK(sm.view.channel_number == 7 && !radio_t3v.unavail && radio_t3v.on && radio_t3v.state == T3_CAMPED);
+	t3_cp_done();
+}
+
 // No ID to register with (the system's record has none, nor the radio): the channel shows as unavailable, the engine
 // never starts and nothing is sent
 static void test_t3_no_id(void)
@@ -9179,6 +11110,11 @@ static void test_t3_no_id(void)
 	req(RREQ_ZONE, 2);
 	t3_site_run(600);
 	CHECK(radio_t3v.sys == 1 && radio_t3v.unavail && !radio_t3v.on && sm.view.ch.rx_only && sim.air_count == air);
+	t3_cp_done();
+	t3_cp_zone(T3_OPT_PRIVATE | T3_OPT_LISTEN_ONLY | T3_OPT_LEARN_SYSCODE, 0, 0, NULL);
+	req(RREQ_ZONE, 2);
+	t3_site_run(600);
+	CHECK(radio_t3v.state == T3_CAMPED && !radio_t3v.unavail && sim.air_count == air);
 	own_dmr_id = 9996543;
 	t3_cp_done();
 }
@@ -9271,6 +11207,159 @@ static void test_t3_channels(void)
 	req(RREQ_CH_STEP, -1);
 	CHECK(sm.view.channel_number == 7);
 	t3_cp_done();
+}
+
+// A grant on the TSCC for talkgroup tg, on the carrier's TS2
+static void t3_grant_tg(uint32_t tg)
+{
+	t3_csbk_t g = { .lb = true, .op = T3_OP_TV_GRANT };
+	g.u.grant.lpcn = 1;
+	g.u.grant.slot = 2;
+	g.u.grant.dst = tg;
+	g.u.grant.src = 1000001u;
+	t3_csbk_rx(&g, 1);
+	run(300);
+}
+
+// With CRC rechecking enabled on a receive-only system, a valid MBC must still arrive in order with a valid
+// continuation on the control slot. The grant then tunes its own carrier and slot and plays the synthetic call.
+static void test_t3_mbc_rx(void)
+{
+	t3_cp_zone(T3_OPT_PRIVATE | T3_OPT_LISTEN_ONLY, 0, 0, NULL);
+	chans[7].accept_bad_crc = true;
+	req(RREQ_ZONE, 2);
+	t3_site_run(600);
+	CHECK(radio_t3v.state == T3_CAMPED && sim.cfg.recheck_headers);
+	const unsigned air = sim.air_count;
+	const uint32_t voice_hz = 451037500u;
+	t3_csbk_t g = { .op = T3_OP_TV_GRANT };
+	g.u.grant.lpcn = T3_LPCN_ABSOLUTE;
+	g.u.grant.slot = 2;
+	g.u.grant.dst = 201;
+	g.u.grant.src = 1000001u;
+	t3_cdef_t plan = { 3, 0, 23, 456037500u, voice_hz };
+	uint8_t cont[T3_CSBK_BYTES];
+	t3_cdef_build(&plan, g.op, cont);
+	dmr_burst_t head = { .kind = DMR_BURST_MBC_HEADER, .sync = DMR_SYNC_BS, .ts = 1, .cc = 2,
+			     .crc_ok = false, .in_step = true, .len = T3_CSBK_BYTES };
+	CHECK(t3_csbk_build(&g, T3_CRC_MASK_MBC_HDR, head.payload));
+	head.payload[3] ^= 0x08;
+
+	sim_rx(&head);
+	run(60);
+	t3_data_rx(DMR_BURST_MBC_CONT, cont, 2);
+	run(60);
+	CHECK(radio_t3v.state == T3_CAMPED && radio_t3v.followed == 0);
+	// Restart the header on TS1. A corrupt continuation fails even with header rechecking enabled.
+	sim_rx(&head);
+	run(60);
+	cont[4] ^= 1;
+	t3_data_rx(DMR_BURST_MBC_CONT, cont, 1);
+	run(60);
+	CHECK(radio_t3v.state == T3_CAMPED && radio_t3v.followed == 0 && radio_t3v.crc_bad >= 1);
+	cont[4] ^= 1;
+	sim_rx(&head);
+	run(60);
+	t3_data_rx(DMR_BURST_MBC_CONT, cont, 1);
+	run(100);
+	CHECK(radio_t3v.state == T3_FOLLOW && radio_t3v.followed == 1 && hw.rx_hz == voice_hz &&
+	      sm.view.ch.timeslot == 2 && sim.cc_filter == 3);
+	hear_call(true, 201, 1000001u, 3, 1, false);
+	CHECK(sm.view.dmr.state == RDMR_RX && sm.view.dmr.call.dst == 201);
+	t3_site_run(3000);
+	CHECK(radio_t3v.state == T3_CAMPED && hw.rx_hz == T3_RX_HZ && sim.air_count == air);
+	t3_cp_done();
+}
+
+// Digital monitor on a trunked channel follows every talkgroup's grant (dmr-trunking.md 6), as the system's own
+// "follow every talkgroup" does; off again, only the channel's talkgroups. The call plays on its own slot and color
+// code: monitor's any color code and both slots stay conventional DMR's
+static void test_t3_follow_all(void)
+{
+	t3_cp_zone(T3_OPT_PRIVATE, 0, 0, NULL);
+	req(RREQ_ZONE, 2);
+	t3_site_run(600);
+	CHECK(radio_t3v.state == T3_CAMPED);
+	t3_grant_tg(777);		// not the channel's talkgroup
+	CHECK(radio_t3v.state == T3_CAMPED && radio_t3v.followed == 0);
+
+	req(RREQ_DMR_HEAR_ALL, 1);
+	run(20);
+	CHECK(sm.view.dmr.hear_all_latch);
+	t3_grant_tg(777);
+	CHECK(radio_t3v.state == T3_FOLLOW && radio_t3v.followed == 1 && sm.view.ch.timeslot == 2);
+	CHECK(sim.cc_filter == 2);	// the system's color code, not monitor's any
+	t3_site_run(3000);		// the call ends: back on the TSCC
+	CHECK(radio_t3v.state == T3_CAMPED);
+
+	req(RREQ_DMR_HEAR_ALL, 0);
+	run(20);
+	t3_grant_tg(777);
+	CHECK(radio_t3v.state == T3_CAMPED && radio_t3v.followed == 1);
+
+	// Monitor on, the system lost to the fallback channel and found again: the engine restarts with the system's
+	// own setting, not the one monitor added. Monitor off then, a grant to another talkgroup isn't followed
+	t3_cp_done();
+	t3_cp_zone(T3_OPT_PRIVATE, 3, 6, "Other");
+	req(RREQ_ZONE, 2);
+	run(100);
+	req(RREQ_DMR_HEAR_ALL, 1);
+	run(3000);			// no TSCC heard: the fallback channel
+	CHECK(radio_t3v.fallback == 1);
+	run(RADIO_T3_PROBE_MS);		// a probe restarts the engine
+	t3_site_run(600);
+	CHECK(radio_t3v.fallback == 0 && radio_t3v.state == T3_CAMPED);
+	req(RREQ_DMR_HEAR_ALL, 0);
+	run(20);
+	CHECK(!sm.view.dmr.hear_all_latch);
+	t3_grant_tg(777);
+	CHECK(radio_t3v.state == T3_CAMPED && radio_t3v.followed == 0);
+
+	// The system's own option: every grant, monitor off
+	t3_cp_done();
+	t3_cp_zone(T3_OPT_PRIVATE | T3_OPT_MONITOR, 0, 0, NULL);
+	req(RREQ_ZONE, 2);
+	t3_site_run(600);
+	t3_grant_tg(778);
+	CHECK(radio_t3v.state == T3_FOLLOW && radio_t3v.followed == 1);
+	t3_site_run(3000);
+	t3_cp_done();
+}
+
+// "Learn the system code" (dmr-trunking-codeplug.md 1): a listen-only system takes the first TSCC heard as its own,
+// whatever its NET says. A system that transmits never does: another network's TSCC stays foreign
+static void test_t3_learn_syscode(void)
+{
+	t3_syscode_t other = { T3_MODEL_LARGE, 12, 4, T3_PAR_AB };
+	t3_site_code = t3_syscode_join(&other);
+
+	t3_cp_zone(T3_OPT_PRIVATE, 0, 0, NULL);	// NET 5 in the codeplug, NET 12 on the air
+	req(RREQ_ZONE, 2);
+	t3_site_run(1500);
+	CHECK(radio_t3v.state == T3_HUNT && radio_t3v.foreign > 0);
+	t3_cp_done();
+
+	// A system without a transmit side: listen only, so it learns
+	t3_cp_zone(T3_OPT_PRIVATE | T3_OPT_LEARN_SYSCODE | T3_OPT_LISTEN_ONLY, 0, 0, NULL);
+	chans[7].accept_bad_crc = true;
+	t3_noisy_control = true;
+	req(RREQ_ZONE, 2);
+	t3_site_run(600);
+	CHECK(radio_t3v.state == T3_CAMPED && radio_t3v.foreign == 0 && radio_t3v.syscode == t3_site_code);
+	CHECK(sim.cfg.recheck_headers);
+	t3_noisy_control = false;
+	req(RREQ_ZONE_POS, 1);
+	t3_site_run(120);
+	CHECK(radio_t3v.state == T3_CAMPED && !sim.cfg.recheck_headers);
+	t3_cp_done();
+
+	// The same system with a transmit side and channels allowed to transmit: the option is dropped
+	t3_cp_zone(T3_OPT_PRIVATE | T3_OPT_LEARN_SYSCODE, 0, 0, NULL);
+	req(RREQ_ZONE, 2);
+	t3_site_run(1500);
+	CHECK(radio_t3v.state == T3_HUNT && radio_t3v.foreign > 0);
+	t3_cp_done();
+	t3_site_code = 0;
 }
 
 // A trunked channel transmits only when its tag allows it and its system is one the radio runs with a transmit side
@@ -9899,14 +11988,1060 @@ static void test_t3_stun(void)
 }
 #endif
 
-int main(void)
+#if CONFIG_YSF
+#include "dmr/ambe/ambeFec.h"
+#include "ysf/ysf_engine.h"
+
+static void ysf_vfo_encode(const int16_t *pcm, uint8_t *bits)
 {
+	// Mark voice blocks that actually came from the simulated microphone.
+	if (pcm[0] != 0 || pcm[1] != 0) {
+		bits[3] = 1;
+		bits[VOCODER_BITS - 1] = 1;
+	}
+}
+
+static struct {
+	unsigned headers, voice;
+	uint8_t dt, dev;
+	char source[YSF_CALLSIGN_LEN + 1];
+} ysf_vfo_rx;
+
+static void ysf_vfo_rx_start(const ysf_call_t *call, void *ctx)
+{
+	(void)ctx;
+	ysf_vfo_rx.headers++;
+	ysf_vfo_rx.dt = call->fich.dt;
+	ysf_vfo_rx.dev = call->fich.dev;
+	strcpy(ysf_vfo_rx.source, call->src);
+}
+
+static void ysf_vfo_rx_voice(const uint8_t frame[AMBE_FRAME_BYTES], void *ctx)
+{
+	(void)ctx;
+	uint8_t bits[AMBE_PARAM_BITS];
+	if (ambeFecDecode(frame, bits, NULL) == 0 && bits[3] == 1 && bits[AMBE_PARAM_BITS - 1] == 1)
+		ysf_vfo_rx.voice++;
+}
+
+static void test_ysf_vfo_tx(void)
+{
+	static const char identity[] = "XE1ABC    DOWN      UP        ";
+	static const ysf_engine_hooks_t hooks = { .rx_start = ysf_vfo_rx_start, .rx_voice = ysf_vfo_rx_voice };
+	static ysf_engine_t receiver;
+
+	dmr_start(true);
+	sm.set.talk_permit = false;
+	kv_t3_set(CODEPLUG_KEY_MODE_SET + CODEPLUG_KIND_YSF, identity, sizeof identity - 1);
+	req(RREQ_VFO, 1);
+	CHECK(sm.view.vfo);
+	aud.feed = aud.feed_signal = air_clock_handoff = true;
+	v_encode_hook = ysf_vfo_encode;
+
+	for (uint8_t variant = VFO_VARIANT_FIRST; variant <= VFO_VARIANT_SECOND; variant++) {
+		bool narrow = variant == VFO_VARIANT_SECOND;
+		// Select the same two variants offered by the front panel.
+		CHECK(ui_svc_vfo_mode(RADIO_MODE_YSF, variant));
+		run(100);
+		CHECK(radio_ysf_running() && sm.view.ch.mode == RADIO_MODE_YSF);
+		memset(&ysf_vfo_rx, 0, sizeof ysf_vfo_rx);
+		ysf_engine_cfg_t config = { .dt = YSF_DT_VD_MODE2, .narrow = narrow, .silence = dmr_ambe_silence };
+		CHECK(ysf_engine_begin(&receiver, &fake_air1, &config, &hooks, NULL));
+
+		req(RREQ_PTT, 1);
+		run(1800);
+		CHECK(hw.keyed && sm.view.state == RS_TX && aud.started);
+		CHECK(ysf_vfo_rx.headers == 1 && strcmp(ysf_vfo_rx.source, "XE1ABC") == 0);
+		CHECK(ysf_vfo_rx.dt == YSF_DT_VD_MODE2 && ysf_vfo_rx.dev == (uint8_t)narrow);
+		CHECK(ysf_vfo_rx.voice > 50);
+		req(RREQ_PTT, 0);
+		run(500);
+		CHECK(!hw.keyed && !fair[0].on);
+		ysf_engine_end(&receiver);
+	}
+	// The Quick selection applies the data type and its deviation together without retuning frequency.
+	uint32_t hz = sm.view.ch.rx_hz;
+	CHECK(ui_svc_ysf_dt(YSF_DT_VD_MODE1));
+	run(100);
+	CHECK(radio_ysf_running() && sm.view.ysf.tx_dt == YSF_DT_VD_MODE1 &&
+	      (sm.view.ysf.flags & RADIO_YSF_NARROW) != 0 && sm.view.ch.rx_hz == hz);
+#if CONFIG_P25 && CONFIG_IMBE
+	CHECK(ui_svc_ysf_dt(YSF_DT_VOICE_FR));
+	run(100);
+	CHECK(radio_ysf_running() && sm.view.ysf.tx_dt == YSF_DT_VOICE_FR &&
+	      (sm.view.ysf.flags & RADIO_YSF_NARROW) == 0 && sm.view.ch.rx_hz == hz);
+#else
+	CHECK(!ui_svc_ysf_dt(YSF_DT_VOICE_FR));
+#endif
+	CHECK(ui_svc_ysf_dt(YSF_DT_VD_MODE2));
+	run(100);
+	CHECK(radio_ysf_running() && sm.view.ysf.tx_dt == YSF_DT_VD_MODE2 &&
+	      sm.view.ch.rx_hz == hz && (sm.view.ysf.flags & RADIO_YSF_NARROW) != 0);
+	v_encode_hook = NULL;
+	aud.feed = aud.feed_signal = air_clock_handoff = false;
+	kv_t3_clear();
+	req(RREQ_VFO, 0);
+	run(100);
+	CHECK(!ui_svc_ysf_dt(YSF_DT_VD_MODE1));
+}
+
+static void test_ysf_pcm_handoff(void)
+{
+	static const char identity[] = "XE1ABC    DOWN      UP        ";
+	radio_ysf_settings_t effective;
+
+	dmr_start(true);
+	sm.set.talk_permit = false;
+	kv_t3_set(CODEPLUG_KEY_MODE_SET + CODEPLUG_KIND_YSF, identity, sizeof identity - 1);
+	CHECK(debuglink_radio_feature_op(DL_OP_DMR_FIELDS, (const uint8_t[]){ RADIO_MODE_YSF, 0xFF, 0 }, 3) == DL_ST_OK);
+	CHECK(radio_ysf_running());
+	CHECK(radio_ysf_in_force(&effective) && !strcmp(effective.src, "XE1ABC") &&
+	      !strcmp(effective.down, "DOWN") && !strcmp(effective.up, "UP"));
+	aud.feed = true;
+	ambeVoiceResetStats();
+	air_clock_handoff = true;
+	req(RREQ_PTT, 1);
+	run(450);
+	ambe_voice_stats_t voice;
+	ambeVoiceGetStats(&voice);
+	CHECK(sm.view.state == RS_TX && aud.started && voice.tx_frames >= 10);
+	req(RREQ_PTT, 0);
+	run(500);
+	CHECK(!hw.keyed && aud.started);
+
+	// A failed PCM restart must not leave the RF provider sending silence.
+	air_audio_start_fail = true;
+	req(RREQ_PTT, 1);
+	run(450);
+	CHECK(!hw.keyed && !fair[0].on && sm.view.tx_deny != TXDENY_NONE);
+	req(RREQ_PTT, 0);
+	air_audio_start_fail = false;
+	air_clock_handoff = false;
+	run(100);
+	aud.feed = false;
+	kv_t3_clear();
+}
+
+// Quick's DG-ID and destination on a stored YSF channel, as P25's: for now and dotted until a save, which writes
+// only those fields. The tag layer is the real one here: a saved channel reads back with them
+static void test_ysf_quick(void)
+{
+	radio_ysf_settings_t s;
+
+	setup_codeplug();
+	cp_radio_name = "xe1abc";
+	add(3, "YSF rptr", 446100000, RADIO_MODE_DMR, false, 2);	// the safe stand-in, zone Local position 2
+	chans[3].tx_hz = 451100000;
+	ysf_conv_t conv = { .dt = YSF_DT_VD_MODE2, .narrow = true, .rx_dgid = 7, .tx_dgid = 7 };
+	strcpy(conv.dest, "CQ");
+	CHECK(ysf_conv_save(3, &chans[3], &conv));
+	start();
+	req(RREQ_ZONE_POS, 2);
+	run(100);
+	CHECK(sm.view.channel_number == 3 && sm.view.ch.mode == RADIO_MODE_YSF && radio_ysf_running());
+	CHECK(radio_ysf_in_force(&s) && s.rx_dgid == 7 && s.tx_dgid == 7 && strcmp(s.dest, "CQ") == 0);
+	CHECK(!(sm.view.temp & RADIO_TEMP_AIR));
+
+	// A DG-ID for now: 00 to 99 as on a Yaesu (100 is refused), both directions; 00 hears every DG-ID
+	CHECK(ui_svc_air_code(42));
+	run(50);
+	CHECK((sm.view.temp & RADIO_TEMP_AIR) != 0 && sm.view.temporary);
+	CHECK(radio_ysf_in_force(&s) && s.rx_dgid == 42 && s.tx_dgid == 42);
+	CHECK(!ui_svc_air_code(100));
+	CHECK(ui_svc_air_code(0));
+	run(50);
+	CHECK(radio_ysf_in_force(&s) && s.rx_dgid == 0 && s.tx_dgid == 42);
+	// A destination for now: what PTT calls; an empty one is ALL
+	CHECK(ui_svc_ysf_destination("XE1XYZ"));
+	run(50);
+	CHECK(radio_ysf_in_force(&s) && strcmp(s.dest, "XE1XYZ") == 0);
+	CHECK(ui_svc_ysf_destination(""));
+	run(50);
+	CHECK(radio_ysf_in_force(&s) && strcmp(s.dest, "ALL") == 0);
+
+	// Cleared: the channel's own DG-ID and destination run again, nothing was written
+	radio_req_clear_temporary();
+	run(100);
+	CHECK(!(sm.view.temp & RADIO_TEMP_AIR) && !sm.view.temporary);
+	CHECK(radio_ysf_in_force(&s) && s.rx_dgid == 7 && strcmp(s.dest, "CQ") == 0);
+
+	// Set again and saved: only the Quick fields land in the block, and the re-read channel has them
+	CHECK(ui_svc_air_code(42) && ui_svc_ysf_destination("XE1XYZ"));
+	run(50);
+	int w = cp_writes;
+	CHECK(ui_svc_save_channel());
+	storage_job_poll();
+	CHECK(cp_writes > w);
+	run(100);	// the radio core re-reads the channel (codeplug serial)
+	CHECK(!sm.view.temporary);
+	CHECK(radio_ysf_in_force(&s) && s.rx_dgid == 42 && s.tx_dgid == 42 && strcmp(s.dest, "XE1XYZ") == 0);
+	// ... and the fields Quick didn't touch kept theirs
+	ysf_conv_cfg_t cc;
+	CHECK(ysf_conv_load(3, &chans[3], &cc) && cc.conv.dt == YSF_DT_VD_MODE2 && cc.conv.narrow);
+	CHECK(strcmp(cc.id.src, "XE1ABC") == 0);
+	kv_t3_clear();
+	cp_radio_name = "";
+}
+#endif
+
+#if CONFIG_YSF && CONFIG_P25 && CONFIG_IMBE
+static void test_ysf_cross_dt_rx(void)
+{
+	static const uint8_t configured[] = { YSF_DT_VOICE_FR, YSF_DT_VD_MODE2 };
+
+	for (unsigned i = 0; i < sizeof configured / sizeof configured[0]; i++) {
+		uint8_t incoming = configured[i] == YSF_DT_VOICE_FR ? YSF_DT_VD_MODE2 : YSF_DT_VOICE_FR;
+		dmr_start(true);
+		sm.set.talk_permit = false;
+		cp_radio_name = "xe1abc";
+		req(RREQ_VFO, 1);
+		radio_ysf_settings_t y;
+		radio_ysf_settings(&y);
+		y.dt = configured[i];
+		y.narrow = false;
+		radio_req_ysf_settings(&y);
+		req(RREQ_MODE, RADIO_MODE_YSF);
+		CHECK(radio_ysf_running());
+		radio_ysf_reset_stats();
+		ambeVoiceResetStats();
+		p25VoiceResetStats();
+		aud.feed = true;
+		yfar_begin(incoming);
+		yfar_start();
+		run(700);
+		radio_ysf_stats_t st;
+		radio_ysf_stats(&st);
+		CHECK(st.rx_calls == 1 && sm.view.ysf.dt == incoming);
+		CHECK(st.voice > 0);
+		CHECK((sm.view.ysf.flags & RADIO_YSF_PLAYED) != 0);
+		if (incoming == YSF_DT_VOICE_FR) {
+			p25_voice_stats_t v;
+			p25VoiceGetStats(&v);
+			CHECK(v.rx_frames > 0);
+		} else {
+			ambe_voice_stats_t v;
+			ambeVoiceGetStats(&v);
+			CHECK(v.rx_frames > 0);
+		}
+		yfar_finish();
+		run(100);
+		radio_ysf_stats(&st);
+		uint32_t tx_calls = st.tx_calls;
+		req(RREQ_PTT, 1);
+		run(300);
+		CHECK(sm.view.state == RS_TX);
+		req(RREQ_PTT, 0);
+		run(700);
+		radio_ysf_stats(&st);
+		CHECK(st.tx_calls == tx_calls + 1 && st.tx_pcm_fails == 0);
+
+		// The configured path is restored for the next call, too.
+		uint32_t voice = st.voice;
+		yfar_begin(configured[i]);
+		yfar_start();
+		run(700);
+		radio_ysf_stats(&st);
+		CHECK(st.voice > voice && (sm.view.ysf.flags & RADIO_YSF_PLAYED) != 0);
+		yfar_finish();
+		yfar_stop();
+		run(100);
+		radio_ysf_end();
+		aud.feed = false;
+		cp_radio_name = "";
+	}
+}
+#endif
+
+#if CONFIG_P25 && CONFIG_NXDN && CONFIG_YSF
+#if CONFIG_APRS_RX
+static void test_air_after_fm_capture(void)
+{
+	static const uint8_t modes[] = { RADIO_MODE_P25, RADIO_MODE_NXDN, RADIO_MODE_YSF };
+	dmr_start(true);
+	req(RREQ_VFO_SET, 144390000);
+	req(RREQ_MODE, RADIO_MODE_FM);
+	aprs_cfg_t cfg;
+	aprs_get_cfg(&cfg);
+	cfg.region = APRS_REGION_CUSTOM;
+	cfg.freq_hz = 144390000;
+	cfg.rx_on = true;
+	aprs_set_cfg(&cfg, now);
+	for (unsigned i = 0; i < sizeof modes / sizeof modes[0]; i++) {
+		run(100);
+		CHECK(fm_capture && aprs_rx_listening());
+		req(RREQ_MODE, modes[i]);
+		CHECK(sm.view.ch.mode == modes[i] && fair[0].open && !fm_capture && !aprs_rx_listening());
+		req(RREQ_MODE, RADIO_MODE_FM);
+	}
+	cfg.rx_on = false;
+	aprs_set_cfg(&cfg, now);
+	run(100);
+#if RADIO_MDC_RX
+	chans[1].ani_type = CODEPLUG_ANI_MDC1200;
+	chans[1].ani_opts = CODEPLUG_ANI_DECODE;
+	req(RREQ_ZONE_POS, 0);
+	run(100);
+	CHECK(sm.view.ch.mode == RADIO_MODE_FM && fm_capture && sm.mdc_rx);
+	req(RREQ_MODE, RADIO_MODE_P25);
+	CHECK(fair[0].open && !fm_capture && !sm.mdc_rx);
+	req(RREQ_MODE, RADIO_MODE_FM);
+#endif
+	setup_codeplug();
+}
+#endif
+
+static void test_air_interop(void)
+{
+	static const struct { uint8_t mode, profile; const char *capture; } cases[] = {
+		{ RADIO_MODE_P25, 0, "p25" }, { RADIO_MODE_NXDN, 0, "nxdn48" }, { RADIO_MODE_NXDN, 1, "nxdn96" },
+		{ RADIO_MODE_YSF, YSF_DT_VD_MODE1, "vd1" }, { RADIO_MODE_YSF, YSF_DT_VD_MODE2, "dn" },
+		{ RADIO_MODE_YSF, YSF_DT_VOICE_FR, "vw" },
+	};
+	static const uint8_t nxdn_unit[] = { 0xD7, 0x11 };	// 4567, the CPS unit ID
+
+	for (unsigned i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+		uint8_t mode = cases[i].mode;
+		bool imbe = mode == RADIO_MODE_P25 || (mode == RADIO_MODE_YSF && cases[i].profile == YSF_DT_VOICE_FR);
+		dmr_start(true);
+		sm.set.talk_permit = false;
+		cp_radio_name = "xe1abc";
+		kv_t3_set(CODEPLUG_KEY_MODE_SET + CODEPLUG_KIND_NXDN, nxdn_unit, sizeof nxdn_unit);
+		req(RREQ_VFO, 1);
+		if (mode == RADIO_MODE_NXDN) {
+			radio_nxdn_settings_t n;
+			radio_nxdn_settings(&n);
+			CHECK(n.unit_id == 4567);
+			n.rate9600 = cases[i].profile != 0;
+			n.unit_id = 0;	// no override, so transmit uses the ID from the CPS record
+			n.tx_dst = 123;
+			radio_req_nxdn_settings(&n);
+		} else if (mode == RADIO_MODE_P25) {
+			radio_p25_settings_t p;
+			radio_p25_settings(&p);
+			p.unit_id = 4567;
+			p.tx_dst = 123;
+			radio_req_p25_settings(&p);
+		}
+		req(RREQ_MODE, mode);
+		if (mode == RADIO_MODE_YSF) {
+			radio_ysf_settings_t y;
+			CHECK(ui_svc_ysf_dt(cases[i].profile));
+			run(50);
+			CHECK(radio_ysf_in_force(&y) && !strcmp(y.src, "XE1ABC") &&
+			      y.dt == cases[i].profile && y.narrow == (y.dt != YSF_DT_VOICE_FR));
+		}
+		capture_start(cases[i].capture);
+		aud.feed = aud.feed_signal = air_clock_handoff = true;
+		p25VoiceResetStats();
+		ambeVoiceResetStats();
+		req(RREQ_PTT, 1);
+		CHECK(fair[0].qn > 0 && fair[0].q[0].syms[0] == (mode == RADIO_MODE_NXDN ? 0x5F : 0x77));
+		run(mode == RADIO_MODE_P25 ? 2450 : 1450);
+		CHECK(sm.view.state == RS_TX && aud.started);
+		if (imbe) {
+			p25_voice_stats_t v;
+			p25VoiceGetStats(&v);
+			CHECK(v.tx_frames > 10 && v.tx_encoded > v.tx_silent);
+		} else {
+			ambe_voice_stats_t v;
+			ambeVoiceGetStats(&v);
+			CHECK(v.tx_frames > 10);
+		}
+		req(RREQ_PTT, 0);
+		run(750);
+		CHECK(!hw.keyed && fair[0].underruns == 0);
+		capture_end();
+		air_audio_start_fail = true;
+		req(RREQ_PTT, 1);
+		run(100);
+		CHECK(!hw.keyed && !fair[0].on && sm.view.tx_deny != TXDENY_NONE);
+		req(RREQ_PTT, 0);
+		air_audio_start_fail = air_clock_handoff = false;
+		run(100);
+		aud.feed = aud.feed_signal = false;
+		cp_radio_name = "";
+		kv_t3_clear();
+	}
+}
+#endif
+
+#if CONFIG_M17
+#include "m17/m17_engine.h"
+#include "m17/m17_codeplug.h"
+#include "m17/m17_voice.h"
+// M17 through the radio core (docs/spec/m17.md 6): a stored M17 channel's CAN and destination, the source from the
+// radio's name; PTT sends a call with Codec 2 voice that a far M17 engine on the fake air hears with those fields;
+// the far radio's call is heard here and shows in the view; another CAN stays silent
+static struct {
+	unsigned starts, ends, voice;
+	m17_call_t call;
+	unsigned made, taken;
+} m17_far;
+static m17_engine_t m17_far_eng;
+static void m17_far_start(const m17_call_t *c, void *ctx) { (void)ctx; m17_far.starts++; m17_far.call = *c; }
+static void m17_far_voice(const uint8_t d[M17_STREAM_BYTES], void *ctx) { (void)d; (void)ctx; m17_far.voice++; }
+static void m17_far_end(void *ctx) { (void)ctx; m17_far.ends++; }
+static bool m17_far_tx(uint8_t d[M17_STREAM_BYTES], void *ctx)
+{
+	static const uint8_t quiet[M17_STREAM_BYTES] = M17_C2_SILENCE;
+
+	(void)ctx;
+	memcpy(d, quiet, sizeof(quiet));
+	return true;
+}
+static const m17_engine_hooks_t m17_far_hooks = { m17_far_start, m17_far_voice, m17_far_end, m17_far_tx };
+
+static void test_m17(void)
+{
+	m17_conv_t conv = { .can = 5 };
+	m17_voice_stats_t vs;
+
+	setup_codeplug();
+	cp_radio_name = "xe1abc";
+	add(3, "M17 refl", 446100000, RADIO_MODE_DMR, false, 2);	// the safe stand-in, zone Local position 2
+	strcpy(conv.dest, "M17-M17 C");
+	CHECK(m17_conv_save(3, &chans[3], &conv));
+	start();
+	req(RREQ_ZONE_POS, 2);
+	run(100);
+	CHECK(sm.view.channel_number == 3 && sm.view.ch.mode == RADIO_MODE_M17 && radio_m17_running());
+	CHECK(strcmp(sm.view.m17.talk, "M17-M17 C") == 0 && sm.view.m17.tx_can == 5);
+	CHECK((sm.view.m17.flags & RADIO_M17_ON) != 0);
+
+	// PTT: the far engine hears our call with the channel's fields and the radio's name as the source
+	m17_engine_cfg_t far = { .rx_can = M17_CAN_ANY, .tx_can = 5, .src = m17_addr_encode("N0CALL"),
+				 .dst = M17_ADDR_BROADCAST };
+	memset(&m17_far, 0, sizeof(m17_far));
+	CHECK(m17_engine_begin(&m17_far_eng, &fake_air1, &far, &m17_far_hooks, NULL));
+	sm.set.talk_permit = false;
+	aud.feed = true;
+	aud.feed_signal = true;
+	capture_start("m17");
+	req(RREQ_PTT, 1);
+	run(1200);
+	CHECK(sm.view.state == RS_TX && hw.keyed && aud.started);
+	req(RREQ_PTT, 0);
+	run(600);
+	capture_end();
+	CHECK(!hw.keyed && sm.view.state != RS_TX);
+	m17VoiceGetStats(&vs);
+	CHECK(vs.tx_encoded >= 20 && vs.tx_frames >= 8 && vs.alloc_fails == 0);
+	CHECK(m17_far.starts == 1 && m17_far.ends == 1 && m17_far.voice >= 10);
+	CHECK(strcmp(m17_far.call.src, "XE1ABC") == 0 && strcmp(m17_far.call.dst, "M17-M17 C") == 0 &&
+	      M17_TYPE_CAN(m17_far.call.type) == 5 && M17_TYPE_DT(m17_far.call.type) == M17_DT_VOICE);
+
+	// The far radio calls: heard here, its source in the view, its voice decoded
+	CHECK(m17_engine_tx_prepare(&m17_far_eng) && m17_engine_tx_go(&m17_far_eng));
+	run(600);
+	CHECK((sm.view.m17.flags & (RADIO_M17_RX | RADIO_M17_PLAYED)) == (RADIO_M17_RX | RADIO_M17_PLAYED));
+	CHECK(strcmp(sm.view.m17.src, "N0CALL") == 0 && sm.view.m17.can == 5 && sm.view.state == RS_RX);
+	m17_engine_tx_stop(&m17_far_eng);
+	run(400);
+	CHECK(m17_engine_tx_state(&m17_far_eng) == AIR_TX_DONE);
+	m17_engine_tx_clear(&m17_far_eng);
+	m17VoiceGetStats(&vs);
+	CHECK(vs.rx_calls >= 1 && vs.rx_frames >= 10);
+	CHECK((sm.view.m17.flags & RADIO_M17_RX) == 0);
+
+	// Another CAN: heard, never played
+	far.tx_can = 9;
+	m17_engine_set(&m17_far_eng, &far);
+	CHECK(m17_engine_tx_prepare(&m17_far_eng) && m17_engine_tx_go(&m17_far_eng));
+	run(600);
+	CHECK((sm.view.m17.flags & RADIO_M17_RX) != 0 && (sm.view.m17.flags & RADIO_M17_PLAYED) == 0);
+	m17_engine_tx_stop(&m17_far_eng);
+	run(400);
+	m17_engine_tx_clear(&m17_far_eng);
+	m17_engine_end(&m17_far_eng);
+
+	// Sustained late encodes cut TX. The guard leaves the radio ready to try again after PTT release.
+	CHECK(!m17VoiceSlow() && (sm.view.m17.flags & RADIO_M17_SLOW) == 0);
+	uint32_t encoded = (m17VoiceGetStats(&vs), vs.tx_encoded);
+	air_clock_step = 24000;
+	req(RREQ_PTT, 1);
+	run(600);
+	air_clock_step = 0;
+	m17VoiceGetStats(&vs);
+	CHECK(vs.enc_us_max >= 24000 && vs.tx_encoded == encoded + 4);
+	CHECK(!hw.keyed && sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_CPU);
+	CHECK(sm.view.m17.enc_t10 >= 240);
+	req(RREQ_PTT, 0);
+	run(200);
+	CHECK(sm.view.state != RS_TX_DENIED && !hw.keyed);
+	req(RREQ_PTT, 1);
+	run(600);
+	m17VoiceGetStats(&vs);
+	CHECK(hw.keyed && sm.view.state == RS_TX && vs.tx_encoded > encoded + 4 && !m17VoiceSlow());
+	req(RREQ_PTT, 0);
+	run(600);
+	CHECK(!hw.keyed && sm.view.state != RS_TX);
+	aud.feed = aud.feed_signal = false;
+	cp_radio_name = "";
+}
+#endif
+
+#if CONFIG_DSTAR
+#include "dstar/dv_engine.h"
+#include "dstar/ambe_wire.h"
+#include "radio/mic_gain_pcm.h"
+#include "hostlink/build_info.h"
+
+static struct {
+	dstar_header_t header;
+	unsigned headers, voice, speech, ends;
+	dstar_ambe_t decoder;
+	unsigned frames;
+	uint64_t energy;
+} dstar_far;
+
+static void dstar_far_start(const dstar_header_t *header, void *ctx)
+{
+	(void)ctx;
+	if (header) {
+		dstar_far.header = *header;
+		dstar_far.headers++;
+		dstar_ambe_reset(&dstar_far.decoder);
+		dstar_far.frames = 0;
+		dstar_far.energy = 0;
+	}
+}
+
+static void dstar_far_voice(const uint8_t *voice, void *ctx)
+{
+	(void)ctx;
+	dstar_far.voice++;
+	if (memcmp(voice, dstar_silence, DSTAR_VOICE_BYTES) != 0)
+		dstar_far.speech++;
+	uint8_t raw[DSTAR_AMBE_BITS];
+	int16_t pcm[MBE_FRAME_LEN];
+	dstar_ambe_decode(&dstar_far.decoder, dstar_ambe_wire_decode(voice, raw) ? raw : NULL, pcm);
+	// Use the same steady portion of the test tone in each call.
+	if (++dstar_far.frames > 10 && dstar_far.frames <= 30)
+		for (unsigned i = 0; i < MBE_FRAME_LEN; i++)
+			dstar_far.energy += (uint32_t)((int32_t)pcm[i] * pcm[i]);
+}
+
+static void dstar_far_end(void *ctx) { (void)ctx; dstar_far.ends++; }
+
+static void test_dstar_memory(void)
+{
+	static const dstar_engine_hooks_t hooks = { .rx = { dstar_far_start, dstar_far_voice, dstar_far_end } };
+	static dstar_engine_t far;
+	const codeplug_tag_t tag = { .kind = CODEPLUG_KIND_DSTAR, .system = CODEPLUG_SYSTEM_NONE, .flags = CODEPLUG_TAG_TX };
+	static const uint8_t route[] = "CQCQCQ  N0CALL BN0CALL G";
+	setup_codeplug();
+	cp_radio_name = "xe1abc";
+	add(3, "DV simplex", 446100000, RADIO_MODE_DMR, false, 2);
+	chans[3].kind = CODEPLUG_KIND_DSTAR;
+	start();
+	CHECK(strstr(build_modes_now(), "DSTAR,") != NULL);
+	req(RREQ_ZONE_POS, 2);
+	run(100);
+	CHECK(sm.view.channel_number == 3 && sm.view.ch.mode == RADIO_MODE_DSTAR &&
+	      radio_dstar_running() && !sim.started);
+	CHECK(dstar_engine_open(&far, &fake_air1, &hooks, NULL));
+	sm.set.talk_permit = false;
+	aud.feed = aud.feed_signal = true;
+
+	// A full-speed codec can have a costly frame or lose time to an interrupt without unkeying.
+	capture_start("dstar");
+	air_clock_step = 18000;
+	req(RREQ_PTT, 1);
+	run(600);
+	air_clock_step = 45000;
+	run(20); // one block exceeds the PCM period
+	air_clock_step = 18000;
+	run(1800);
+	CHECK(hw.keyed && sm.view.state == RS_TX && sm.view.tx_deny == TXDENY_NONE);
+	air_clock_step = 0;
+	req(RREQ_PTT, 0);
+	run(500);
+	capture_end();
+	CHECK(dstar_far.headers == 1 && dstar_far.ends == 1 && dstar_far.voice > 90 && dstar_far.speech > 90 && !hw.keyed);
+	CHECK(dstar_far.header.flags[0] == 0 && !memcmp(dstar_far.header.rpt1, "DIRECT  ", 8) &&
+	      !memcmp(dstar_far.header.rpt2, "DIRECT  ", 8) && !memcmp(dstar_far.header.ur, "CQCQCQ  ", 8));
+
+	// Same RX and TX frequencies, with the repeater flag and node gateway from the tag.
+	CHECK(codeplug_tag_write(3, chans[3].name, &tag, route, sizeof route - 1u));
+	req(RREQ_ZONE_POS, 0);
+	req(RREQ_ZONE_POS, 2);
+	run(100);
+	req(RREQ_PTT, 1);
+	run(600);
+	CHECK(hw.keyed && hw.rx_hz == chans[3].rx_hz && hw.tx_hz == chans[3].tx_hz);
+	req(RREQ_PTT, 0);
+	run(500);
+	CHECK(dstar_far.headers == 2 && dstar_far.ends == 2 && !hw.keyed);
+	CHECK(dstar_far.header.flags[0] == DSTAR_FLAG_REPEATER && !memcmp(dstar_far.header.my, "XE1ABC  ", 8) &&
+	      !memcmp(dstar_far.header.ur, route, 8) && !memcmp(dstar_far.header.rpt1, route + 8, 8) &&
+	      !memcmp(dstar_far.header.rpt2, route + 16, 8));
+
+	// The nominal DV raster is independent of the board's supported RF filter.
+	CHECK(sm.view.vfo_step_auto && sm.view.vfo_step_hz == 6250u);
+	CHECK(dstar_air_mode.profile.bw == RADIO_BW_12K5 && dstar_air_mode.profile.dev_outer_hz == 1200u);
+
+	// Positive gain must preserve the shape of a loud PCM block rather than clipping samples.
+	const int16_t gain_test_quiet[] = { -1000, 1000 };
+	const int16_t gain_test_loud[] = { -20000, 20000 };
+	const int16_t gain_test_full[] = { INT16_MIN, INT16_MAX };
+	uint16_t max_gain = mic_gain_step_q8(MIC_GAIN_STEPS);
+	CHECK(max_gain == 1615 && mic_gain_limit_q8(gain_test_quiet, 2, max_gain) == max_gain);
+	CHECK(mic_gain_limit_q8(gain_test_loud, 2, 256) == 256);
+	uint16_t gain_test_limited = mic_gain_limit_q8(gain_test_loud, 2, max_gain);
+	CHECK(gain_test_limited > 256 && gain_test_limited < max_gain && (uint32_t)gain_test_limited * 20000u <= 32767u * 256u);
+	CHECK(mic_gain_limit_q8(gain_test_full, 2, max_gain) == 256);
+
+	// Manual gain must reach the far-end PCM when the board has no microphone gain hook.
+	uint8_t saved_gain = radio_mic_gain();
+	int32_t saved_ui_gain = ui_svc_setting_get(UI_SET_MIC_GAIN);
+	uint64_t energy[5];
+	for (unsigned i = 0; i < 5; i++) {
+		unsigned headers = dstar_far.headers;
+		if (i < 3) {
+			radio_set_mic_gain((uint8_t)(i * MIC_GAIN_UNITY));
+		} else if (i == 3) {
+			CHECK(ui_svc_setting_set(UI_SET_MIC_GAIN, MIC_GAIN_STEPS));
+			ui_svc_apply(UI_SET_MIC_GAIN, MIC_GAIN_STEPS);
+			CHECK(ui_svc_setting_set(UI_SET_MIC_AGC, 1));
+			ui_svc_apply(UI_SET_MIC_AGC, 1);
+			CHECK(radio_mic_gain() == MIC_GAIN_UNITY && (ambeVoiceEncodeOptions() & VOCODER_OPT_AGC) != 0);
+		} else {
+			// DM-32UV's preamp raises quiet PCM even at the center mic setting.
+			fake_radio.dstar_mic_preamp_q8 = 512u;
+			radio_set_mic_gain(MIC_GAIN_UNITY);
+		}
+		req(RREQ_PTT, 1);
+		run(1000);
+		req(RREQ_PTT, 0);
+		run(500);
+		CHECK(dstar_far.headers == headers + 1 && dstar_far.frames >= 30);
+		energy[i] = dstar_far.energy;
+	}
+	CHECK(ui_svc_setting_set(UI_SET_MIC_AGC, 0));
+	ui_svc_apply(UI_SET_MIC_AGC, 0);
+	CHECK(ui_svc_setting_set(UI_SET_MIC_GAIN, saved_ui_gain));
+	radio_set_mic_gain(saved_gain);
+	// The 5-to-10 change boosts decoded energy, subject to the input peak limiter and AMBE quantization.
+	CHECK(energy[0] > 0 && energy[1] > 6 * energy[0] && energy[1] < 16 * energy[0]);
+	CHECK(energy[2] > 12 * energy[1] && energy[2] < 50 * energy[1]);
+	CHECK(energy[3] * 100 > energy[2] * 90 && energy[3] * 100 < energy[2] * 110);
+	CHECK(energy[4] > 2 * energy[1] && energy[4] < 7 * energy[1]);
+	fake_radio.dstar_mic_preamp_q8 = 0;
+	// The external station transmits a DV reply and the handheld plays it.
+	dstar_header_t reply = dstar_far.header;
+	memcpy(reply.my, "N0CALL  ", 8);
+	CHECK(dstar_engine_prime(&far, &reply) && air_session_tx_go(&far.session));
+	run(600);
+	CHECK(sm.view.dstar.rx && sm.view.dstar.played && !strcmp(sm.view.dstar.source, "N0CALL"));
+	// An overloaded receive call is muted, but it still tracks the incoming transmission.
+	air_clock_step = 30000;
+	run(600);
+	CHECK(sm.view.dstar.rx && !sm.view.dstar.played && !aud.pcm);
+	air_clock_step = 0;
+	dstar_engine_stop(&far);
+	run(500);
+	CHECK(!sm.view.dstar.rx);
+
+	// Sustained transmit overload still unkeys. No retune or power cycle is needed for the retry.
+	air_clock_step = 30000;
+	req(RREQ_PTT, 1);
+	run(600);
+	CHECK(!hw.keyed && sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_CPU);
+	req(RREQ_PTT, 0);
+	air_clock_step = 18000;
+	run(100);
+	req(RREQ_PTT, 1);
+	run(1600);
+	CHECK(hw.keyed && sm.view.state == RS_TX && sm.view.tx_deny == TXDENY_NONE);
+	req(RREQ_PTT, 0);
+	air_clock_step = 0;
+	run(500);
+	CHECK(!hw.keyed);
+
+	// RX resumes on a fresh header after an over-budget call.
+	CHECK(air_session_tx_state(&far.session) == AIR_TX_DONE);
+	air_session_tx_clear(&far.session);
+	CHECK(dstar_engine_prime(&far, &reply) && air_session_tx_go(&far.session));
+	run(600);
+	CHECK(sm.view.dstar.rx && sm.view.dstar.played && aud.pcm);
+	dstar_engine_stop(&far);
+	run(500);
+	CHECK(!sm.view.dstar.rx);
+	dstar_engine_close(&far);
+
+	// A partial routing block refuses PTT before the board keys.
+	CHECK(codeplug_tag_write(3, chans[3].name, &tag, route, 16));
+	req(RREQ_ZONE_POS, 0);
+	req(RREQ_ZONE_POS, 2);
+	run(100);
+	req(RREQ_PTT, 1);
+	CHECK(!hw.keyed && sm.view.tx_deny == TXDENY_REFUSED);
+	req(RREQ_PTT, 0);
+	req(RREQ_ZONE_POS, 0);
+	run(100);
+	CHECK(!radio_dstar_running());
+	cp_radio_name = "";
+	aud.feed = aud.feed_signal = false;
+	kv_t3_clear();
+}
+#endif
+
+#if CONFIG_MONITOR_SCAN
+static void test_monitor_scan(void)
+{
+	setup_codeplug();
+	start();
+	// Start from a tuned VFO, with split frequency and custom bandwidth.
+	req(RREQ_VFO, 1);
+	req(RREQ_VFO_SET, 145500000);
+	req(RREQ_VFO_TX, 145550000);
+	req(RREQ_BANDWIDTH, RADIO_BW_25K);
+	const channel_t previous = sm.view.ch;
+	const struct mc_cfg cfg = { .lo = 146625000, .hi = 146637500, .step = 6250, .threshold = -90, .filter = MC_BOTH };
+	const uint32_t saved_hz = hw.rx_hz;
+	const radio_bw_t saved_bw = hw.rx_bw;
+	hw.st.rssi_dbm = -125;
+	CHECK(radio_sm_monitor_start(&sm, &cfg, now));
+	CHECK(scan_hw_rx_only && sm.view.monitor_scan.state == MC_SETTLE && hw.rx_hz == cfg.lo && sm.view.ch.rx_only);
+	run(110);
+	CHECK(hw.rx_hz == cfg.lo + cfg.step);
+	req(RREQ_MONITOR_SCAN, RADIO_MONITOR_PAUSE);
+	CHECK(sm.view.monitor_scan.state == MC_PAUSED);
+	run(300);
+	CHECK(hw.rx_hz == cfg.lo + cfg.step);
+	req(RREQ_MONITOR_SCAN, RADIO_MONITOR_RESUME);
+	CHECK(hw.rx_hz == cfg.hi);
+	req(RREQ_MONITOR_SCAN, RADIO_MONITOR_SKIP);
+	CHECK(hw.rx_hz == cfg.lo);
+
+	// Emit valid DMR LC on the raster. The fake RF reading is strong but is not enough to tag DMR.
+	hw.st.rssi_dbm = -71;
+	run(90);
+	CHECK(sm.view.monitor_scan.state == MC_VERIFY && sm.view.monitor_scan.mode == MC_UNKNOWN);
+	uint8_t lc[9];
+	mk_lc(lc, true, 334, 334001);
+	burst_lc(lc, 7, false);
+	run(65);
+	CHECK(sm.view.monitor_scan.state == MC_HELD && sm.view.monitor_scan.mode == MC_DMR);
+	CHECK(sm.view.monitor_scan.cc == 7 && sm.view.monitor_scan.tg == 334 && sm.view.monitor_scan.rssi_dbm == -71);
+
+	const radio_req_type_t producers[] = { RREQ_PTT, RREQ_TONE_BURST, RREQ_TONE_BURST_KEY,
+		RREQ_DTMF, RREQ_HS_ENTER, RREQ_HS_FREQ, RREQ_HS_CWID, RREQ_AIR_BENCH, RREQ_AIR_TX,
+		RREQ_T3, RREQ_T3_DIAL, RREQ_T3_POLL, RREQ_VFO_SET, RREQ_ROAM };
+	for (unsigned i = 0; i < sizeof producers / sizeof *producers; i++)
+		req(producers[i], 1);
+	run(100);
+	CHECK(hw.tx_calls == 0 && sim.tx_begins == 0 && !hw.keyed && !sm.ptt && scan_hw_rx_only);
+	CHECK(sm.view.monitor_scan.state == MC_HELD && hw.rx_hz == cfg.lo);
+
+	// A restore refusal leaves both physical and state-machine ownership asserted.
+	scan_failed_hz = saved_hz;
+	req(RREQ_MONITOR_SCAN, RADIO_MONITOR_STOP);
+	CHECK(scan_hw_rx_only && sm.view.monitor_scan.restore_fault);
+	req(RREQ_PTT, 2);	// host PTT is blocked too
+	run(100);
+	CHECK(hw.tx_calls == 0 && !hw.keyed);
+	scan_failed_hz = 0;
+	req(RREQ_MONITOR_SCAN, RADIO_MONITOR_STOP);
+	CHECK(!scan_hw_rx_only && !sm.view.monitor_scan.restore_fault && sm.view.monitor_scan.state == MC_OFF);
+	CHECK(sm.view.vfo && hw.rx_hz == saved_hz && hw.rx_bw == saved_bw &&
+	      memcmp(&previous, &sm.view.ch, sizeof previous) == 0);
+	hw.st.rssi_dbm = -125;
+	req(RREQ_PTT, 1);
+	run(250);
+	CHECK(hw.tx_calls == 1 && hw.keyed);
+	CHECK(!radio_sm_monitor_start(&sm, &cfg, now) && !scan_hw_rx_only && hw.keyed);
+	req(RREQ_PTT, 0);
+	run(250);
+	CHECK(!hw.keyed);
+
+	// The next seek jumps between board intervals, preserving the requested raster.
+	const struct mc_cfg wide = { .lo = 174000000, .hi = 440000000, .step = 12500, .threshold = -90, .filter = MC_BOTH };
+	radio_sm_monitor_start(&sm, &wide, now);
+	CHECK(scan_hw_rx_only && hw.rx_hz == wide.lo);
+	req(RREQ_MONITOR_SCAN, RADIO_MONITOR_SKIP);
+	CHECK(hw.rx_hz >= 400000000 && (hw.rx_hz - wide.lo) % wide.step == 0);
+	req(RREQ_MONITOR_SCAN, RADIO_MONITOR_STOP);
+	CHECK(!scan_hw_rx_only);
+
+	// No decodable frames and a sustained quiet discriminator is the FM candidate, not a digital hit.
+	struct mc_cfg analog = cfg;
+	analog.hi = analog.lo;
+	analog.filter = MC_ANALOG;
+	hw.st.rssi_dbm = -72;
+	hw.st.noise = 20;
+	CHECK(radio_sm_monitor_start(&sm, &analog, now));
+	run(4300);
+	CHECK(sm.view.monitor_scan.state == MC_HELD && sm.view.monitor_scan.mode == MC_FM && hw.audio);
+	req(RREQ_MONITOR_SCAN, RADIO_MONITOR_STOP);
+	CHECK(!scan_hw_rx_only && hw.rx_hz == saved_hz);
+#if CONFIG_CW
+	req(RREQ_BANDWIDTH, RADIO_BW_12K5);
+	req(RREQ_CW_TOOL, CW_RX_START);
+	CHECK(sm.view.cw.active);
+	CHECK(!radio_sm_monitor_start(&sm, &cfg, now) && !scan_hw_rx_only && sm.view.cw.active);
+	req(RREQ_CW_TOOL, CW_CANCEL);
+	CHECK(radio_sm_monitor_start(&sm, &cfg, now));
+	req(RREQ_CW_TOOL, CW_RX_START);
+	radio_sm_cw_text(&sm, "CQ", 2, CW_PREVIEW_TEXT);
+	CHECK(!sm.view.cw.active && !sm.view.cw.preview && scan_hw_rx_only);
+	req(RREQ_MONITOR_SCAN, RADIO_MONITOR_STOP);
+	CHECK(!scan_hw_rx_only);
+#endif
+}
+#endif
+
+#if CONFIG_CW
+static uint32_t cw_control_arg(unsigned wpm, unsigned pitch, unsigned action)
+{
+	return pitch << 16 | wpm << 8 | action;
+}
+
+static void test_cw_rssi_edges(void)
+{
+	struct cw_rx rx;
+	CHECK(!cw_rx_init(&rx, 41, -105));
+	CHECK(!cw_rx_init(&rx, 20, -25));
+	CHECK(cw_rx_init(&rx, 20, -105));
+	// A dot across the tick wrap. The mark stays asserted in the 6 dB hysteresis band.
+	uint32_t begin = UINT32_MAX - 25u;
+	CHECK(cw_rx_sample(&rx, begin - 10u, -130, true) == 0);
+	CHECK(cw_rx_sample(&rx, begin, -90, true) == 0);
+	for (unsigned elapsed = 10; elapsed < 60; elapsed += 10)
+		CHECK(cw_rx_sample(&rx, begin + elapsed, -109, true) == 0);
+	CHECK(cw_rx_sample(&rx, begin + 60u, -130, true) == 0);
+	for (unsigned elapsed = 70; elapsed < 210; elapsed += 10)
+		CHECK(cw_rx_sample(&rx, begin + elapsed, -130, true) == 0);
+	CHECK(cw_rx_sample(&rx, begin + 210u, -130, true) == 'E');
+	CHECK(!cw_rx_evidence(&rx));
+	CHECK(cw_rx_sample(&rx, begin + 220u, -90, true) == 0);
+	CHECK(cw_rx_sample(&rx, begin + 300u, -130, true) == 0); // samples went missing
+	for (unsigned elapsed = 310; elapsed < 500; elapsed += 10)
+		CHECK(cw_rx_sample(&rx, begin + elapsed, -130, true) == 0);
+	CHECK(!cw_rx_evidence(&rx));
+}
+
+static void test_cw_tool(void)
+{
+	static const uint8_t speeds[] = { 5, 20, 40 };
+	static const char message[] = "CQ 73";
+	setup_codeplug();
+	start();
+	uint32_t hz = hw.rx_hz;
+	for (unsigned i = 0; i < sizeof speeds; i++) {
+		uint8_t wpm = speeds[i];
+		req(RREQ_BANDWIDTH, i == 1 ? RADIO_BW_25K : RADIO_BW_12K5);
+		CHECK(hw.rx_bw == (i == 1 ? RADIO_BW_25K : RADIO_BW_12K5));
+		req(RREQ_CW_TOOL, (int32_t)cw_control_arg(wpm, 650, CW_RX_START));
+		CHECK(sm.view.cw.active && sm.view.cw.wpm == wpm && sm.view.cw.pitch_hz == 650);
+		morse_t sender;
+		morse_start(&sender, message, sizeof message - 1u, wpm, now + 300);
+		uint32_t end = now + 400u + (morse_units(message, sizeof message - 1u) + 8u) * sender.dot_ms;
+		while (now < end) {
+			hw.st.rssi_dbm = morse_poll(&sender, now) ? -75 : -130;
+			radio_sm_tick(&sm, now);
+			now += RADIO_TICK_MS;
+		}
+		CHECK(strncmp(sm.view.cw.text, message, sizeof message - 1u) == 0);
+		CHECK(sm.view.cw.evidence && hw.rx_hz == hz && !hw.keyed);
+		req(RREQ_CW_TOOL, CW_RX_STOP);
+		CHECK(!sm.view.cw.active && hw.rx_hz == hz);
+	}
+
+	// A carrier which never keys off does not yield Morse evidence. PTT exits the receive tool.
+	req(RREQ_CW_TOOL, CW_RX_START);
+	hw.st.rssi_dbm = -70;
+	run(2000);
+	CHECK(sm.view.cw.active && !sm.view.cw.evidence && sm.view.cw.text[0] == '\0');
+	int tx_calls = hw.tx_calls;
+	req(RREQ_PTT, 1);
+	req(RREQ_PTT, 0);
+	CHECK(!sm.view.cw.active && hw.tx_calls == tx_calls && hw.rx_hz == hz);
+
+	// The monitor button is only a local manual key while this tool has armed it.
+	req(RREQ_CW_TOOL, CW_KEY_ARM);
+	CHECK(sm.view.cw.key_armed);
+	req(RREQ_MONITOR, 1);
+	CHECK(sm.view.cw.preview && aud.started && !hw.keyed);
+	int16_t mic[AUDIO_BLOCK_SAMPLES] = {0}, spk[AUDIO_BLOCK_SAMPLES];
+	aud.cb(mic, spk, aud.ctx);
+	aud.cb(mic, spk, aud.ctx);
+	bool audible = false;
+	for (unsigned i = 0; i < AUDIO_BLOCK_SAMPLES; i++)
+		audible = audible || spk[i] != 0;
+	CHECK(audible);
+	req(RREQ_MONITOR, 0);
+	aud.cb(mic, spk, aud.ctx);
+	for (unsigned i = 0; i < AUDIO_BLOCK_SAMPLES; i++)
+		CHECK(spk[i] == 0);
+	CHECK(!sm.view.cw.preview && hw.tx_calls == tx_calls);
+
+	// Arbitrary text shares the local speaker path and is interrupted before ordinary PTT can key RF.
+	radio_sm_cw_text(&sm, "QTH", 3, cw_control_arg(30, 1000, CW_PREVIEW_TEXT));
+	CHECK(sm.view.cw.preview && sm.view.cw.wpm == 30 && sm.view.cw.pitch_hz == 1000);
+	req(RREQ_PTT, 1);
+	req(RREQ_PTT, 0);
+	CHECK(!sm.view.cw.key_armed && !sm.view.cw.preview && hw.tx_calls == tx_calls && hw.rx_hz == hz);
+	CHECK(sm.cw_audio_guard);
+	req(RREQ_PTT, 1);
+	req(RREQ_PTT, 0);
+	CHECK(hw.tx_calls == tx_calls);
+	aud.feed = true;
+	run(350);
+	aud.feed = false;
+	CHECK(!sm.cw_audio_guard);
+	sm.set.talk_permit = false;
+	req(RREQ_PTT, 1);
+	CHECK(hw.tx_calls == tx_calls + 1 && hw.keyed);
+	req(RREQ_PTT, 0);
+}
+
+static void test_cw_rf(void)
+{
+	for (unsigned wide = 0; wide < 2; ++wide) {
+		setup_codeplug();
+		chans[1].bw = wide ? RADIO_BW_25K : RADIO_BW_12K5;
+		start();
+		memset(&tone, 0, sizeof(tone));
+		sm.set.talk_permit = false;
+		uint32_t hz = hw.rx_hz;
+		radio_sm_cw_send_text(&sm, "E", 1, cw_control_arg(20, 650, CW_SEND_TEXT), now);
+		CHECK(sm.view.cw.rf_tx && hw.keyed && hw.tx_bw == chans[1].bw && tone.hz == 650 && !tone.down);
+		run(165);
+		CHECK(tone.down);
+		run(500);
+		CHECK(!sm.view.cw.rf_tx && !hw.keyed && !tone.down && hw.rx_hz == hz);
+		CHECK(tone.changes >= 2 && hw.tx_calls == 1);
+		req(RREQ_CW_TOOL, (int32_t)cw_control_arg(20, 650, CW_SEND_CQ));
+		CHECK(sm.view.cw.rf_tx && hw.keyed);
+		req(RREQ_PTT, 1);
+		req(RREQ_PTT, 0);
+		CHECK(!sm.view.cw.rf_tx && !hw.keyed && hw.tx_calls == 2);
+		sm.set.tx_inhibit = true;
+		req(RREQ_CW_TOOL, CW_SEND_73);
+		CHECK(sm.view.cw.refused && !hw.keyed && hw.tx_calls == 2);
+		sm.set.tx_inhibit = false;
+		sm.view.ch.rx_only = true;
+		req(RREQ_CW_TOOL, CW_SEND_73);
+		CHECK(sm.view.cw.refused && !hw.keyed && hw.tx_calls == 2);
+	}
+}
+#endif
+
+#if CONFIG_MONITOR_SCAN && (CONFIG_P25 || CONFIG_NXDN || CONFIG_M17 || CONFIG_DSTAR)
+static bool monitor_profile(uint8_t mode, uint8_t variant)
+{
+	const struct mc_cfg cfg = { .lo = 446100000, .hi = 446100000, .step = 6250, .threshold = -90, .filter = MC_DIGITAL };
+	setup_codeplug();
+	start();
+	memset(fair, 0, sizeof fair);
+	hw.st.rssi_dbm = -74;
+	if (!radio_sm_monitor_start(&sm, &cfg, now))
+		return false;
+	for (unsigned i = 0; i < 200; i++) {
+		run(20);
+		if (sm.view.monitor_scan.state == MC_VERIFY && sm.view.ch.mode == mode &&
+		    (sm.view.ch.vfo_digital & (VFO_DIG_NXDN_MASK | VFO_DIG_YSF_MASK)) == variant)
+			return true;
+	}
+	return false;
+}
+
+static void test_monitor_air(void)
+{
+#if CONFIG_P25
+	CHECK(monitor_profile(RADIO_MODE_P25, 0));
+	CHECK(sm.view.monitor_scan.mode == MC_UNKNOWN);
+	far_begin(0x398, 334001, false, 334);
+	far_call(500);
+	CHECK(sm.view.monitor_scan.state == MC_HELD && sm.view.monitor_scan.mode == MC_P25);
+	CHECK(sm.view.monitor_scan.id == 0x398 && sm.view.monitor_scan.tg == 334);
+	far_stop();
+	req(RREQ_MONITOR_SCAN, RADIO_MONITOR_STOP);
+#endif
+#if CONFIG_NXDN
+	for (unsigned rate9600 = 0; rate9600 < 2; rate9600++) {
+		uint8_t variant = rate9600 ? VFO_VARIANT_SECOND : VFO_VARIANT_FIRST;
+		CHECK(monitor_profile(RADIO_MODE_NXDN, variant));
+		CHECK(sm.view.monitor_scan.mode == MC_UNKNOWN);
+		nfar_begin(rate9600, 19, 88, false, 293);
+		nfar_call(500);
+		CHECK(sm.view.monitor_scan.state == MC_HELD &&
+		      sm.view.monitor_scan.mode == (rate9600 ? MC_NXDN96 : MC_NXDN48));
+		CHECK(sm.view.monitor_scan.id == 19 && sm.view.monitor_scan.tg == 293);
+		nfar_stop();
+		req(RREQ_MONITOR_SCAN, RADIO_MONITOR_STOP);
+	}
+#endif
+#if CONFIG_YSF && CONFIG_P25 && CONFIG_IMBE
+	CHECK(monitor_profile(RADIO_MODE_YSF, VFO_VARIANT_FIRST << 2));
+	yfar_begin(YSF_DT_VOICE_FR);
+	yfar_start();
+	run(500);
+	CHECK(sm.view.monitor_scan.state == MC_HELD && sm.view.monitor_scan.mode == MC_YSF);
+	CHECK(sm.view.monitor_scan.id == 0 && !sm.view.monitor_scan.narrow &&
+	      strcmp(sm.view.monitor_scan.source, "XE1XYZ") == 0);
+	yfar_stop();
+	req(RREQ_MONITOR_SCAN, RADIO_MONITOR_STOP);
+#endif
+#if CONFIG_M17
+	CHECK(monitor_profile(RADIO_MODE_M17, 0));
+	m17_engine_cfg_t call_m17 = { .rx_can = M17_CAN_ANY, .tx_can = 10, .src = m17_addr_encode("XE1POC"),
+				    .dst = M17_ADDR_BROADCAST };
+	CHECK(m17_engine_begin(&m17_far_eng, &fake_air1, &call_m17, &m17_far_hooks, NULL));
+	CHECK(m17_engine_tx_prepare(&m17_far_eng) && m17_engine_tx_go(&m17_far_eng));
+	run(500);
+	CHECK(sm.view.monitor_scan.state == MC_HELD && sm.view.monitor_scan.mode == MC_M17);
+	CHECK(sm.view.monitor_scan.id == 10 && strcmp(sm.view.monitor_scan.source, "XE1POC") == 0);
+	m17_engine_end(&m17_far_eng);
+	req(RREQ_MONITOR_SCAN, RADIO_MONITOR_STOP);
+#endif
+#if CONFIG_DSTAR
+	CHECK(monitor_profile(RADIO_MODE_DSTAR, 0));
+	static dstar_engine_t sender;
+	const dstar_engine_hooks_t hooks = { 0 };
+	const dstar_header_t header = { .rpt2 = "DIRECT  ", .rpt1 = "DIRECT  ", .ur = "CQCQCQ  ",
+				       .my = "XE1POC  ", .suffix = "MON " };
+	CHECK(dstar_engine_open(&sender, &fake_air1, &hooks, NULL));
+	CHECK(dstar_engine_prime(&sender, &header) && air_session_tx_go(&sender.session));
+	run(650);
+	CHECK(sm.view.monitor_scan.state == MC_HELD && sm.view.monitor_scan.mode == MC_DSTAR);
+	CHECK(strcmp(sm.view.monitor_scan.source, "XE1POC") == 0);
+	dstar_engine_close(&sender);
+	req(RREQ_MONITOR_SCAN, RADIO_MONITOR_STOP);
+#endif
+}
+#endif
+
+int main(int argc, char **argv)
+{
+#if CONFIG_CW
+	test_cw_rssi_edges();
+	test_cw_tool();
+	test_cw_rf();
+#endif
+#if (CONFIG_P25 && CONFIG_NXDN && CONFIG_YSF) || CONFIG_M17 || CONFIG_DSTAR
+	if (argc == 2)
+		interop_dir = argv[1];
+#else
+	(void)argc;
+	(void)argv;
+#endif
 	test_tx_limit_op();
 	test_startup();
+#if CONFIG_MONITOR_SCAN
+	test_monitor_scan();
+#if CONFIG_P25 || CONFIG_NXDN || CONFIG_M17 || CONFIG_DSTAR
+	test_monitor_air();
+#endif
+#endif
 	test_persist();
 	test_channel_step();
 	test_vfo_step_auto();
 	test_squelch();
+	test_fm_squelch_level_one_margin();
+	test_dm32_fm_squelch();
+	test_channel_squelch();
 	test_parked_kind();
 	test_tx();
 	test_deny_flash_then_tx();
@@ -9914,6 +13049,9 @@ int main(void)
 	test_power();
 	test_vfo();
 	test_vfo_quick_settings_kept();
+#if CONFIG_NXDN || CONFIG_YSF
+	test_vfo_digital();
+#endif
 	test_no_codeplug();
 	test_codeplug_tones();
 	test_tone_squelch();
@@ -9921,9 +13059,13 @@ int main(void)
 	test_tone_lists();
 	test_dmr_rx();
 	test_dmr_channel_change_view();
+	test_activity_cleared_on_channel_change();
 	test_dmr_rssi_hold();
 	test_fm_rssi_raw();
 	test_dmr_tx();
+#if CONFIG_AIR_AES && CONFIG_DMR_PRIVACY
+	test_dmr_channel_privacy();
+#endif
 	test_dmr_tx_end();
 #if CONFIG_DMR_TRUNK_TX
 	test_t3_at();
@@ -9952,8 +13094,12 @@ int main(void)
 	test_t3_power_save();
 	test_t3_channels();
 	test_t3_never_keys();
+	test_t3_radio_id();
 	test_t3_no_id();
 	test_t3_fallback();
+	test_t3_mbc_rx();
+	test_t3_follow_all();
+	test_t3_learn_syscode();
 #endif
 	test_dmr_stalled();
 	test_dmr_list_talk_target();
@@ -9979,6 +13125,7 @@ int main(void)
 	test_soft_volume();
 	test_side_keys();
 	test_rx_ext();
+	test_rx_ext_modes();
 	test_error_paths();
 	test_ptt_line_stuck();
 	test_hotspot();
@@ -10013,6 +13160,26 @@ int main(void)
 	test_dmr_data_glue();	// (last: the data service's state carries over)
 	test_factory_reset();
 	test_volume_step_of();
+#if CONFIG_YSF
+	test_ysf_vfo_tx();
+	test_ysf_pcm_handoff();
+	test_ysf_quick();
+#endif
+#if CONFIG_YSF && CONFIG_P25 && CONFIG_IMBE
+	test_ysf_cross_dt_rx();
+#endif
+#if CONFIG_P25 && CONFIG_NXDN && CONFIG_YSF
+#if CONFIG_APRS_RX
+	test_air_after_fm_capture();
+#endif
+	test_air_interop();
+#endif
+#if CONFIG_M17
+	test_m17();
+#endif
+#if CONFIG_DSTAR
+	test_dstar_memory();
+#endif
 	printf("# radioCoreTest: %d checks, %s\n", checks, failures ? "FAILED" : "PASSED");
 	return failures != 0;
 }

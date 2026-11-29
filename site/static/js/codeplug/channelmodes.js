@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // The channel-mode layer of the editing model (docs/spec/channel-modes.md): channel tags, systems, their entries and
 // secrets, and the kinds' radio-wide records, in the codeplug settings area. Generic: a kind's or a type's bytes are
 // its mode module's (modes.js); a kind or type this editor doesn't know is kept byte for byte, and so is every byte a
@@ -15,10 +16,13 @@
 // fields, raw}], secret (the module's fields, {raw} for a type without, null for none), flagsRaw, raw}.
 // m.modeSettings: {kind id: the module's fields}.
 
-import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea, KV_ADDR, KV_SIZE, KV_HDR, KEYS } from "./kv.js";
+import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea, KV_ADDR, KV_SIZE, KV_HDR, KEYS, getKey, keyValid, keyValue } from "./kv.js";
+import { BOOT_IMAGE_KEY, bootImageValid } from "./bootimage.js";
 import { getName, putName } from "./fields.js";
+import { redactDmrBasicKeys, aniByte } from "./records.js";
 import { KINDS, kindRow, typeRow, radioRuns } from "./modes.js";
 import { u16, u32, put16, put32, sameBytes, sameValue, nameCheck } from "./modebytes.js";
+import { SCRAMBLER_ALG, SCRAMBLER_SEED_MAX } from "./mode_nxdn.js";
 
 export const MODE_KEY = { system: 0x0100, entry: 0x0200, secret: 0x0300, tag: 0x0400, setting: 0x0A00 };
 export const MODE_LIMITS = { systems: 255, entries: 256, tags: 1024, name: 16 };
@@ -109,6 +113,7 @@ export function decodeModes(m, b) {
 	m.systems = [];
 	m.orphanEntries = [];
 	m.modeSettings = {};
+	m.keyring = entries.filter((e) => inFamily(e.key, KEY_BASE, KEY_MAX)).map((e) => decodeKey(e.key, e.value)).filter(Boolean);
 	for (let n = 0; n < MODE_LIMITS.systems; n++) {
 		const raw = getValue(entries, MODE_KEY.system + n), h = decodeSystemRecord(raw);
 		if (!h) continue;
@@ -139,6 +144,11 @@ export function decodeModes(m, b) {
 			baseOwn: (t.flags & TAG.baseOwn) !== 0, fallback: null, params: mod ? mod.decode(t.params) : null, tagRaw: raw,
 		});
 		for (const [k, bit] of Object.entries(mod?.flags ?? {})) c[k] = (t.flags & bit) !== 0;
+		if (c.aniType) {
+			// not a signaling ID: this kind's unit ID, which reads as one
+			c.dmrId = ((aniByte(c) << 16) | c.aniId) >>> 0;
+			Object.assign(c, { aniType: 0, aniSend: 0, aniDecode: false, aniId: 0 });
+		}
 	}
 	// fallbacks name channels: resolved once every channel has its kind
 	for (const c of m.channels) {
@@ -298,6 +308,29 @@ export function modeEntries(m, entries, baseNames = () => new Map()) {
 		else if (!(sp && sameValue(sec.decode(sp), s.secret))) set(skey, sec.encode(s.secret, sp));
 	}
 
+	// The keyring (air-encryption.md 4): a key of the model at its record, new ones at the first free; a record of a
+	// known algorithm the model no longer has goes, any other traffic key stays as it is
+	const ring = m.keyring ?? [];
+	for (const e of out.filter((x) => inFamily(x.key, KEY_BASE, KEY_MAX))) {
+		if (decodeKey(e.key, e.value) && !ring.some((k) => k.slot === e.key - KEY_BASE)) del(e.key);
+	}
+	for (const k of ring) {
+		if (!validKeyHex(k.alg, k.key)) continue;
+		if (k.slot == null) {
+			let n = 0;
+			while (n < KEY_MAX && getValue(out, KEY_BASE + n)) n++;
+			if (n >= KEY_MAX) continue;
+			k.slot = n;
+		}
+		const prev = getValue(out, KEY_BASE + k.slot);
+		const v = Uint8Array.from([KEY_RING_SYSTEM, k.alg, k.id & 0xFF, (k.id >> 8) & 0xFF, k.flags ?? 0, ...hexToBytes(k.key)]);
+		const keep = prev && prev[1] === k.alg && prev.length > v.length ? prev.subarray(v.length) : new Uint8Array(0);
+		const full = new Uint8Array(v.length + keep.length);
+		full.set(v);
+		full.set(keep, v.length);
+		set(KEY_BASE + k.slot, full);
+	}
+
 	// Entries: the family rewritten from 0x0200 up, in system order, when any record changed
 	const want = [];
 	for (const s of [...systems].sort((a, b) => a.number - b.number)) for (const e of s.entries) want.push(encodeEntry(s, e));
@@ -347,6 +380,18 @@ export function modeEntries(m, entries, baseNames = () => new Map()) {
 		if (v) set(key, v);
 		else del(key);
 	}
+	// Serialize the mode records, general settings, and image as one area. An edit can free space in one to use it in another.
+	if (m.general) {
+		for (const row of KEYS) {
+			const value = m.general[row.name] ?? null;
+			if (getKey(out, row) === value) continue;
+			if (value === null) del(row.key);
+			else if (keyValid(row, value)) set(row.key, keyValue(row, value));
+		}
+		const image = m.general.bootImage;
+		if (bootImageValid(image)) set(BOOT_IMAGE_KEY, image);
+		else if (image === null && bootImageValid(getValue(out, BOOT_IMAGE_KEY))) del(BOOT_IMAGE_KEY);
+	}
 	return out;
 }
 
@@ -365,8 +410,7 @@ export function encodeModes(m, b, baseNames) {
 export function modeAreaUse(m, b, baseNames) {
 	const area = decodeArea(b);
 	const entries = area.state === "valid" ? dedupe(area.entries) : [];
-	let out = modeEntries(m, entries, baseNames);
-	for (const row of KEYS) if (m.general?.[row.name] != null && !getValue(out, row.key)) out = [...out, { key: row.key, value: new Uint8Array(row.size) }];
+	const out = modeEntries(m, entries, baseNames);
 	const hdr = area.state === "valid" ? b[KV_ADDR + 5] : KV_HDR;
 	return { used: out.reduce((n, e) => n + 4 + e.value.length, 0), max: KV_SIZE - hdr };
 }
@@ -434,23 +478,71 @@ export function validateModes(m, err, warn, { features = null, baseNames } = {})
 		}
 		if (typeof c.fallback === "number") warn("channels", c, "fallback", "mode_fallback_stale", { number: c.fallback });
 		else if (c.fallback?.kind) warn("channels", c, "fallback", "mode_fallback_kind");
+		if (mod.requiredKeyAlg && c.tagTx && !(m.keyring ?? []).some((k) =>
+			k.alg === mod.requiredKeyAlg && k.id === c.params?.keyId && validKeyHex(k.alg, k.key)))
+			warn("channels", c, "keyId", "nxdn_scrambler_key_missing");
 		mod.validate?.(c, c.params, { err: (f, code, p = {}) => err("channels", c, f, code, p), warn: (f, code, p = {}) => warn("channels", c, f, code, p) });
 	}
 	for (const k of KINDS) {
 		const st = k.module.settings, s = m.modeSettings?.[k.id];
 		if (st && s) st.validate(s, { err: (f, code, p = {}) => err("general", null, f, code, p), warn: (f, code, p = {}) => warn("general", null, f, code, p) });
 	}
+	// The keyring validates the size and ID for each algorithm. No two keys share one algorithm and ID.
+	const seen = new Set();
+	for (const k of m.keyring ?? []) {
+		const a = keyAlg(k.alg);
+		if (!a) continue;
+		if (!validKeyHex(k.alg, k.key)) err("general", null, "key", "key_bad");
+		if (!(Number.isInteger(k.id) && k.id >= (a.idMin ?? 0) && k.id <= a.idMax)) err("general", null, "id", "key_id_range", { max: a.idMax });
+		const tag = `${k.alg}:${k.id}`;
+		if (seen.has(tag)) err("general", null, "id", "key_duplicate");
+		seen.add(tag);
+	}
 	if (!m.base) return;
 	const state = decodeArea(m.base.bytes).state;
 	const any = systems.length || m.channels.some((c) => c.kind);
 	if (state === "newer") {
 		if (any) warn(S, null, null, "mode_area_newer");
+		if (m.general?.bootImage) err("general", null, "bootImage", "mode_area_newer");
 		return;
 	}
-	if (!any) return;
+	if (!any && !m.general?.bootImage) return;
 	const { used, max } = modeAreaUse(m, m.base.bytes, baseNames);
 	if (used > max) err(S, null, null, "settings_area_full", { used, max });
 }
+
+// --- The keyring (docs/spec/air-encryption.md 4) ---
+
+export const KEY_BASE = 0x1900, KEY_MAX = 0x400;
+export const KEY_RING_SYSTEM = 0xFF;			// "no system": the radio's own keyring
+// The algorithms the editor knows: P25's ALGID and NXDN's cipher type, the key id's range and how it is written
+export const KEY_ALGS = [
+	{ alg: 0x84, token: "p25", idMax: 0xFFFF, hex: true },
+	{ alg: 0x81, token: "p25des", idMax: 0xFFFF, hex: true, bytes: 8, feature: "P25_DES" },
+	{ alg: 3, token: "nxdn", idMax: 63, hex: false },
+	{ alg: 0x25, token: "dmr", idMin: 1, idMax: 255, hex: false },	// DMR AES-256, Motorola layout
+	{ alg: 0x24, token: "dmr128", idMin: 1, idMax: 255, hex: false, bytes: 16 },
+	{ alg: 0x21, token: "arc4", idMin: 1, idMax: 255, hex: false, bytes: 5 },
+	{ alg: SCRAMBLER_ALG, token: "nxdn_scrambler", idMax: 63, hex: false, bytes: 2, decimalSeed: true },
+];
+export const keyAlg = (alg) => KEY_ALGS.find((a) => a.alg === alg) ?? null;
+export const keyBytes = (alg) => keyAlg(alg)?.bytes ?? 32;
+const hexToBytes = (s) => Uint8Array.from(s.match(/../g) ?? [], (x) => parseInt(x, 16));
+const bytesToHex = (b) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("").toUpperCase();
+export const scramblerSeed = (hex) => u16(hexToBytes(hex), 0);
+export function scramblerKeyHex(seed) {
+	if (!Number.isInteger(seed) || seed < 1 || seed > SCRAMBLER_SEED_MAX) return "";
+	return bytesToHex([seed & 0xFF, seed >> 8]);
+}
+// A traffic key record of the keyring with an algorithm the editor knows.
+function decodeKey(key, v) {
+	if (!v || v[0] !== KEY_RING_SYSTEM || !keyAlg(v[1]) || v.length < 5 + keyBytes(v[1])) return null;
+	return { slot: key - KEY_BASE, alg: v[1], id: v[2] | (v[3] << 8), flags: v[4], key: bytesToHex(v.subarray(5, 5 + keyBytes(v[1]))) };
+}
+export const newKey = (alg) => ({ slot: null, alg, id: 1, flags: 0, key: "" });
+export const validKeyHex = (alg, s) => keyAlg(alg) != null && typeof s === "string" &&
+	s.length === 2 * keyBytes(alg) && /^[0-9A-Fa-f]+$/.test(s) &&
+	(alg !== SCRAMBLER_ALG || scramblerKeyHex(scramblerSeed(s)) !== "");
 
 // --- Secrets (8) ---
 
@@ -466,6 +558,7 @@ export function countSecrets(b) {
 
 // An image's bytes with every secret taken out of its settings area (a file export without keys)
 export function withoutSecrets(b) {
+	redactDmrBasicKeys(b);
 	const a = decodeArea(b);
 	if (a.state !== "valid") return;
 	const entries = dedupe(a.entries);

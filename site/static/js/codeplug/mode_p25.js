@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // The P25 mode modules of the Codeplug Editor (docs/spec/p25-codeplug.md): kind 2 (conventional), kind 3 (trunked)
 // and system type 3 on the channel-mode layer (channelmodes.js). Bytes to fields and back, and the fields the pages
 // show, as data. Talk targets are the contact list's: a group contact is a talk group, a private one a unit.
@@ -31,14 +32,20 @@ export function decodeConv(b) {
 	const txDflt = rx === NAC_ANY ? NAC_DEFAULT : rx;
 	let tx = nacField(u16(b, 3), txDflt);
 	if (tx === NAC_ANY || tx === NAC_REPEAT_ANY) tx = txDflt;
-	return { squelch: sq === 1 ? 1 : 0, rxNac: rx, txNac: tx };
+	// Bit 0 requires encryption. Bit 1 selects DES-OFB, preserving older readers' existing encryption guard.
+	const enc = (u8(b, 5) & 1) !== 0;
+	const des = enc && (u8(b, 5) & 2) !== 0;
+	return { squelch: sq === 1 ? 1 : 0, rxNac: rx, txNac: tx, aes: enc && !des, keyId: enc ? u16(b, 6) : 0,
+		...(des ? { des } : {}) };
 }
 
 export function encodeConv(p, prev = null) {
-	const v = grow(prev, 5);
+	const v = grow(prev, 8);
 	v[0] = (v[0] & ~3) | (p.squelch === 1 ? 1 : 0);
 	put16(v, 1, nacOut(p.rxNac, NAC_DEFAULT));
 	put16(v, 3, nacOut(p.txNac, p.rxNac === NAC_ANY ? NAC_DEFAULT : p.rxNac));
+	v[5] = (v[5] & ~3) | (p.des ? 3 : p.aes ? 1 : 0);
+	put16(v, 6, p.aes || p.des ? p.keyId & 0xFFFF : 0);
 	return v;
 }
 
@@ -60,7 +67,7 @@ export const p25Kind = {
 	defaultTx: true,
 	recordFields: ["contact", "rxList", "dmrId", "dmo"],
 	flags: {},
-	newParams: () => ({ squelch: 0, rxNac: NAC_DEFAULT, txNac: NAC_DEFAULT }),
+	newParams: () => ({ squelch: 0, rxNac: NAC_DEFAULT, txNac: NAC_DEFAULT, aes: false, keyId: 0 }),
 	decode: decodeConv,
 	encode: encodeConv,
 	fields: () => [
@@ -68,6 +75,9 @@ export const p25Kind = {
 		// blank: the default NAC; the TX NAC's, the RX NAC
 		{ ...nacFieldDef("rxNac", "editor.p25.rx_nac"), blank: NAC_DEFAULT, help: "editor.p25.nac_any" },
 		{ ...nacFieldDef("txNac", "editor.p25.tx_nac"), blank: (p) => (p.rxNac === NAC_ANY ? NAC_DEFAULT : p.rxNac) },
+		{ key: "aes", label: "editor.p25.encryption", type: "bool", help: "editor.p25.aes_help",
+			ciphers: [["aes", "p25"], ["des", "p25des"]] },
+		{ key: "keyId", label: "editor.p25.key_id", type: "hex", min: 0, max: 0xFFFF, digits: 4, format: (v) => v.toString(16).toUpperCase().padStart(4, "0") },
 	],
 	validate(c, p, problem) {
 		tgRange(c, problem);

@@ -23,15 +23,32 @@ export function toBcd(v, digits) {
 	return w;
 }
 
-// Frequency: BCD of 10 Hz units as a LE word (438.500 MHz = bytes 00 00 85 43); null if malformed or 0
+// Frequency: BCD of 10 Hz units as a LE word (438.500 MHz = bytes 00 00 85 43). At 1 GHz or more the low seven
+// digits keep the 10 Hz units and the top nibble is 0xA or 0xB — never a BCD digit — adding 1000 or 1100 MHz, so the
+// field reaches 1199.99999 MHz; firmware without it reads the field as malformed BCD and skips the record, so a GHz
+// channel never wraps into another frequency there. Null if malformed or 0
+export const FREQ_GHZ_BASE = 1e9, FREQ_MAX = 1199999990;
+const FREQ_GHZ_MARK = 0xA;
 export function getFreq(b, off) {
 	const w = (b[off] | (b[off + 1] << 8) | (b[off + 2] << 16) | (b[off + 3] << 24)) >>> 0;
+	const top = w >>> 28;
+	if (top >= FREQ_GHZ_MARK) {
+		if (top > FREQ_GHZ_MARK + 1) return null;
+		const v = bcd(w & 0x0FFFFFFF, 7);
+		return v === null ? null : FREQ_GHZ_BASE + ((top - FREQ_GHZ_MARK) * 10000000 + v) * 10;
+	}
 	const v = bcd(w, 8);
 	return v ? v * 10 : null;
 }
 
 export function putFreq(b, off, hz) {
-	const w = toBcd(Math.round(hz / 10), 8);
+	let w;
+	if (hz >= FREQ_GHZ_BASE) {
+		const rem = Math.round(hz / 10) - FREQ_GHZ_BASE / 10;	// 0..19999999: its top digit rides in the marker nibble
+		w = toBcd(rem % 10000000, 7) + (FREQ_GHZ_MARK + Math.floor(rem / 10000000)) * 0x10000000;
+	} else {
+		w = toBcd(Math.round(hz / 10), 8);
+	}
 	b[off] = w & 0xFF;
 	b[off + 1] = (w >>> 8) & 0xFF;
 	b[off + 2] = (w >>> 16) & 0xFF;
@@ -155,11 +172,11 @@ export function mhz(hz) {
 	return hz == null ? "" : (hz / 1e6).toFixed(5).replace(/0{1,2}$/, "");
 }
 
-// "446.00625" or "446006250" (Hz) to Hz on the 10 Hz grid; null if it isn't a frequency below 1 GHz
+// "446.00625" or "446006250" (Hz) to Hz on the 10 Hz grid; null if it isn't a frequency the field holds (FREQ_MAX)
 export function parseFreq(text) {
 	const s = String(text ?? "").trim();
 	if (!/^\d+(\.\d+)?$/.test(s)) return null;
 	const n = Number(s);
 	const hz = n < 1e4 ? Math.round(n * 1e5) * 10 : Math.round(n / 10) * 10;
-	return hz > 0 && hz < 1e9 ? hz : null;
+	return hz > 0 && hz <= FREQ_MAX ? hz : null;
 }

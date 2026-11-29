@@ -81,12 +81,14 @@ These stop the battery saver:
 ## Auto power off
 
 **Settings > Power saving > Auto power off** switches the radio off after a time without use: Off, 30 min, 1 h or 2 h (Off by
-default). A key press, a call received or sent, a scan and hotspot mode count as use. One minute before, the radio
+default). A key press, a call received or sent, a scan, hotspot mode and a broadcast program count as use. One minute before, the radio
 beeps and shows "Switching off in 1 min / Any key keeps it on". Any key cancels it.
 
 On a radio with the power switch on its volume knob, the knob is still on when auto power off acts. Whether each
-radio can cut its own power then is in the [Radio reference](23-radios.md). A radio that can't cut it comes back up
-after 2 s, shows "Couldn't switch off / Turn the knob off", and keeps running as before.
+radio can cut its own power then is in the [Radio reference](23-radios.md). A radio that can't cut it drops its latch
+and comes back up after 2 s — instead of switching off, it goes quiet: black screen, receiver and GPS module asleep,
+no sound, no transmission. Any key wakes it again, and the waking key does nothing else. The radio still turns off
+with its power switch.
 
 ## Turning off
 

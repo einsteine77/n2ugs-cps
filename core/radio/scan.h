@@ -22,10 +22,11 @@ typedef enum { SCAN_ACT_NONE, SCAN_ACT_NEXT, SCAN_ACT_STOP } scan_act_t;
 
 #define SCAN_SETTLE_MS		50	// readings right after a retune belong to the last stop
 #define SCAN_PRIORITY_EVERY	2	// with priority on: the start channel again after this many others
-#define SCAN_VFO_NUISANCE_MAX	8	// frequencies a VFO scan can skip
+#define SCAN_VFO_NUISANCE_MAX	32	// frequencies a VFO scan can skip
 #define SCAN_FLOOR_STOPS	8	// the signal strength floor: the lowest reading of the last this many stops
 
 typedef struct {
+	uint16_t settle_ms;	// readings this soon after a retune belong to the last stop (0 = SCAN_SETTLE_MS)
 	uint16_t dwell_ms;	// listen time per stop with nothing heard (from the retune)
 	uint16_t probe_ms;	// a carrier without a tone match (FM) or a call (DMR): wait this long for one
 	uint16_t sync_ms;	// ... and this long (from the probe's start) once sync was heard on this stop (0 = probe_ms)
@@ -45,12 +46,16 @@ typedef struct {
 	uint32_t heard_ms;	// this stop: the last poll with a carrier or sync (heard: one since the settle)
 	bool heard;
 	bool synced;		// this stop: sync heard
+	int8_t quiet_samples;	// fast DMR listen: early busy (-1), unread (0), early quiet (1), settled quiet too (2)
 	scan_cfg_t cfg;
 	// Where the scan started (CANCEL goes back there; priority revisits it). Dual watch keeps its two channels
 	// in the radio core, which alternates between them on SCAN_ACT_NEXT
 	uint16_t origin_pos;
 	uint32_t origin_hz;
 	bool origin_vfo;
+	uint16_t priority_pos;
+	bool watch;		// the zone has a designated priority channel
+	bool peeking;		// sweep_pos holds the interrupted channel
 	uint16_t sweep_pos;	// the zone sweep's last position (priority revisits don't move it)
 	uint8_t since_priority;	// stops since the start channel
 	// Nuisance delete: zone positions, or VFO frequencies, left out until the scan stops

@@ -15,12 +15,15 @@
     rfoundry_debug.py wake                           backlight on without a key event
     rfoundry_debug.py ptt --seconds S                key PTT for S seconds (at most 10; the firmware also times out)
     rfoundry_debug.py radio OP [ARG...]              channel +1, pos 3, zone 0, vfo on, freq MHZ, power lowest|LEVEL|+1, copy-vfo, ...
-    rfoundry_debug.py radio mode fm|dmr|p25|nxdn     the channel's mode for now (the VFO's own in the VFO)
+    rfoundry_debug.py radio mode fm|dmr|p25|nxdn|ysf  the channel's mode for now (the VFO's own in the VFO)
     rfoundry_debug.py radio p25 [nac=N] [tg=N|unit=N] [rx_tgid=N] [talkaround=auto|on|off] [unit_id=N]
                                                 the P25 settings (CONFIG_P25; RAM only, view section p25)
     rfoundry_debug.py radio nxdn [rate=9600|4800] [ran=N] [rx_ran=N] [tx_ran=N] [rx_gid=N] [tg=N|unit=N]
                                  [unit_id=N] [emergency=0|1]
                                                 the NXDN settings (CONFIG_NXDN; RAM only, view section nxdn)
+    rfoundry_debug.py radio ysf [dt=vd1|data|dn|vw] [dev=wide|narrow] [dgid=N] [rx_dgid=N] [tx_dgid=N]
+                                [src=CALL] [dest=CALL] [down=CALL] [up=CALL]
+                                                the YSF settings (CONFIG_YSF; RAM only, view section ysf)
     rfoundry_debug.py volume [N|knob]                print the speaker volume; N (0 mutes, 0..16) sets it, knob gives the knob back
     rfoundry_debug.py log [--follow]                 the firmware's dlog() ring
     rfoundry_debug.py chip                           chip ID, flash size, UID, option bytes (RDP, write protection)
@@ -153,7 +156,7 @@ APRS_FIELDS = {name: i for i, name in enumerate(
     ["tx", "region", "freq_hz", "ssid", "lat", "lon", "pos_src", "interval_s", "smart", "via", "dmr_dst", "level",
      "path", "kiss", "dmr_udt", "after_ptt", "distance_m", "rx", "igate", "igate_tx", "digi", "txdelay",
      "dmr_gps", "to_is", "power", "ambiguity"])}
-APRS_REGIONS = {"na": 0, "eu": 1, "au": 2, "nz": 3, "jp": 4, "cn": 5, "custom": 6}
+APRS_REGIONS = {"na": 0, "eu": 1, "au": 2, "nz": 3, "jp": 4, "cn": 5, "custom": 6, "br": 7}
 APRS_POS_SRCS = {"auto": 0, "gps": 1, "host": 2, "fixed": 3}
 APRS_VIAS = {"rf": 0, "dmr": 1, "both": 2}
 STORAGE_OP_INFO, STORAGE_OP_READ, STORAGE_OP_CLAIM = range(3)
@@ -201,7 +204,7 @@ PRESS, LONG, REPEAT, DOWN, UP = range(5)
 VIEW_SECTIONS = ["core", "channel", "dmr", "dmr_call", "dmr_stats", "hotspot", "link", "features", "dmr_data",
                  "storage", "dmr_ext", "dmr_data_stats", "roam", "aprs", "aprs_set", "dmr_ip", "net", "snmp", "usrp",
                  "sfr", "tasks", "crash", "watchdog", "reset", "air", "net_svc", "net_link", "cps", "board", "audio", "t3",
-                 "t3_svc", "t3_roam", "voice_cap", "t3_msg", "t3_ra", "p25", "p25_trunk", "nxdn"]
+                 "t3_svc", "t3_roam", "voice_cap", "t3_msg", "t3_ra", "p25", "p25_trunk", "nxdn", "ysf", "nxdn_trunk"]
 
 OP_CHANNEL_STEP, OP_ZONE_POS, OP_ZONE, OP_VFO, OP_VFO_SET, OP_VFO_STEP, OP_POWER, OP_SQUELCH, OP_BANDWIDTH, \
     OP_TONE, OP_MONITOR, OP_CLEAR_TEMP, OP_REPLY_CANCEL, OP_HOTSPOT_EXIT, OP_DMR_TARGET, OP_DMR_CONTACT, \
@@ -226,8 +229,10 @@ OP_PA_KEYUP = 37
 OP_VFO_SFR = 38
 OP_P25 = 42
 OP_NXDN = 43
+OP_YSF = 44
 P25_TALKAROUND = {"auto": 0, "on": 1, "off": 2}
-CHANNEL_MODES = {"fm": 0, "dmr": 1, "p25": 2, "nxdn": 3}
+CHANNEL_MODES = {"fm": 0, "dmr": 1, "p25": 2, "nxdn": 3, "ysf": 4}
+YSF_DATA_TYPES = {"vd1": 0, "data": 1, "dn": 2, "vw": 3}
 # The VFO's SFR role names (sfrRole_t, docs/spec/sfr.md 4): off, user, user of an ERDM repeater, repeater, ERDM style
 SFR_ROLES = {"off": 0, "user": 1, "user-erdm": 2, "rpt": 3, "rpt-erdm": 4}
 OP_PA_SWEEP = 39
@@ -250,7 +255,7 @@ SETTINGS = {"tot_s": 1, "tot_warn_s": 2, "bcl": 3, "roger_beep": 4, "tx_inhibit"
             "roam_probe": 23, "roam_check_s": 24, "roam_beacon_s": 25, "roam_beacon_len_s": 26, "roam_survey": 27,
             "rpt_beacon": 28, "mic_gain": 29, "dual_delay_ms": 30, "enc_options": 31,
             "zs_offers": 32, "sfr_cwid": 33, "sfr_rx": 34, "ref_trim": 35,
-            "tones_off": 36, "gps": 37}
+            "tones_off": 36, "gps": 37, "zone_scan_dwell_ms": 38}
 
 
 class DebugLinkError(Exception):
@@ -1319,7 +1324,7 @@ class DebugLink:
         self.radio(OP_VOLUME, bytes([VOLUME_KNOB if step == "knob" else int(step)]))
 
     def dmr_fields(self, mode=None, cc=None, ts=None):
-        """Mode ("fm" / "dmr" / "p25" / "nxdn"), color code 0..15 and timeslot 1 / 2, each None to keep it. On a channel these
+        """Mode ("fm" / "dmr" / "p25" / "nxdn" / "ysf"), color code 0..15 and timeslot 1 / 2, each None to keep it. On a channel these
         are temporary changes, in the VFO the VFO's own settings (RADIO op 31). A mode the build lacks raises
         DebugLinkError "unavailable"."""
         m = 0xFF if mode is None else CHANNEL_MODES[mode]
@@ -1373,6 +1378,32 @@ class DebugLink:
                "emergency": v["nxdn.tx_emergency"] == "1"}
         cur.update(kw)
         self.nxdn_settings(**cur)
+
+    def ysf_settings(self, dt=0, narrow=False, rx_dgid=0, tx_dgid=0, src="", dest="ALL", down="", up=""):
+        """The YSF settings (RADIO op 44; debuglink.md 3.8; RAM only, the ysf view section shows them): the data type
+        (0 V/D-1, 1 Data FR, 2 DN, 3 VW) or a YSF_DATA_TYPES name, the deviation (narrow or wide), the DG-ID received
+        (0: any) and sent (0..127), and the call signs (at most 10 ASCII characters each): source, destination,
+        downlink, uplink. The engine takes them when it isn't transmitting; a new data type or deviation starts it
+        over."""
+        dt = YSF_DATA_TYPES[dt] if isinstance(dt, str) else int(dt)
+        if not (0 <= dt <= 3 and 0 <= rx_dgid <= 127 and 0 <= tx_dgid <= 127):
+            raise ValueError("ysf_settings: dt 0..3, DG-IDs 0..127")
+        def pack(s):
+            b = str(s).encode("ascii", "ignore")[:10]
+            return b + b" " * (10 - len(b))
+        self.radio(OP_YSF, struct.pack("<BBB", (1 if narrow else 0) | dt << 1, rx_dgid, tx_dgid) +
+                   pack(src) + pack(dest) + pack(down) + pack(up))
+
+    def ysf_settings_update(self, **kw):
+        """ysf_settings with the settings in force (the ysf view section) changed only where kw says."""
+        v = self.view(["ysf"])
+        if v.get("ysf.built") != "1":
+            raise DebugLinkError("unavailable")
+        cur = {"dt": int(v["ysf.dt_set"]), "narrow": v["ysf.narrow"] == "1", "rx_dgid": int(v["ysf.rx_dgid"]),
+               "tx_dgid": int(v["ysf.tx_dgid"]), "src": v["ysf.src_set"], "dest": v["ysf.dest_set"],
+               "down": v["ysf.down_set"], "up": v["ysf.up_set"]}
+        cur.update(kw)
+        self.ysf_settings(**cur)
 
     def vfo_sfr(self, role, inbound_ts=1, framing=0, hang=0):
         """The VFO's SFR role (RADIO op 38; sfr.md 4), saved with the VFO: role a SFR_ROLES name or 0..4, the inbound
@@ -1996,6 +2027,25 @@ def cmd_radio(link, a):
             else:
                 raise SystemExit(usage)
         link.nxdn_settings_update(**kw)
+    elif op == "ysf":                 # ysf [dt=vd1|data|dn|vw] [dev=wide|narrow] [dgid=N] [rx_dgid=N] [tx_dgid=N] [src=CALL] [dest=CALL] [down=CALL] [up=CALL]
+        kw = {}
+        usage = ("ysf [dt=vd1|data|dn|vw] [dev=wide|narrow] [dgid=N] [rx_dgid=N] [tx_dgid=N] [src=CALL] "
+                 "[dest=CALL] [down=CALL] [up=CALL]")
+        for a in args:
+            k, _, val = a.partition("=")
+            if k == "dt" and val in YSF_DATA_TYPES:
+                kw["dt"] = YSF_DATA_TYPES[val]
+            elif k == "dev" and val in ("wide", "narrow"):
+                kw["narrow"] = val == "narrow"
+            elif k == "dgid":
+                kw["rx_dgid"] = kw["tx_dgid"] = int(val, 0)
+            elif k in ("rx_dgid", "tx_dgid"):
+                kw[k] = int(val, 0)
+            elif k in ("src", "dest", "down", "up"):
+                kw[k] = val
+            else:
+                raise SystemExit(usage)
+        link.ysf_settings_update(**kw)
     elif op == "cc":                  # cc 0..15
         link.dmr_fields(cc=num(0))
     elif op == "ts":                  # ts 1|2
@@ -2879,7 +2929,7 @@ def main(argv=None):
     p = sub.add_parser("aprs", help="APRS: send now, status, message, test call, settings, NMEA (docs/spec/aprs.md)")
     p.add_argument("op", choices=["send", "status", "msg", "call", "set", "nmea"])
     p.add_argument("args", nargs="*", help="status: TEXT; msg: CALL TEXT; call: [CALLSIGN]; set: FIELD VALUE "
-                   f"(fields {', '.join(APRS_FIELDS)}; region na|eu|au|nz|jp|cn|custom, pos_src auto|gps|host|fixed, "
+                   f"(fields {', '.join(APRS_FIELDS)}; region {'|'.join(APRS_REGIONS)}, pos_src auto|gps|host|fixed, "
                    "via rf|dmr|both, lat / lon in degrees, freq_hz in Hz or MHz with a point); nmea: SENTENCE")
     p = sub.add_parser("snmp", help="the SNMP agent: status, settings, communities, test notification "
                        "(docs/spec/snmp.md)")
@@ -2894,7 +2944,7 @@ def main(argv=None):
                                   "monitor", "clear", "reply-cancel", "hotspot-exit", "target", "contact", "call-back",
                                   "target-clear", "privacy", "scan", "scan-vfo", "beep", "burst", "set", "usb",
                                   "usb-settings", "ppp", "vibrate", "mode", "cc", "ts", "sfr", "copy-vfo", "voice-test", "dtmf",
-                                  "tx-limit", "tx-drive", "pa-keyup", "pa-sweep", "pa-keyrun", "p25", "nxdn"])
+                                  "tx-limit", "tx-drive", "pa-keyup", "pa-sweep", "pa-keyrun", "p25", "nxdn", "ysf"])
     p.add_argument("args", nargs="*")
     p = sub.add_parser("data", help="DMR data: sms, call alert, radio check, settings, inbox")
     p.add_argument("op", choices=["sms", "alert", "check", "settings", "inbox", "read", "emergency", "em-settings",

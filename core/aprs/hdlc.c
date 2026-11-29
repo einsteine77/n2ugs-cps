@@ -93,8 +93,14 @@ void hdlc_dec_init(hdlc_dec_t *d)
 static void append(hdlc_dec_t *d, bool bit)
 {
 	if (d->nbits >= HDLC_BUF_MAX * 8u) {
+		// Count the possible closing flag's first seven bits without writing past the frame buffer.
+		if (d->nbits < HDLC_BUF_MAX * 8u + 7u) {
+			d->nbits++;
+			return;
+		}
 		d->in_frame = false;	// too long: wait for the next flag
 		d->nbits = 0;
+		d->flags = 0;
 		return;
 	}
 	if ((d->nbits & 7u) == 0) {
@@ -119,6 +125,7 @@ size_t hdlc_dec_bit(hdlc_dec_t *d, bool mark)
 			}
 			d->in_frame = false;
 			d->nbits = 0;
+			d->flags = 0;
 			return 0;
 		}
 		if (d->in_frame) {
@@ -127,6 +134,8 @@ size_t hdlc_dec_bit(hdlc_dec_t *d, bool mark)
 		return 0;
 	}
 	if (d->ones == 6) {			// 0111111 0: a flag
+		// Seven accumulated bits are the opening of this flag with no preceding data.
+		d->flags = d->in_frame && d->nbits == 7u && d->flags != 0 ? 2u : 1u;
 		if (d->in_frame && d->nbits >= 7u) {
 			uint32_t n = d->nbits - 7u;	// the flag's first seven bits went in
 			if ((n & 7u) == 0 && n / 8u >= HDLC_FRAME_MIN) {

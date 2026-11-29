@@ -317,6 +317,19 @@ static uint8_t last_result;
 static zone_edit_result_t run(const zone_op_t *op, uint16_t *index)
 {
 	switch (op->kind) {
+	case ZONE_OP_PRIORITY: {
+		storage_lock();
+		zone_edit_result_t result = load(op->zone);
+		if (result == ZONE_EDIT_OK && (zone_list_find(&work, op->from) < 0 ||
+		    (op->channel && op->channel != op->from)))
+			result = ZONE_EDIT_NO_CHANNEL;
+		if (result == ZONE_EDIT_OK && (op->channel || work.priority == op->from)) {
+			work.priority = op->channel;
+			result = write_back(op->zone);
+		}
+		storage_unlock();
+		return result;
+	}
 	case ZONE_OP_INSERT: return zone_edit_insert(op->zone, op->pos, op->channel);
 	case ZONE_OP_REMOVE: return zone_edit_remove(op->zone, op->pos);
 	case ZONE_OP_MOVE: return zone_edit_move(op->zone, op->pos, op->dir);

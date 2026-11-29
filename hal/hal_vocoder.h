@@ -47,6 +47,15 @@ typedef struct {
 	// borrower must be done with it before DMR voice starts again. A platform that lends defines
 	// HAL_VOCODER_LEND_BYTES (the size it always lends) for every core file, so the borrower links no copy of its own
 	void *(*lend)(size_t *len);
+	// Optional: the RAM the codec's code runs in (a codec copied from flash), lent while no DMR voice runs to a borrower
+	// far bigger than lend's (M17's Codec 2: its state, and its stack through call_on_stack). Until reclaim_window the
+	// codec is out: its calls give silence and zero bits. reclaim_window (radio task) copies the code back; the
+	// borrower must be done with the memory first. A platform that lends it defines HAL_VOCODER_WINDOW
+	void *(*lend_window)(size_t *len);
+	void (*reclaim_window)(void);
+	// Optional: fn(arg) run with the stack pointer at top (8-byte aligned, the stack growing down from it): a borrower of
+	// the window runs code there whose frames the calling task's stack has no room for. Interrupts keep their own stack
+	void (*call_on_stack)(void (*fn)(void *arg), void *arg, void *top);
 } hal_vocoder_t;
 
 // The codec in flash as VERSION reports it (codec=, docs/spec/debuglink.md 3.1): the profile the board recognized,

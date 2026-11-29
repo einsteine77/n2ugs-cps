@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT AND ISC
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // SPDX-FileCopyrightText: 2010 DSD Author (MOTOROLA_BP_KEYS, from DSD-FME include/bp.h, ISC license, see LICENSES/ISC.txt)
 /*
  * DMR voice privacy (static keystream "basic privacy" schemes)
@@ -18,6 +19,7 @@
  */
 
 #include <string.h>
+#include "config.h"
 #include "dmr/dmrPrivacy.h"
 #include "dmr/ambe/ambeFec.h"
 
@@ -71,6 +73,10 @@ bool dmrPrivacyKeyIsValid(dmrPrivacyType_t type, uint16_t key)
 			return ((key >= 1) && (key <= 255));
 		case DMR_PRIVACY_ANYTONE_BP:
 			return true;
+		case DMR_PRIVACY_AES256:	// a key ID; without the AES build there is nothing to run it
+		case DMR_PRIVACY_MOTOROLA_EP:
+		case DMR_PRIVACY_AES128:
+			return CONFIG_AIR_AES && (key >= 1) && (key <= 255);
 		default:
 			return false;
 	}
@@ -89,6 +95,12 @@ const char *dmrPrivacyTypeName(dmrPrivacyType_t type)
 			return "Moto BP";
 		case DMR_PRIVACY_ANYTONE_BP:
 			return "Anytone BP";
+		case DMR_PRIVACY_AES256:
+			return "AES-256";
+		case DMR_PRIVACY_MOTOROLA_EP:
+			return "Moto EP";
+		case DMR_PRIVACY_AES128:
+			return "AES-128";
 		default:
 			return "Off";
 	}
@@ -274,7 +286,7 @@ static void applyFrame(dmrPrivacyType_t type, uint16_t key, uint8_t *bits, int f
 
 void dmrPrivacyApplyBurst(dmrPrivacyType_t type, uint16_t key, uint8_t *ambe, uint8_t voiceSequence, bool correctErrors)
 {
-	if ((type == DMR_PRIVACY_OFF) || (type >= DMR_PRIVACY_NUM_TYPES) || (voiceSequence >= (FRAMES_PER_SUPERFRAME / DMR_PRIVACY_AMBE_BURST_FRAMES)))
+	if ((type == DMR_PRIVACY_OFF) || (type >= DMR_PRIVACY_AES256) || (voiceSequence >= (FRAMES_PER_SUPERFRAME / DMR_PRIVACY_AMBE_BURST_FRAMES)))
 	{
 		return;
 	}

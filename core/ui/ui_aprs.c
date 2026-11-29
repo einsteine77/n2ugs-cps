@@ -33,6 +33,15 @@ WEAK bool ui_svc_aprs_msg(uint8_t i, aprs_msg_t *out, bool read)
 	(void)i; (void)out; (void)read; return false;
 }
 WEAK bool ui_svc_aprs_msg_delete(uint8_t i) { (void)i; return false; }
+WEAK size_t ui_svc_aprs_last_frame(uint8_t *out, size_t max) { (void)out; (void)max; return 0; }
+#if CONFIG_APRS_RX
+WEAK bool ui_svc_aprs_scope(int16_t out[APRS_SCOPE_SAMPLES], uint32_t *seq, uint32_t *stamp, aprs_rx_stats_t *stats)
+{ (void)out; (void)seq; (void)stamp; memset(stats, 0, sizeof *stats); return false; }
+WEAK bool ui_svc_aprs_sonde(imet_view_t *out, uint32_t *hz, bool *active)
+{ memset(out, 0, sizeof *out); *hz = 0; *active = false; return false; }
+#endif
+WEAK uint32_t ui_svc_gps_distance(int32_t a, int32_t b, int32_t c, int32_t d)
+{ (void)a; (void)b; (void)c; (void)d; return UINT32_MAX; }
 WEAK uint8_t ui_svc_aprs_station_count(void) { return 0; }
 WEAK bool ui_svc_aprs_station(uint8_t i, aprs_station_t *out) { (void)i; (void)out; return false; }
 WEAK bool ui_svc_aprs_station_find(const char *call, aprs_station_t *out) { (void)call; (void)out; return false; }
@@ -79,7 +88,8 @@ static const tr_id_t pos_names[] = { TRN(VALUE_AUTO, "Auto"), TRX(WORD_GPS, "GPS
 static const tr_id_t region_names[APRS_REGION_COUNT] = { TRN(APRS_VALUE_REGION_N_AMERICA, "N America"),
 	TRN(APRS_VALUE_REGION_EUROPE, "Europe"), TRN(APRS_VALUE_REGION_AUSTRALIA, "Australia"),
 	TRN(APRS_VALUE_REGION_NEW_ZEALAND, "New Zealand"), TRN(APRS_VALUE_REGION_JAPAN, "Japan"),
-	TRN(APRS_VALUE_REGION_CHINA, "China"), TRN(APRS_VALUE_REGION_CUSTOM, "Custom") };
+	TRN(APRS_VALUE_REGION_CHINA, "China"), TRN(APRS_VALUE_REGION_CUSTOM, "Custom"),
+	TRN(APRS_VALUE_REGION_BRAZIL, "Brazil") };
 
 // The radio can send APRS on RF (a board with an AFSK transmit path; some only receive)
 static bool rf_send(void)
@@ -263,7 +273,7 @@ static void aprs_select(uint16_t i, bool hold)
 		}
 		c.region = (uint8_t)((c.region + 1u) % APRS_REGION_COUNT);
 		if (c.region == APRS_REGION_CUSTOM && c.freq_hz == 0) {
-			c.region = 0;	// no custom frequency set (qdmr / debug link): skip it
+			c.region = (uint8_t)((c.region + 1u) % APRS_REGION_COUNT);	// skip unset Custom
 		}
 		break;
 	case AP_POWER:
@@ -289,6 +299,12 @@ static void aprs_select(uint16_t i, bool hold)
 	case AP_VIA: c.via = (uint8_t)((c.via + 1u) % APRS_VIA_COUNT); break;
 	case AP_KISS: c.kiss = !c.kiss; break;
 	case AP_HEARD:
+#if CONFIG_APRS_RX
+		if (hold) {
+			ui_push(SCR_APRS_FRAME, 0);
+			return;
+		}
+#endif
 		if (!CONFIG_APRS_RX) {
 			ui_toast(TR(APRS_WHY_CANT_RECEIVE, "This radio can't receive APRS"));
 		} else {
@@ -306,6 +322,286 @@ const ui_scr_def_t ui_aprs_screen = {
 	.hint = TRN(HINT_0_9_PICK_BACK, "0-9 pick  Back"),
 	.count = aprs_count, .item = aprs_item, .select = aprs_select, .body = aprs_body,
 };
+
+// Full bytes are copied once; a new packet never changes the rows being inspected.
+#if CONFIG_APRS_RX
+static uint8_t frame_bytes[AX25_FRAME_MAX];
+static uint16_t frame_len;
+static uint8_t frame_addresses;
+
+static void frame_enter(void)
+{
+	frame_len = (uint16_t)ui_svc_aprs_last_frame(frame_bytes, sizeof frame_bytes);
+	frame_addresses = 0;
+	for (unsigned at = 0; at + 7u <= frame_len && frame_addresses < 10u; at += 7u) {
+		++frame_addresses;
+		if (frame_bytes[at + 6u] & 1u)
+			break;
+	}
+}
+
+static uint16_t frame_count(void)
+{
+	return 3u + frame_addresses + (frame_len + 3u) / 4u;
+}
+
+static const char *frame_body(void)
+{
+	static char t[48];
+	sbuf_t b;
+	sb_init(&b, t, sizeof t);
+	sb_u32(&b, frame_len, 1);
+	sb_str(&b, " bytes (no FCS)");
+	return t;
+}
+
+static void frame_item(uint16_t i, ui_item_t *it)
+{
+	sbuf_t l, v;
+	sb_init(&l, it->label, sizeof it->label);
+	sb_init(&v, it->value, sizeof it->value);
+	if (!i) {
+		sb_str(&l, TR(APRS_DIAG_REFRESH, "Refresh"));
+		return;
+	}
+	if (i == 1u) {
+		sb_str(&l, TR(APRS_SCOPE_TITLE, "AFSK scope"));
+		return;
+	}
+	if (i == 2u) {
+		sb_str(&l, TR(SONDE_TITLE, "Weather sonde"));
+		return;
+	}
+	i -= 3u;
+	if (i < frame_addresses) {
+		sb_str(&l, i == 0 ? TR(APRS_DIAG_DEST, "Destination") :
+			i == 1 ? TR(APRS_DIAG_SOURCE, "Source") : TR(APRS_DIAG_DIGI, "Digipeater"));
+		if (i > 1) { sb_chr(&l, ' '); sb_u32(&l, i - 1u, 1); }
+		const uint8_t *p = frame_bytes + i * 7u;
+		for (unsigned j = 0; j < 6u; ++j) {
+			char c = (char)(p[j] >> 1);
+			if (c != ' ') sb_chr(&v, c >= '!' && c <= '~' ? c : '?');
+		}
+		unsigned ssid = (p[6] >> 1) & 15u;
+		if (ssid) { sb_chr(&v, '-'); sb_u32(&v, ssid, 1); }
+		if (i > 1 && (p[6] & 0x80u)) sb_chr(&v, '*');
+	} else {
+		unsigned at = (i - frame_addresses) * 4u;
+		sb_hex(&l, at, 3);
+		sb_chr(&l, ':');
+		for (unsigned j = 0; j < 4u && at + j < frame_len; ++j) {
+			uint8_t c = frame_bytes[at + j];
+			sb_chr(&l, ' ');
+			sb_hex(&l, c, 2);
+			sb_chr(&v, c >= 32 && c <= 126 ? (char)c : '.');
+		}
+	}
+	it->flags |= UI_ITEM_DIM;
+}
+
+static void frame_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	if (!i) { frame_enter(); ui_dirty(); }
+	else if (i == 1u) ui_push(SCR_APRS_SCOPE, 0);
+	else if (i == 2u) ui_push(SCR_APRS_SONDE, 0);
+}
+
+const ui_scr_def_t ui_aprs_frame_screen = {
+	.name = "aprs-frame", .flags = SF_LIST | SF_FIELD, .prefix = TRN(APRS_DIAG_LAST_FRAME, "Last AX.25 frame"),
+	.hint = TRN(HINT_BACK, "Back"), .count = frame_count, .item = frame_item,
+	.body = frame_body, .enter = frame_enter, .select = frame_select,
+};
+
+// Scope and scrolling audio spectrum. This is demodulated 8 kHz AF, not RF I/Q.
+#define SCOPE_BINS 16u
+#define SCOPE_ROWS 18u
+static int16_t scope_pcm[APRS_SCOPE_SAMPLES];
+static uint8_t scope_water[SCOPE_ROWS][SCOPE_BINS];
+static uint8_t scope_next, scope_rows;
+static uint32_t scope_seq, scope_tick_ms;
+static bool scope_waterfall, scope_seen;
+static const int8_t scope_sin[64] = { 0, 12, 25, 37, 49, 60, 71, 81, 90, 98, 106, 112, 117, 122, 125, 126, 127, 126, 125, 122, 117, 112, 106, 98, 90, 81, 71, 60, 49, 37, 25, 12, 0, -12, -25, -37, -49, -60, -71, -81, -90, -98, -106, -112, -117, -122, -125, -126, -127, -126, -125, -122, -117, -112, -106, -98, -90, -81, -71, -60, -49, -37, -25, -12 };
+
+static uint8_t scope_level(unsigned bin)
+{
+	int32_t re = 0, im = 0;
+	// 64-point DFT, bins 2,4,...32: 250 Hz spacing. Triangular window.
+	for (unsigned i = 0; i < APRS_SCOPE_SAMPLES; i++) {
+		unsigned phase = (i * (bin + 1u) * 2u) & 63u;
+		int32_t x = (scope_pcm[i] / 256) * (int32_t)(i < 32u ? i : 63u - i) / 32;
+		re += x * scope_sin[(phase + 16u) & 63u];
+		im += x * scope_sin[phase];
+	}
+	uint32_t mag = (uint32_t)(re < 0 ? -re : re) + (uint32_t)(im < 0 ? -im : im);
+	uint8_t level = 0;
+	for (uint32_t limit = 700u; level < 7u && mag >= limit; limit <<= 1)
+		level++;
+	return level;
+}
+
+static void scope_enter(void)
+{
+	scope_seen = scope_waterfall = false;
+	scope_next = scope_rows = 0;
+	scope_tick_ms = 0;
+}
+
+void ui_aprs_scope_tick(uint32_t now_ms)
+{
+	if ((ui_frame()->scr == SCR_APRS_SCOPE || ui_frame()->scr == SCR_APRS_SONDE) &&
+	    now_ms - scope_tick_ms >= 150u) {
+		scope_tick_ms = now_ms;
+		ui_dirty();
+	}
+}
+
+static bool scope_key(const input_event_t *ev)
+{
+	if (ev->gesture != GESTURE_PRESS || ev->action != ACT_SELECT)
+		return false;
+	scope_waterfall = !scope_waterfall;
+	ui_dirty();
+	return true;
+}
+
+static void scope_draw(void)
+{
+	static const color_t palette[] = {0, RGB565(0,0,80), RGB565(0,40,120), RGB565(0,100,150),
+		RGB565(0,180,130), RGB565(140,210,0), RGB565(250,140,0), RGB565(255,255,220)};
+	aprs_rx_stats_t stats;
+	uint32_t seq = 0, stamp = 0;
+	bool fresh = ui_svc_aprs_scope(scope_pcm, &seq, &stamp, &stats) && ui_st.now_ms - stamp < 1000u;
+	if (fresh && (!scope_seen || seq != scope_seq)) {
+		for (unsigned i = 0; i < SCOPE_BINS; ++i)
+			scope_water[scope_next][i] = scope_level(i);
+		scope_next = (uint8_t)((scope_next + 1u) % SCOPE_ROWS);
+		if (scope_rows < SCOPE_ROWS) ++scope_rows;
+		scope_seen = true;
+		scope_seq = seq;
+	}
+	gfx_clear(ui_col.bg);
+	int top = ui_draw_top(ui_view(), &ui_st, TR(APRS_SCOPE_TITLE, "AFSK scope"),
+		scope_waterfall ? TR(APRS_WATERFALL, "Waterfall") : "8 kHz") + 2;
+	const font_t *font = ui_layout.tiny;
+	char line[40];
+	sbuf_t b;
+	sb_init(&b, line, sizeof line);
+	sb_str(&b, "RX "); sb_u32(&b, stats.frames, 1);
+	sb_str(&b, " FCS "); sb_u32(&b, stats.fcs_errors, 1);
+	gfx_text(font, 1, top, line, ui_col.fg);
+	top += font->h + 2;
+	int w = gfx_width(), bottom = ui_layout.hint_y - font->h - 2, height = bottom - top;
+	if (height > 4 && w > 8) {
+		if (!fresh) {
+			gfx_text(font, 1, top + 1, TR(APRS_SCOPE_WAIT, "Waiting for APRS audio"), ui_col.fg);
+		} else if (scope_waterfall) {
+			for (unsigned row = 0; row < scope_rows; ++row) {
+				unsigned src = (scope_next + SCOPE_ROWS - 1u - row) % SCOPE_ROWS;
+				int y0 = top + (int)row * height / SCOPE_ROWS;
+				int y1 = top + (int)(row + 1u) * height / SCOPE_ROWS;
+				for (unsigned bin = 0; bin < SCOPE_BINS; ++bin) {
+					int x0 = (int)bin * w / SCOPE_BINS, x1 = (int)(bin + 1u) * w / SCOPE_BINS;
+					uint8_t level = scope_water[src][bin];
+					if (level && x1 > x0 && y1 > y0)
+						gfx_fill(x0, y0, x1 - x0, y1 - y0, palette[level]);
+				}
+			}
+		} else {
+			int mid = top + height / 2, prev = mid;
+			gfx_hline(0, mid, w, ui_col.line);
+			for (unsigned i = 0; i < APRS_SCOPE_SAMPLES; ++i) {
+				int x = (int)i * (w - 1) / (APRS_SCOPE_SAMPLES - 1u);
+				int y = mid - (int32_t)scope_pcm[i] * (height / 2 - 1) / 32768;
+				int lo = y < prev ? y : prev, hi = y > prev ? y : prev;
+				if (i) gfx_vline(x, lo, hi - lo + 1, ui_col.rx);
+				else gfx_pixel(x, y, ui_col.rx);
+				prev = y;
+			}
+		}
+		gfx_text(font, 1, bottom + 1, scope_waterfall ? "250 Hz - 4 kHz" : "8 ms", ui_col.dim);
+	}
+	ui_draw_bottom(&ui_st, TR(APRS_SCOPE_HINT, "OK view  Back"));
+	ui_draw_banner(&ui_st);
+}
+const ui_scr_def_t ui_aprs_scope_screen = {
+	.name = "aprs-scope", .flags = SF_FIELD, .prefix = TRN(APRS_SCOPE_TITLE, "AFSK scope"),
+	.draw = scope_draw, .key = scope_key, .enter = scope_enter,
+};
+
+static void sonde_decimal(sbuf_t *b, int32_t x, uint32_t scale, int digits)
+{
+	uint32_t mag = x < 0 ? (uint32_t)(-(int64_t)x) : (uint32_t)x;
+	if (x < 0) sb_chr(b, '-');
+	sb_u32(b, mag / scale, 1);
+	sb_chr(b, '.');
+	sb_u32(b, mag % scale, digits);
+}
+
+static uint16_t sonde_count(void) { return 10; }
+
+static const char *sonde_body(void)
+{
+	static char text[100];
+	imet_view_t v;
+	uint32_t hz;
+	bool active;
+	ui_svc_aprs_sonde(&v, &hz, &active);
+	sbuf_t b;
+	sb_init(&b, text, sizeof text);
+	if (!active) {
+		sb_str(&b, TR(SONDE_RX_ONLY, "Select RX-only FM 400.15-406 MHz"));
+		return text;
+	}
+	sb_str(&b, "iMet / ");
+	sb_freq(&b, hz);
+	sb_chr(&b, '\n');
+	sb_str(&b, TR(SONDE_VALID_FRAMES, "CRC-valid frames"));
+	sb_chr(&b, ' ');
+	sb_u32(&b, v.gps_packets + v.ptu_packets, 1);
+	return text;
+}
+
+static void sonde_item(uint16_t i, ui_item_t *it)
+{
+	static const tr_id_t labels[] = {
+		TRN(SONDE_LAT, "Latitude"), TRN(SONDE_LON, "Longitude"), TRN(SONDE_ALT, "Altitude"),
+		TRN(SONDE_ASCENT, "Ascent"), TRN(SONDE_SATS, "Satellites"), TRN(SONDE_TIME, "UTC"),
+		TRN(SONDE_TEMP, "Temperature"), TRN(SONDE_HUM, "Humidity"), TRN(SONDE_PRESSURE, "Pressure"),
+		TRN(SONDE_BATTERY, "Battery"),
+	};
+	imet_view_t v;
+	uint32_t hz;
+	bool active;
+	ui_svc_aprs_sonde(&v, &hz, &active);
+	str_copy(it->label, sizeof it->label, tr(labels[i]));
+	sbuf_t b;
+	sb_init(&b, it->value, sizeof it->value);
+	bool gps = active && v.gps_valid && ui_st.now_ms - v.gps_ms < 10000u;
+	bool ptu = active && v.ptu_valid && ui_st.now_ms - v.ptu_ms < 10000u;
+	if ((i < 6 && !gps) || (i >= 6 && !ptu) || (i == 3 && !v.ascent_valid)) {
+		sb_str(&b, "--"); return;
+	}
+	switch (i) {
+	case 0: sb_degrees(&b, v.lat_e7); break;
+	case 1: sb_degrees(&b, v.lon_e7); break;
+	case 2: sb_i32(&b, v.altitude_m); sb_str(&b, " m"); break;
+	case 3: sonde_decimal(&b, v.ascent_centi_ms, 100, 2); sb_str(&b, " m/s"); break;
+	case 4: sb_u32(&b, v.satellites, 1); break;
+	case 5: sb_u32(&b, v.hour, 2); sb_chr(&b, ':'); sb_u32(&b, v.minute, 2);
+		sb_chr(&b, ':'); sb_u32(&b, v.second, 2); break;
+	case 6: sonde_decimal(&b, v.temperature_centi_c, 100, 2); sb_str(&b, " C"); break;
+	case 7: sonde_decimal(&b, v.humidity_centi_pct, 100, 2); sb_chr(&b, '%'); break;
+	case 8: sonde_decimal(&b, (int32_t)v.pressure_centi_hpa, 100, 2); sb_str(&b, " hPa"); break;
+	case 9: sonde_decimal(&b, v.battery_deciv, 10, 1); sb_str(&b, " V"); break;
+	}
+	it->flags |= UI_ITEM_DIM;
+}
+const ui_scr_def_t ui_aprs_sonde_screen = {
+	.name = "aprs-sonde", .flags = SF_LIST | SF_FIELD, .prefix = TRN(SONDE_TITLE, "Weather sonde"),
+	.hint = TRN(HINT_BACK, "Back"), .body = sonde_body, .count = sonde_count, .item = sonde_item,
+};
+#endif
 
 // --- Stations heard (receive builds) ---
 

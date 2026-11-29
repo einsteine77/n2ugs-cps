@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // P25 conventional on a channel, the radio core's side (docs/spec/p25.md 7): the engine (core/p25/p25_engine.h) and
 // the voice path (core/p25/p25Voice.h) on the memory they run in, the channel's P25 parameters, and a compact view
 // for the radio view. radio_sm.c decides when P25 runs and keys the transmitter; nothing here keys it.
@@ -61,11 +62,14 @@ enum {
 typedef struct {
 	uint8_t flags;		// RADIO_P25_*
 	uint8_t tx;		// air_tx_state_t of the engine
+	bool tx_encrypted_ready;	// an active encrypted voice configuration has its key
+	uint8_t enc_alg;	// air algorithm id of the received call
 	uint16_t nac;
 	uint16_t rx_nac;	// the NAC received (the settings' rx_nac; 0xF7E: any)
 	uint8_t trunk;		// RADIO_P25_TRUNK_*
 	uint8_t treg, treq;	// a trunked channel's registration and voice request (P25_REG_*, P25_REQ_* of p25_follow.h)
 	uint8_t twhy;		// RADIO_P25T_WHY_* of the last PTT refused or request failed
+	uint16_t tx_nac;	// the NAC configured for transmission
 	uint32_t src;		// the caller's unit ID, 0 not known yet
 	uint32_t dst;		// the talk group or the unit called
 	uint32_t talk;		// what PTT calls (the settings' tx_dst): a talk group, or a unit with RADIO_P25_TALK_UNIT
@@ -127,6 +131,14 @@ bool radio_p25_fits(void);
 bool radio_p25_take(channel_t *ch);
 void radio_p25_settings(radio_p25_settings_t *out);	// any task
 void radio_p25_set_settings(const radio_p25_settings_t *s);	// radio task (RREQ_P25_SET)
+
+// The Quick menu's changes (RREQ_P25_SET with a mask): which fields radio_p25_set_quick takes. A stored channel's
+// are its parameters for now; the VFO's are the RAM settings themselves
+#define RADIO_P25_QUICK_NAC	0x01u	// the NAC (receive and transmit)
+#define RADIO_P25_QUICK_TG	0x02u	// the talk group PTT calls
+void radio_p25_set_quick(const radio_p25_settings_t *s, uint8_t mask, bool vfo);	// radio task
+uint8_t radio_p25_quick_settings(radio_p25_settings_t *out);	// the mask in force, the values in out (any task)
+void radio_p25_clear_quick(void);
 // The engine's configuration for channel ch, stored at number (0: the VFO, or none): the one place P25 parameters come
 // from. A live P25 channel's tag and record give them, else the settings. own_id: the radio's DMR ID, the last resort
 // for our unit ID (after the settings' and the channel's, then the radio-wide P25 one)
@@ -145,6 +157,9 @@ bool radio_p25_trunked(void);
 void radio_p25_retuned(void);
 // The settings or the channel's parameters changed: the engine takes them (not while transmitting)
 void radio_p25_apply(const channel_t *ch, uint16_t number, uint32_t own_id);
+// Digital monitor (p25.md 7.5): while on, the squelch hears every NAC and every call, to any talk group or unit,
+// whatever the channel or the settings say. Taken by the next begin or apply
+void radio_p25_monitor(bool on);
 // Every tick: the voice stream, the view and the counters. True when the view changed
 bool radio_p25_poll(radio_p25_view_t *v);
 

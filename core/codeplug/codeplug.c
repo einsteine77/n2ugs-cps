@@ -56,18 +56,32 @@ static uint32_t fl_base = DEFAULT_FLASH_BASE;
 #define CH_DMR_ID	0x27u
 #define CH_SFR_B	0x2Au	// SFR byte B (ours); bit 6 the FM tone burst, read without the SFR flag
 #define SFRB_TONE_BURST	0x40u
+#define SFRB_CRC_MASK	0x30u
+#define SFRB_CRC_RECHECK 0x20u	// legacy 0xFF and 0xBF both leave rechecking off
 #define CH_RX_GROUP	0x2Bu
 #define CH_CC		0x2Cu
 #define CH_CONTACT	0x2Eu
 #define CH_FLAG1	0x30u	// bits 0-1 talker alias on TS1, 2-3 on TS2: 0 off, 1 APRS, 2 text, 3 both
 #define CH_FLAG2	0x31u
 #define CH_FLAG4	0x33u
+#define CH_SQUELCH	0x37u
+// Named DMR memory only. AES retains its original marker; adjacent markers
+// identify other channel overrides. VFO records use these bytes for offset/step.
+#define CH_DMR_PRIV	0x34u
+#define CH_DMR_PRIV_BASE	0x5AA4u
+#define CH_DMR_AES128_TX	0x5AAAu	// Base record is RX only, as seen by builds without AES-128.
 #define FLAG2_TS2	0x40u
 #define FLAG4_VOX	0x40u
 #define FLAG4_ZONE_SKIP	0x20u	// zone scan skip
 #define FLAG4_RX_ONLY	0x04u
 #define FLAG4_25K	0x02u
-#define LFLAG1_ID	0x80u	// per-channel DMR ID present
+#define LFLAG1_ID	0x80u	// per-channel DMR ID present (FM: the signaling ID, when CH_DMR_ID has ANI_MARK)
+// An FM channel's signaling ID in the first DMR ID byte (7.3.3.2): bit 7 marks it (no DMR ID is that large), bits
+// 6-4 are the CODEPLUG_ANI_* options, bits 3-0 the type; the ID is the two bytes after it
+#define ANI_MARK	0x80u
+#define ANI_OPT_SHIFT	4u
+#define ANI_OPT_MASK	0x07u
+#define ANI_TYPE_MASK	0x0Fu
 #define LFLAG1_NO_BEEP	0x40u
 #define LFLAG1_NO_ECO	0x20u	// no power saving on this channel
 #define LFLAG1_DMO	0x04u	// force direct mode
@@ -202,11 +216,24 @@ static uint32_t to_bcd(uint32_t v, uint8_t digits)
 	return w;
 }
 
-// Frequency field: BCD of 10 Hz units as a LE word (438.500 MHz = bytes 00 00 85 43)
+// Frequency field: BCD of 10 Hz units as a LE word (438.500 MHz = bytes 00 00 85 43). A channel at 1 GHz or more
+// keeps the full 10 Hz resolution in the low seven digits; the top nibble is 0xA or 0xB — never a BCD digit — and
+// adds 1000 or 1100 MHz, so the field reaches 1199.99999 MHz. Firmware without it reads the field as malformed BCD
+// and skips the record: a GHz channel never wraps into another frequency there.
+#define FREQ_GHZ_MARK	0xAu
+#define FREQ_GHZ_BASE	1000000000u
+#define FREQ_MAX	1199999990u
 static bool freq(const uint8_t *p, uint32_t *hz)
 {
-	uint32_t v;
-	if (!bcd(le32(p), 8, &v) || v == 0) {
+	uint32_t w = le32(p), top = w >> 28, v;
+	if (top >= FREQ_GHZ_MARK) {
+		if (top > FREQ_GHZ_MARK + 1u || !bcd(w & 0x0FFFFFFFu, 7, &v)) {
+			return false;
+		}
+		*hz = FREQ_GHZ_BASE + ((top - FREQ_GHZ_MARK) * 10000000u + v) * 10u;
+		return true;
+	}
+	if (!bcd(w, 8, &v) || v == 0) {
 		return false;
 	}
 	*hz = v * 10u;
@@ -215,7 +242,13 @@ static bool freq(const uint8_t *p, uint32_t *hz)
 
 static void put_freq(uint8_t *p, uint32_t hz)
 {
-	uint32_t w = to_bcd(hz / 10u, 8);
+	uint32_t w;
+	if (hz >= FREQ_GHZ_BASE) {
+		uint32_t rem = hz / 10u - FREQ_GHZ_BASE / 10u;	// 0..19999999: its top digit rides in the marker nibble
+		w = to_bcd(rem % 10000000u, 7) | ((FREQ_GHZ_MARK + rem / 10000000u) << 28);
+	} else {
+		w = to_bcd(hz / 10u, 8);
+	}
 	p[0] = (uint8_t)w;
 	p[1] = (uint8_t)(w >> 8);
 	p[2] = (uint8_t)(w >> 16);
@@ -423,14 +456,26 @@ static void index_channels(void)
 	find_max();
 }
 
+static uint16_t zone_priority[ZONE_SLOTS];
+
 static void index_zones(void)
 {
 	uint8_t layout, bits[(ZONE_SLOTS + 7u) / 8u];
 	zone_count = 0;
+	memset(zone_priority, 0, sizeof zone_priority);
 	zone_channels = 80;
 	zone_record = ZONE_RECORD_80;
 	if (!flash_read(ZONE_LAYOUT, &layout, 1) || !flash_read(ZONE_BITMAP, bits, sizeof(bits))) {
 		return;
+	}
+	codeplug_kv_cursor_t cursor;
+	uint16_t key;
+	uint8_t value[2];
+	codeplug_kv_begin(&cursor, CODEPLUG_KEY_ZONE_PRIORITY, CODEPLUG_KEY_ZONE_PRIORITY + ZONE_SLOTS - 1);
+	int length;
+	while ((length = codeplug_kv_next(&cursor, &key, value, sizeof value)) >= 0) {
+		if (length == sizeof value)
+			zone_priority[key - CODEPLUG_KEY_ZONE_PRIORITY] = le16(value);
 	}
 	zone_channels = layout <= 0x04 ? 80 : 16;
 	zone_record = (uint16_t)(ZONE_NAME_LEN + 2u * zone_channels);
@@ -654,6 +699,7 @@ bool codeplug_openfw_decode(const uint8_t *r, channel_t *out)
 	out->rx_tone = tone(le16(&r[CH_RX_TONE]));
 	out->tx_tone = tone(le16(&r[CH_TX_TONE]));
 	out->power = r[CH_POWER] == 0 ? CODEPLUG_POWER_DEFAULT : power_from_byte(r[CH_POWER]);
+	out->squelch = r[CH_SQUELCH] <= CODEPLUG_SQUELCH_OPEN ? r[CH_SQUELCH] : 10u;
 	out->rx_only = (r[CH_FLAG4] & FLAG4_RX_ONLY) != 0;
 	out->color_code = r[CH_CC] & 0x0Fu;
 	out->timeslot = (r[CH_FLAG2] & FLAG2_TS2) ? 2 : 1;
@@ -669,6 +715,7 @@ bool codeplug_openfw_decode(const uint8_t *r, channel_t *out)
 	out->no_beep = (r[CH_LFLAG1] & LFLAG1_NO_BEEP) != 0;
 	out->no_eco = (r[CH_LFLAG1] & LFLAG1_NO_ECO) != 0;
 	out->roam = (r[CH_LFLAG1] & LFLAG1_ROAM) != 0;
+	out->accept_bad_crc = (r[CH_SFR_B] & SFRB_CRC_MASK) == SFRB_CRC_RECHECK;
 	out->tone_burst = r[CH_SFR_B] != 0xFFu && (r[CH_SFR_B] & SFRB_TONE_BURST) != 0;	// 0xFF: a writer that fills unknown bytes
 	if (r[CH_LFLAG1] & LFLAG1_SFR) {
 		out->sfr_flag1 = LFLAG1_SFR;
@@ -679,6 +726,17 @@ bool codeplug_openfw_decode(const uint8_t *r, channel_t *out)
 				  ((r[CH_FLAG1] & 0x08u) ? CODEPLUG_ALIAS_TS2_TEXT : 0u) |
 				  ((r[CH_FLAG1] & 0x01u) ? CODEPLUG_ALIAS_TS1_GPS : 0u) |
 				  ((r[CH_FLAG1] & 0x04u) ? CODEPLUG_ALIAS_TS2_GPS : 0u));
+	// An FM channel's signaling ID where the other modes keep their own ID. A type this firmware doesn't know
+	// reads as none, and the bytes stay as they are (a DMR ID left on the channel too)
+	uint8_t ani = r[CH_DMR_ID];
+	if (out->mode == RADIO_MODE_FM && (r[CH_LFLAG1] & LFLAG1_ID) && (ani & ANI_MARK)) {
+		if ((ani & ANI_TYPE_MASK) != CODEPLUG_ANI_NONE && (ani & ANI_TYPE_MASK) < CODEPLUG_ANI_TYPES) {
+			out->dmr_id = 0;
+			out->ani_type = ani & ANI_TYPE_MASK;
+			out->ani_opts = (ani >> ANI_OPT_SHIFT) & ANI_OPT_MASK;
+			out->ani_id = (uint16_t)((r[CH_DMR_ID + 1] << 8) | r[CH_DMR_ID + 2]);
+		}
+	}
 	return true;
 }
 
@@ -703,6 +761,7 @@ void codeplug_openfw_encode(const channel_t *ch, uint8_t *r)
 	put_freq(&r[CH_TX], ch->tx_hz);
 	r[CH_MODE] = ch->mode == RADIO_MODE_DMR ? 1 : 0;
 	r[CH_POWER] = ch->power == CODEPLUG_POWER_DEFAULT ? 0 : power_to_byte(ch->power);
+	r[CH_SQUELCH] = ch->squelch <= CODEPLUG_SQUELCH_OPEN ? ch->squelch : 10u;
 	put16(&r[CH_RX_TONE], tone_word(&ch->rx_tone));
 	put16(&r[CH_TX_TONE], tone_word(&ch->tx_tone));
 	r[CH_FLAG4] = (uint8_t)((r[CH_FLAG4] & ~(FLAG4_VOX | FLAG4_ZONE_SKIP | FLAG4_RX_ONLY | FLAG4_25K)) |
@@ -715,11 +774,11 @@ void codeplug_openfw_encode(const channel_t *ch, uint8_t *r)
 	r[CH_LFLAG1] = (uint8_t)((r[CH_LFLAG1] & ~(LFLAG1_ID | LFLAG1_NO_BEEP | LFLAG1_NO_ECO | LFLAG1_DMO)) |
 				 (ch->dmr_id != 0 ? LFLAG1_ID : 0) | (ch->no_beep ? LFLAG1_NO_BEEP : 0) |
 				 (ch->no_eco ? LFLAG1_NO_ECO : 0) | (ch->dmo ? LFLAG1_DMO : 0));
-	// The rest of SFR byte B is kept as read (the SFR fields are read only here). Never 0xFF, which reads as "not
-	// set": with the burst on over a byte a writer filled, the unused bits 5-4 are cleared
 	r[CH_SFR_B] = (uint8_t)((r[CH_SFR_B] & ~SFRB_TONE_BURST) | (ch->tone_burst ? SFRB_TONE_BURST : 0));
-	if (r[CH_SFR_B] == 0xFFu) {
-		r[CH_SFR_B] = 0xCFu;
+	if (ch->accept_bad_crc) {
+		r[CH_SFR_B] = (uint8_t)((r[CH_SFR_B] & ~SFRB_CRC_MASK) | SFRB_CRC_RECHECK);
+	} else if ((r[CH_SFR_B] & SFRB_CRC_MASK) == SFRB_CRC_RECHECK || r[CH_SFR_B] == 0xFFu) {
+		r[CH_SFR_B] &= (uint8_t)~SFRB_CRC_MASK;
 	}
 	uint32_t tot = (ch->tot_s + 14u) / 15u;
 	r[CH_TOT] = (uint8_t)(tot > 255u ? 255u : tot);
@@ -737,6 +796,14 @@ void codeplug_openfw_encode(const channel_t *ch, uint8_t *r)
 		r[CH_DMR_ID + 1] = 0x16;
 		r[CH_DMR_ID + 2] = 0x00;
 	}
+	// An FM channel's signaling ID takes the DMR ID's bytes (open-firmware-cps.md 7.3.3.2)
+	if (ch->mode == RADIO_MODE_FM && ch->ani_type != CODEPLUG_ANI_NONE) {
+		r[CH_LFLAG1] |= LFLAG1_ID;
+		r[CH_DMR_ID] = (uint8_t)(ANI_MARK | ((ch->ani_opts & ANI_OPT_MASK) << ANI_OPT_SHIFT) |
+					 (ch->ani_type & ANI_TYPE_MASK));
+		r[CH_DMR_ID + 1] = (uint8_t)(ch->ani_id >> 8);
+		r[CH_DMR_ID + 2] = (uint8_t)ch->ani_id;
+	}
 }
 
 static uint32_t ch_errors;	// a used channel that couldn't be read or decoded (codeplug_channel_errors)
@@ -751,7 +818,46 @@ static bool openfw_channel(uint16_t number, channel_t *out)
 		ch_errors++;
 		return false;
 	}
+	uint16_t privacy = le16(&r[CH_DMR_PRIV]);
+	if (out->mode == RADIO_MODE_DMR && privacy > CH_DMR_PRIV_BASE && privacy <= CH_DMR_AES128_TX) {
+		out->dmr_privacy = privacy == CH_DMR_AES128_TX ? CP_DMR_PRIV_AES128 : (uint8_t)(privacy - CH_DMR_PRIV_BASE);
+		out->dmr_privacy_key = r[CH_DMR_PRIV + 2];
+		if (privacy == CH_DMR_AES128_TX)
+			out->rx_only = false;
+	}
 	return true;
+}
+
+static bool channel_coord(uint8_t hi, uint8_t mid, uint8_t lo, unsigned max, int32_t *out)
+{
+	uint32_t v = (uint32_t)hi << 16 | (uint32_t)mid << 8 | lo;
+	unsigned deg = (v >> 15) & 0xffu, frac = v & 0x7fffu;
+	if (deg > max || frac > 9999u || (deg == max && frac))
+		return false;
+	int32_t e7 = (int32_t)(deg * 10000000u + frac * 1000u);
+	*out = v & 0x800000u ? -e7 : e7;
+	return true;
+}
+
+bool codeplug_channel_location(uint16_t number, int32_t *lat, int32_t *lon)
+{
+	uint8_t r[CH_SIZE];
+	bool ok = false;
+	if (!lat || !lon)
+		return false;
+	storage_lock();
+	if (source == CODEPLUG_OPENFW && is_used(number) &&
+	    flash_read(channel_addr(number), r, sizeof r) && (r[CH_LFLAG1] & 0x08u)) {
+		int32_t a, b;
+		if (channel_coord(r[0x1d], r[0x1c], r[0x1a], 90, &a) &&
+		    channel_coord(r[0x24], r[0x1f], r[0x1e], 180, &b)) {
+			*lat = a;
+			*lon = b;
+			ok = true;
+		}
+	}
+	storage_unlock();
+	return ok;
 }
 
 uint32_t codeplug_channel_errors(void)
@@ -768,6 +874,17 @@ bool codeplug_channel(uint16_t number, channel_t *out)
 		ok = openfw_channel(number, out);
 		if (ok) {
 			codeplug_tag_apply(number, out);	// so no caller takes a tagged channel for a plain one
+			if (out->kind != CODEPLUG_KIND_NONE) {
+				if (out->ani_type != CODEPLUG_ANI_NONE) {
+					// not a signaling ID: this kind's unit ID, which reads as one (the bytes as they were)
+					out->dmr_id = ((uint32_t)(ANI_MARK | ((out->ani_opts & ANI_OPT_MASK) << ANI_OPT_SHIFT) |
+						       (out->ani_type & ANI_TYPE_MASK)) << 16) | out->ani_id;
+					out->ani_type = out->ani_opts = CODEPLUG_ANI_NONE;
+					out->ani_id = 0;
+				}
+				out->dmr_privacy = CP_DMR_PRIV_DEFAULT;
+				out->dmr_privacy_key = 0;
+			}
 		}
 		break;
 	case CODEPLUG_BUILTIN:
@@ -910,6 +1027,8 @@ bool codeplug_zone(uint16_t index, zone_t *out)
 					break;
 				}
 				if (is_used(n)) {
+					if (n == zone_priority[zone_slot[index]])
+						out->priority = n;
 					out->channels[out->count++] = n;	// skip references to empty or broken records
 				}
 			}
@@ -1021,8 +1140,10 @@ uint16_t codeplug_free_channel(void)
 bool codeplug_set_channel(uint16_t number, const channel_t *ch)
 {
 	uint8_t r[CH_SIZE];
-	if (number < 1 || number > CH_MAX || ch->rx_hz == 0 || ch->tx_hz == 0 || ch->rx_hz >= 1000000000u ||
-	    ch->tx_hz >= 1000000000u) {
+	// The frequency field tops out at FREQ_MAX (its GHz marker reaches 1199.99999 MHz): never wrap a channel past
+	// it into another frequency.
+	if (number < 1 || number > CH_MAX || ch->rx_hz == 0 || ch->tx_hz == 0 || ch->rx_hz > FREQ_MAX ||
+	    ch->tx_hz > FREQ_MAX) {
 		return false;
 	}
 	codeplug_tag_t tag;
@@ -1040,6 +1161,20 @@ bool codeplug_set_channel(uint16_t number, const channel_t *ch)
 		}
 		uint8_t base_mode = r[CH_MODE], base_flag4 = r[CH_FLAG4];
 		codeplug_openfw_encode(ch, r);
+		uint16_t stored_privacy = le16(&r[CH_DMR_PRIV]);
+		if (ch->mode == RADIO_MODE_DMR && ch->kind == CODEPLUG_KIND_NONE &&
+		    ch->dmr_privacy > CP_DMR_PRIV_DEFAULT && ch->dmr_privacy <= CP_DMR_PRIV_AES128) {
+			uint16_t marker = CH_DMR_PRIV_BASE + ch->dmr_privacy;
+			if (ch->dmr_privacy == CP_DMR_PRIV_AES128) {
+				r[CH_FLAG4] |= FLAG4_RX_ONLY;
+				if (!ch->rx_only)
+					marker = CH_DMR_AES128_TX;
+			}
+			put16(&r[CH_DMR_PRIV], marker);
+			r[CH_DMR_PRIV + 2] = ch->dmr_privacy == CP_DMR_PRIV_OFF ? 0 : ch->dmr_privacy_key;
+		} else if (stored_privacy > CH_DMR_PRIV_BASE && stored_privacy <= CH_DMR_AES128_TX) {
+			memset(&r[CH_DMR_PRIV], 0, 3);
+		}
 		if (safe) {
 			r[CH_MODE] = 1;
 			r[CH_FLAG4] |= FLAG4_RX_ONLY;
@@ -1175,6 +1310,20 @@ bool codeplug_set_zone(uint16_t index, const zone_t *z)
 		ok = ok && slot < ZONE_SLOTS;
 	} else if (ok) {
 		slot = zone_slot[index];
+	}
+	if (ok) {
+		uint16_t priority = 0;
+		for (uint16_t i = 0; i < z->count; i++)
+			if (z->channels[i] == z->priority)
+				priority = z->priority;
+		if (zone_priority[slot] != priority) {
+			uint8_t value[2];
+			put16(value, priority);
+			uint16_t key = CODEPLUG_KEY_ZONE_PRIORITY + slot;
+			ok = priority ? codeplug_kv_set(key, value, sizeof value) : codeplug_kv_remove(key);
+			if (ok)
+				zone_priority[slot] = priority;
+		}
 	}
 	if (ok) {
 		memset(r, 0, sizeof(r));

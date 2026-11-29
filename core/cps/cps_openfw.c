@@ -9,6 +9,7 @@
 #include "codeplug/codeplug.h"
 #include "codeplug/codeplug_kv.h"
 #include "settings/settings.h"
+#include "settings/settings_pin.h"
 #include "storage/storage.h"
 
 #ifndef RFOUNDRY_GIT
@@ -577,6 +578,12 @@ static int needed(void)
 static void handle(size_t n)
 {
 	stats.requests++;
+#if CONFIG_STARTUP_PIN
+	if (!settings_programming_allowed()) {
+		refuse();
+		return;
+	}
+#endif
 	stats.last = req[0];
 	stats.session = true;
 	switch (req[0]) {

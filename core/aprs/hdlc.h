@@ -42,6 +42,7 @@ typedef struct {
 	uint8_t last;		// the previous tone (NRZI)
 	uint8_t ones;
 	bool in_frame;		// a flag was seen: bits are collected
+	uint8_t flags;		// consecutive opening flags (up to two) before the current frame
 	uint32_t nbits;
 	uint8_t buf[HDLC_BUF_MAX];
 	uint32_t frames, fcs_errors, aborts;	// counters

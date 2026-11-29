@@ -156,7 +156,7 @@ static void input_task(void *arg)
 			keymap_pending = false;
 			taskEXIT_CRITICAL();
 		}
-		input_engine_step(&engine, keys | inj_keys, (int8_t)steps, now, emit, NULL);
+		input_engine_step_sources(&engine, keys, inj_keys, (int8_t)steps, ienc != 0, now, emit, NULL);
 		vTaskDelayUntil(&wake, pdMS_TO_TICKS(INPUT_SCAN_MS));
 	}
 }
@@ -336,7 +336,7 @@ static input_inject_t post_direct(uint8_t action, uint8_t gesture, int8_t value)
 	}
 	taskEXIT_CRITICAL();
 	if (r == INPUT_INJ_OK) {
-		input_event_t ev = { .action = action, .gesture = gesture, .value = value };
+		input_event_t ev = { .action = action, .gesture = gesture, .value = value, .injected = true };
 		last_source = INPUT_SRC_HOST;
 		xQueueSend(events, &ev, 0);
 	}

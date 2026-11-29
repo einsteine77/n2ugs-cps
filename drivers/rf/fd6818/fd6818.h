@@ -48,6 +48,8 @@ typedef struct {
 	uint16_t sleep_fm, sleep_dmr, sleep_wake;
 	// Band words for a frequency in 10 Hz units: *r1a == 0 leaves 0x1A alone; false writes neither
 	bool (*band_words)(uint32_t freq_10hz, uint16_t *r1a, uint16_t *r40);
+	// AM audio gain in 0x48 where the board's own AM set-up documents it; 0 keeps the variant's FM word
+	uint16_t am_af_gain;
 } fd6818_variant_t;
 
 extern const fd6818_variant_t fd6818_variant_default;
@@ -73,7 +75,7 @@ typedef struct {
 #if CONFIG_AM_RX
 	bool am;		// the AM set-up is on (fd6818_set_am)
 	uint8_t am_noise_off;	// fd6818_am_noise's offset, from the variant's 0x4F
-	uint16_t r13, r4a;	// 0x13 and 0x4A as they were before AM, written back when AM ends
+	uint16_t r13, r48, r4a;	// 0x13, 0x48 and 0x4A as they were before AM, written back when AM ends
 	fd6818_agc_t agc;
 #endif
 } fd6818_t;
@@ -118,6 +120,8 @@ typedef struct {
 // write (checked on the radio). FD6818_AF_AM is the radio's own air band word (hardware-dm32.md 8.7)
 #define FD6818_AF_FM		0x0140u
 #define FD6818_AF_AM		0x6740u
+// Stock's default AM AF gain. AM previously retained FM's 0xBBBF instead of completing the stock AM audio set-up
+#define FD6818_AF_GAIN_AM	0x31EDu
 // The rest of the radio's own AM set-up (hardware-dm32.md 8.7): 0x13 at full gain (the top of the gain loop's table)
 // and 0x4A
 #define FD6818_GAIN_AM_FULL	0x03FFu
@@ -162,6 +166,21 @@ static inline uint8_t fd6818_noise_plus(uint16_t r65, uint8_t offset)
 }
 static inline uint8_t fd6818_noise(uint16_t r65) { return fd6818_noise_plus(r65, FD6818_NOISE_OFFSET); }
 
+// Normalize the two normal FM bands to the core's squelch levels. The no-signal reference maps to 68, above
+// the level-1 close line. A quieter reading gains two core units for each raw unit below that reference.
+static inline uint8_t fd6818_dm32_fm_noise(uint16_t r65, uint32_t hz)
+{
+	int floor;
+	if (hz >= 136000000u && hz <= 174000000u)
+		floor = 52;	// below the lowest reported VHF idle noise
+	else if (hz >= 400000000u && hz <= 480000000u)
+		floor = 43;	// conservative UHF idle reference
+	else
+		return fd6818_noise(r65);
+	int noise = 68 + 2 * ((int)(r65 & 0xFFu) - floor);
+	return (uint8_t)(noise < 0 ? 0 : noise > UINT8_MAX ? UINT8_MAX : noise);
+}
+
 // --- Register access (one frame each, inside the critical section) ---
 
 void fd6818_attach(fd6818_t *dev, rfbus_t *bus);	// the default variant
@@ -173,7 +192,8 @@ uint16_t fd6818_read(fd6818_t *dev, uint8_t reg);
 
 // Power-on table, then the post-init writes (receiver at 144.000 MHz, AF muted). Task level
 void fd6818_init(fd6818_t *dev);
-// The FM or DMR register set (8.2 "Enter FM" / "Enter DMR"). Leaves the chip in RX
+// The FM or DMR register set (8.2 "Enter FM" / "Enter DMR"). Leaves the chip in RX. DMR also turns the sub-audio
+// off (fd6818_set_rx_tone NONE)
 void fd6818_set_mode(fd6818_t *dev, fd6818_mode_t mode);
 // Mute (0x30 = idle), band select, frequency (8.3 order). The state stays idle: set_state next
 void fd6818_set_freq(fd6818_t *dev, uint32_t hz);
@@ -201,10 +221,10 @@ void fd6818_set_rx_tone(fd6818_t *dev, fd6818_tone_t type, uint16_t value);
 bool fd6818_rx_tone_ok(fd6818_t *dev, fd6818_tone_t type);
 #if CONFIG_AM_RX
 // The air band AM set-up (true) or back to FM (false), the radio's own sequence (hardware-dm32.md 8.7). On: 0x47 to
-// the AM output, 0x13 to full gain, 0x4A to its AM word and the gain loop reset. The caller tunes as for FM receive
-// with FD6818_BW_AM in 0x43, calls this on every FM-mode tune (am false outside the air band), and fd6818_am_status on
-// each status reading. Off (from AM): 0x47 to the FM word, 0x13 and 0x4A to what they were before AM; outside AM it
-// writes nothing. fd6818_set_mode ends AM first
+// the AM output, the variant's AM 0x48 if it has one, 0x13 to full gain, 0x4A to its AM word and the gain loop reset.
+// The caller tunes as for FM receive with FD6818_BW_AM in 0x43, calls this on every FM-mode tune (am false outside the
+// air band), and fd6818_am_status on each status reading. Off (from AM): 0x47 to the FM word, 0x13, the AM-specific
+// 0x48 and 0x4A to what they were before AM; outside AM it writes nothing. fd6818_set_mode ends AM first
 void fd6818_set_am(fd6818_t *dev, bool am);
 // In AM, one status reading (0x65, 0x67): rssi_dbm gets the gain the loop took off added back, noise the AM squelch
 // value (fd6818_am_noise), and the gain loop takes its step (writing 0x13 when the gain changes). Outside AM it changes

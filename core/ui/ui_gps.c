@@ -1,20 +1,23 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Tools > Position with CONFIG_GPS_SKY (docs/spec/ui.md 2.3): the board GPS on four pages, Up / Down (the knob, the
-// digits 1-4) to turn them. Status: the fix, satellites, position, altitude, speed, dilution, time. Sky: where each
+// digits) to turn them. Status: the fix, satellites, position, altitude, speed, dilution, time. Sky: where each
 // satellite is (a polar plot, north up), filled when the fix uses it. Signal: each satellite with a signal as a bar. Grid:
 // the Maidenhead locator large, the position in degrees, minutes and seconds. Nothing is kept: every draw reads the
 // service again, the satellites one at a time.
 #include "config.h"
 #if CONFIG_GPS_SKY
 #include <string.h>
+#if CONFIG_GPS_UTM
+#include <math.h>
+#endif
 #include "ui_nav.h"
 #include "fmt.h"
 #include "i18n.h"
 
-enum { PG_STATUS, PG_SKY, PG_SIGNAL, PG_GRID, PG_COUNT };
+enum { PG_STATUS, PG_SKY, PG_SIGNAL, PG_GRID, PG_CLOCK, PG_COUNT };
 static const tr_id_t page_names[PG_COUNT] = { TRN(GPS_TITLE_STATUS, "Status"), TRN(GPS_TITLE_SKY, "Sky"),
-	TRN(GPS_TITLE_SIGNAL, "Signal"), TRN(WORD_GRID, "Grid") };
+	TRN(GPS_TITLE_SIGNAL, "Signal"), TRN(WORD_GRID, "Grid"), TRN(GPS_TITLE_CLOCK, "Clock") };
 static const char sys_letter[UI_GNSS_COUNT] = { 'G', 'R', 'E', 'C', 'J' };
 static const char *const sys_names[UI_GNSS_COUNT] = { "GPS", "GLONASS", "Galileo", "BeiDou", "QZSS" };
 static const char *const sys_short[UI_GNSS_COUNT] = { "GPS", "GLO", "GAL", "BDS", "QZS" };
@@ -22,10 +25,10 @@ static const char *const sys_short[UI_GNSS_COUNT] = { "GPS", "GLO", "GAL", "BDS"
 
 static uint8_t page;
 
-// A tall panel has room for the grid on Status: three pages, no Grid page
+// A tall panel has room for the grid on Status, without a separate Grid page
 static uint8_t page_count(void)
 {
-	return gfx_height() >= UI_TALL_PX ? PG_GRID : PG_COUNT;
+	return gfx_height() >= UI_TALL_PX ? PG_COUNT - 1 : PG_COUNT;
 }
 
 // A system's color; every one is also named in the legend (P5). Ink on a monochrome panel
@@ -169,12 +172,112 @@ static bool row(int *y, const char *label, const char *value, color_t vc)
 	return true;
 }
 
+#if CONFIG_GPS_UTM
+typedef struct {
+	uint8_t zone;
+	uint32_t east, north;
+} gps_utm_t;
+
+// WGS 84. Snyder, USGS PP 1395, equations (8-9), (8-10), (3-21).
+static bool project_utm(int32_t lat_e7, int32_t lon_e7, gps_utm_t *utm)
+{
+	if (lat_e7 < -800000000 || lat_e7 > 840000000 || lon_e7 < -1800000000 || lon_e7 > 1800000000)
+		return false;
+	unsigned zone = lon_e7 == 1800000000 ? 60u : (uint32_t)(lon_e7 + 1800000000LL) / 60000000u + 1u;
+	if (lat_e7 >= 560000000 && lat_e7 < 640000000 && lon_e7 >= 30000000 && lon_e7 < 120000000)
+		zone = 32;
+	if (lat_e7 >= 720000000 && lon_e7 >= 0 && lon_e7 < 420000000)
+		zone = lon_e7 < 90000000 ? 31 : lon_e7 < 210000000 ? 33 : lon_e7 < 330000000 ? 35 : 37;
+	const double rad = 0.017453292519943295;
+	const double a = 6378137.0, k = 0.9996;
+	const double e2 = 0.0066943799901413165, e4 = e2 * e2, e6 = e4 * e2;
+	const double ep2 = e2 / (1.0 - e2);
+	double phi = lat_e7 * (1e-7 * rad);
+	double dlambda = (lon_e7 * 1e-7 - ((int)zone * 6 - 183)) * rad;
+	double s = sin(phi), c = cos(phi), s2 = s * s, c2 = c * c;
+	double t = s2 / c2, ecc = ep2 * c2;
+	double v = a / sqrt(1.0 - e2 * s2);
+	double d = dlambda * c, d2 = d * d, d4 = d2 * d2;
+	// sin(2 phi), sin(4 phi), and sin(6 phi) from the same sine and cosine.
+	double s2p = 2.0 * s * c, s4p = 2.0 * s2p * (c2 - s2);
+	double s6p = s2p * (3.0 - 4.0 * s2p * s2p);
+	double m = a * ((1.0 - e2 / 4.0 - 3.0 * e4 / 64.0 - 5.0 * e6 / 256.0) * phi
+		 - (3.0 * e2 / 8.0 + 3.0 * e4 / 32.0 + 45.0 * e6 / 1024.0) * s2p
+		 + (15.0 * e4 / 256.0 + 45.0 * e6 / 1024.0) * s4p - (35.0 * e6 / 3072.0) * s6p);
+	double east = 500000.0 + k * v * d * (1.0 + (1.0 - t + ecc) * d2 / 6.0
+		 + (5.0 - 18.0 * t + t * t + 72.0 * ecc - 58.0 * ep2) * d4 / 120.0);
+	double north = k * (m + v * (s / c) * d2 * (0.5 + (5.0 - t + 9.0 * ecc + 4.0 * ecc * ecc) * d2 / 24.0
+		 + (61.0 - 58.0 * t + t * t + 600.0 * ecc - 330.0 * ep2) * d4 / 720.0));
+	if (lat_e7 < 0)
+		north += 10000000.0;
+	utm->zone = (uint8_t)zone;
+	utm->east = (uint32_t)(east + 0.5);
+	utm->north = (uint32_t)(north + 0.5);
+	return true;
+}
+
+static bool draw_utm(const ui_position_t *p, int *y)
+{
+	static int32_t lat, lon;
+	static bool valid, cached;
+	static gps_utm_t u;
+	if (!cached || lat != p->lat_e7 || lon != p->lon_e7) {
+		lat = p->lat_e7;
+		lon = p->lon_e7;
+		valid = project_utm(lat, lon, &u);
+		cached = true;
+	}
+	if (!valid)
+		return row(y, "UTM", "-", ui_col.dim);
+
+	char buf[24];
+	sbuf_t b;
+	sb_init(&b, buf, sizeof buf);
+	sb_u32(&b, u.zone, 1);
+	sb_chr(&b, lat < 0 ? 'S' : 'N');
+	sb_chr(&b, ' ');
+	sb_u32(&b, u.east, 1);
+	sb_chr(&b, 'E');
+	if (!row(y, "UTM", buf, ui_col.fg))
+		return false;
+	sb_init(&b, buf, sizeof buf);
+	sb_u32(&b, u.north, 1);
+	sb_chr(&b, 'N');
+	return row(y, "", buf, ui_col.fg);
+}
+#endif
+
+static bool draw_coordinates(const ui_position_t *p, int *y, int32_t format, bool grid_in_heading)
+{
+#if CONFIG_GPS_UTM
+	if (format == UI_POS_UTM)
+		return draw_utm(p, y);
+#endif
+	if (format == UI_POS_GRID) {
+		if (grid_in_heading)
+			return true;
+		char loc[7];
+		locator(loc, p->lat_e7, p->lon_e7);
+		return row(y, TR(WORD_GRID, "Grid"), loc, ui_col.fg);
+	}
+	void (*coord)(sbuf_t *, int32_t, char, char) = format == UI_POS_DMS ? sb_dms : sb_coord;
+	char buf[24];
+	sbuf_t b;
+	sb_init(&b, buf, sizeof buf);
+	coord(&b, p->lat_e7, 'N', 'S');
+	if (!row(y, TR(GPS_LABEL_LAT, "Lat"), buf, ui_col.fg))
+		return false;
+	sb_init(&b, buf, sizeof buf);
+	coord(&b, p->lon_e7, 'E', 'W');
+	return row(y, TR(GPS_LABEL_LON, "Lon"), buf, ui_col.fg);
+}
+
 static void draw_status(const ui_position_t *p, int y)
 {
 	char buf[32];
 	sbuf_t b;
 	const font_t *big = gfx_width() >= 200 ? ui_layout.large : ui_layout.medium;
-	bool grid = page_count() == PG_GRID && p->fix;	// the Grid page's facts here too
+	bool grid = gfx_height() >= UI_TALL_PX && p->fix;	// tall panels have no separate Grid page
 	gfx_text(big, 0, y, fix_word(p), p->fix ? ui_col.rx : ui_col.warn);
 	if (grid) {
 		char loc[7];
@@ -182,6 +285,20 @@ static void draw_status(const ui_position_t *p, int y)
 		gfx_text(big, gfx_width() - gfx_text_width(big, loc) - 2, y, loc, ui_col.fg);
 	}
 	y += big->h + 1;
+	// Keep the speed and coordinates above secondary data on displays with few rows.
+	if (p->fix && p->speed_kmh != 0xFFFFu) {
+		sb_init(&b, buf, sizeof buf);
+		sb_u32(&b, p->speed_kmh, 1);
+		sb_str(&b, " km/h");
+		if (p->course != 0xFFFFu) {
+			sb_chr(&b, ' ');
+			sb_compass(&b, p->course);
+		}
+		if (!row(&y, TR(LABEL_SPEED, "Speed"), buf, ui_col.fg))
+			return;
+	}
+	if (p->fix && !draw_coordinates(p, &y, ui_svc_setting_get(UI_SET_POS_FORMAT), grid))
+		return;
 	sb_init(&b, buf, sizeof buf);
 	sb_u32(&b, p->sats, 1);
 	sb_str(&b, TR(GPS_BODY_USED, " used, "));
@@ -189,45 +306,12 @@ static void draw_status(const ui_position_t *p, int y)
 	sb_str(&b, TR(GPS_BODY_SEEN, " seen"));
 	if (!row(&y, TR(GPS_LABEL_SATS, "Sats"), buf, ui_col.fg))
 		return;
-	if (p->fix) {
+	if (p->fix && p->alt_ok) {
 		sb_init(&b, buf, sizeof buf);
-		sb_coord(&b, p->lat_e7, 'N', 'S');
-		if (!row(&y, TR(GPS_LABEL_LAT, "Lat"), buf, ui_col.fg))
+		sb_i32(&b, p->alt_m);
+		sb_str(&b, " m");
+		if (!row(&y, TR(GPS_LABEL_ALT, "Alt"), buf, ui_col.fg))
 			return;
-		if (grid) {
-			sb_init(&b, buf, sizeof buf);
-			sb_dms(&b, p->lat_e7, 'N', 'S');
-			if (!row(&y, "   ", buf, ui_col.dim))
-				return;
-		}
-		sb_init(&b, buf, sizeof buf);
-		sb_coord(&b, p->lon_e7, 'E', 'W');
-		if (!row(&y, TR(GPS_LABEL_LON, "Lon"), buf, ui_col.fg))
-			return;
-		if (grid) {
-			sb_init(&b, buf, sizeof buf);
-			sb_dms(&b, p->lon_e7, 'E', 'W');
-			if (!row(&y, "   ", buf, ui_col.dim))
-				return;
-		}
-		if (p->alt_ok) {
-			sb_init(&b, buf, sizeof buf);
-			sb_i32(&b, p->alt_m);
-			sb_str(&b, " m");
-			if (!row(&y, TR(GPS_LABEL_ALT, "Alt"), buf, ui_col.fg))
-				return;
-		}
-		if (p->speed_kmh != 0xFFFFu) {
-			sb_init(&b, buf, sizeof buf);
-			sb_u32(&b, p->speed_kmh, 1);
-			sb_str(&b, " km/h");
-			if (p->course != 0xFFFFu) {
-				sb_chr(&b, ' ');
-				sb_compass(&b, p->course);
-			}
-			if (!row(&y, TR(LABEL_SPEED, "Speed"), buf, ui_col.fg))
-				return;
-		}
 	}
 	if (p->hdop10 != 0xFFFFu && p->fix) {
 		sb_init(&b, buf, sizeof buf);
@@ -465,20 +549,47 @@ static void draw_grid(const ui_position_t *p, int y)
 	row(&y, "", buf, ui_col.dim);
 }
 
+static void draw_clock(const ui_position_t *p, int y)
+{
+	if (!p->fix || p->utc_hms == 0xFFFFFFFFu) {
+		gfx_text(ui_layout.small, 0, y, TR(GPS_EMPTY_NO_FIX, "No fix yet"), ui_col.warn);
+		return;
+	}
+	char text[16];
+	sbuf_t b;
+	sb_init(&b, text, sizeof text);
+	sb_u32(&b, p->utc_hms / 10000u, 2);
+	sb_chr(&b, ':');
+	sb_u32(&b, p->utc_hms / 100u % 100u, 2);
+	sb_chr(&b, ':');
+	sb_u32(&b, p->utc_hms % 100u, 2);
+	if (!row(&y, "UTC", text, ui_col.fg) || p->utc_date == 0)
+		return;
+	sb_init(&b, text, sizeof text);
+	sb_u32(&b, p->utc_date % 100u + 2000u, 4);
+	sb_chr(&b, '-');
+	sb_u32(&b, p->utc_date / 100u % 100u, 2);
+	sb_chr(&b, '-');
+	sb_u32(&b, p->utc_date / 10000u, 2);
+	row(&y, TR(GPS_LABEL_DATE, "Date"), text, ui_col.fg);
+}
+
 static void gps_draw(void)
 {
 	ui_position_t p;
 	gfx_clear(ui_col.bg);
-	int y = ui_draw_top(ui_view(), &ui_st, "GPS", tr(page_names[page])) + 2;
+	uint8_t current = gfx_height() >= UI_TALL_PX && page == PG_GRID ? PG_CLOCK : page;
+	int y = ui_draw_top(ui_view(), &ui_st, "GPS", tr(page_names[current])) + 2;
 	if (!ui_svc_position(&p)) {
 		gfx_text(ui_layout.small, 0, y, TR(GPS_WHY_NO_GPS_OR_OFF, "No GPS, or it is off"), ui_col.warn);
 		gfx_text(ui_layout.small, 0, y + ui_layout.small->h + 2,
 			TR(GPS_FIX_SETTINGS_LOCATION, "Settings > Location"), ui_col.dim);
 	} else {
-		switch (page) {
+		switch (current) {
 		case PG_SKY: draw_sky(&p, y); break;
 		case PG_SIGNAL: draw_signal(&p, y); break;
 		case PG_GRID: draw_grid(&p, y); break;
+		case PG_CLOCK: draw_clock(&p, y); break;
 		default: draw_status(&p, y); break;
 		}
 	}

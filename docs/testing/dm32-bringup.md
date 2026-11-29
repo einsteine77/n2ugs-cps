@@ -173,6 +173,11 @@ keying.
 
 No fix needed: the module talks from about 1 s after power-up, indoors too.
 
+The ATGM336H supports GPS and BeiDou. The firmware listens for NMEA and leaves constellation selection to the
+module. **Tools > Position > Sky** shows the systems the module reports. For an acquisition comparison with stock,
+use the same radio position and orientation outdoors, the same power-off interval, and several starts per build.
+Record elapsed time to the first fix, which systems are reported, and the GPS diagnostics line.
+
 | Check | Expected | If not |
 |---|---|---|
 | The diagnostics line `gps ...` (Settings > Diagnostics, or the debug link's diag lines) 10 s after start-up | `gps yes`, the good count rising by a few a second, bad near 0, `b` rising by about 300-600 a second | `gps no` with `b0`: no bytes on UART1: PTA9's mux (IO_DIPLEX0 bit 9 = 0), the power pin (0x2C low), the module. `gps no` with bytes but no good sentences: the baud rate (try 115200; stock may have reconfigured the module) |
@@ -189,7 +194,7 @@ The HR_C7000 copies its FM receive audio to the CPU (`modem-hrc7000.md` 8.5). AP
 | The debug link's `aprs` view on 144.390 | `aprs.rx_listening=1`, `rx_bits` rising by about 1200 a second on noise, `rx_peak` above 0 | `rx_listening=0`: the receive setting (`rfoundry_debug.py aprs set rx 1`) or the frequency. Bits not rising: SYS_INTERP_MASK bit 14 (0x1100039C) clear, or GPIO 0x2F high |
 | A packet on the air | `rx_hdlc_frames` and `stations` go up | `rx_fcs_errors` rising with packets present: the half read (FM_ADDR_SW), the level (noise reaches full scale), audio under the tones (below) |
 | An FM signal on 144.390 with the squelch open | heard on the speaker, through the C7000's FM playback | AUDIO_CONTROL bit 6, the codec line out |
-| A packet sent at level 50, recorded by the SDR bench (`aprs.md` 13) | decodes with a valid FCS, about 3 kHz peak deviation, twist within 2 dB | no tones: AUDIO_CONTROL bit 7 during the transmission, Timer 4 (vector 36) not firing. Deviation: `amp_per_level` in `radio_dm32.c` |
+| A packet sent at level 50, recorded by the SDR bench (`aprs.md` 13) | decodes with a valid FCS, about 3.2 kHz peak deviation, mark about 4 dB below space | no tones: check AUDIO_CONTROL bit 7 and Timer 4 (vector 36). For voice on the tones, check that GPIO 0x2E is low while AFSK plays. Deviation: `amp_per_level` in `radio_dm32.c` |
 
 ## Open items to settle on the bench
 

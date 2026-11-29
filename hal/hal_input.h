@@ -29,6 +29,7 @@ typedef enum {
 	// A home key with a function set (board.home_keys, keyassign.h): the UI turns it into that function on Home and
 	// back into the key's own action elsewhere. The gesture says press or long press
 	ACT_HOME_KEY_1, ACT_HOME_KEY_2, ACT_HOME_KEY_3, ACT_HOME_KEY_4,
+	ACT_DMR_REPLAY,		// play the most recent locally retained DMR voice
 	ACT_COUNT
 } input_action_t;
 
@@ -44,6 +45,7 @@ typedef struct {
 	uint8_t action;		// input_action_t
 	uint8_t gesture;	// input_gesture_t
 	int8_t value;		// encoder steps
+	bool injected;		// the host originated this gesture; local credential entry never accepts it
 } input_event_t;
 
 // One physical key: its bit in the scan mask and its short / long logical actions.

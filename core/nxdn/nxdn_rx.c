@@ -7,6 +7,8 @@
 
 #include "nxdn.h"
 
+#include <stddef.h>
+
 #include "../air/air_syms.h"
 #include "../../hal/hal_radio.h"
 
@@ -18,12 +20,21 @@ static bool superframe(int16_t lich)
 	return lich >= 0 && (NXDN_LICH_USC(lich) == NXDN_USC_SACCH_SF || NXDN_LICH_USC(lich) == NXDN_USC_SACCH_SF_IDLE);
 }
 
-// A conventional voice channel's frame: RDCH, SACCH (not UDCH)
-static bool lich_ok(const air_frame_t *f, int lich)
+// An outbound control channel frame: RCCH, CAC, from the site
+static bool cac_lich(int lich)
+{
+	return lich >= 0 && NXDN_LICH_RF(lich) == NXDN_RF_RCCH && NXDN_LICH_USC(lich) == NXDN_USC_CAC &&
+	       NXDN_LICH_DIR(lich) == NXDN_DIR_OUTBOUND;
+}
+
+// A conventional or trunked voice channel's frame: RDCH/RTCH, SACCH (not UDCH); with a CAC hook, RCCH's CAC too
+static bool lich_ok(const nxdn_rx_t *rx, const air_frame_t *f, int lich)
 {
 	uint8_t inner = 0;
 
-	if (lich < 0 || NXDN_LICH_RF(lich) != NXDN_RF_RDCH || NXDN_LICH_USC(lich) == NXDN_USC_UDCH)
+	if (!(rx->cac && cac_lich(lich)) &&
+	    (lich < 0 || (NXDN_LICH_RF(lich) != NXDN_RF_RDCH && NXDN_LICH_RF(lich) != NXDN_RF_RTCH) ||
+	     NXDN_LICH_USC(lich) == NXDN_USC_UDCH))
 		return false;
 	for (uint8_t i = 0; i < 8; i++) {
 		if (f->soft) {
@@ -41,8 +52,13 @@ static uint16_t rx_head(const air_frame_t *f, void *ctx)
 {
 	nxdn_rx_t *rx = ctx;
 	int lich = nxdn_lich_get(f->hard, f->soft);
-	bool ok = lich_ok(f, lich);
+	bool ok = lich_ok(rx, f, lich);
 
+	if (ok && cac_lich(lich)) {
+		rx->cur_lich = (int16_t)lich;	// the CAC is read whole in rx_frame
+		rx->coasted = 0;
+		return NXDN_FRAME_SYMS;
+	}
 	// A frame whose LICH is lost in a fade, in a call's superframes: its voice is still worth trying
 	if (!ok && !(superframe(rx->last_lich) && rx->coasted < COAST_FRAMES))
 		return 0;
@@ -66,6 +82,21 @@ static void rx_frame(const air_frame_t *f, void *ctx)
 	nxdn_rx_t *rx = ctx;
 	nxdn_rx_frame_t fr;
 
+	if (rx->cac && cac_lich(rx->cur_lich)) {
+		uint8_t cac[NXDN_CAC_BYTES];
+
+		rx->last_lich = -1;		// no superframe to coast through
+		if (nxdn_cac_get(f->hard, f->soft, &rx->work, cac) < 0) {
+			rx->cac_fail++;
+		} else {
+			rx->cac_ok++;
+			if (rx->ran != NXDN_RAN_ANY && NXDN_SR_RAN(cac[0]) != rx->ran)
+				rx->ran_rejects++;
+			else
+				rx->cac(&cac[1], rx->cac_ctx);
+		}
+		return;
+	}
 	fr.lich = rx->cur_lich;
 	fr.sacch_errs = rx->cur_errs;
 	for (uint8_t i = 0; i < NXDN_SACCH_BYTES; i++)
@@ -159,4 +190,7 @@ void nxdn_rx_init(nxdn_rx_t *rx, uint8_t ran, void (*frame)(const nxdn_rx_frame_
 	rx->last_lich = -1;
 	rx->coasted = 0;
 	rx->ran_rejects = 0;
+	rx->cac = NULL;
+	rx->cac_ctx = NULL;
+	rx->cac_ok = rx->cac_fail = 0;
 }

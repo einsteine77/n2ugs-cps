@@ -84,9 +84,10 @@ Rules:
   not from the bytes in the slot. Only an existing channel keeps the bytes the model doesn't own.
 - **Zones.** With no zone stored there is one virtual zone, "All channels". The first `codeplug_set_zone(0, ...)`
   replaces it with a stored zone table, using the 80-channel zone layout.
-- **Validation.** A channel number out of range or a malformed frequency (0, 1 GHz or more), a zone naming a
-  channel that isn't stored, or a list naming a contact index out of range is refused. The caller gets `false` and
-  nothing is written. Band limits are checked when the radio tunes, not at storage.
+- **Validation.** A channel number out of range or a frequency the record can't hold (0, or past 1199.99999 MHz —
+  the GHz marker form's end, `open-firmware-cps.md` 7.3.3), a zone naming a channel that isn't stored, or a list
+  naming a contact index out of range is refused. The caller gets `false` and nothing is written. Band limits are
+  checked when the radio tunes, not at storage.
 
 `codeplug_openfw_decode()` and `codeplug_openfw_encode()` expose the 56-byte channel record conversion for the CPS
 shim's VFO handling (`cps-protocol.md` 2.3).

@@ -20,6 +20,8 @@
 #define DAC_C_INIT		0x06E2u
 
 #define UHF_FROM_HZ		280000000u	// PA / LNA band split (8.5)
+#define TX_BENCH_VHF_CAL_HZ	174000000u	// last calibrated VHF power point, hardware-dm32.md 11.3
+#define TX_BENCH_DAC_MAX	1024u		// raw DAC ceiling, not a calibrated RF power
 #define MIC_GAIN_DB		11u		// GCR_ADCL at init (9.1)
 // DMR bursts on the shared RF-burst task (dmr_rfburst.h), timed from the RF TX interrupt (hardware-dm32.md 8.5). The PA
 // keys up from the power cal table (radio/pa_keyup.h): a drive boost sized for the step, then the
@@ -91,6 +93,14 @@ static rfbus_3w_t fd_bus;
 static hrc7000_t modem;
 static bool rf_b;		// the newer RF section: FD6818 set-up B (rf_detect)
 static bool rf_unlocked;	// neither set-up locked the synthesizer: no transmitting
+#if CONFIG_MONITOR_SCAN
+static bool monitor_rx_locked;
+
+static bool monitor_tx_blocked(void)
+{
+	return __atomic_load_n(&monitor_rx_locked, __ATOMIC_ACQUIRE);
+}
+#endif
 
 static radio_mode_t mode = RADIO_MODE_FM;
 static uint32_t rx_hz;
@@ -114,11 +124,13 @@ static bool afsk_tx;		// APRS tones play through the prompt FIFO into the modula
 // The speaker amplifier is on while any user wants it
 #define AMP_RADIO	0x01u	// receive audio
 #define AMP_PCM		0x02u	// speaker PCM
+#define AMP_SIDE	0x40u	// the transmitted tone's sidetone
 #define AMP_BCAST	0x04u	// the broadcast receiver (dm32_bcast_audio)
 
 static void speaker_source(void);
 static void ring_play(void);
 static void amp(uint8_t who, bool on);
+static void tx_tone_side(bool on);
 
 // ---- FD6818 bus ----
 
@@ -234,6 +246,10 @@ static void burst_switch(void)
 static void burst_on(hrc_rfburst_wait_fn at, hrc_rfburst_wait_fn wait)
 {
 	(void)wait;
+#if CONFIG_MONITOR_SCAN
+	if (monitor_tx_blocked())
+		return;
+#endif
 	bool boost = dmr_keyed && ku.boost != 0u;
 	bool split = tx_hz != rx_hz;
 	enum { P_SWITCH, P_BOOST, P_PA, P_DRIVE, P_COUNT };	// on a tie in this order
@@ -314,14 +330,28 @@ static void dmr_disarm(void)
 #endif
 }
 
+#if CONFIG_MONITOR_SCAN
+static bool monitor_rx_only(bool on)
+{
+	if (on && (transmitting || dmr_keyed))
+		return false;
+	__atomic_store_n(&monitor_rx_locked, on, __ATOMIC_RELEASE);
+	if (on) {
+		dmr_disarm();
+		pa_off();
+	}
+	return true;
+}
+#endif
+
 #if CONFIG_APRS_AFSK
 static bool afsk_tx_route(bool on);
 static void aprs_listen_route(bool on);
 
-// PCM amplitude per AFSK level step: 50 (nominal) = 2750, about 3 kHz peak. Bench, 25 kHz: 2925 gave 3.3 kHz peak;
-// 5850 and up are limited at 5.1 kHz peak, 4.5 kHz on the tones
+// PCM amplitude with the microphone off the analog FM path (RadioFoundry #875). A level of 50 gives
+// PCM amplitude 450, about 3.2 kHz peak with Bell 202 tones at 25 kHz channel width.
 static const hrc_afsk_board_t afsk_board = {
-	.tx_route = afsk_tx_route, .listen = aprs_listen_route, .amp_per_level = 55,
+	.tx_route = afsk_tx_route, .listen = aprs_listen_route, .amp_per_level = 9,
 };
 #endif
 
@@ -380,6 +410,15 @@ static void wake(void)
 	}
 }
 
+// Set-up B's two receive sub-audio words: CTCSS one pair, DCS and no tone the other
+static void css_words(bool ctcss)
+{
+	if (rf_b) {
+		fd6818_write(&fd, FD_REG_CSS_A, ctcss ? 0x8608u : 0x9608u);
+		fd6818_write(&fd, FD_REG_CSS_B, ctcss ? 0x1890u : 0x9890u);
+	}
+}
+
 static void set_mode(radio_mode_t m)
 {
 	wake();
@@ -387,7 +426,8 @@ static void set_mode(radio_mode_t m)
 		return;
 	}
 	if (m == RADIO_MODE_DMR && CONFIG_DMR) {
-		fd6818_set_mode(&fd, FD6818_MODE_DMR);
+		fd6818_set_mode(&fd, FD6818_MODE_DMR);	// the FM channel's receive tone off (0x51 would key it on the 4FSK)
+		css_words(false);
 		hrc_dac_b_power(true);	// FM receive powers DAC B down; DMR needs it (hardware-dm32.md 3.8)
 		hrc7000_dmr_enter(&modem, hrc7000_mod_bias(bf_cal_tx_center(), bf_cal_modcal(rx_hz)), MIC_GAIN_DB);
 		mode = RADIO_MODE_DMR;
@@ -410,6 +450,8 @@ static bool rx_tune(uint32_t hz, radio_bw_t bw, const subtone_t *tone, bool am, 
 	if (!board_in_band(hz, false) || (am && (mode != RADIO_MODE_FM || rf_b))) {	// AM: not worked out on set-up B
 		return false;
 	}
+	if (board_nfm_rx_only(hz) && (am || mode != RADIO_MODE_FM))
+		return false;
 	dmr_disarm();	// a retune ends DMR TX (the hotspot's rx() disarms too)
 	bool back = keep && mode == RADIO_MODE_DMR && have_rx && hz == rx_hz && !asleep;
 	wake();
@@ -436,12 +478,7 @@ static bool rx_tune(uint32_t hz, radio_bw_t bw, const subtone_t *tone, bool am, 
 		// The FD6818 detects the tone on its own demodulated audio: the C7000's detector gets no audio while the
 		// FD6818 plays FM to the speaker (hardware-dm32.md 8.4)
 		fd6818_set_rx_tone(&fd, fd_tone(tone != NULL ? tone->type : TONE_NONE), tone != NULL ? tone->value : 0);
-		if (rf_b) {
-			// CTCSS one pair, DCS and no tone the other
-			bool ctcss = tone != NULL && tone->type == TONE_CTCSS;
-			fd6818_write(&fd, FD_REG_CSS_A, ctcss ? 0x8608u : 0x9608u);
-			fd6818_write(&fd, FD_REG_CSS_B, ctcss ? 0x1890u : 0x9890u);
-		}
+		css_words(tone != NULL && tone->type == TONE_CTCSS);
 #if CONFIG_AM_RX
 		fd6818_set_am(&fd, am);	// every AM tune: full gain again for the new channel; FM: AM off
 #endif
@@ -468,6 +505,12 @@ static bool rx_am(uint32_t hz, radio_bw_t bw)
 {
 	return rx_tune(hz, bw, NULL, true, false);
 }
+
+static bool rx_am_vfo_ok(uint32_t hz)
+{
+	// Set-up A and the normal VHF/UHF front-end ranges; the extended and bench ranges need RF validation.
+	return !rf_b && !rf_unlocked && board_in_band(hz, true) && !board_manual_fm_tx_only(hz);
+}
 #endif
 
 // Back on the frequency, mode and demodulator the receiver had (after a transmission or the receiver's sleep); keep as
@@ -486,6 +529,10 @@ static volatile uint16_t drive_override;
 // between mid and high, high. Draft choice, to be set with a wattmeter
 static uint16_t level_drive(uint32_t hz, uint8_t level)
 {
+	if (board_manual_fm_tx_only(hz)) {
+		uint16_t drive = bf_cal_power_level(TX_BENCH_VHF_CAL_HZ, 0);
+		return drive < TX_BENCH_DAC_MAX ? drive : TX_BENCH_DAC_MAX;
+	}
 	static const uint8_t step[5] = { 0, 1, 4, 6, 8 };
 	return bf_cal_power_level(hz, step[level > 4u ? 4u : level]);
 }
@@ -504,15 +551,28 @@ static void keyup_plan(uint32_t hz)
 }
 #endif
 
+static void tx_off(void);
+
 static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
 {
+#if CONFIG_MONITOR_SCAN
+	if (monitor_tx_blocked())
+		return false;
+#endif
+	bool bench = board_manual_fm_tx_only(hz);
 	if (!board_in_band(hz, true) || rf_unlocked) {
 		return false;
+	}
+	if (bench) {
+		if (mode != RADIO_MODE_FM || !bf_cal_valid()) {
+			return false;
+		}
+		bw = RADIO_BW_12K5;
 	}
 	wake();
 	tx_uhf = hz >= UHF_FROM_HZ;
 	tx_drive = level_drive(hz, power);
-	if (drive_override != 0u) {
+	if (!bench && drive_override != 0u) {
 		tx_drive = drive_override;
 	}
 #if CONFIG_DMR
@@ -562,6 +622,11 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
 			fd6818_write(&fd, FD_REG_TX_AUX, FD_TX_AUX_FM);
 			hal_delay_ms(1);
 		}
+		if (bench && !fd6818_pll_locked(&fd, RF_LOCK_MS)) {
+			fd6818_set_state(&fd, FD6818_STATE_IDLE);
+			tx_off();
+			return false;
+		}
 		pa_key();
 	}
 	ring_play();
@@ -589,6 +654,7 @@ static void tx_end(bool keep)
 
 static void tx_off(void)
 {
+	tx_tone_side(false);
 	tx_end(false);
 	drive_override = 0u;
 }
@@ -633,6 +699,23 @@ static bool tx_tone(uint16_t hz)
 	return true;
 }
 
+// The sidetone: the codec plays the modem's tone, the speaker listens to the codec (speaker_source: not receiving)
+static void tx_tone_side(bool on)
+{
+	if (on && (!transmitting || mode != RADIO_MODE_FM)) {
+		return;
+	}
+	uint32_t s = hrc_irq_save();
+	if (on) {
+		hrc7000_tx_tone_side(&modem, true);
+		amp(AMP_SIDE, true);
+	} else {
+		amp(AMP_SIDE, false);
+		hrc7000_tx_tone_side(&modem, false);
+	}
+	hrc_irq_restore(s);
+}
+
 static bool tx_tone_key(bool down)
 {
 	if (!transmitting || mode != RADIO_MODE_FM || !modem.tone_on) {
@@ -660,7 +743,8 @@ static void status(radio_status_t *st)
 	last_rssi_raw = fd6818_rssi_raw(r67);
 	last_noise_raw = r65 & 0xFFu;
 	st->rssi_dbm = fd6818_rssi_dbm(r67);
-	st->noise = fd6818_noise(r65);	// the chip's floor lifted above the core's squelch levels (fd6818.h)
+	st->noise = mode == RADIO_MODE_FM && have_rx && !asleep && !transmitting && !fd6818_am_on(&fd) ?
+		fd6818_dm32_fm_noise(r65, rx_hz) : fd6818_noise(r65);
 #if CONFIG_AM_RX
 	(void)fd6818_am_status(&fd, r65, r67, &st->rssi_dbm, &st->noise);	// AM: its own level and squelch value
 #endif
@@ -764,9 +848,8 @@ void dm32_speaker_pcm(bool on)
 }
 
 #if CONFIG_APRS_AFSK
-// APRS AFSK (hrc_afsk.c): during an FM transmission the prompt FIFO's audio goes to the modulator (the path that put
-// beeps on DMR bursts, modem-hrc7000.md 8.4), so the tones go there with the microphone muted. False when the radio
-// isn't transmitting FM
+// APRS and MDC AFSK use the prompt FIFO during FM TX. Codec mute cannot reach the analog FM mic path, where
+// voice would ride on the tones. Switch the mic to the muted codec path while the tones play.
 static bool afsk_tx_route(bool on)
 {
 	if (on && (!transmitting || mode != RADIO_MODE_FM)) {
@@ -774,6 +857,7 @@ static bool afsk_tx_route(bool on)
 	}
 	afsk_tx = on;
 	hrc7000_codec_mute(&modem, on, false);
+	hrc_pin_write(PIN_MIC_PATH, !on);
 	ring_play();
 	return true;
 }
@@ -797,15 +881,17 @@ void dm32_radio_diag(dm32_radio_diag_t *d)
 	d->rf_setup = rf_unlocked ? '-' : rf_b ? 'B' : 'A';
 }
 
-// Receiver battery saving (FM receive only, the radio's own sequence: hardware-dm32.md 8.8): FD6818 idle with its
-// low-power 0x37 word and the LNA supply off; waking retunes with rx(). The HR_C7000 keeps its clocks
+// Receiver battery saving and soft off (the radio's own sequence: hardware-dm32.md 8.8): FD6818 idle with its
+// low-power 0x37 word and the LNA supply off; waking retunes with rx(). The HR_C7000 keeps its clocks. FM and DMR
+// alike: the chip driver has a sleep word for each (fd6818_rx_sleep), and the core restarts the modem's receive on
+// wake (radio_sm.c standby_set, as the trunked power save does)
 static void rx_sleep(bool sleep)
 {
-	if (mode != RADIO_MODE_FM || transmitting || !have_rx || sleep == asleep) {
+	if ((mode != RADIO_MODE_FM && mode != RADIO_MODE_DMR) || transmitting || !have_rx || sleep == asleep) {
 		return;
 	}
 	if (sleep) {
-		fd6818_rx_sleep(&fd, true, FD6818_MODE_FM);
+		fd6818_rx_sleep(&fd, true, mode == RADIO_MODE_DMR ? FD6818_MODE_DMR : FD6818_MODE_FM);
 		lna(rx_hz, false);
 		asleep = true;
 	} else {
@@ -819,6 +905,10 @@ static void rx_sleep(bool sleep)
 // frames and this one don't mix
 bool dm32_chip_reg(uint8_t chip, uint8_t page, uint8_t reg, uint32_t *val, bool write)
 {
+#if CONFIG_MONITOR_SCAN
+	if (write && monitor_tx_blocked())
+		return false;
+#endif
 	if (chip != 0 || page != 0 || reg > 0x7Fu || (write && *val > 0xFFFFu) || fd.bus == NULL) {
 		return false;	// fd.bus: not attached yet (radio init)
 	}
@@ -829,26 +919,53 @@ bool dm32_chip_reg(uint8_t chip, uint8_t page, uint8_t reg, uint32_t *val, bool 
 	return true;
 }
 
+#if CONFIG_TONE_SCAN
+static bool rx_tone_test(const subtone_t *tone)
+{
+	if (mode != RADIO_MODE_FM || !have_rx || asleep || transmitting)
+		return false;
+	fd6818_write(&fd, FD6818_REG_SUBAUDIO, 0);	// clear the old detector before changing its candidate
+	fd6818_set_rx_tone(&fd, fd_tone(tone->type), tone->value);
+	css_words(tone->type == TONE_CTCSS);
+	rx_tone = *tone;
+	return true;
+}
+#endif
+
 const hal_radio_t dm32_radio = {
+#if CONFIG_TONE_SCAN
+	.rx_tone_test = rx_tone_test,
+#endif
 	.init = init,
 	.set_mode = set_mode,
 	.rx = rx,
+#if CONFIG_MONITOR_SCAN
+	.monitor_rx_only = monitor_rx_only,
+	.monitor_tx_blocked = monitor_tx_blocked,
+#endif
 	.tx = tx,
 	.tx_off = tx_off,
 	.dmr_tx_end = hrc_dmr_tx_end,
 	.tx_tone = tx_tone,
 	.tx_tail = tx_tail,
 	.tx_tone_key = tx_tone_key,
+	.tx_tone_side = tx_tone_side,
 #if CONFIG_DTMF
 	.tx_dtmf = tx_dtmf,
 #endif
+	.rx_sleep_dmr = true,	// rx_sleep works on a DMR channel too (soft off, trunked power save)
 	.rx_sleep = rx_sleep,
 #if CONFIG_AM_RX
 	.rx_am = rx_am,
+	.rx_am_vfo_ok = rx_am_vfo_ok,
 #endif
 	.status = status,
 	.audio = audio,
+#if CONFIG_DSTAR
+	.dstar_mic_preamp_q8 = 512u,	// +6 dB for the quiet microphone PCM path
+#endif
 	.volume = NULL,
+	.fm_squelch_l1_margin = 2,	// loosen level 1 within the close hysteresis
 #if CONFIG_REF_TRIM
 	.ref_trim = ref_trim,
 #endif

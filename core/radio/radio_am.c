@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // Air band AM receive helpers (radio_am.h; docs/spec/airband-and-broadcast.md 3)
 #include "board.h"
 #include "radio/radio_am.h"
+#include "codeplug/codeplug_modes.h"
 #include "config.h"
 
 bool radio_am_band(uint32_t hz)
@@ -15,9 +17,23 @@ bool radio_am_capable(void)
 	return CONFIG_AM_RX && (board.caps & CAP_AM_RX) != 0 && board.radio != NULL && board.radio->rx_am != NULL;
 }
 
+bool radio_am_vfo_allowed(uint32_t hz)
+{
+	return CONFIG_VFO_FM && radio_am_capable() && !radio_am_band(hz) && board.radio->rx_am_vfo_ok != NULL &&
+	       board.radio->rx_am_vfo_ok(hz);
+}
+
 bool radio_am_channel(const channel_t *ch)
 {
-	return radio_am_capable() && ch->mode == RADIO_MODE_FM && radio_am_band(ch->rx_hz);
+	return radio_am_capable() && ch->mode == RADIO_MODE_FM && (ch->kind == CODEPLUG_KIND_AM || radio_am_band(ch->rx_hz));
+}
+
+bool radio_am_take(channel_t *ch)
+{
+	if (ch->kind != CODEPLUG_KIND_AM || !radio_am_capable())
+		return false;
+	ch->mode = RADIO_MODE_FM;
+	return true;
 }
 
 bool radio_am_tx_refused(uint32_t hz)

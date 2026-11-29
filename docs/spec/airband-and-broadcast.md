@@ -7,6 +7,12 @@ VHF band (AM, 108-137 MHz) and FM broadcast (65-108 MHz), and how RadioFoundry d
 Both are receive only and need no menu: the frequency decides. An FM channel or the VFO in the air band is received
 in AM; one in the broadcast band plays on the broadcast receiver.
 
+A board can designate an RX-only analog FM band with 12.5 and 25 kHz bandwidths. The VFO and stored channels use
+the channel receiver there, with ordinary FM squelch and RX sub-audio. This profile takes precedence over AM or
+digital channel tags and over the broadcast tuner. PTT is refused if either side of a channel is in the band.
+The channel editor saves FM, RX only, with the selected bandwidth. A board may assign part of the tuner's
+range to broadcast FM. Both direct tuning and a full broadcast band scan use that allocation.
+
 ## 1. Which radios
 
 A radio has air band receive when its build has `CONFIG_AM_RX` and its board sets `CAP_AM_RX` and `rx_am`, and
@@ -142,6 +148,10 @@ Settings › Talk & listen › FM broadcast step, `radio_settings_t.bcast_step`,
 | 100 kHz | every 100 kHz, from wherever the VFO is |
 
 Either way any frequency can be typed in: 90.2 is tuned and heard as entered.
+
+A broadcast VFO band scan follows the configured grid, including the wrap at the band edge. It waits up to 200 ms
+for the tuner to report that it has reached each frequency. The scan compares that frequency's RSSI against the
+squelch threshold on the first valid reading. Where the radio also receives the air band, the scan stays below it.
 
 ### 4.5 Board glue
 

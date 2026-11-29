@@ -11,13 +11,21 @@ bool radio_bcast_capable(void)
 	return CONFIG_BCAST_FM && (board.caps & CAP_BCAST_FM) != 0 && board.bcast != NULL;
 }
 
+void radio_bcast_limits(uint32_t *lo, uint32_t *hi)
+{
+	const band_t *band = board.bcast_rx_band;
+	*lo = band ? band->lo_hz : board.bcast->lo_khz * 1000u;
+	*hi = band ? band->hi_hz : board.bcast->hi_khz * 1000u;
+}
+
 bool radio_bcast_band(uint32_t hz)
 {
-	if (!radio_bcast_capable()) {
+	if (!radio_bcast_capable() || board_nfm_rx_only(hz)) {
 		return false;
 	}
-	uint32_t khz = hz / 1000u;
-	return khz >= board.bcast->lo_khz && khz <= board.bcast->hi_khz;
+	uint32_t lo, hi;
+	radio_bcast_limits(&lo, &hi);
+	return hz >= lo && hz <= hi;
 }
 
 bool radio_bcast_channel(const channel_t *ch)

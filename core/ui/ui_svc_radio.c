@@ -30,6 +30,12 @@
 #if CONFIG_NXDN
 #include "radio/radio_nxdn.h"
 #endif
+#if CONFIG_YSF
+#include "radio/radio_ysf.h"
+#endif
+#if CONFIG_M17
+#include "radio/radio_m17.h"
+#endif
 #if CONFIG_P25
 #include "radio/radio_p25.h"
 #endif
@@ -142,6 +148,166 @@ bool ui_svc_dmr_color_code(uint8_t cc)
 	return true;
 }
 
+bool ui_svc_air_code(uint32_t code)
+{
+	radio_get_view(&ui_svc_view);
+	if (ui_svc_view.hotspot)
+		return false;
+#if CONFIG_P25
+	if (ui_svc_view.ch.mode == RADIO_MODE_P25) {
+		if (code > 0xFFFu || code == P25_NAC_REPEAT_ANY || ui_svc_view.ch.kind == CODEPLUG_KIND_P25_TRUNK)
+			return false;
+		radio_p25_settings_t s;
+		if (!radio_p25_in_force(&s)) {
+			if (ui_svc_view.ch.kind != CODEPLUG_KIND_NONE)
+				return false;
+			radio_p25_settings(&s);
+		}
+		s.rx_nac = (uint16_t)code;
+		if (code != P25_NAC_ANY)
+			s.tx_nac = (uint16_t)code;
+		radio_req_p25_quick(&s, RADIO_P25_QUICK_NAC);
+		return true;
+	}
+#endif
+#if CONFIG_NXDN
+	if (ui_svc_view.ch.mode == RADIO_MODE_NXDN) {
+		if (code > RADIO_NXDN_RAN_MAX)
+			return false;
+		radio_nxdn_settings_t s;
+		if (!radio_nxdn_in_force(&s)) {
+			if (ui_svc_view.ch.kind != CODEPLUG_KIND_NONE)
+				return false;
+			radio_nxdn_settings(&s);
+		}
+		s.rx_ran = (uint8_t)code;
+		if (code != 0)
+			s.tx_ran = (uint8_t)code;
+		radio_req_nxdn_quick(&s, RADIO_NXDN_QUICK_RAN);
+		return true;
+	}
+#endif
+#if CONFIG_YSF
+	if (ui_svc_view.ch.mode == RADIO_MODE_YSF) {
+		if (code > RADIO_YSF_DGID_USER_MAX)
+			return false;
+		radio_ysf_settings_t s;
+		if (!radio_ysf_in_force(&s)) {
+			if (ui_svc_view.ch.kind != CODEPLUG_KIND_NONE)
+				return false;
+			radio_ysf_settings(&s);
+		}
+		s.rx_dgid = (uint8_t)code;
+		if (code != 0)
+			s.tx_dgid = (uint8_t)code;
+		radio_req_ysf_quick(&s, RADIO_YSF_QUICK_DGID);
+		return true;
+	}
+#endif
+	(void)code;
+	return false;
+}
+
+bool ui_svc_air_target(uint32_t id)
+{
+	if (id == 0 || id > 0xFFFFu)
+		return false;
+	radio_get_view(&ui_svc_view);
+	if (ui_svc_view.hotspot)
+		return false;
+#if CONFIG_P25
+	if (ui_svc_view.ch.mode == RADIO_MODE_P25) {
+		if (ui_svc_view.ch.kind == CODEPLUG_KIND_P25_TRUNK)
+			return false;
+		radio_p25_settings_t s;
+		if (!radio_p25_in_force(&s)) {
+			if (ui_svc_view.ch.kind != CODEPLUG_KIND_NONE)
+				return false;
+			radio_p25_settings(&s);
+		}
+		s.unit_call = false;
+		s.tx_dst = id;
+		radio_req_p25_quick(&s, RADIO_P25_QUICK_TG);
+		return true;
+	}
+#endif
+#if CONFIG_NXDN
+	if (ui_svc_view.ch.mode == RADIO_MODE_NXDN) {
+		radio_nxdn_settings_t s;
+		if (!radio_nxdn_in_force(&s)) {
+			if (ui_svc_view.ch.kind != CODEPLUG_KIND_NONE)
+				return false;
+			radio_nxdn_settings(&s);
+		}
+		s.unit_call = false;
+		s.tx_dst = (uint16_t)id;
+		radio_req_nxdn_quick(&s, RADIO_NXDN_QUICK_TG);
+		return true;
+	}
+#endif
+	return false;
+}
+
+bool ui_svc_nxdn_trunk(uint8_t mode)
+{
+#if CONFIG_NXDN
+	radio_get_view(&ui_svc_view);
+	if (ui_svc_view.hotspot || !ui_svc_view.vfo || ui_svc_view.ch.mode != RADIO_MODE_NXDN)
+		return false;
+	radio_nxdn_settings_t s;
+	radio_nxdn_settings(&s);
+	s.trunk = mode;
+	radio_req_nxdn_quick(&s, RADIO_NXDN_QUICK_TRUNK);
+	return true;
+#else
+	(void)mode;
+	return false;
+#endif
+}
+
+bool ui_svc_ysf_destination(const char *dest)
+{
+#if CONFIG_YSF
+	if (dest == NULL)
+		return false;
+	radio_get_view(&ui_svc_view);
+	if (ui_svc_view.hotspot || ui_svc_view.ch.mode != RADIO_MODE_YSF)
+		return false;
+	radio_ysf_settings_t s;
+	if (!radio_ysf_in_force(&s)) {
+		if (ui_svc_view.ch.kind != CODEPLUG_KIND_NONE)
+			return false;
+		radio_ysf_settings(&s);
+	}
+	strncpy(s.dest, dest, YSF_CALLSIGN_LEN);
+	s.dest[YSF_CALLSIGN_LEN] = 0;
+	if (s.dest[0] == '\0')
+		strcpy(s.dest, YSF_CP_DEST_ALL);
+	radio_req_ysf_quick(&s, RADIO_YSF_QUICK_DEST);
+	return true;
+#else
+	(void)dest;
+	return false;
+#endif
+}
+
+bool ui_svc_ysf_dt(uint8_t dt)
+{
+#if CONFIG_YSF
+	radio_get_view(&ui_svc_view);
+	if (!ui_svc_view.vfo || ui_svc_view.hotspot || ui_svc_view.ch.mode != RADIO_MODE_YSF ||
+	    (dt != YSF_DT_VD_MODE1 && dt != YSF_DT_VD_MODE2 &&
+	     !(CONFIG_P25 && CONFIG_IMBE && dt == YSF_DT_VOICE_FR)))
+		return false;
+	radio_ysf_settings_t s = { .dt = dt };
+	radio_req_ysf_quick(&s, RADIO_YSF_QUICK_DT);
+	return true;
+#else
+	(void)dt;
+	return false;
+#endif
+}
+
 bool ui_svc_vfo_sfr(uint8_t a)
 {
 #if CONFIG_SFR
@@ -157,10 +323,43 @@ bool ui_svc_vfo_sfr(uint8_t a)
 bool ui_svc_mode(uint8_t mode)
 {
 	if (mode != RADIO_MODE_FM && mode != RADIO_MODE_DMR && !(mode == RADIO_MODE_P25 && CONFIG_P25) &&
-	    !(mode == RADIO_MODE_NXDN && CONFIG_NXDN)) {
+	    !(mode == RADIO_MODE_NXDN && CONFIG_NXDN) && !(mode == RADIO_MODE_YSF && CONFIG_YSF) &&
+	    !(mode == RADIO_MODE_M17 && CONFIG_M17) && !(mode == RADIO_MODE_DSTAR && CONFIG_DSTAR)) {
 		return false;
 	}
 	radio_req_mode(mode);
+	return true;
+}
+
+bool ui_svc_vfo_mode(uint8_t mode, uint8_t variant)
+{
+#if CONFIG_AM_RX
+	if (mode == RADIO_MODE_FM && variant == VFO_VARIANT_AM) {
+		radio_req_vfo_mode(mode, variant);
+		return true;
+	}
+#endif
+#if CONFIG_NXDN
+	if (mode == RADIO_MODE_NXDN && radio_nxdn_fit(variant == VFO_VARIANT_SECOND) != 0) {
+		radio_req_vfo_mode(mode, variant);
+		return true;
+	}
+#endif
+#if CONFIG_YSF
+	if (mode == RADIO_MODE_YSF && (variant == VFO_VARIANT_DEFAULT ? radio_ysf_fits() :
+				      radio_ysf_fit(variant == VFO_VARIANT_SECOND) != 0)) {
+		radio_req_vfo_mode(mode, variant);
+		return true;
+	}
+#endif
+	return variant == VFO_VARIANT_DEFAULT && ui_svc_mode(mode);
+}
+#endif
+
+#if CONFIG_AIR_AES
+bool ui_svc_vfo_aes(uint8_t mode, int32_t kid)
+{
+	radio_req_vfo_aes(mode, kid);
 	return true;
 }
 #endif
@@ -223,6 +422,15 @@ uint32_t ui_svc_feat_radio(void)
 #endif
 #if CONFIG_NXDN
 	       (radio_nxdn_fits() ? UI_FEAT_NXDN : 0) |
+#endif
+#if CONFIG_YSF
+	       (radio_ysf_fits() ? UI_FEAT_YSF : 0) |
+#endif
+#if CONFIG_M17
+	       (radio_m17_fits() ? UI_FEAT_M17 : 0) |
+#endif
+#if CONFIG_DSTAR
+	       (radio_dstar_fits() ? UI_FEAT_DSTAR : 0) |
 #endif
 	       0;
 }
@@ -364,7 +572,7 @@ void ui_svc_beep(uint8_t beep)
 {
 	static const uint8_t map[] = {
 		[UI_BEEP_KEY] = BEEP_KEY, [UI_BEEP_ERROR] = BEEP_ERROR, [UI_BEEP_MESSAGE] = BEEP_MESSAGE,
-		[UI_BEEP_BATTERY_LOW] = BEEP_BATTERY_LOW,
+		[UI_BEEP_BATTERY_LOW] = BEEP_BATTERY_LOW, [UI_BEEP_CALL_ALERT] = BEEP_CALL_ALERT,
 	};
 	radio_req_beep(beep < sizeof map ? map[beep] : BEEP_KEY);
 }
@@ -414,16 +622,14 @@ int32_t ui_svc_reply_shown(const radio_settings_t *s)
 	return 10;
 }
 
-// Mic gain: the step, or step 5 (the board's levels, FM included) while the vocoder's AGC sets the level (Mic gain
-// dimmed)
+// DMR's AGC uses the board's base level. D-STAR still needs the requested manual step on software-gain radios.
 static void apply_mic_gain(int32_t step, bool agc)
 {
-	if (CONFIG_DMR && agc) {
-		step = (int32_t)MIC_GAIN_UNITY;
-	} else if (step < 0) {
+	if (step < 0) {
 		step = 0;
 	}
-	radio_set_mic_gain((uint8_t)(step > (int32_t)MIC_GAIN_STEPS ? (int32_t)MIC_GAIN_STEPS : step));
+	radio_set_mic_gain_with_agc((uint8_t)(step > (int32_t)MIC_GAIN_STEPS ? (int32_t)MIC_GAIN_STEPS : step),
+				    CONFIG_DMR && agc);
 }
 
 // The UI's settings that live in radio_settings_t. The radio core saves them (settings store) and restores them at
@@ -442,6 +648,34 @@ void ui_svc_apply(uint8_t id, int32_t value)
 		break;
 	case UI_SET_SCAN_TONE:
 		rs.scan_beep = value != 0;
+		break;
+	case UI_SET_PERMIT_STYLE:
+		rs.permit_style = (uint8_t)v16;
+		break;
+	case UI_SET_ROGER_BEEP:
+		if (v16 <= (CONFIG_MDC1200 ? RADIO_FM_ROGER_MDC : RADIO_FM_ROGER_CLASSIC))
+			rs.roger_beep = (uint8_t)v16;
+		break;
+	case UI_SET_FM_ROGER_MDC_ID:
+		rs.fm_roger_mdc_id = v16;
+		break;
+	case UI_SET_DMR_ROGER:
+		rs.dmr_roger = value != 0;
+		break;
+	case UI_SET_VFO_SCAN_LOW:
+		rs.scan_lo_hz = value > 0 ? (uint32_t)value : 0;
+		break;
+	case UI_SET_VFO_SCAN_HIGH:
+		rs.scan_hi_hz = value > 0 ? (uint32_t)value : 0;
+		break;
+	case UI_SET_RADIO_LED_MODE:
+		rs.led_mode = (uint8_t)v16;
+		break;
+	case UI_SET_ZONE_SCAN_DWELL:
+		rs.zone_scan_dwell_ms = v16;
+		break;
+	case UI_SET_SCAN_DELAY_MS:
+		rs.scan_delay_ms = v16;
 		break;
 	case UI_SET_VFO_STEP:		// 10 Hz units; 833 is the exact 8.33 kHz grid
 		radio_req_vfo_step_size(value == 833 ? 8333u : value > 0 && value <= 100000 ? (uint32_t)value * 10u : 0u);

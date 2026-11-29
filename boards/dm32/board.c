@@ -3,6 +3,9 @@
 // Baofeng DM-32UV: board descriptor, IO mux and reset-time pin levels, key map
 #include "board.h"
 #include "config.h"
+#if CONFIG_DMR_REPLAY
+#include "dmr/ambe/ambeVoice.h"
+#endif
 #include "dm32.h"
 #include "pins.h"
 #include "platform.h"
@@ -21,20 +24,33 @@
 static bool rx_ext_on;
 #endif
 
+enum {
+	LOW_NFM_BAND = 2,
+	BCAST_BAND = LOW_NFM_BAND + CONFIG_FM,
+	BENCH_TX_BAND = BCAST_BAND + CONFIG_BCAST_FM + CONFIG_AM_RX,
+	LOW_NFM_HI_HZ = 88000000,
+};
+
 static const band_t bands[] = {
 	{ 136000000, 174000000, true },
 	{ 400000000, 480000000, true },
+#if CONFIG_FM
+	[LOW_NFM_BAND] = { 66000000, LOW_NFM_HI_HZ, false },
+#endif
+#if CONFIG_BCAST_FM
+	[BCAST_BAND] = { CONFIG_FM ? LOW_NFM_HI_HZ + 1u : 65000000u, 108000000, false },
+#endif
 #if CONFIG_AM_RX
 	{ 108000000, 136000000, false },	// the air band, AM receive only (docs/spec/airband-and-broadcast.md 3)
 #endif
-#if CONFIG_BCAST_FM
-	{ 65000000, 108000000, false },		// the broadcast band, on the RDA5807M (airband-and-broadcast.md 4)
-#endif
+	// Conducted bench tests only. The PA has no factory rating for this range.
+	[BENCH_TX_BAND] = { 220000000, 230000000, true },
+	{ 240000000, 270000000, false },	// UHF satellite memories are available with RX past bands off
 #if CONFIG_RX_EXT
 	// Receive only past the rated bands, while the user turns it on: the FD6818 band table (hardware-dm32.md 8.3). Keep these last
 	{ 16000000, 65000000, false },
 	{ 174000000, 400000000, false },
-	{ 480000000, 740000000, false },
+	{ 480000000, 1120000000, false },	// 740-1120 MHz: experimental top-band RX; no sensitivity or lock validated
 #endif
 };
 
@@ -74,12 +90,20 @@ static const char *const side_key_names[] = { "SK1", "SK2" };
 static const uint8_t home_keys[] = { KEY_LEFT, KEY_RIGHT };
 static const char *const home_key_names[] = { "P1", "P2" };
 
+#if CONFIG_DMR_REPLAY
+static uint8_t dmr_replay[AMBE_REPLAY_BYTES] __attribute__((section(".dmr_replay"), aligned(4)));
+#endif
+
 const board_t board = {
 	.name = "DM-32UV",
 	.caps = CAP_KEYPAD | CAP_ENCODER | (CONFIG_GPS ? CAP_GPS : 0) | (CONFIG_DMR ? CAP_DMR | CAP_BEEP_NOT_ON_AIR : 0) |
 		(CONFIG_AM_RX ? CAP_AM_RX : 0) | (CONFIG_BCAST_FM ? CAP_BCAST_FM : 0),
 	.bands = bands,
 	.band_count = sizeof(bands) / sizeof(bands[0]),
+	.manual_fm_tx_band = &bands[BENCH_TX_BAND],
+#if CONFIG_FM
+	.nfm_rx_band = &bands[LOW_NFM_BAND],
+#endif
 #if CONFIG_RX_EXT
 	.rx_ext_count = 3,
 	.rx_ext_on = &rx_ext_on,
@@ -108,6 +132,9 @@ const board_t board = {
 	.dmr = &hrc_dmr,
 	.audio = &hrc_audio_pcm,
 	.vocoder = &hrc_vocoder,
+#if CONFIG_DMR_REPLAY
+	.dmr_replay = dmr_replay,
+#endif
 #if CONFIG_AIR
 	.air = &hrc_air,		// the physical layer and the receive copy (modem-hrc7000.md 10)
 	.baseband = &hrc_baseband,
@@ -129,6 +156,7 @@ const board_t board = {
 	.chip_reg = dm32_chip_reg,
 #if CONFIG_BCAST_FM
 	.bcast = &rda5807m_hal,
+	.bcast_rx_band = &bands[BCAST_BAND],
 #endif
 };
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // P25 channels and systems in the codeplug (docs/spec/p25-codeplug.md): the codec from the stored bytes to plain structs
 // a P25 engine is configured from. Bytes in, values out: no engine here. The conventional part is built with
 // CONFIG_P25, the trunked part with CONFIG_P25_TRUNK
@@ -25,12 +26,18 @@
 #define P25_CP_UNIT_MAX		0xFFFFFEu
 
 // A conventional channel's parameter block (2)
-#define P25_CP_CONV_LEN		5u
+#define P25_CP_CONV_LEN		8u
+#define P25_CP_ENC_AES		0x01u	// byte 5: AES-256 (docs/spec/air-encryption.md): sent encrypted, heard decrypted; bytes 6-7
+					// the key id (LE) of a key of the keyring (codeplug_traffic_key, system 0xFF). Absent bytes: clear
+#define P25_CP_ENC_DES		0x02u	// with bit 0 set so legacy firmware will still require a key
 enum { P25_SQUELCH_NORMAL, P25_SQUELCH_SELECTIVE };
 typedef struct {
 	uint16_t rx_nac;	// P25_NAC_ANY: every NAC
 	uint16_t tx_nac;
 	uint8_t squelch;	// P25_SQUELCH_*
+	bool aes;		// AES-256 on this channel
+	bool des;		// DES-OFB on this channel, superseding the legacy AES flag
+	uint16_t kid;		// its key id
 } p25_conv_t;
 
 // Decode len bytes of a block (a short one, or none, takes the defaults); never fails: a value out of range is read as

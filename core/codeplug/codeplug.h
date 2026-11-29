@@ -27,6 +27,7 @@ typedef struct {
 	subtone_t rx_tone;
 	subtone_t tx_tone;
 	uint8_t power;		// board power level index, or CODEPLUG_POWER_DEFAULT
+	uint8_t squelch;	// FM: codeplug level, CODEPLUG_SQUELCH_DEFAULT or CODEPLUG_SQUELCH_OPEN
 	bool rx_only;
 	// DMR (unused by FM)
 	uint8_t color_code;
@@ -42,6 +43,7 @@ typedef struct {
 	bool no_beep;		// no DMR talk permit / call end beeps on this channel
 	bool no_eco;		// no receiver battery saving on this channel
 	bool roam;		// a roaming site (the open-firmware Roaming flag; docs/spec/dmr-roaming.md 5.2), read only
+	bool accept_bad_crc;
 	bool tone_burst;	// FM: the 1750 Hz access burst at each PTT key-up (repeaters that need it)
 	// SFR (docs/spec/sfr.md 4): flag 1 bit 1 and the two SFR bytes as stored, for sfrChannelDecode(); read only
 	// (the encoder keeps them as read), all 0 when the channel has none
@@ -53,7 +55,40 @@ typedef struct {
 	// parameter block, which its mode module fetches (codeplug_tag_params); none of them live here
 	uint8_t kind;
 	uint8_t system;
+	uint8_t dmr_privacy_key;	// Basic key number or keyring ID; 0 = no key
+	uint8_t dmr_privacy;	// CP_DMR_PRIV_*; the VFO still keeps its AES selection separately
+	uint8_t vfo_digital;	// VFO_DIG_* below; runtime only on channels
+	uint8_t vfo_nxdn_key;	// AES-256 KID + 1 (0 = clear)
+	uint16_t vfo_p25_kid;
+	// FM signaling ID (open-firmware-cps.md 7.3.3.2): what the channel identifies itself with on air
+	uint8_t ani_type;	// CODEPLUG_ANI_*: none, or MDC-1200
+	uint8_t ani_opts;	// CODEPLUG_ANI_PRE / _POST / _DECODE bits
+	uint16_t ani_id;	// our ID for ani_type (MDC-1200: the unit ID, 0x0001-0xFFFF; 0 = none, nothing is sent)
 } channel_t;
+
+enum { CP_DMR_PRIV_DEFAULT, CP_DMR_PRIV_AES, CP_DMR_PRIV_BASIC, CP_DMR_PRIV_ENHANCED, CP_DMR_PRIV_OFF,
+       CP_DMR_PRIV_AES128 };
+
+// channel_t.ani_type: the FM signaling a channel identifies itself with
+#define CODEPLUG_ANI_NONE	0u
+#define CODEPLUG_ANI_MDC1200	1u
+#define CODEPLUG_ANI_TYPES	2u
+// channel_t.ani_opts
+#define CODEPLUG_ANI_PRE	0x01u	// send the ID when the transmission starts
+#define CODEPLUG_ANI_POST	0x02u	// send it when PTT is released
+#define CODEPLUG_ANI_DECODE	0x04u	// decode the IDs received on the channel and show the caller's
+
+#define VFO_DIG_NXDN_MASK	0x03u	// 0 default, 1 NXDN48, 2 NXDN96
+#define VFO_DIG_YSF_MASK		0x0Cu	// 0 default, 1 YSF Wide, 2 YSF Narrow (shifted by 2)
+#define VFO_DIG_P25_AES		0x10u	// P25 KID 0 is valid
+#define VFO_DIG_DMR_OFF		0x20u	// DMR privacy explicitly disabled on this VFO
+#define VFO_DIG_DMR_AES128	0x40u	// DMR VFO key ID is from the AES-128 keyring
+#if CONFIG_MONITOR_SCAN
+#define CODEPLUG_MONITOR_PROBE	0x80u	// synthetic RX-only probe channel, never persisted
+#endif
+#define VFO_DMR_AES128_ID_BASE	256	// RREQ_VFO_AES / Quick settings use 256 + KID for AES-128
+enum { VFO_VARIANT_DEFAULT, VFO_VARIANT_FIRST, VFO_VARIANT_SECOND, VFO_VARIANT_AM };
+
 
 // channel_t.alias_tx: what the channel sends as talker alias on each timeslot (text = our radio name)
 #define CODEPLUG_ALIAS_TS1_TEXT	0x01u
@@ -64,11 +99,16 @@ typedef struct {
 #define CODEPLUG_ALIAS_TS2_GPS	0x08u
 
 #define CODEPLUG_POWER_DEFAULT	0xFF
+// Channel byte 0x37: 0 remains the radio default; 1-21 are the codeplug's scale. RadioFoundry adds 22 for an
+// explicitly open squelch (the radio's level 0); other values above 21 retain the legacy fallback to 10.
+#define CODEPLUG_SQUELCH_DEFAULT	0u
+#define CODEPLUG_SQUELCH_OPEN		22u
 
 typedef struct {
 	char name[CODEPLUG_NAME_LEN + 1];
 	uint16_t count;
 	uint16_t channels[CODEPLUG_ZONE_MAX];	// codeplug channel numbers, 1-based
+	uint16_t priority;	// saved member channel number, zero disables priority watch
 } zone_t;
 
 typedef enum { CODEPLUG_NONE, CODEPLUG_BUILTIN, CODEPLUG_OPENFW } codeplug_source_t;
@@ -101,6 +141,8 @@ bool codeplug_accept_take(codeplug_accept_t *store);
 uint16_t codeplug_channel_count(void);
 // false if the slot is empty or unreadable
 bool codeplug_channel(uint16_t number, channel_t *out);
+// Coordinates from the existing CPS location flag/fields, signed degrees x 1e7.
+bool codeplug_channel_location(uint16_t number, int32_t *lat, int32_t *lon);
 // Reads of a used channel that failed (flash read or record decode), since start-up
 uint32_t codeplug_channel_errors(void);
 

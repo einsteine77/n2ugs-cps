@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { execFileSync, spawnSync } from "node:child_process";
 
 import { CodeplugImage, CODEPLUG_SPAN } from "../static/js/codeplug/image.js";
-import { decode, encode, empty } from "../static/js/codeplug/model.js";
+import { decode, encode, empty, newChannel } from "../static/js/codeplug/model.js";
 import { parse, stringify, flow, Tag, YamlError } from "../static/js/codeplug/yaml.js";
 import { importQdmr, exportQdmr, QdmrError, parseFrequency, parseDuration, fromLocator, toLocator } from "../static/js/codeplug/qdmr.js";
 import { convertersFor } from "../static/js/flasher/codeplug.js";
@@ -301,6 +301,17 @@ test("export: model to YAML to model keeps every field qdmr has", () => {
 	assert.deepEqual(strip(m2.aprs), strip(m.aprs));
 	assert.deepEqual(m2.zones.map((z) => [z.name, z.channels.map((c) => c.number)]), m.zones.map((z) => [z.name, z.channels.map((c) => c.number)]));
 	assert.deepEqual(m2.general, m.general);
+});
+
+test("export: always-open squelch becomes qdmr's default with an explicit conversion note", () => {
+	const m = empty();
+	m.channels.push(newChannel({ name: "Monitor", squelch: 22 }));
+	const { text, notes } = exportQdmr(m);
+	assert.match(text, /squelch: !default ""/);
+	assert.deepEqual(notes, [{ code: "squelch_open", n: 1 }]);
+	const back = empty();
+	importQdmr(back, text);
+	assert.equal(back.channels[0].squelch, 0);
 });
 
 test("export: cpsSim's codeplug round-trips through YAML", () => {

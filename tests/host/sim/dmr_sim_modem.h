@@ -22,6 +22,8 @@ typedef struct {
 	uint8_t payload[DMR_PAYLOAD_MAX];
 	uint8_t lcss;		// voice: the EMB LCSS sent
 	uint8_t emb[4];		// voice B-E: the 32 embedded signaling bits
+	uint8_t sb[4];		// voice F: the single block octets, when the stack set a burst-F EMB filler
+	bool sb_set;
 	uint32_t slot;		// slot counter when sent
 	int8_t ts;		// the timeslot of the transmission it went out in (tx_begin)
 } sim_air_t;
@@ -46,6 +48,8 @@ typedef struct {
 	unsigned rx_restarts;	// rx_restart calls: the receiver drops its slot timing and searches again
 	uint8_t emb_lc[9];
 	bool emb_lc_set;
+	uint8_t emb_filler[4];	// the burst-F EMB filler the stack set (AES late entry's single block)
+	bool emb_filler_set;
 
 	// Behavior knobs
 	bool refuse_tx;		// tx_begin returns false

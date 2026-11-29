@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // P25 Phase 1 (TIA-102.BAAA-A, the FDMA common air interface) at the frame level: the data units of a conventional
 // voice call as they are on air, their fields and their FEC. docs/spec/p25.md.
 //
@@ -13,6 +14,19 @@
 
 #include "../config.h"
 #include "../air/air_framer.h"
+#if CONFIG_AIR_AES
+#include "p25_aes.h"
+#if CONFIG_P25_DES
+#include "crypto/des.h"
+#endif
+typedef union {
+	aes_ofb_t aes;
+#if CONFIG_P25_DES
+	des_ofb_t des;
+#endif
+} p25_ofb_t;
+uint8_t p25_cipher_key_bytes(uint8_t alg);
+#endif
 
 // Data unit IDs (table 8-4)
 #define P25_DUID_HDU		0x0
@@ -48,6 +62,7 @@
 #define P25_ES_BYTES		12	// MI 9, ALGID 1, KID 2
 #define P25_HDR_BYTES		15	// MI 9, MFID 1, ALGID 1, KID 2, TGID 2
 #define P25_ALGID_CLEAR		0x80
+#define P25_ALGID_DES_OFB	0x81
 
 // The unit's length in symbols for a data unit ID; 0 for one whose length is not fixed (a packet) or not known
 uint16_t p25_unit_syms(uint8_t duid);
@@ -96,6 +111,7 @@ uint16_t p25_ldu_voice_sym(uint8_t n);
 // Link control words of conventional voice (5.5): a group call (LCF 0x00) and a unit to unit call (LCF 0x03)
 #define P25_LCF_GROUP		0x00
 #define P25_LCF_UNIT		0x03
+#define P25_SERVICE_ENCRYPTED	0x40
 #define P25_TGID_EVERYONE	0xFFFFu	// the talk group every radio takes
 typedef struct {
 	uint8_t lcf;
@@ -149,8 +165,10 @@ typedef struct {
 	bool have_lc;		// lc is from the air (the header alone gives only a talk group, in lc.tgid)
 	p25_lc_t lc;
 	bool have_alg;		// algid and kid are from the air
-	uint8_t algid;		// P25_ALGID_CLEAR, or the call is encrypted: its voice is not handed on
+	uint8_t algid;		// P25_ALGID_CLEAR, or the call is encrypted: its voice is not handed on unless decrypt
 	uint16_t kid;
+	bool decrypt;		// the algorithm, key id and message indicator are known: the call layer
+				// hands its voice on decrypted (CONFIG_AIR_AES)
 	int16_t rssi_dbm;
 } p25_call_t;
 
@@ -178,10 +196,22 @@ typedef struct {
 	bool active;
 	p25_call_t call;
 	p25_call_stats_t stats;
+#if CONFIG_AIR_AES
+	const uint8_t *enc_key;	// key for calls that match the algorithm and KID, or NULL
+	uint16_t enc_kid;
+	uint8_t enc_alg;
+	uint8_t mi[P25_MI_CIPHER_BYTES];	// the indicator of the voice superframe in hand
+	bool mi_valid;
+	p25_ofb_t ofb;		// the keystream of the LDU in hand
+#endif
 } p25_call_rx_t;
 
 // nac as p25_rx_init. Hand &c->rx to air_framer_init as the mode's context
 void p25_call_rx_init(p25_call_rx_t *c, uint16_t nac, const p25_call_sink_t *sink, void *ctx);
+#if CONFIG_AIR_AES
+// The key for calls with this algorithm and key id, valid while set. NULL keeps them muted.
+void p25_call_rx_set_key(p25_call_rx_t *c, const uint8_t *key, uint16_t kid, uint8_t alg);
+#endif
 
 // Transmit: header, LDU1 and LDU2 in turn, a terminator. The units go out symbol by symbol as their voice frames
 // come in, so the voice is on air a frame or two after the encoder made it
@@ -195,9 +225,21 @@ typedef struct {
 	bool ending;
 	uint16_t nsyms, ready, sent;	// of the unit in hand: its length, how far it is final, how far it went out
 	uint8_t unit[P25_UNIT_BYTES_MAX];
+#if CONFIG_AIR_AES
+	const uint8_t *enc_key;	// the call is encrypted with this key (NULL: clear)
+	uint16_t enc_kid;
+	uint8_t enc_alg;
+	uint8_t mi[P25_MI_CIPHER_BYTES];	// the indicator of the voice superframe in hand
+	p25_ofb_t ofb;		// its keystream
+#endif
 } p25_call_tx_t;
 
 void p25_call_tx_begin(p25_call_tx_t *t, uint16_t nac, const p25_lc_t *lc, uint8_t ss);
+#if CONFIG_AIR_AES
+// An encrypted call uses a supported algorithm and key id in the HDU and in every LDU2. The key stays valid for the call.
+void p25_call_tx_begin_enc(p25_call_tx_t *t, uint16_t nac, const p25_lc_t *lc, uint8_t ss, const uint8_t *key,
+			   uint16_t kid, uint8_t alg, const uint8_t mi[P25_MI_CIPHER_BYTES]);
+#endif
 // The symbols that can go out now: n of t->unit from symbol *first. 0: waiting for a voice frame, or done
 uint16_t p25_call_tx_ready(const p25_call_tx_t *t, uint16_t *first);
 // n of them went out

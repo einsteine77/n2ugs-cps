@@ -6,7 +6,7 @@
 // was left out. The mapping was learned from qdmr's manual and from files qdmr writes and reads, never its source.
 
 import { parse, stringify, flow, Tag } from "./yaml.js";
-import { LIMITS } from "./records.js";
+import { LIMITS, SQUELCH_OPEN } from "./records.js";
 import { parseTone } from "./fields.js";
 
 export class QdmrError extends Error {
@@ -414,6 +414,7 @@ export function exportQdmr(m) {
 		if (c.useLocation) note("location_rounded");
 		if (c.sfr || c.sfrA || c.sfrB) note("sfr");
 		if (c.toneBurst && c.mode !== "dmr") note("tone_burst");
+		if (c.mode === "fm" && c.squelch === SQUELCH_OPEN) note("squelch_open");
 		const powerName = Object.keys(POWER).find((k) => POWER[k] === c.power);
 		if (c.power && !powerName) note("power_level");
 		const common = {
@@ -435,7 +436,8 @@ export function exportQdmr(m) {
 		}
 		return {
 			fm: {
-				...common, squelch: c.squelch ? Math.min(Math.max(Math.round(c.squelch / 2), 1), 10) : new Tag("!default", ""),
+				...common, squelch: c.squelch && c.squelch !== SQUELCH_OPEN ?
+					Math.min(Math.max(Math.round(c.squelch / 2), 1), 10) : new Tag("!default", ""),
 				admit: "Always", rxTone: subTone(c.rxTone), txTone: subTone(c.txTone), bandwidth: c.bw === 25 ? "Wide" : "Narrow",
 				aprs: aprsRef, power,
 			},

@@ -71,6 +71,8 @@ typedef struct {
 	uint32_t cp_serial;
 	char info[AX25_INFO_MAX + 1];	// scratch for information fields (under the lock)
 #if CONFIG_APRS_RX
+	uint8_t last_frame[AX25_FRAME_MAX];
+	uint16_t last_frame_len;
 	aprs_station_t st[APRS_STATIONS];
 	uint8_t nst;
 	aprs_msg_t msgs[APRS_MESSAGES];
@@ -79,8 +81,18 @@ typedef struct {
 	afsk_demod_t demod;
 	bool rx_running;
 	uint16_t rx_peak;
+	int16_t scope_samples[APRS_SCOPE_SAMPLES];
+	uint32_t scope_seq, scope_stamp;
+	uint8_t scope_count;
+	imet_decoder_t sonde;
+	uint32_t sonde_hz;
+	bool sonde_running;
 	uint32_t rx_start_fails, rx_retry_ms;	// starts the board refused; the next try (RX_RETRY_MS later)
 	bool rx_retry_wait;			// the last start was refused: wait for rx_retry_ms
+#if CONFIG_DUAL_WATCH
+	bool rx_packet_seen;
+	uint32_t rx_packet_ms, rx_packet_last_ms;
+#endif
 	int16_t rxbuf[160];
 	char gate[AX25_TNC2_MAX + 20];
 #endif

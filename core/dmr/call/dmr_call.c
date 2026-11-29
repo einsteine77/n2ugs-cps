@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // The DMR voice call stack (see dmr_call.h). Two independent halves share this file: the RX side (rx_*: is a call
 // on our slot, and do we play it) and the TX side (tx_*: from PTT to the modem's tx_done). RX bursts are ignored while
 // the modem transmits (their status can't be trusted then, docs/spec/dmr-modem.md 6.5).
@@ -14,6 +15,11 @@
 #if CONFIG_SFR && CONFIG_SFR_DUALPATH_RX
 #include "dmr/ambe/ambeFec.h"
 #define SFR_DUALPATH_DEPTH	3	// bursts held: the repeat of the first comes 90 ms later, after the talker's next
+#endif
+#include "dmr/dmrAes.h"
+#define DMR_AES_ON	(CONFIG_AIR_AES && CONFIG_DMR_PRIVACY)	// MI-based voice privacy
+#if DMR_AES_ON
+#include "crypto/air_nonce.h"
 #endif
 
 // RX trace into the debug link's log (see dmr_call.h). Host tests that don't link dlog build with DMR_RX_TRACE=0
@@ -115,12 +121,16 @@ static struct {
 	int8_t le_ts;		// the slot of the bursts counted (digital monitor hears both)
 	uint32_t le_last_ms;
 	bool le_held;		// le_burst: the last burst, its LC taken before the pair was complete
+	uint8_t le_run;		// voice bursts in order (A-F) with no call, LC or not
+	bool le_private;	// a good EMB marked this run private, even if F or the LC did not
+	int8_t le_cc;		// -1 until a good EMB gives the CC
 	dmr_burst_t le_burst;
 	uint32_t le_burst_slot;
 	// PI header heard before the call was (late entry after a missed voice LC header)
 	bool pi_pending;
 	uint32_t pi_pending_ms;
-	uint8_t pi_pending_alg, pi_pending_key;
+	uint8_t pi_pending_alg, pi_pending_key, pi_pending_cc;
+	int8_t pi_pending_ts;
 
 	// repeater outbound
 	uint32_t rpt_last_ms;
@@ -140,6 +150,7 @@ static struct {
 	uint8_t queue_cap;	// the modem's free queue space right after tx_begin
 	bool stop_req;
 	bool tot_hit;
+	uint8_t tail_holds;		// superframe boundaries passed with the source's tail still to send (voice_source_t.busy)
 	bool ceased;		// the reverse channel stopped this over (rc_heard)
 	uint32_t rc_cease_ms;	// the last cease heard, | 1 (0: none)
 	uint8_t stage[DMR_AMBE_FRAMES_PER_BURST][DMR_AMBE_FRAME_BYTES];
@@ -173,6 +184,7 @@ static struct {
 	dmr_target_t reply;
 	uint32_t reply_until;
 	bool reply_set;
+	bool reply_tx;		// our over's hang: shown even when its target is the channel's normal one
 
 	// data (dmr_call_data_tx): the list being sent, and where received data bursts go
 	dmr_data_source_t data;
@@ -183,6 +195,24 @@ static struct {
 	void *data_rx_ctx;
 	dmr_rx_tap_fn rx_tap;
 	void *rx_tap_ctx;
+#if DMR_AES_ON
+	// AES-256: the call's keystream (RX from its PI header, TX from our own), the MI of the PI header that started it,
+	// and on TX our PI header (sent once after the voice LC headers) and whether the staged burst is encrypted already
+	dmr_aes_t aes;
+	uint32_t aes_pi_mi;
+	uint8_t tx_pi[12];
+	uint8_t tx_pi_left;
+	bool stage_enc;
+	// Late entry (RX): the stream runs from a late entry, not a PI header; the burst-F single block and the MI
+	// fragments of the current superframe. On TX, the fragments of the superframe in hand, built from tx_le_mi
+	bool aes_le;
+	uint8_t le_sb_alg, le_sb_kid;	// the last burst-F single block heard (algorithm low 3, key ID)
+	uint32_t le_sb_ms;		// ... when (arrival), 0: none
+	uint8_t le_frag[6][3];		// fragment nibbles of the current superframe, [burst][codeword]
+	uint32_t le_frag_mask;		// bit (burst * 3 + codeword) set when that nibble was collected
+	uint32_t tx_le_mi;		// the next MI the TX fragments carry (0: none built yet)
+	uint8_t tx_le_frag[6][3];
+#endif
 } s;
 #if CONFIG_SFR && CONFIG_SFR_DUALPATH_RX
 // SFR user, dual-path RX: voice bursts taken but not played yet, oldest first (play order; s.vq_n of them). A burst waits
@@ -353,7 +383,7 @@ static uint8_t reply_window_s(bool private_call)
 static bool reply_running(uint32_t now)
 {
 	return s.reply_set && reply_window_s(s.reply.private_call) && before(now, s.reply_until) &&
-		!same_target(s.reply, s.cfg.talk_target);
+		(s.reply_tx || !same_target(s.reply, s.cfg.talk_target));
 }
 
 static dmr_target_t effective_target(uint32_t now)
@@ -361,15 +391,17 @@ static dmr_target_t effective_target(uint32_t now)
 	return reply_running(now) ? s.reply : s.cfg.talk_target;
 }
 
-static void set_reply(dmr_target_t t, uint32_t now)
+static void set_reply(dmr_target_t t, uint32_t now, bool own_tx)
 {
 	uint8_t w = reply_window_s(t.private_call);
 
+	s.reply_tx = false;
 	if (!w)
 		return;
 	s.reply = t;
 	s.reply_until = now + (uint32_t)w * 1000u;
 	s.reply_set = true;
+	s.reply_tx = own_tx;
 	s.dirty = true;
 }
 
@@ -527,6 +559,8 @@ static void le_reset(void)
 	s.le_active = false;
 	s.le_pair = false;
 	s.le_held = false;
+	s.le_private = false;
+	s.le_cc = -1;
 }
 
 static bool group_listened(uint32_t tg, uint32_t now)
@@ -578,13 +612,20 @@ static void rx_end(uint32_t now)
 		dmr_target_t t = { .id = s.view.caller.group ? s.view.caller.dst : s.view.caller.src,
 				   .private_call = !s.view.caller.group };
 		if (s.view.caller.group || s.view.caller.to_us)
-			set_reply(t, now);
+			set_reply(t, now, false);
 	}
 	s.last_call_end_ms = now;
 	s.call_end_seen = true;
 	s.rx = RXC_NONE;
+	s.view.rx_decrypt = false;
+	s.view.rx_privacy_blocked = false;
 	s.have_index = false;
 	le_reset();
+#if DMR_AES_ON
+	s.aes_le = false;
+	s.le_sb_ms = 0;
+	s.le_frag_mask = 0;
+#endif
 	s.dirty = true;
 }
 
@@ -610,8 +651,13 @@ static void rx_lc(const uint8_t lc[DMR_LC_BYTES], const dmr_burst_t *b, bool lat
 	dmr_lc_unpack(lc, &l);
 
 	bool continuing = s.rx != RXC_NONE;
-	bool new_talker = !continuing || l.src != s.view.caller.src;
-	bool resumed = late && !continuing && rx_resuming(lc, b, now);
+	bool same_voice = continuing && (l.src == s.view.caller.src ||
+					   (late && s.view.caller.src == 0 && s.view.caller.dst == 0));
+	bool new_talker = !same_voice;
+	bool resumed = late && !continuing && l.src != 0 && rx_resuming(lc, b, now);
+	bool pending = s.pi_pending && !elapsed(now, s.pi_pending_ms, true, fade_ms()) &&
+		       (!b->ts || !s.pi_pending_ts || b->ts == s.pi_pending_ts) &&
+		       (!cc_known(b) || !b->crc_ok || b->cc == s.pi_pending_cc);
 
 	if (s.rx == RXC_PLAY) {
 		dual_flush();
@@ -624,6 +670,8 @@ static void rx_lc(const uint8_t lc[DMR_LC_BYTES], const dmr_burst_t *b, bool lat
 	s.last_rx_ms = now;
 	if (new_talker) {
 		dmr_ta_reset(&s.ta);
+		s.view.rx_decrypt = false;
+		s.view.rx_privacy_blocked = false;
 		s.view.caller.gps_valid = false;
 	}
 
@@ -634,17 +682,17 @@ static void rx_lc(const uint8_t lc[DMR_LC_BYTES], const dmr_burst_t *b, bool lat
 	c->to_us = !c->group && l.dst == s.cfg.own_id;
 	c->fid = l.fid;
 	c->svc = l.svc;
-	bool was_encrypted = continuing && c->encrypted;
+	bool was_encrypted = (same_voice && c->encrypted) || (late && !continuing && s.le_private);
 
 	c->encrypted = (l.svc & DMR_SVC_PRIVACY) != 0 || was_encrypted;
 	c->emergency = (l.svc & DMR_SVC_EMERGENCY) != 0;
 	c->late_entry = late;
 	memcpy(c->alias, s.ta.text, sizeof(c->alias));
 	c->alias_complete = s.ta.complete;
-	if (!continuing) {
+	if (new_talker) {
 		c->pi_header = false;
 		c->pi_alg = c->pi_key = 0;
-		if (s.pi_pending && !elapsed(now, s.pi_pending_ms, true, fade_ms())) {
+		if (pending) {
 			c->pi_header = true;	// heard just before the call was acquired
 			c->pi_alg = s.pi_pending_alg;
 			c->pi_key = s.pi_pending_key;
@@ -670,6 +718,22 @@ static void rx_lc(const uint8_t lc[DMR_LC_BYTES], const dmr_burst_t *b, bool lat
 	} else if (c->encrypted && !was_encrypted) {
 		stats.rx_encrypted_calls++;
 	}
+#if DMR_AES_ON
+	// An AES keystream belongs to one talker's transmission; a call back after a fade keeps it (dmrAesBurst counts
+	// the superframes lost by the slot counter). A PI header held for the late entry starts its own (rx_pi_header)
+	if (resumed && !pending && s.aes.ready) {
+		c->pi_header = true;
+		c->encrypted = true;
+	} else if (new_talker && !(pending && s.aes.ready)) {
+		dmrAesStop(&s.aes);
+		s.aes_pi_mi = 0;
+		s.aes_le = false;
+		if (!late || continuing) {
+			s.le_sb_ms = 0;
+			s.le_frag_mask = 0;
+		}
+	}
+#endif
 	s.pi_pending = false;
 	// The call's color code and slot as far as this burst tells them; rx_burst fills in the rest from the next ones
 	s.rx_cc_known = cc_known(b);
@@ -704,6 +768,68 @@ static void rx_recheck(uint32_t now)
 
 // slot: the modem's slot counter for the burst (0 = none). Bursts may arrive in batches, so a repeat is told by the
 // burst index and the slot counter, never by arrival time (that is only the fallback for a modem without a counter)
+#if DMR_AES_ON
+// A single block's freshness: it stays usable for the superframe after the one it came in (a superframe is 360 ms)
+#define DMR_LE_SB_FRESH_MS	1080
+
+// One voice burst's late-entry fragments, from its raw payload (before decryption: the nibbles are sent in the
+// clear). Burst A starts a superframe, so it starts a fresh set
+static void rx_le_collect(const dmr_burst_t *b)
+{
+	uint8_t i = b->voice_index % 6;
+
+	if (i == 0)
+		s.le_frag_mask = 0;
+	dmrAesLeCollect(b->payload, i, s.le_frag);
+	s.le_frag_mask |= 0x7u << (i * 3);
+}
+
+// Try to start the AES stream from this superframe's late entry: all 18 fragment nibbles collected, a fresh
+// single block naming our key ID and AES-256, and the call encrypted. The fragments decode to the NEXT
+// superframe's MI, so the stream starts with the next burst, never this one. True when the stream just started
+static bool rx_le_try(uint32_t now)
+{
+	if (s.aes.ready || s.rx != RXC_PLAY || s.cfg.cipher_key == NULL || !s.view.caller.encrypted)
+		return false;
+	if (s.le_frag_mask != 0x3FFFFu)
+		return false;
+	if (s.le_sb_ms == 0 || (uint32_t)(now - s.le_sb_ms) > DMR_LE_SB_FRESH_MS)
+		return false;
+	if (s.le_sb_kid == 0 || s.le_sb_kid != s.cfg.cipher_kid || s.le_sb_alg != (s.cfg.cipher_alg & 0x07u))
+		return false;
+	uint32_t mi;
+
+	if (!dmrAesLeDecode(s.le_frag, &mi) || mi == 0)
+		return false;
+	dmrVoiceCipherStart(&s.aes, s.cfg.cipher_alg, s.cfg.cipher_key, mi);
+	s.aes_le = true;
+	s.aes_pi_mi = mi;
+	stats.rx_le_aes++;
+	s.dirty = true;
+	return true;
+}
+
+// A burst-F single block heard (DMR_EV_RC with DMR_RC_EMBEDDED): its 11 bits are the key ID and algorithm, not
+// a reverse-channel command. Remember it and try the late entry at once: the fragments of its superframe are
+// complete by now
+static void rx_le_sb(uint16_t info, uint32_t now)
+{
+	s.le_sb_kid = (uint8_t)(info >> 3);
+	s.le_sb_alg = (uint8_t)(info & 0x07u);
+	s.le_sb_ms = now;
+	rx_le_try(now);
+}
+#endif
+
+static void rx_privacy(bool decrypted, bool blocked)
+{
+	if (s.view.rx_decrypt != decrypted || s.view.rx_privacy_blocked != blocked) {
+		s.view.rx_decrypt = decrypted;
+		s.view.rx_privacy_blocked = blocked;
+		s.dirty = true;
+	}
+}
+
 static void rx_play(const dmr_burst_t *b, uint32_t now, uint32_t slot)
 {
 	uint8_t i = b->voice_index % 6;
@@ -731,15 +857,30 @@ static void rx_play(const dmr_burst_t *b, uint32_t now, uint32_t slot)
 	s.last_voice_ms = now;
 	s.last_voice_slot = slot;
 
-	bool enc = b->pi || (s.view.caller.svc & DMR_SVC_PRIVACY) || s.view.caller.pi_header;
+	bool enc = (b->pi && b->crc_ok) || s.view.caller.encrypted;
 
 	if (enc && !s.view.caller.encrypted) {
 		s.view.caller.encrypted = true;
 		stats.rx_encrypted_calls++;
 		s.dirty = true;
 	}
-	// No key, or a PI header: an MI-based scheme the static key hook can't undo (docs/spec/gotchas.md 6.4)
-	if (enc && (!s.cfg.privacy || s.view.caller.pi_header)) {
+	bool aes = false;
+#if DMR_AES_ON
+	// Late entry: the fragments of this superframe decode to the NEXT superframe's MI, so this burst itself (of
+	// the superframe just ended) still can't be decrypted: it is concealed and the stream starts with the next one
+	if (i == 5 && rx_le_try(now)) {
+		rx_privacy(false, true);
+		stats.rx_enc_dropped++;
+		TR_WHAT('e');
+		sink_lost(DMR_AMBE_FRAMES_PER_BURST);
+		return;
+	}
+	aes = enc && s.cfg.cipher_key != NULL && (s.view.caller.pi_header || s.aes_le);
+#endif
+	// No key, or a PI header: an MI-based scheme the static key hook can't undo (docs/spec/gotchas.md 6.4), unless it
+	// is AES-256 with our key (dmrAes.h)
+	if (enc && !aes && (!s.cfg.privacy || s.view.caller.pi_header)) {
+		rx_privacy(false, true);
 		stats.rx_enc_dropped++;
 		TR_WHAT('e');
 		sink_lost(DMR_AMBE_FRAMES_PER_BURST);	// no key: never play the scrambled voice
@@ -749,8 +890,19 @@ static void rx_play(const dmr_burst_t *b, uint32_t now, uint32_t slot)
 	uint8_t v[DMR_VOICE_BYTES];
 
 	memcpy(v, b->payload, DMR_VOICE_BYTES);
-	if (enc)
+#if DMR_AES_ON
+	// (no stream: the PI header named another key ID or algorithm, or too much of the call was lost)
+	if (aes && !dmrAesBurst(&s.aes, v, i, slot, dmr_ambe_silence)) {
+		rx_privacy(false, true);
+		stats.rx_enc_dropped++;
+		TR_WHAT('e');
+		sink_lost(DMR_AMBE_FRAMES_PER_BURST);
+		return;
+	}
+#endif
+	if (enc && !aes)
 		s.cfg.privacy(v, i, false, s.cfg.privacy_ctx);
+	rx_privacy(enc && s.sink && s.sink->frame, false);
 	stats.rx_voice_bursts++;
 	TR_WHAT('p');
 	if (s.sink && s.sink->frame)
@@ -868,6 +1020,29 @@ static void rx_voice(const dmr_burst_t *b, uint32_t now, uint32_t slot)
 // a voice burst is an LC of this reception (docs/spec/dmr-modem.md 2.4, 6.1). Checking again here against the
 // previous call's LC cost a whole superframe more whenever the same talker called again (HIL 2026-10-10: a late entry
 // played from the fourth superframe heard instead of the third)
+// Digital monitor (hear all) on a slot whose voice comes with no LC the receiver can check: a repeater with restricted
+// access (RAS) changes the header's RS parity and the embedded LC's checksum with its key, so neither decodes and the
+// voice is never acquired. A whole superframe in order (A-F, each burst B-F with a good EMB) is a call: played as an
+// unknown group call (talkgroup and caller 0) until an LC that decodes names it. Without digital monitor the group
+// can't be told, so nothing plays (the voice may be another group's)
+static void rx_no_lc(const dmr_burst_t *b, uint32_t now, uint32_t slot)
+{
+	if (!s.cfg.listen.hear_all || s.le_run < DMR_CALL_NO_LC_RUN || !b->crc_ok)
+		return;
+	uint8_t lc[DMR_LC_BYTES] = { DMR_FLCO_GROUP_VOICE };
+
+	bool configured_private = (s.cfg.basic_ras || s.cfg.cipher_alg != 0) &&
+				  b->cc == s.cfg.cc && (!ts_known(b) || b->ts == s.cfg.ts);
+	if (s.le_private || configured_private)
+		lc[2] = DMR_SVC_PRIVACY;	// no source, destination or feature ID was decoded
+	rx_lc(lc, b, true, now);
+	s.have_index = false;
+	stats.rx_no_lc_calls++;
+	TR_WHAT('u');
+	if (s.rx == RXC_PLAY)
+		rx_play(b, now, slot);
+}
+
 static void rx_late_entry(const dmr_burst_t *b, uint32_t now, uint32_t slot)
 {
 	uint8_t i = b->voice_index % 6;
@@ -879,11 +1054,24 @@ static void rx_late_entry(const dmr_burst_t *b, uint32_t now, uint32_t slot)
 		le_reset();
 		s.le_active = true;
 		s.le_ts = b->ts;
+		s.le_run = 1;
 	} else if (b->ts != s.le_ts && s.cfg.listen.both_ts && ts_known(b)) {
 		return;	// both slots heard: the slot counted first, so a pair or a held burst never spans the two calls
-	} else if (i == (s.le_last_index + 1) % 6) {
+	} else if (i == (s.le_last_index + 1) % 6 &&
+		   (!cc_known(b) || !b->crc_ok || s.le_cc < 0 || b->cc == s.le_cc)) {
 		s.le_pair = true;
 		held = s.le_held;
+		if (s.le_run < 255)
+			s.le_run++;
+	} else {
+		le_reset();
+		s.le_active = true;
+		s.le_ts = b->ts;
+		s.le_run = 1;
+	}
+	if (cc_known(b) && b->crc_ok) {
+		s.le_cc = (int8_t)b->cc;
+		s.le_private |= b->pi;
 	}
 	s.le_held = false;
 	s.le_last_index = i;
@@ -892,8 +1080,10 @@ static void rx_late_entry(const dmr_burst_t *b, uint32_t now, uint32_t slot)
 	const dmr_burst_t *from = b;	// the burst whose LC starts the call
 
 	if (!b->lc_valid || !dmr_lc_is_voice(b->lc)) {
-		if (!held)
+		if (!held) {
+			rx_no_lc(b, now, slot);
 			return;
+		}
 		from = &s.le_burst;
 	}
 	// The call a terminator just ended: its last voice bursts reported after the terminator (the modem's reports come
@@ -961,10 +1151,8 @@ static void rx_embedded(const dmr_burst_t *b, uint32_t now)
 	}
 }
 
-// A PI header (data type 0, TS 102 361-1 7.1.2): 80 bits of privacy information and a CRC-CCITT masked 0x6969. It
-// marks the call as protected; the octets are kept for the screens and the debug link but not interpreted (the
-// static key schemes need none, MI-based ones would, docs/spec/gotchas.md 6.4). It comes between the voice LC header
-// and burst A, so the call it belongs to is usually running; if not (header missed), it is held for the late entry
+// A PI header (TS 102 361-1 7.1.2) precedes burst A and starts the stream for a matching algorithm and KID.
+// Hold it briefly if the voice LC was missed. Basic Privacy has no PI header.
 static void rx_pi_header(const dmr_burst_t *b, uint32_t now)
 {
 	bool ok = b->crc_ok;
@@ -977,11 +1165,37 @@ static void rx_pi_header(const dmr_burst_t *b, uint32_t now)
 	if (!ok || b->len < 2)
 		return;
 	stats.rx_pi_headers++;
+#if DMR_AES_ON
+	// The configured algorithm and key ID start a new stream (a repeated header keeps the running one). Anything else
+	// stops it, so the call is not played
+	if (s.cfg.cipher_key != NULL && b->len >= DMR_AES_PI_BYTES) {
+		uint8_t kid;
+		uint32_t mi;
+
+		if (dmrVoiceCipherPiParse(b->payload, s.cfg.cipher_alg, &kid, &mi) && kid == s.cfg.cipher_kid) {
+			if (!s.aes.ready || mi != s.aes_pi_mi) {
+				rx_privacy(false, false);
+				dmrVoiceCipherStart(&s.aes, s.cfg.cipher_alg, s.cfg.cipher_key, mi);
+			}
+			s.aes_pi_mi = mi;
+			s.aes_le = false;	// the stream is PI-seeded now, not late-entered
+		} else {
+			rx_privacy(false, true);
+			dmrAesStop(&s.aes);
+			s.aes_pi_mi = 0;
+			s.aes_le = false;
+			s.le_sb_ms = 0;
+			s.le_frag_mask = 0;
+		}
+	}
+#endif
 	if (s.rx == RXC_NONE) {
 		s.pi_pending = true;
 		s.pi_pending_ms = now;
 		s.pi_pending_alg = b->payload[0];
-		s.pi_pending_key = b->payload[1];
+		s.pi_pending_key = b->payload[b->len >= DMR_AES_PI_BYTES ? 2 : 1];
+		s.pi_pending_cc = b->cc;
+		s.pi_pending_ts = b->ts;
 		return;
 	}
 
@@ -991,7 +1205,7 @@ static void rx_pi_header(const dmr_burst_t *b, uint32_t now)
 		stats.rx_encrypted_calls++;
 	c->pi_header = true;
 	c->pi_alg = b->payload[0];
-	c->pi_key = b->payload[1];
+	c->pi_key = b->payload[b->len >= DMR_AES_PI_BYTES ? 2 : 1];
 	c->encrypted = true;
 	s.dirty = true;
 }
@@ -1033,7 +1247,9 @@ static void rx_burst(const dmr_burst_t *b, uint32_t now, uint32_t slot)
 	s.last_any_ms = now;
 	s.any_seen = true;
 
-	if (cc_other(b)) {
+	if (cc_other(b) ||
+	    (!sfr_both() && s.rx != RXC_NONE && s.rx_cc_known && cc_known(b) && b->crc_ok &&
+	     (b->kind == DMR_BURST_VOICE || b->kind == DMR_BURST_PI_HEADER) && b->cc != s.view.rx_cc)) {
 		stats.rx_cc_dropped++;
 		TR_WHAT('x');
 		return;
@@ -1117,6 +1333,16 @@ static void rx_burst(const dmr_burst_t *b, uint32_t now, uint32_t slot)
 		}
 		break;
 	case DMR_BURST_VOICE:
+#if DMR_AES_ON
+		// Late entry: every voice burst's fragments, from its raw payload, before any play or hold decision
+		// (bursts heard while we transmit never reach here: rx_burst drops them at its top)
+		if (s.cfg.cipher_key != NULL &&
+		    !(s.rx == RXC_NONE && s.le_active && s.cfg.listen.both_ts && slot_known && b->ts != s.le_ts)) {
+			if (s.rx == RXC_NONE && s.le_active && s.le_cc >= 0 && cc_known(b) && b->crc_ok && b->cc != s.le_cc)
+				s.le_frag_mask = s.le_sb_ms = 0;
+			rx_le_collect(b);
+		}
+#endif
 #if CONFIG_SFR
 		if (sfr_both() && !sfrDedupVoice(&s.sfr_dd, b->voice_index % 6, now)) {
 			if (s.rx != RXC_NONE)
@@ -1285,6 +1511,14 @@ static void tx_superframe_lc(void)
 		stats.tx_alias_lcs++;
 }
 
+// At a superframe boundary after PTT was let go: whether the source has a tail (an end tone) to send first. A
+// time-out ends the over at once, and a tail that doesn't end is cut after DMR_CALL_TX_TAIL_HOLDS boundaries
+static bool tx_tail_hold(void)
+{
+	return !s.tot_hit && s.tail_holds < DMR_CALL_TX_TAIL_HOLDS && s.source && s.source->busy &&
+	       s.source->busy(s.source->ctx);
+}
+
 static void tx_fill(uint32_t now)
 {
 	while (s.tx == TX_ON) {
@@ -1301,7 +1535,15 @@ static void tx_fill(uint32_t now)
 			s.headers_left--;
 			continue;
 		}
-		if (s.stop_req && s.voice_index == 0) {
+#if DMR_AES_ON
+		if (s.tx_pi_left) {	// between the voice LC headers and burst A, as the receivers expect it
+			if (!tx_put(DMR_BURST_PI_HEADER, 0, true, s.tx_pi, sizeof(s.tx_pi)))
+				return;
+			s.tx_pi_left--;
+			continue;
+		}
+#endif
+		if (s.stop_req && s.voice_index == 0 && !tx_tail_hold()) {
 			tx_terminate(now, inflight);	// superframe boundary
 			return;
 		}
@@ -1319,15 +1561,46 @@ static void tx_fill(uint32_t now)
 			tx_superframe_lc();
 
 		uint8_t v[DMR_VOICE_BYTES];
+		bool aes = false;
 
+#if DMR_AES_ON
+		aes = s.cfg.cipher_key != NULL;
+		// Encrypted in place once: the keystream moves on with each burst, so a burst the modem refused is tried
+		// again as it is
+		if (aes && !s.stage_enc) {
+			if (!dmrAesBurst(&s.aes, (uint8_t *)s.stage, s.voice_index, 0, NULL)) {
+				tx_deny(DMR_TX_ERR_REJECTED);
+				return;
+			}
+			s.stage_enc = true;
+		}
+#endif
 		memcpy(v, s.stage, DMR_VOICE_BYTES);
-		if (s.cfg.privacy && (s.cfg.tx_svc & DMR_SVC_PRIVACY))
+#if DMR_AES_ON
+		// Late entry: this superframe's fragments carry the NEXT superframe's MI (dmrAesBurst just stepped the
+		// stream to this superframe's), stuffed into the frames' least significant bits after encryption
+		if (aes && s.aes.ready) {
+			uint32_t next = dmrVoiceCipherNextMi(s.cfg.cipher_alg, s.aes.mi);
+
+			if (next != s.tx_le_mi) {
+				dmrAesLeBuild(next, s.tx_le_frag);
+				s.tx_le_mi = next;
+			}
+			dmrAesLeStuff(v, s.voice_index, s.tx_le_frag);
+		}
+#endif
+		if (!aes && s.cfg.privacy && (s.cfg.tx_svc & DMR_SVC_PRIVACY))
 			s.cfg.privacy(v, s.voice_index, true, s.cfg.privacy_ctx);
 		if (!tx_put(DMR_BURST_VOICE, s.voice_index, false, v, DMR_VOICE_BYTES))
 			return;	// keep the staged frames for the next try
 		s.stage_n = 0;
+#if DMR_AES_ON
+		s.stage_enc = false;
+#endif
 		if (s.voice_index == 0 && s.tx_sf < 255)
 			s.tx_sf++;
+		if (s.voice_index == 0 && s.stop_req)
+			s.tail_holds++;		// a superframe sent for the source's tail (tx_tail_hold)
 		s.voice_index = (uint8_t)((s.voice_index + 1) % 6);
 	}
 }
@@ -1346,6 +1619,19 @@ static void tx_start_voice(uint32_t now)
 	};
 	dmr_timing_t timing;
 
+#if DMR_AES_ON
+	// The requested cipher has no usable key: refuse PTT.
+	if (s.cfg.cipher_alg != 0 &&
+	    (dmrVoiceCipherKeyBytes(s.cfg.cipher_alg) == 0 ||
+	     s.cfg.cipher_key == NULL || s.cfg.cipher_kid == 0)) {
+		tx_deny(DMR_TX_ERR_REJECTED);
+		return;
+	}
+#endif
+	if ((s.cfg.tx_svc & DMR_SVC_PRIVACY) && s.cfg.privacy == NULL && s.cfg.cipher_key == NULL) {
+		tx_deny(DMR_TX_ERR_REJECTED);
+		return;
+	}
 	if (s.cfg.rmo)
 		timing = DMR_TIMING_ALIGNED;
 	else	// DMO: answer in step with a station just heard, else on our own timing
@@ -1381,10 +1667,48 @@ static void tx_start_voice(uint32_t now)
 #endif
 	s.queue_cap = s.modem->tx_queue_space();
 	s.headers_left = DMR_CALL_TX_HEADERS;
+#if DMR_AES_ON
+	s.tx_pi_left = 0;
+	s.stage_enc = false;
+	if (s.cfg.cipher_key != NULL) {
+		// An MI no transmission had before (air_nonce.h), its keystream and the PI header that carries it
+		uint8_t n[AES_BLOCK_BYTES], nonce_key[AES256_KEY_BYTES] = { 0 };
+		uint32_t mi = 0;
+
+		memcpy(nonce_key, s.cfg.cipher_key, dmrVoiceCipherKeyBytes(s.cfg.cipher_alg));
+		while (mi == 0) {
+			air_nonce(nonce_key, now, n);
+			mi = (uint32_t)n[0] << 24 | (uint32_t)n[1] << 16 | (uint32_t)n[2] << 8 | n[3];
+		}
+		memset(n, 0, sizeof(n));
+		memset(nonce_key, 0, sizeof nonce_key);
+		dmrVoiceCipherStart(&s.aes, s.cfg.cipher_alg, s.cfg.cipher_key, mi);
+		dmrVoiceCipherPiBuild(s.cfg.cipher_alg, s.cfg.cipher_kid, mi, l.dst, s.tx_pi);
+
+		uint16_t crc = (uint16_t)(dmr_crc_ccitt(s.tx_pi, DMR_AES_PI_BYTES) ^ DMR_CRC_MASK_PI);
+
+		s.tx_pi[10] = (uint8_t)(crc >> 8);
+		s.tx_pi[11] = (uint8_t)crc;
+		// Identical PI copies before voice tolerate loss of the first cold-start header.
+		s.tx_pi_left = 2;
+		// Late entry: burst F carries our key ID and algorithm as a single block, so a receiver that joins
+		// mid-call can start its keystream without the PI header (a modem that can't send it leaves the chip's
+		// own RC encoder on burst F)
+		if (s.modem->set_burst_f_emb != NULL) {
+			uint32_t field = dmrFecSbEncode((uint16_t)((s.cfg.cipher_kid << 3) | (s.cfg.cipher_alg & 0x07u)));
+			uint8_t filler[4] = { (uint8_t)(field >> 24), (uint8_t)(field >> 16), (uint8_t)(field >> 8),
+					      (uint8_t)field };
+
+			s.modem->set_burst_f_emb(filler);
+		}
+		s.tx_le_mi = 0;
+	}
+#endif
 	s.voice_index = 0;
 	s.queued = s.started = 0;
 	s.stop_req = false;
 	s.tot_hit = false;
+	s.tail_holds = 0;
 	s.ceased = false;
 	s.rc_cease_ms = 0;
 	s.stage_n = 0;
@@ -1594,7 +1918,7 @@ static void tx_finished(uint32_t now)
 	s.tx = TX_NONE;
 	s.tx_end_ms = now;
 	s.tx_end_seen = true;
-	set_reply(s.tx_target_used, now);
+	set_reply(s.tx_target_used, now, true);
 	s.last_call_end_ms = now;
 	s.call_end_seen = true;
 	s.dirty = true;
@@ -1639,6 +1963,11 @@ static void tx_poll(uint32_t now)
 		break;
 	case TX_PERMIT: {
 		uint32_t held = now - s.permit_ms;
+		uint32_t limit = DMR_CALL_PERMIT_MAX_MS;
+#if CONFIG_SIG_TONES
+		if (s.cfg.permit_max_ms != 0)
+			limit = s.cfg.permit_max_ms;
+#endif
 
 		if (voice_channel_busy(now) || (s.cfg.rmo && !repeater_up(now))) {
 			// A call began in the hold: access again, as if it had been there at PTT (through a repeater the key-up
@@ -1648,7 +1977,7 @@ static void tx_poll(uint32_t now)
 			s.permit_done = false;
 			s.dirty = true;
 			tx_access(now);
-		} else if (held >= DMR_CALL_PERMIT_MAX_MS ||
+		} else if (held >= limit ||
 		    (held >= s.cfg.permit_hold_ms && !(s.cfg.permit_busy != NULL && s.cfg.permit_busy())))
 			tx_start_voice(now);
 		break;
@@ -1735,8 +2064,28 @@ static void tx_poll(uint32_t now)
 // PTT must be released before the next. Twice, because a voice burst F's null fragment passes the 7-bit CRC once in
 // 128; the site repeats it every 360 ms. A request is always accepted. Power commands are only counted: the radio
 // keeps the power it was set to
-static void rc_heard(uint32_t arg, uint32_t now)
+static void rc_heard(uint32_t arg, int8_t ts, uint32_t now)
 {
+#if DMR_AES_ON
+	// A burst-F single block, not a reverse-channel command. While we transmit, the repeater's RC is what the over
+	// listens for, so this is only for a call being received: a single block for our key ID and AES-256 names
+	// itself, even when its bits also read as a reverse-channel command (key IDs 27 and 188 do); anything else
+	// without a good RC CRC is a single block too (the core's check, as for the HR-C6000's burst-F null fragment)
+	if (((arg >> 16) & DMR_RC_EMBEDDED) && s.tx != TX_ON) {
+		int8_t rx_ts = s.rx != RXC_NONE ? s.call_ts : s.le_active ? s.le_ts : 0;
+		if (ts && rx_ts && ts != rx_ts)
+			return;
+		uint16_t info = (uint16_t)(arg & 0x7FFu);
+
+		if ((s.cfg.cipher_key != NULL && (info >> 3) == s.cfg.cipher_kid &&
+		     (info & 0x07u) == (s.cfg.cipher_alg & 0x07u)) ||
+		    dmrFecRcInfoDecode(info) < 0) {
+			rx_le_sb(info, now);
+			return;
+		}
+	}
+#endif
+	(void)ts;
 	int c = dmrFecRcInfoDecode((uint16_t)(arg & 0x7FFu));
 
 	if (c < 0) {
@@ -1793,7 +2142,7 @@ static void handle_event(const evq_item_t *it, uint32_t now)
 		}
 		break;
 	case DMR_EV_RC:
-		rc_heard(it->arg, now);
+		rc_heard(it->arg, it->ts, now);
 		break;
 	case DMR_EV_TX_REJECTED:
 		if (tx_rewake(now))
@@ -1881,6 +2230,8 @@ static void modem_config(dmr_config_t *mc)
 	mc->cc = (int8_t)s.cfg.cc;
 	mc->access = s.cfg.access;
 	mc->repeater = s.cfg.rmo;
+	mc->recheck_headers = s.cfg.recheck_headers;
+	mc->voice_no_lc = s.cfg.listen.any_cc;
 }
 
 static int8_t modem_cc_filter(void)
@@ -1898,7 +2249,7 @@ static void modem_apply(void)
 	// A slot change on the same channel (a trunked call on the control channel's carrier, the other slot of a
 	// repeater) keeps the modem's sync: a restart would search again and miss the call's start
 	if (!s.mc_ok || mc.own_id != s.mc.own_id || mc.cc != s.mc.cc || mc.access != s.mc.access ||
-	    mc.repeater != s.mc.repeater) {
+	    mc.repeater != s.mc.repeater || mc.voice_no_lc != s.mc.voice_no_lc || mc.recheck_headers != s.mc.recheck_headers) {
 		s.modem->configure(&mc);
 		s.mc = mc;
 		s.mc_ok = true;
@@ -1906,6 +2257,15 @@ static void modem_apply(void)
 	s.modem->set_cc_filter(modem_cc_filter());
 	s.modem->rx_lock_slot(lock_slot());
 }
+
+#if CONFIG_SIG_TONES
+void dmr_call_set_permit(uint16_t hold_ms, uint16_t max_ms, bool (*busy)(void))
+{
+	s.cfg.permit_hold_ms = hold_ms;
+	s.cfg.permit_max_ms = max_ms;
+	s.cfg.permit_busy = busy;
+}
+#endif
 
 void dmr_call_configure(const dmr_call_config_t *cfg)
 {
@@ -1916,10 +2276,14 @@ void dmr_call_configure(const dmr_call_config_t *cfg)
 			 cfg->both_slots != s.cfg.both_slots;
 	// Digital monitor on or off widens or narrows what the modem passes, on the same channel: the call being heard
 	// and the reply window stay (a call heard as not ours plays at once, rx_recheck)
-	bool filter_change = cfg->listen.any_cc != s.cfg.listen.any_cc || cfg->listen.both_ts != s.cfg.listen.both_ts;
+	bool filter_change = cfg->recheck_headers != s.cfg.recheck_headers ||
+			     cfg->listen.any_cc != s.cfg.listen.any_cc || cfg->listen.both_ts != s.cfg.listen.both_ts;
 	bool target_change = !same_target(cfg->talk_target, s.cfg.talk_target);
 
-	if (rf_change && s.configured) {
+	bool privacy_change = cfg->cipher_alg != s.cfg.cipher_alg || cfg->cipher_kid != s.cfg.cipher_kid ||
+			      cfg->cipher_key != s.cfg.cipher_key || cfg->privacy != s.cfg.privacy ||
+			      cfg->privacy_ctx != s.cfg.privacy_ctx || cfg->privacy_profile != s.cfg.privacy_profile;
+	if ((rf_change || privacy_change) && s.configured) {
 		if (s.data_active && s.modem)
 			data_end(DMR_TX_ERR_REJECTED);
 		if (transmitting() && s.modem)
@@ -1929,6 +2293,12 @@ void dmr_call_configure(const dmr_call_config_t *cfg)
 		if (s.tx != TX_NONE)
 			s.tx = s.ptt ? TX_DENIED : TX_NONE;
 		rx_end(s.now);
+		s.pi_pending = false;
+		le_reset();
+#if DMR_AES_ON
+		dmrAesStop(&s.aes);
+		s.le_sb_ms = s.le_frag_mask = 0;
+#endif
 		s.rpt_seen = s.rpt_bursts = false;
 	}
 	s.cfg = *cfg;
@@ -2007,6 +2377,16 @@ void dmr_call_set_tx_gps(const dmr_gps_t *gps)
 void dmr_call_reply_cancel(void)
 {
 	s.reply_set = false;
+	s.reply_tx = false;
+	s.dirty = true;
+}
+
+void dmr_call_clear_last_heard(void)
+{
+	memset(&s.view.last_heard, 0, sizeof s.view.last_heard);
+	s.view.last_heard_ms = 0;
+	s.reply_set = false;
+	s.reply_tx = false;
 	s.dirty = true;
 }
 
@@ -2144,6 +2524,13 @@ const dmr_call_view_t *dmr_call_view(void)
 {
 	return &s.view;
 }
+
+#if CONFIG_MONITOR_SCAN
+bool dmr_call_rx_cc_known(void)
+{
+	return s.rx_cc_known;
+}
+#endif
 
 bool dmr_call_channel_clear(uint32_t now_ms)
 {

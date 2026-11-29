@@ -9,15 +9,17 @@
 
 import { CodeplugImage } from "./image.js";
 import {
-	LIMITS, CH_SIZE, bankBitmap, channelAddr, decodeChannel, encodeChannel, zoneLayout, decodeZone, encodeZone,
+	LIMITS, CH_SIZE, DMR_PRIV, bankBitmap, channelAddr, decodeChannel, encodeChannel, zoneLayout, decodeZone, encodeZone,
 	ZONE_BITMAP, ZONE_DATA, ZONE_RECORD, CONTACTS, CONTACT_SIZE, decodeContact, encodeContact, LIST_COUNTS, LISTS,
 	LIST_SIZE, decodeList, encodeList, DTMF_CONTACTS, decodeDtmf, encodeDtmf, validDtmf, APRS_BASE, APRS_SIZE,
 	decodeAprs, encodeAprs, decodeGeneral, encodeGeneral, VFO, LUCZ,
 } from "./records.js";
-import { parseTone } from "./fields.js";
+import { parseTone, FREQ_MAX } from "./fields.js";
 import { readHeader } from "./iddb.js";
 import { decodeArea, keyValid, KEYS } from "./kv.js";
 import { decodeModes, encodeModes, syncModes, removeModes, validateModes, MODE_LIMITS } from "./channelmodes.js";
+
+import { encodeBootColor } from "./bootimage.js";
 
 const REFS = ["contact", "rxList", "aprs"];
 
@@ -49,7 +51,7 @@ export function decode(image) {
 	}
 	for (let n = 1; n <= LIMITS.channels; n++) {
 		if (!channelUsed(b, n)) continue;
-		const c = decodeChannel(b.subarray(channelAddr(n), channelAddr(n) + CH_SIZE));
+		const c = decodeChannel(b.subarray(channelAddr(n), channelAddr(n) + CH_SIZE), true);
 		if (c) m.channels.push(linkRefs(m, { number: n, ...c }));
 	}
 	decodeModes(m, b);
@@ -78,7 +80,7 @@ function channelNames(b) {
 	const out = new Map();
 	for (let n = 1; n <= LIMITS.channels; n++) {
 		if (!channelUsed(b, n)) continue;
-		const c = decodeChannel(b.subarray(channelAddr(n), channelAddr(n) + CH_SIZE));
+		const c = decodeChannel(b.subarray(channelAddr(n), channelAddr(n) + CH_SIZE), true);
 		if (c) out.set(n, c.name);
 	}
 	return out;
@@ -137,19 +139,23 @@ function same(a, b, keys) {
 
 const CHANNEL_KEYS = [
 	"name", "rxHz", "txHz", "mode", "power", "tot", "rxTone", "txTone", "bw", "rxOnly", "allSkip", "zoneSkip", "vox",
-	"squelch", "colorCode", "timeslot", "contact", "rxList", "aprs", "dmrId", "noBeep", "noEco", "dmo", "roam",
-	"aliasTs1", "aliasTs2", "useLocation", "lat", "lon", "sfr", "sfrA", "sfrB", "toneBurst",
+	"squelch", "colorCode", "timeslot", "contact", "rxList", "aprs", "dmrId", "dmrPrivacy", "dmrPrivacyKey", "noBeep", "noEco", "dmo", "roam",
+	"aliasTs1", "aliasTs2", "useLocation", "lat", "lon", "sfr", "sfrA", "sfrB", "toneBurst", "acceptBadCrc",
+	"aniType", "aniSend", "aniDecode", "aniId",
 ];
 
 function flatChannel(c) {
-	const out = { ...c };
+	const dmr = c.mode === "dmr" && !c.kind;
+	const privacy = dmr ? (c.dmrPrivacy ?? (c.dmrAesKid ? DMR_PRIV.aes : 0)) || undefined : undefined;
+	const out = { ...c, dmrPrivacy: privacy, dmrPrivacyKey: privacy ? c.dmrPrivacyKey ?? c.dmrAesKid ?? 0 : undefined };
+	delete out.dmrAesKid;
 	for (const k of REFS) out[k] = refNumber(c[k]);
 	return out;
 }
 
-function putChannel(r, c) {
+function putChannel(r, c, memory = false) {
 	const flat = flatChannel(c);
-	if (!same(decodeChannel(r), flat, CHANNEL_KEYS)) encodeChannel(flat, r);
+	if (!same(decodeChannel(r, memory), flat, CHANNEL_KEYS)) encodeChannel(flat, r, memory);
 }
 
 // The model written onto a copy of the image it was decoded from: the new image
@@ -164,7 +170,7 @@ export function encode(m) {
 	for (const c of m.channels) {
 		if (!c.number) continue;
 		bits[(c.number - 1) >> 3] |= 1 << ((c.number - 1) & 7);
-		putChannel(b.subarray(channelAddr(c.number), channelAddr(c.number) + CH_SIZE), c);
+		putChannel(b.subarray(channelAddr(c.number), channelAddr(c.number) + CH_SIZE), c, true);
 	}
 	for (let bank = 0; bank < 8; bank++) b.set(bits.subarray(bank * 16, bank * 16 + 16), bankBitmap(bank));
 	m.vfo.forEach((c, i) => c && putChannel(b.subarray(VFO[i], VFO[i] + CH_SIZE), c));
@@ -232,6 +238,7 @@ export function encode(m) {
 	encodeGeneral(m.general, b);
 	// the modes' records after the records they name (channel-modes.md 2.4: the record first, then its tag)
 	encodeModes(m, b, () => channelNames(m.base.bytes));
+	encodeBootColor(b, m.general.bootColor, m.general.bootImage);
 	fixLucz(b, m);
 	return img;
 }
@@ -257,7 +264,7 @@ export function newChannel(fields = {}) {
 		txTone: "", bw: 12.5, rxOnly: false, allSkip: false, zoneSkip: false, vox: false, squelch: 0, colorCode: 1,
 		timeslot: 1, contact: null, rxList: null, aprs: null, dmrId: 0, noBeep: false, noEco: false, dmo: false,
 		roam: false, aliasTs1: 0, aliasTs2: 0, useLocation: false, lat: 0, lon: 0, sfr: false, sfrA: 0, sfrB: 0,
-		toneBurst: false, kind: 0, ...fields,
+		toneBurst: false, acceptBadCrc: false, aniType: 0, aniSend: 0, aniDecode: false, aniId: 0, kind: 0, ...fields,
 	};
 }
 
@@ -321,7 +328,7 @@ export function validate(m, { bands = null, features = null } = {}) {
 		if (!c.name) err("channels", c, "name", "no_name");
 		if (c.name.length > LIMITS.name) err("channels", c, "name", "too_long", { max: LIMITS.name });
 		for (const f of ["rxHz", "txHz"]) {
-			if (!(c[f] > 0 && c[f] < 1e9)) err("channels", c, f, "bad_freq");
+			if (!(c[f] > 0 && c[f] <= FREQ_MAX)) err("channels", c, f, "bad_freq");
 			else if (bands && !bands.some(([lo, hi]) => c[f] >= lo && c[f] <= hi)) warn("channels", c, f, "out_of_band");
 		}
 		for (const f of ["rxTone", "txTone"]) if (parseTone(c[f]) === null) err("channels", c, f, "bad_tone");

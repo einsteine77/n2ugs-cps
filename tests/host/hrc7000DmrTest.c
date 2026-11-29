@@ -126,12 +126,12 @@ static void test_pure(void)
 	CHECK(hrc7000_sig_center_dc(106) == 0x6A6AE9E9u);
 	CHECK(hrc7000_mod_bias_dc(106, 0x21) == 0x01E90021u);
 	hrc7000_rx_status_t s;
-	hrc7000_dmr_decode(rti(2, 0, 5, 0, 1, 0), &s);
-	CHECK(s.kind == DMR_BURST_VOICE && s.voice_index == 1 && s.cc == 5 && s.sync == DMR_SYNC_MS && s.chip_slot == 1 && s.crc_ok);
-	hrc7000_dmr_decode(rti(2, 0, 5, 0, 1, 0) | (1u << 28), &s);	// QR error in the EMB
-	CHECK(s.kind == DMR_BURST_VOICE && !s.crc_ok);
-	hrc7000_dmr_decode(rti(1, 0, 5, 0, 0, 0) | (1u << 28), &s);	// burst A has no EMB to check
-	CHECK(s.crc_ok);
+	hrc7000_dmr_decode(rti(2, 0, 5, 0, 1, 0) | (1u << 17), &s);
+	CHECK(s.kind == DMR_BURST_VOICE && s.voice_index == 1 && s.cc == 5 && s.sync == DMR_SYNC_MS && s.chip_slot == 1 && s.crc_ok && s.pi);
+	hrc7000_dmr_decode(rti(2, 0, 5, 0, 1, 0) | (1u << 28) | (1u << 17), &s);	// QR error in the EMB
+	CHECK(s.kind == DMR_BURST_VOICE && !s.crc_ok && !s.pi);
+	hrc7000_dmr_decode(rti(1, 0, 5, 0, 0, 0) | (1u << 28) | (1u << 17), &s);	// burst A has no EMB to check
+	CHECK(s.crc_ok && !s.pi);
 	hrc7000_dmr_decode(rti(0, DMR_BURST_VOICE_LC_HEADER, 1, 1, 0, 1), &s);
 	CHECK(s.kind == DMR_BURST_VOICE_LC_HEADER && s.sync == DMR_SYNC_BS && s.tc == 1 && s.crc_ok);
 	hrc7000_dmr_decode(rti(0, DMR_BURST_VOICE_LC_HEADER, 1, 1, 0, 1) | (1u << 25), &s);	// RS error
@@ -217,6 +217,12 @@ static void test_rx(void)
 	// commits no event, so the array's interrupt list isn't cleared and the ISR's loop sees it up to 4 times)
 	deframe(rti(0, DMR_BURST_CSBK, 3, 0, 0, 0) | (1u << 26));
 	CHECK(count_kind(DMR_EV_BURST_RX, NULL) == 0 && eng.st.rx_crc_err >= 1);
+	eng.cfg.recheck_headers = true;
+	deframe(rti(0, DMR_BURST_CSBK, 3, 0, 0, 0) | (1u << 26));
+	CHECK(count_kind(DMR_EV_BURST_RX, &b) == 1 && !b.crc_ok && b.kind == DMR_BURST_CSBK);
+	deframe(rti(0, DMR_BURST_PI_HEADER, 3, 0, 0, 0) | (1u << 26));
+	CHECK(count_kind(DMR_EV_BURST_RX, NULL) == 0);
+	eng.cfg.recheck_headers = false;
 	uint32_t crc_errs = eng.st.rx_crc_err;
 	deframe(rti(3, 0, 3, 0, 1, 0) | (1u << 28));
 	CHECK(count_kind(DMR_EV_BURST_RX, &b) == 1 && !b.crc_ok && eng.st.rx_crc_err == crc_errs + 1);
@@ -457,16 +463,23 @@ static void test_tx_color_code(void)
 	CHECK(REG(C7_LOCAL_CC) == (LOCAL_CC_ANY | 5u));
 	CHECK(hrc7000_dmr_tx_begin(&eng, DMR_TIMING_OWN, 1, DMR_ACCESS_IMPOLITE));
 	dmr_tx_burst_t h = { .kind = DMR_BURST_VOICE_LC_HEADER, .len = 9 };
+	h.payload[2] = 0x40;
 	dmr_tx_burst_t a = voice(0, 0x11);
 	CHECK(hrc7000_dmr_tx_queue(&eng, &h) && hrc7000_dmr_tx_queue(&eng, &a));
+	bool voice_armed = false;
 	for (int i = 0; i < 68; i++) {
 		tick(false);	// a receive interrupt must not change CC during TX
 		tick(true);
 		if (REG(C7_LAYER2_TXRX_CTRL) == 0x80) {
 			CHECK((REG(C7_LOCAL_CC) & 0xFu) == 1);
+			if (REG(C7_LAYER2_SEND_TYPE) == 0x08) {
+				voice_armed = true;
+				CHECK(REG(C7_VOICE_EMB_CTRL) == 3);
+			}
 		}
 		count_kind(0xFF, NULL);
 	}
+	CHECK(voice_armed);
 	dmr_tx_burst_t term = { .kind = DMR_BURST_TERMINATOR_LC, .len = 9 };
 	CHECK(hrc7000_dmr_tx_queue(&eng, &term));
 	hrc7000_dmr_tx_end(&eng);
@@ -476,7 +489,48 @@ static void test_tx_color_code(void)
 		tick(true);
 	}
 	CHECK(!hrc7000_dmr_is_transmitting(&eng));
+	CHECK(REG(C7_VOICE_EMB_CTRL) == 2);
 	CHECK(eng.cc_filter == -1 && REG(C7_LOCAL_CC) == (LOCAL_CC_ANY | 5u));
+}
+
+// Burst F with a same-channel single block is not reverse channel: its BPTC rows use even parity, so only F clears
+// PI on a privacy call; B-E keep it. The four already-encoded bytes go to the chip unchanged. The no-filler path
+// above keeps its RC encoder and privacy PI (VOICE_EMB_CTRL == 3).
+static void test_tx_single_block_pi(void)
+{
+	setup();
+	const dmr_config_t cfg = { .own_id = 1234, .cc = 1, .access = DMR_ACCESS_IMPOLITE };
+	hrc7000_dmr_configure(&eng, &cfg);
+	hrc7000_dmr_set_cc_filter(&eng, cfg.cc);
+	hrc7000_dmr_run(&eng);
+	CHECK(hrc7000_dmr_tx_begin(&eng, DMR_TIMING_OWN, 1, DMR_ACCESS_IMPOLITE));
+	dmr_tx_burst_t h = { .kind = DMR_BURST_VOICE_LC_HEADER, .len = 9 };
+	h.payload[2] = 0x40;	// DMR_SVC_PRIVACY
+	const uint8_t sb[4] = { 0x12, 0x34, 0x56, 0x78 };
+	hrc7000_dmr_set_burst_f_emb(&eng, sb);
+	CHECK(hrc7000_dmr_tx_queue(&eng, &h));
+	for (uint8_t i = 0; i < 6; i++) {
+		dmr_tx_burst_t b = voice(i, (uint8_t)(0x11 + i));
+		CHECK(hrc7000_dmr_tx_queue(&eng, &b));
+	}
+	static const uint8_t types[6] = { 0x08, 0x19, 0x2B, 0x3B, 0x4A, 0x58 };
+	uint8_t seen = 0;
+	for (int i = 0; i < 68; i++) {
+		tick(false);
+		tick(true);
+		if (REG(C7_LAYER2_TXRX_CTRL) == 0x80) {
+			for (uint8_t v = 0; v < 6; v++) {
+				if (REG(C7_LAYER2_SEND_TYPE) == types[v]) {
+					seen |= (uint8_t)(1u << v);
+					CHECK(REG(C7_VOICE_EMB_CTRL) == (v == 5 ? 0u : 1u));
+					if (v == 5)
+						CHECK(memcmp(&buf[C7_TX_RAM + 0x29], sb, sizeof sb) == 0);
+				}
+			}
+		}
+		count_kind(0xFF, NULL);
+	}
+	CHECK(seen == 0x3F);
 }
 
 static void test_cc_restore(void)
@@ -1433,6 +1487,64 @@ static void deframe_at(uint32_t info, uint32_t us)	// us after the last timeslot
 	now -= us;
 }
 
+static void test_rx_duplex_lc_isolation(void)
+{
+	setup();
+	hrc7000_dmr_run(&eng);
+	const dmr_config_t cfg = { .own_id = 1234, .cc = 3, .access = DMR_ACCESS_IMPOLITE, .repeater = true };
+	hrc7000_dmr_configure(&eng, &cfg);
+	dmr_burst_t b;
+	for (uint8_t cs = 0; cs < 2; cs++) {
+		memset(buf + C7_RX_RAM, 0xA0 + cs, 9);
+		REG(C7_RX_TYPE_INFO) = rti(6, 0, 3, 1, cs, cs);
+		REG(C7_SYS_INTERP_LIST) = 1u << 2;
+		hrc7000_dmr_isr_sys(&eng);
+		REG(C7_SYS_INTERP_LIST) = 0;
+	}
+	deframe(rti(6, 0, 3, 1, 1, 1));
+	CHECK(count_kind(DMR_EV_BURST_RX, &b) == 1 && b.ts == 2 && b.lc_valid && b.lc[0] == 0xA1);
+	deframe(rti(6, 0, 3, 1, 0, 0));
+	CHECK(count_kind(DMR_EV_BURST_RX, &b) == 1 && b.ts == 1 && b.lc_valid && b.lc[0] == 0xA0);
+	deframe(rti(1, 0, 3, 1, 0, 0));
+	CHECK(count_kind(DMR_EV_BURST_RX, &b) == 1 && !b.lc_valid);
+	memset(buf + C7_RX_RAM, 0xB0, 9);
+	REG(C7_RX_TYPE_INFO) = rti(6, 0, 3, 1, 0, 0);
+	REG(C7_SYS_INTERP_LIST) = 1u << 2;
+	hrc7000_dmr_isr_sys(&eng);
+	REG(C7_SYS_INTERP_LIST) = 0;
+	deframe(rti(0, DMR_BURST_TERMINATOR_LC, 3, 1, 0, 0));
+	count_kind(DMR_EV_BURST_RX, NULL);
+	deframe(rti(1, 0, 3, 1, 0, 0));
+	CHECK(count_kind(DMR_EV_BURST_RX, &b) == 1 && !b.lc_valid);
+}
+
+static void test_tx_repeater_sparse_lock(void)
+{
+	for (uint8_t tc = 0; tc < 2; tc++) {
+		setup();
+		hrc7000_dmr_run(&eng);
+		const dmr_config_t cfg = { .own_id = 1234, .cc = 1, .access = DMR_ACCESS_IMPOLITE, .repeater = true };
+		hrc7000_dmr_configure(&eng, &cfg);
+		for (unsigned k = 0; k < 4; k++) {
+			tick(false);
+			tick(false);
+			deframe_at(rti(0, DMR_BURST_IDLE, 1, 1, tc, tc), 25000);
+			count_kind(0xFF, NULL);
+			CHECK(eng.tc_agree == k + 1);
+		}
+		CHECK(hrc7000_dmr_tx_begin(&eng, DMR_TIMING_ALIGNED, (int8_t)(tc + 1), DMR_ACCESS_IMPOLITE));
+		dmr_tx_burst_t h = { .kind = DMR_BURST_VOICE_LC_HEADER, .len = 9 };
+		CHECK(hrc7000_dmr_tx_queue(&eng, &h));
+		tick(false);
+		CHECK(eng.st.txb_tc_agree >= 4 && eng.st.tx_rejected == 0);
+		tick(true);
+		tick(true);
+		CHECK(eng.st.tx_bursts == 1 && eng.st.tx_rejected == 0);
+		hrc7000_dmr_tx_abort(&eng);
+		tick(true);
+	}
+}
+
 static void test_tx_repeater_lock(void)
 {
 	// The repeater's slots: slot n (started at the n-th tick from here) carries TC n & 1. Its burst's deframe comes
@@ -1632,6 +1744,40 @@ static void test_tx_empty_and_fill(void)
 	count_kind(0xFF, NULL);
 }
 
+// A RAS repeater's call: its key spoils the header's RS parity and the embedded LC checksum, so no header and no late
+// entry gives its slot the voice-access flag, and without the flag the chip reports the voice unnumbered (unusable).
+// In digital monitor (voice_no_lc) the voice's own shape gives the flag. Late entry (no header heard), the hard case:
+// a header, even a spoiled one, holds the scan anyway. Any color code here is cc_opt 1, not a stepping scan, so
+// there is no scan position to hold: the flag itself is the check
+static void test_rx_voice_no_lc(void)
+{
+	for (int mon = 0; mon < 2; mon++) {
+		setup();
+		const dmr_config_t cfg = { .own_id = 1234, .cc = -1, .access = DMR_ACCESS_POLITE_CC, .repeater = false,
+					   .voice_no_lc = mon != 0 };
+		hrc7000_dmr_configure(&eng, &cfg);
+		hrc7000_dmr_run(&eng);
+		count_kind(DMR_EV_SLOT_TICK, NULL);
+		uint32_t base = rti(0, 0, 1, 0, 0, 0) & ~3u;	// voice with no burst number, on chip slot 0
+
+		for (int n = 0; n < 12; n++) {
+			REG(C7_LAYER2_STATUS) = (uint32_t)(n & 1) << 30;
+			tick(false);
+			if ((n & 1) == 0) {
+				deframe(n == 0 ? base | 1u : base);	// A with its voice sync, then B-F with an EMB that checks
+			}
+		}
+		uint32_t unlocked = eng.st.rx_voice_unlocked;
+		deframe(base | (1u << 28));	// an EMB whose QR fails is not voice
+		CHECK(eng.st.rx_voice_unlocked == unlocked);
+		CHECK((unlocked != 0) == (mon != 0));
+		CHECK(count_kind(DMR_EV_BURST_RX, NULL) == 0);	// unnumbered: the stack gets them once the chip numbers them
+		REG(C7_LAYER2_STATUS) = 0;	// chip slot 0 decided next
+		tick(false);
+		CHECK((REG(C7_LAYER2_TXRX_CTRL) == 0x8040) == (mon != 0));
+	}
+}
+
 // A received burst's arg is the tick of the slot after its own (hrc7000_dmr.h): a deframe late in a slot belongs to
 // that slot, one early in a slot to the one before. The split duplex RX half times its labels from it; the slot clock
 // gives the last boundary
@@ -1791,6 +1937,9 @@ int main(void)
 {
 	test_pure();
 	test_rx();
+	test_rx_duplex_lc_isolation();
+	test_tx_repeater_sparse_lock();
+	test_rx_voice_no_lc();
 	test_rx_sfr_both_copies();
 	test_rx_slot_arg();
 	test_rx_voice_ram_call();
@@ -1798,6 +1947,7 @@ int main(void)
 	test_rx_resync();
 	test_cc_any();
 	test_tx_color_code();
+	test_tx_single_block_pi();
 	test_cc_restore();
 	test_tx();
 	test_tx_end_hold();

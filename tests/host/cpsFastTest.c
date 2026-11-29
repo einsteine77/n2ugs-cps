@@ -14,12 +14,14 @@
 #include "codeplug/codeplug.h"
 #include "codeplug/codeplug_kv.h"
 #include "settings/settings.h"
+#include "settings/settings_pin.h"
 #include "storage/storage.h"
 #include "net/tftp_codeplug.h"
 #include "debuglink/debuglink_proto.h"
 #include "sim/sim_flash.h"
 
 static int failures, checks;
+uint32_t hal_millis(void) { return 100; }
 
 #define CHECK(cond) do { checks++; if (!(cond)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); failures++; } } while (0)
 
@@ -971,8 +973,40 @@ static void test_settings_area(void)
 	CHECK(memcmp(area - BLOCK, other, BLOCK) == 0);	// the sector before it: written as sent
 }
 
+static void test_fast_programming_lock(void)
+{
+	boot(&dm1701_map, true);
+	settings_pin_boot();
+	CHECK(!settings_read_pin_enabled() && op(CPSF_OP_INFO) == DL_ST_OK);
+	settings_read_pin_set(1234, 54321); // 001234, independent of the startup lock
+	CHECK(settings_flush());
+	boot(&dm1701_map, false);
+	settings_pin_boot();
+	CHECK(!settings_pin_enabled() && settings_read_pin_enabled());
+	uint8_t auth[] = { CPSF_OP_PIN_READ, '0','0','1','2','3','4', CPSF_OP_INFO };
+	CHECK(op(CPSF_OP_INFO) == DL_ST_REFUSED && call(auth, sizeof auth) == DL_ST_OK);
+	auth[7] = CPSF_OP_BEGIN;
+	CHECK(call(auth, sizeof auth) == DL_ST_REFUSED);
+	auth[7] = CPSF_OP_INFO;
+	settings_pin_prompt(true);
+	CHECK(call(auth, sizeof auth) == DL_ST_REFUSED);
+	settings_pin_prompt(false);
+	for (unsigned i = 0; i < 3; i++)
+		CHECK(!settings_read_pin_authorize((const uint8_t *)"901234", 1000+i));
+	CHECK(!settings_read_pin_authorize(auth+1, 1200) && settings_read_pin_authorize(auth+1, 22000));
+	settings_read_pin_clear();
+	settings_pin_set(123456, 98765, 6);
+	settings_programming_protect(true);
+	CHECK(op(CPSF_OP_INFO) == DL_ST_REFUSED);
+	CHECK(op(CPSF_OP_READ) == DL_ST_REFUSED);
+	settings_programming_grant(true);
+	CHECK(op(CPSF_OP_INFO) == DL_ST_OK);
+	settings_pin_clear();
+}
+
 int main(void)
 {
+	test_fast_programming_lock();
 	setvbuf(stdout, NULL, _IONBF, 0);	// the lines before a crash
 	sim_flash_create(FLASH_SIZE, &dm1701_map);
 	test_lz4();

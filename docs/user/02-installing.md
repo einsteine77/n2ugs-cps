@@ -409,3 +409,13 @@ from the backup. When it finishes, it says how many parts it wrote and how many 
 still holds as the backup has it is one of those: the installer says that the codec space was not written.
 
 Your radio's section in the [Radio reference](23-radios.md) says which way applies.
+
+### Custom startup image
+
+On a build with startup image support, choose **Change Startup Image** in the web installer to open the Codeplug
+Editor at the **Radio** tab. Read from the radio, select a PNG, JPEG, or WebP in **Startup image**, and write the codeplug.
+Current DM-32UV firmware displays a 128 × 128 image with up to 16 colors. Older
+firmware with custom startup images displays the four-shade version using
+the current theme. **Settings
+→ My radio → Preview splash** shows what will appear at startup. Restore the
+built-in screen in the same editor field.

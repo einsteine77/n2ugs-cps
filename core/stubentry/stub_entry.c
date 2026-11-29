@@ -6,6 +6,7 @@
 // board.system, and jumps after the reply has gone out, so the host sees the ENTER ok and can switch to talking to the
 // monitor.
 #include "config.h"
+#include "settings/settings_pin.h"
 #include "board.h"
 #include "hal_time.h"
 #include "hal_vocoder.h"
@@ -177,6 +178,12 @@ static size_t codeplug(const uint8_t *req, uint16_t len, uint8_t *out, size_t ca
 
 static size_t handle(uint8_t cmd, const uint8_t *req, uint16_t len, uint8_t *out, size_t cap)
 {
+#if CONFIG_STARTUP_PIN
+	if (cmd != DL_CMD_PING && cmd != DL_CMD_VERSION && !settings_programming_allowed()) {
+		out[0] = DL_ST_REFUSED;
+		return 1;
+	}
+#endif
 	return stub_link_handle(&ident, cmd, req, len, out, cap);
 }
 

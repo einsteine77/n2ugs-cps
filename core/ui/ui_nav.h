@@ -45,6 +45,27 @@ typedef enum {
 #if CONFIG_BACKLIGHT_TEST
 	SCR_BL_TEST,			// Settings > Advanced > Backlight tests
 #endif
+	SCR_SPLASH_PREVIEW,
+	SCR_DMR_DIAL,
+#if CONFIG_STARTUP_PIN
+	SCR_PIN,
+#endif
+#if CONFIG_TONE_SCAN
+	SCR_TONE_SCAN,
+#endif
+#if CONFIG_RSSI_GRAPH
+	SCR_RSSI_GRAPH,
+#endif
+#if CONFIG_MONITOR_SCAN
+	SCR_MONITOR_SCAN,
+#endif
+#if CONFIG_CW
+	SCR_MORSE,
+#endif
+#if CONFIG_MONITOR_SCAN || CONFIG_CW
+	SCR_SIGNAL_TOOLS,
+#endif
+	SCR_NEARBY_REPEATERS, SCR_APRS_FRAME, SCR_APRS_SCOPE, SCR_APRS_SONDE,
 	SCR_COUNT
 } ui_scr_t;
 
@@ -108,7 +129,7 @@ typedef struct {
 	bool (*key)(const input_event_t *ev);		// screen keys before the list's own (true: used)
 	void (*draw)(void);				// own drawing instead of the list
 	void (*enter)(void);				// on push
-#if CONFIG_BACKLIGHT_TEST
+#if CONFIG_BACKLIGHT_TEST || CONFIG_TONE_SCAN || CONFIG_MONITOR_SCAN || CONFIG_CW
 	void (*leave)(void);				// on leaving the stack (BACK, Home, replaced)
 #endif
 	const ui_filter_def_t *filter;			// SF_FILTER: the rows before filtering (NULL: not a filtered list)
@@ -119,8 +140,16 @@ extern ui_state_t ui_st;
 extern ui_target_t ui_target;		// the target of SCR_ACTIONS / SCR_COMPOSE
 
 const radio_view_t *ui_view(void);
+#if CONFIG_RSSI_GRAPH
+extern const ui_scr_def_t ui_rssi_graph_screen;
+void ui_rssi_reset(void);
+void ui_rssi_tick(const radio_view_t *v, uint32_t now_ms);
+#endif
 ui_frame_t *ui_frame(void);
 uint8_t ui_depth(void);
+#if CONFIG_STARTUP_PIN
+bool ui_key_is_injected(void);
+#endif
 void ui_push(uint8_t scr, uint16_t arg);
 void ui_pop(void);
 #if CONFIG_BACKLIGHT_TEST
@@ -197,6 +226,9 @@ bool ui_t9_match(const char *text, const char *keys);
 // Find: rerun the search for ui_st query; the screen's rows
 void ui_find_run(void);
 void ui_find_set(const char *q);
+#if CONFIG_DMR
+void ui_open_dmr_dial(const char *digits);
+#endif
 const char *ui_find_query(void);
 
 // Recent (ui_app.c): newest first

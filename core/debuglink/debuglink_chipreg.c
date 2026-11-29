@@ -39,6 +39,10 @@ static size_t soc_reg(const uint8_t *req, uint16_t len, uint8_t *out)
 	bool write = len == 9;
 	uint32_t addr = get32(req + 1);
 	uint32_t v = write ? get32(req + 5) : 0u;
+#if CONFIG_MONITOR_SCAN
+	if (write && board.radio != NULL && board.radio->monitor_tx_blocked != NULL && board.radio->monitor_tx_blocked())
+		return answer(out, DL_ST_REFUSED, 0);
+#endif
 	// Not while transmitting: a timer or an interrupt mask written then could leave the transmitter keyed
 	if (write && debuglink_transmitting()) {
 		return answer(out, DL_ST_REFUSED, 0);

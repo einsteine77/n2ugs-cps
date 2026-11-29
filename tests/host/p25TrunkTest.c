@@ -827,6 +827,79 @@ static void testAccessEarlyAnswers(void)
 	p25_follow_end(&f);
 }
 
+// Zero is "any" for WACN and System ID (docs/user-guide.md: "0 hears any (receive only)"): a system with a real
+// identity is held, and zero in one field does not make the other one any
+static void testFollowZeroAny(void)
+{
+	static const p25_follow_cc_t cc[] = { { .hz = HZ_CC1, .site = 3 } };
+	static p25_follow_t f;
+	p25_follow_cfg_t cfg = { .wacn = 0, .sysid = 0, .nac = NAC, .flags = P25_FOLLOW_SKIP_ENC, .unit_id = OUR_UNIT,
+				 .talk_group = 100, .ncc = 1, .cc = cc, .fallback_ms = 5000 };
+	uint8_t b[P25_TSBK_BYTES];
+	p25_follow_view_t v;
+
+	// Both zero: the real system is held
+	ntunes = nfallback = 0;
+	now_ms = 1000;
+	p25_follow_begin(&f, &cfg, &fhooks, NULL, now_ms);
+	retune(&f);
+	mk_net(b, WACN, SYSID);
+	p25_follow_tsbk(&f, b, NAC, now_ms);
+	v = view(&f);
+	CHECK(v.state == P25_FOLLOW_CONTROL && v.wacn == WACN && v.sysid == SYSID, "zero WACN and system: held");
+	p25_follow_end(&f);
+
+	// Only the system ID zero: the WACN still decides
+	cfg.wacn = WACN;
+	cfg.sysid = 0;
+	ntunes = 0;
+	now_ms = 1000;
+	p25_follow_begin(&f, &cfg, &fhooks, NULL, now_ms);
+	retune(&f);
+	mk_net(b, WACN, SYSID);
+	p25_follow_tsbk(&f, b, NAC, now_ms);
+	v = view(&f);
+	CHECK(v.state == P25_FOLLOW_CONTROL && v.wacn == WACN && v.sysid == SYSID, "zero system: held");
+	p25_follow_end(&f);
+
+	// Only the WACN zero: RFSS status settles the candidate (it names the system, not the WACN)
+	cfg.wacn = 0;
+	cfg.sysid = SYSID;
+	ntunes = 0;
+	now_ms = 1000;
+	p25_follow_begin(&f, &cfg, &fhooks, NULL, now_ms);
+	retune(&f);
+	mk_rfss(b, P25_TSBK_RFSS, SYSID, 3, 0x1004);
+	p25_follow_tsbk(&f, b, NAC, now_ms);
+	v = view(&f);
+	CHECK(v.state == P25_FOLLOW_CONTROL && v.sysid == SYSID, "zero WACN: RFSS holds");
+	p25_follow_end(&f);
+
+	// Zero in one field does not make the other any: a wrong system is still refused
+	cfg.wacn = 0;
+	cfg.sysid = SYSID;
+	ntunes = 0;
+	now_ms = 1000;
+	p25_follow_begin(&f, &cfg, &fhooks, NULL, now_ms);
+	retune(&f);
+	mk_net(b, WACN, 0x111);
+	p25_follow_tsbk(&f, b, NAC, now_ms);
+	v = view(&f);
+	CHECK(v.state == P25_FOLLOW_HUNT && v.wrong_sys == 1, "zero WACN, wrong system: refused");
+	p25_follow_end(&f);
+	cfg.wacn = 0x12345;
+	cfg.sysid = 0;
+	ntunes = 0;
+	now_ms = 1000;
+	p25_follow_begin(&f, &cfg, &fhooks, NULL, now_ms);
+	retune(&f);
+	mk_net(b, WACN, SYSID);
+	p25_follow_tsbk(&f, b, NAC, now_ms);
+	v = view(&f);
+	CHECK(v.state == P25_FOLLOW_HUNT && v.wrong_sys == 1, "zero system, wrong WACN: refused");
+	p25_follow_end(&f);
+}
+
 static void testAccess(void)
 {
 	static const p25_follow_cc_t cc[] = { { .hz = HZ_CC1, .chan = 0x1004, .site = 3 } };
@@ -1761,6 +1834,7 @@ int main(void)
 	testBlocks();
 	testChannels();
 	testFollowHand();
+	testFollowZeroAny();
 	testFollowOptions();
 	testAccess();
 	testAccessEarlyAnswers();

@@ -57,13 +57,32 @@ typedef struct {
 	uint32_t ref;
 } find_result_t;
 
-static char query[FIND_KEYS + 1];
-static find_result_t results[FIND_MAX];
-static uint8_t n_results;
+typedef struct {
+	char query[FIND_KEYS + 1];
+	find_result_t *results;
+	uint8_t count, limit;
+#if CONFIG_DMR
+	uint16_t group_index, priv_index;	// exact contacts, 0 for none
+#endif
+} search_t;
+
+static find_result_t find_results[FIND_MAX];
+static search_t find = { .results = find_results, .limit = FIND_MAX };
 static zone_t zone;		// the current zone's channels, for the search and the rows (one copy: RAM is short)
 #if CONFIG_DMR
-static uint16_t priv_index;	// the private contact whose ID is the digits (its name on that row), 0 for none
+static find_result_t dial_results[2];
+// The picker can open from Find, so the dial keeps its two rows and digits separate.
+static search_t dial = { .results = dial_results, .limit = 2 };
 #endif
+
+static search_t *current_search(void)
+{
+#if CONFIG_DMR
+	if (ui_frame()->scr == SCR_DMR_DIAL)
+		return &dial;
+#endif
+	return &find;
+}
 
 // Settings and places reachable by name (ui_menus.c)
 uint8_t ui_set_group_count(void);
@@ -113,22 +132,21 @@ bool ui_t9_match(const char *text, const char *keys)
 	return false;
 }
 
-const char *ui_find_query(void) { return query; }
+const char *ui_find_query(void) { return current_search()->query; }
 
 static bool add(uint8_t kind, uint32_t ref)
 {
-	if (n_results >= FIND_MAX)
+	search_t *s = current_search();
+	if (s->count >= s->limit)
 		return false;
-	for (uint8_t i = 0; i < n_results; i++)
-		if (results[i].kind == kind && results[i].ref == ref)
+	for (uint8_t i = 0; i < s->count; i++)
+		if (s->results[i].kind == kind && s->results[i].ref == ref)
 			return true;
-	results[n_results].kind = kind;
-	results[n_results].ref = ref;
-	n_results++;
+	s->results[s->count++] = (find_result_t){ .kind = kind, .ref = ref };
 	return true;
 }
 
-static uint32_t query_number(void)
+static uint32_t query_number(const char *query)
 {
 	uint32_t n = 0;
 	for (const char *p = query; *p; p++) {
@@ -153,10 +171,13 @@ static bool id_prefix(uint32_t id, const char *keys)
 #if CONFIG_DMR
 typedef struct {
 	uint32_t num;
+	const char *keys;
 	size_t len;
 	uint8_t found;
 	bool number;	// the digits are an ID: the rows for the number itself follow
 	bool known;	// a contact has the number as its ID
+	bool exact;	// the dial needs only exact group and private matches
+	uint16_t tg;	// the group contact with it
 	uint16_t priv;	// the private contact with it
 } contact_scan_t;
 
@@ -169,8 +190,12 @@ static bool contact_match(uint16_t index, const contact_t *c, void *ctx)
 		cs->known = true;
 		if (c->type == CONTACT_PRIVATE && cs->priv == 0)
 			cs->priv = index;
+		if (c->type == CONTACT_GROUP && cs->tg == 0)
+			cs->tg = index;
 	}
-	if (cs->found < 6 && (ui_t9_match(c->name, query) || (cs->len >= 3 && id_prefix(c->id, query)))) {
+	if (cs->exact)
+		return cs->tg == 0 || cs->priv == 0;
+	if (cs->found < 6 && (ui_t9_match(c->name, cs->keys) || (cs->len >= 3 && id_prefix(c->id, cs->keys)))) {
 		add(FR_CONTACT, index);
 		cs->found++;
 	}
@@ -178,17 +203,44 @@ static bool contact_match(uint16_t index, const contact_t *c, void *ctx)
 	// needs no scan of its own each time it is drawn
 	return cs->found < 6 || (cs->number && cs->priv == 0);
 }
+
+static void dial_run(uint32_t num)
+{
+	if (num == 0 || num > 0xFFFFFEu)
+		return;
+	contact_scan_t cs = { .num = num, .exact = true };
+	codeplug_contacts_each(contact_match, &cs);
+	dial.group_index = cs.tg;
+	dial.priv_index = cs.priv;
+	add(FR_TG, num);
+	add(FR_PRIVATE, num);
+}
+
+void ui_open_dmr_dial(const char *digits)
+{
+	dial.count = 0;
+	ui_push(SCR_DMR_DIAL, 0);
+	ui_find_set(digits);
+}
 #endif
 
 void ui_find_run(void)
 {
 	char rec_name[CODEPLUG_NAME_LEN + 1];
 	const radio_view_t *v = ui_view();
+	search_t *s = current_search();
+	const char *query = s->query;
 	size_t len = strlen(query);
-	uint32_t num = query_number();
-	n_results = 0;
+	uint32_t num = query_number(query);
+	s->count = 0;
 	if (len == 0)
 		return;
+#if CONFIG_DMR
+	if (ui_frame()->scr == SCR_DMR_DIAL) {
+		dial_run(num);
+		return;
+	}
+#endif
 
 	bool have_zone = codeplug_zone(v->zone_index, &zone);
 	// 1. Channel by position in the zone
@@ -211,10 +263,10 @@ void ui_find_run(void)
 #if CONFIG_DMR
 	// Contacts and talkgroups: by name, or by ID for 3 digits and more. One scan, many records per flash read
 	// (codeplug_contacts_each): read one at a time, 1024 slots kept the UI and the idle task busy for 0.7 s a key
-	contact_scan_t cs = { .num = num, .len = len, .number = num >= 1 && num <= 0xFFFFFEu };
+	contact_scan_t cs = { .num = num, .keys = query, .len = len, .number = num >= 1 && num <= 0xFFFFFEu };
 	codeplug_contacts_each(contact_match, &cs);
 	bool known = cs.known;
-	priv_index = cs.priv;
+	find.priv_index = cs.priv;
 #endif
 	// Zones by name
 	uint16_t zn = codeplug_zone_count();
@@ -264,6 +316,7 @@ void ui_find_run(void)
 
 void ui_find_set(const char *q)
 {
+	char *query = current_search()->query;
 	if (q != query) {
 		strncpy(query, q, FIND_KEYS);
 		query[FIND_KEYS] = 0;
@@ -277,14 +330,15 @@ void ui_find_set(const char *q)
 
 // --- the Find screen ---
 
-static uint16_t find_count(void) { return n_results; }
+static uint16_t find_count(void) { return current_search()->count; }
 
 static bool find_target(uint16_t i, ui_target_t *t)
 {
-	if (i >= n_results)
+	const search_t *s = current_search();
+	if (i >= s->count)
 		return false;
 	memset(t, 0, sizeof *t);
-	const find_result_t *r = &results[i];
+	const find_result_t *r = &s->results[i];
 	switch (r->kind) {
 #if CONFIG_DMR
 	case FR_CONTACT: {
@@ -301,14 +355,23 @@ static bool find_target(uint16_t i, ui_target_t *t)
 	case FR_TG:
 		t->id = r->ref;
 		t->group = true;
+#if CONFIG_DMR
+		if (s->group_index != 0) {
+			contact_t c;
+			if (codeplug_contact(s->group_index, &c) && c.id == r->ref && c.type == CONTACT_GROUP) {
+				t->saved = true;
+				strcpy(t->name, c.name);
+			}
+		}
+#endif
 		return true;
 #if CONFIG_DMR_TRUNK_GW
 	case FR_PHONE:
 		// The row focused (PTT talks to it) or chosen: the radio holds these digits for the gateway's request, and
 		// a search typed without calling leaves the system's dial alone
 		t->id = T3_ID_PSTNI;
-		str_copy(t->name, sizeof t->name, query);
-		ui_svc_t3_dial(query);
+		str_copy(t->name, sizeof t->name, s->query);
+		ui_svc_t3_dial(s->query);
 		return true;
 #endif
 	case FR_PRIVATE: {
@@ -316,7 +379,7 @@ static bool find_target(uint16_t i, ui_target_t *t)
 #if CONFIG_DMR
 		// The contact the search found (no scan here: the row is drawn every frame)
 		contact_t c;
-		if (priv_index != 0 && codeplug_contact(priv_index, &c) && c.id == r->ref && c.type == CONTACT_PRIVATE) {
+		if (s->priv_index != 0 && codeplug_contact(s->priv_index, &c) && c.id == r->ref && c.type == CONTACT_PRIVATE) {
 			t->saved = true;
 			strcpy(t->name, c.name);
 		}
@@ -331,9 +394,10 @@ static bool find_target(uint16_t i, ui_target_t *t)
 static void find_item(uint16_t i, ui_item_t *it)
 {
 	char rec_name[CODEPLUG_NAME_LEN + 1];
-	if (i >= n_results)
+	const search_t *s = current_search();
+	if (i >= s->count)
 		return;
-	const find_result_t *r = &results[i];
+	const find_result_t *r = &s->results[i];
 	sbuf_t b;
 	sb_init(&b, it->label, sizeof it->label);
 	sbuf_t vb;
@@ -374,7 +438,12 @@ static void find_item(uint16_t i, ui_item_t *it)
 	case FR_TG:
 		sb_str(&b, TR(FIND_ROW_TALK_TO_TG, "Talk to TG "));
 		sb_u32(&b, r->ref, 1);
-		sb_str(&vb, TR(CHIP_NOT_SAVED, TEXT_ALT_OPEN "Not saved" TEXT_ALT_NEXT TEXT_ALT_CLOSE));
+		if (find_target(i, &t) && t.saved) {
+			sb_chr(&b, ' ');
+			sb_str(&b, t.name);
+		} else {
+			sb_str(&vb, TR(CHIP_NOT_SAVED, TEXT_ALT_OPEN "Not saved" TEXT_ALT_NEXT TEXT_ALT_CLOSE));
+		}
 		break;
 	case FR_PRIVATE:
 		sb_str(&b, TR(FIND_ROW_PRIVATE_CALL, "Private call "));
@@ -395,7 +464,7 @@ static void find_item(uint16_t i, ui_item_t *it)
 		break;
 	case FR_PHONE:
 		sb_str(&b, TR(TRUNK_ROW_PHONE_CALL, "Phone call "));
-		sb_str(&b, query);
+		sb_str(&b, s->query);
 		break;
 	case FR_SETTING: {
 		const char *syn;
@@ -417,9 +486,10 @@ static void find_item(uint16_t i, ui_item_t *it)
 
 static void find_select(uint16_t i, bool hold)
 {
-	if (i >= n_results)
+	const search_t *s = current_search();
+	if (i >= s->count)
 		return;
-	const find_result_t *r = &results[i];
+	const find_result_t *r = &s->results[i];
 	const radio_view_t *v = ui_view();
 	ui_target_t t;
 	switch (r->kind) {
@@ -450,7 +520,7 @@ static void find_select(uint16_t i, bool hold)
 	case FR_TG:
 	case FR_PRIVATE:
 		if (find_target(i, &t))
-			ui_talk(&t, hold);
+			ui_talk(&t, hold && ui_frame()->scr != SCR_DMR_DIAL);
 		break;
 	case FR_PHONE:
 		if (find_target(i, &t))
@@ -470,7 +540,8 @@ static void find_select(uint16_t i, bool hold)
 static void find_context(uint16_t i)
 {
 	ui_target_t t;
-	if (i < n_results && results[i].kind != FR_PHONE && find_target(i, &t))
+	const search_t *s = current_search();
+	if (i < s->count && s->results[i].kind != FR_PHONE && find_target(i, &t))
 		ui_open_actions(&t);
 	else
 		ui_toast(TR(FIND_TOAST_NO_ACTIONS, "No actions for this result"));
@@ -478,6 +549,7 @@ static void find_context(uint16_t i)
 
 static bool find_key(const input_event_t *ev)
 {
+	char *query = current_search()->query;
 	int d = ev->action >= ACT_DIGIT_0 && ev->action <= ACT_DIGIT_9 ? ev->action - ACT_DIGIT_0 : -1;
 	if (d >= 0 && (ev->gesture == GESTURE_PRESS || ev->gesture == GESTURE_LONG)) {
 		size_t len = strlen(query);
@@ -509,3 +581,13 @@ const ui_scr_def_t ui_find_screen = {
 	.count = find_count, .item = find_item, .select = find_select, .context = find_context, .target = find_target,
 	.key = find_key,
 };
+
+#if CONFIG_DMR
+const ui_scr_def_t ui_dmr_dial_screen = {
+	.name = "dmr-dial", .flags = SF_LIST | SF_FIND | SF_FIELD,
+	.hint = TRN(DMR_DIAL_HINT, "PTT once  OK use  # more"),
+	.empty = TRN(DMR_DIAL_EMPTY, "Enter 1 to 16777214"),
+	.count = find_count, .item = find_item, .select = find_select, .context = find_context, .target = find_target,
+	.key = find_key,
+};
+#endif

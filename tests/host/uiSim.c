@@ -37,6 +37,9 @@
 
 // Screens for the gallery: a name and the script that reaches it from Home (zone 0, channel 3, a DMR channel)
 static const struct { const char *name, *script; } gallery[] = {
+#if CONFIG_RSSI_GRAPH
+	{ "rssi_graph", "ok 6 up ok rssi:-113 wait:800 rssi:-112 wait:650 rssi:-92 wait:650 rssi:-78 wait:700 rssi:-94 wait:350" },
+#endif
 	{ "boot", "splash" },
 	{ "stub_entry", "splash:loader" },	// while the flashing tools have the radio (web flasher)
 	{ "home_dmr", "" },
@@ -80,6 +83,7 @@ static const struct { const char *name, *script; } gallery[] = {
 	{ "quick_vfo_cc_editor", "ok 4 up ok quick 4 3 7" },
 	{ "find_name", "5 6 3" },
 	{ "find_number", "3 1 0 0" },
+	{ "dmr_dial", "long:ctx 4 0 0 1 down" },
 	{ "find_channel", "1 2" },
 	{ "find_frequency", "4 6 1 4 6 2" },	// Tune VFO to 461.462
 	{ "find_new_contact", "9 9 9 9 8 7 6 down down" },	// Create contact 9999876

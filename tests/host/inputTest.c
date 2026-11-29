@@ -299,7 +299,7 @@ static void test_dtmf(void)
 // One input task pass over injected keys: the scan runs at now, late if it waited for a shared bus
 static void inj_pass(input_inj_state_t *s)
 {
-	input_engine_step(&e, keys | input_inj_scan(s, now), 0, now, emit, NULL);
+	input_engine_step_sources(&e, keys, input_inj_scan(s, now), 0, false, now, emit, NULL);
 }
 
 // An injected PRESS (80 ms) whose scans stall behind a 150 ms LCD redraw still gives its press: it is held until the
@@ -330,7 +330,7 @@ static void test_inject_late_scans(void)
 	CHECK(!input_inj_ready(&s, now, INPUT_INJECT_GAP_MS));
 	inj_pass(&s);
 	CHECK(input_inj_ready(&s, now, INPUT_INJECT_GAP_MS));
-	CHECK(count(ACT_SELECT, GESTURE_PRESS) == 1);
+	CHECK(count(ACT_SELECT, GESTURE_PRESS) == 1 && evs[0].injected);
 	// The usual case: scans on time, released at its end
 	input_inj_hold(&s, 1u << K_OK, now + INPUT_INJECT_PRESS_MS);
 	uint32_t until = s.until;
@@ -343,8 +343,28 @@ static void test_inject_late_scans(void)
 	CHECK(count(ACT_SELECT, GESTURE_PRESS) == 2);
 }
 
+static void test_input_provenance(void)
+{
+	reset(0);
+	const uint32_t digit = 1u << K_5, ok = 1u << K_OK;
+	input_engine_step_sources(&e, digit, ok, 0, false, now += 10, emit, NULL);
+	input_engine_step_sources(&e, digit, ok, 0, false, now += 10, emit, NULL);
+	run(20, 0);
+	CHECK(nev == 2);
+	CHECK(evs[0].action == ACT_SELECT && evs[0].injected);
+	CHECK(evs[1].action == ACT_DIGIT_5 && !evs[1].injected);
+
+	reset(0);
+	// A host hold must not become physical from one matching bounce on the keypad.
+	input_engine_step_sources(&e, 0, ok, 0, false, now += 10, emit, NULL);
+	input_engine_step_sources(&e, ok, ok, 0, false, now += 10, emit, NULL);
+	run(20, 0);
+	CHECK(nev == 1 && evs[0].action == ACT_SELECT && evs[0].injected);
+}
+
 int main(void)
 {
+	test_input_provenance();
 	test_press();
 	test_bounce();
 	test_long();

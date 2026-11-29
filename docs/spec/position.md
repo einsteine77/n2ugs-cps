@@ -43,8 +43,9 @@ Position source (setting: Auto, GPS, Computer, Fixed):
   position.
 - GPS, Computer and Fixed take that source only. No position when it has none.
 - The fixed position counts as unset while latitude and longitude are both 0.
-- Settings > Location > GPS off (`position_gps_enable(false)`) drops the board fix at once and ignores later
-  sentences, so the position falls back.
+- Settings > Location > GPS off (`position_gps_enable(false)`) clears the board fix and all GPS measurements at
+  once and ignores later sentences, so the position falls back. A new session fills its measurements from fresh
+  sentences as they arrive.
 - The same setting goes to the board (`hal_gps_t.enable`, at start-up and on each change): the module is powered and
   listened to at start-up whatever it says, so the radio knows whether it has one, and once heard its supply and
   receive path follow the setting within one poll (`drivers/gps/gps_rx/gps_power`). A board whose module shares a
@@ -76,7 +77,8 @@ the GPS driver's task, readers are the radio, UI and debug link tasks. Each read
 
 `position_gps()` gives the UI the board GPS as it is now: false while Settings > Location > GPS is off or no valid
 sentence came for 60 s, else the last fix (60 s old at most), satellites used and HDOP (GGA), speed, course and time
-(RMC).
+(RMC). The board's speed and course expire from the Position screen independently of the position, since GGA
+has no motion fields. A lost fix or switching GPS off discards these measurements until the next valid RMC.
 
 With `CONFIG_GPS_SKY`, `nmea_sky.c` also reads the board GPS's satellite sentences:
 

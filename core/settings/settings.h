@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // The radio's own settings, kept across power cycles (docs/spec/settings-store.md): where the radio was (zone,
 // channel, VFO), the VFO's settings and the user's preferences. Stored as versioned records appended to a ring of
 // flash sectors (board.flash->map settings area): a record is valid only once its commit word is programmed, so a
@@ -243,12 +244,41 @@ typedef struct {
 	// A Tier III kill kept across a restart (dmr-trunking.md 7.9; appended: an older record reads none):
 	// SETTINGS_T3_KILLED set, no DMR at all until a factory reset
 	uint8_t t3_kill;
-	uint8_t reserved10[2];		// 0
+	// The start's number for the air modes' encryption (docs/spec/air-encryption.md 1), raised by one at every boot (was
+	// reserved10[2]: 0 in an older record)
+	uint16_t air_epoch;
+	uint16_t vfo_p25_kid[2];
+	uint8_t vfo_digital[2];
+	uint8_t vfo_nxdn_key[2];
+	uint8_t vfo_dmr_kid[2];
+	uint8_t classic_style;	// 0: Pink, 1: RadioFoundry, 2: Centered Home
+	// Zone scan's independent empty-channel dwell, in 25 ms units (25-500 ms). 0 or the old 50 ms default = 25 ms now
+	uint8_t zone_scan_dwell_25ms;	// was reserved_vfo
+	uint8_t home_name_first;	// 1: emphasize the memory channel name in Pink Home
+	uint8_t rs_led_mode;		// radio_led_mode_t; 0 keeps the original indicators
+	uint32_t rs_scan_lo_hz, rs_scan_hi_hz;	// 0 = no saved bounds
+	uint8_t rs_permit_style;		// radio_permit_style_t; 0 = by mode
+	uint8_t home_flags;		// SETTINGS_HOME_* display bits
+	uint8_t home_text_color;	// ui accent index, 0 = theme's own text
+	uint8_t digital_rx_trim;	// decoded digital voice attenuation (0 unity, 1-3 in steps of 6 dB; was reserved_ui)
+	uint32_t pin_salt;		// zero leaves the startup PIN off
+	uint8_t pin_verifier[8];	// salted verifier, never the digits
+	uint8_t pin_protect_programming;	// explicitly lock CPS and backup interfaces at restart
+	uint8_t startup_digits;	// zero in old records means six
+	uint8_t reserved_pin[2];
+	uint32_t cps_read_salt;	// zero disables the independent CPS read password
+	uint8_t cps_read_verifier[8];
+	uint16_t rs_fm_roger_mdc_id;	// fallback MDC-1200 unit ID, zero when unset
+	uint8_t rs_fm_roger_mdc;	// one selects the MDC roger instead of the legacy tone pair
+	uint8_t reserved_fm_roger;
 } settings_t;
 
 // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size
 // needs are written, each with its own length, so settings_t grows by appending fields; the record's page field
 // allows 16 pages (3776 bytes)
+#define SETTINGS_HOME_NO_ZONE		0x01u
+#define SETTINGS_HOME_COMPACT_DUAL	0x02u
+#define SETTINGS_HOME_NO_SCAN_NUMBER	0x04u
 #define SETTINGS_PAGE_BYTES	236u
 #define SETTINGS_PAGES_MAX	16u
 #define SETTINGS_PAGES		((sizeof(settings_t) + SETTINGS_PAGE_BYTES - 1u) / SETTINGS_PAGE_BYTES)
@@ -256,7 +286,8 @@ typedef struct {
 // cp_flags: the owner kept another firmware's codeplug as the radio's own ("Use anyway", docs/spec/codeplug-native.md
 // 2); app.c keeps it equal to codeplug_acceptance(), which a codeplug written by a CPS or TFTP drops
 #define SETTINGS_CP_ACCEPTED		0x01u
-#define SETTINGS_CP_RX_EXT		0x02u	// receive past the band table is on (not about the codeplug: the free bit here)
+#define SETTINGS_CP_RX_EXT		0x02u	// receive past the band table is on
+#define SETTINGS_CP_RX_EXT_SET		0x04u	// the boot default was applied or the owner changed the setting
 #define SETTINGS_T3_STUN		0x80u	// t3_stun: a stun is kept (bits 0-6 say on which system)
 #define SETTINGS_T3_KILLED		0x01u	// t3_kill: killed
 
@@ -401,6 +432,8 @@ static inline void settings_set_tones_off(settings_t *s, uint8_t off)
 #define SETTINGS_RS_SCAN_BEEP		0x08u
 #define SETTINGS_RS_KEY_BEEP		0x10u
 #define SETTINGS_RS_NO_TALK_PERMIT	0x20u	// the talk permit tone off (0 = on, as before)
+#define SETTINGS_RS_SCAN_DWELL_SET	0x40u	// dwell saved explicitly; old records migrate the legacy 150 ms default
+#define SETTINGS_RS_DMR_ROGER		0x80u	// local DMR PTT release tone (off in older settings)
 // settings_t.rpt_beacon (taken with the roam_ fields)
 #define SETTINGS_RPT_BEACON		0x01u	// our repeater roles key an idle beacon
 #define SETTINGS_RPT_SFR_RX		0x06u	// an SFR user channel hears: 0 the repeat, 1 both (first), 2 both (dual-path RX)

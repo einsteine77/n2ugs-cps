@@ -16,6 +16,12 @@
 #include "i18n.h"
 #include "codeplug/codeplug.h"
 #include "codeplug/codeplug_modes.h"
+#if CONFIG_NXDN
+#include "codeplug/codeplug_records.h"
+#endif
+#if CONFIG_P25
+#include "p25/p25_codeplug.h"
+#endif
 
 #define START_GRACE_MS	500	// the radio view may still show no watch this soon after asking for one
 #define BACK_AGAIN_MS	2000	// Back on Home, then Back again within this: the watch stops
@@ -47,7 +53,7 @@ static uint32_t off_ms;		// the UI stopped the watch (the radio view may still s
 // quick settings show it (its changes for now included) while the receiver is on the other one
 typedef struct {
 	bool valid;
-	bool vfo, temporary, am, vox_on;
+	bool vfo, temporary, am, vox_on, tx_voice_lock, tx_voice_clear;
 	uint16_t zone_index, zone_pos, zone_size, channel_number, tot_s;
 	char zone_name[CODEPLUG_NAME_LEN + 1];
 	channel_t ch;
@@ -176,8 +182,11 @@ static uint8_t shown_mode(const channel_t *c)
 {
 	if (!codeplug_kind_built(c->kind))
 		return c->mode;
-	// The kinds a build runs: P25 (trunked too) and NXDN
-	return c->kind == CODEPLUG_KIND_NXDN ? RADIO_MODE_NXDN : RADIO_MODE_P25;
+	// The kinds a build runs: P25 (trunked too), NXDN and YSF
+	if (c->kind == CODEPLUG_KIND_DSTAR)
+		return RADIO_MODE_DSTAR;
+	return c->kind == CODEPLUG_KIND_NXDN || c->kind == CODEPLUG_KIND_NXDN_SCRAMBLER ? RADIO_MODE_NXDN :
+	       c->kind == CODEPLUG_KIND_YSF ? RADIO_MODE_YSF : c->kind == CODEPLUG_KIND_M17 ? RADIO_MODE_M17 : RADIO_MODE_P25;
 }
 
 static void pane_fill(uint8_t i)
@@ -188,12 +197,15 @@ static void pane_fill(uint8_t i)
 	const snap_t *s = &snap[i];
 	// Calls and signal stay: only what the pane is changes
 	bool rx = p->rx, heard = p->heard;
+	bool rx_lock = p->rx_voice_lock, blocked = p->rx_privacy_blocked;
 	int16_t rssi = p->rssi_dbm;
 	static char caller[sizeof p->caller];
 	strcpy(caller, p->caller);
 	memset(p, 0, sizeof *p);
 	p->rx = rx;
 	p->heard = heard;
+	p->rx_voice_lock = rx_lock;
+	p->rx_privacy_blocked = blocked;
 	p->rssi_dbm = rssi;
 	strcpy(p->caller, caller);
 	memset(&ch, 0, sizeof ch);
@@ -212,8 +224,33 @@ static void pane_fill(uint8_t i)
 	if (s->valid)
 		ch = s->ch;	// as the radio has it: changes for now included
 	p->mode = shown_mode(&ch);
+#if CONFIG_P25 || CONFIG_NXDN
+	sbuf_t target;
+	sb_init(&target, p->target, sizeof p->target);
+#endif
+#if CONFIG_P25
+	if (p->mode == RADIO_MODE_P25 && ch.kind != CODEPLUG_KIND_P25_TRUNK) {
+		p25_conv_cfg_t cfg;
+		if (p->number && p25_conv_load(p->number, &ch, &cfg)) {
+			sb_str(&target, cfg.target_unit ? "ID " : "TG ");
+			sb_u32(&target, cfg.target, 1);
+		}
+	}
+#endif
+#if CONFIG_NXDN
+	if (p->mode == RADIO_MODE_NXDN) {
+		nxdn_conv_cfg_t cfg;
+		if (p->number && nxdn_conv_load(p->number, &ch, &cfg)) {
+			sb_str(&target, cfg.target_unit ? "ID " : "TG ");
+			sb_u32(&target, cfg.target, 1);
+		}
+	}
+#endif
 	p->rx_hz = ch.rx_hz;
-	if (p->mode == RADIO_MODE_P25 || p->mode == RADIO_MODE_NXDN)
+	p->tx_voice_lock = s->valid && s->tx_voice_lock;
+	p->tx_voice_clear = s->valid && s->tx_voice_clear;
+	if (p->mode == RADIO_MODE_P25 || p->mode == RADIO_MODE_NXDN || p->mode == RADIO_MODE_YSF || p->mode == RADIO_MODE_M17 ||
+	    p->mode == RADIO_MODE_DSTAR)
 		return;	// no tone or slot: the engine's own squelch (the channel's settings say which)
 	sbuf_t b;
 	sb_init(&b, p->detail, sizeof p->detail);
@@ -235,6 +272,8 @@ static void pane_fill(uint8_t i)
 			t.group = c.type != CONTACT_PRIVATE;
 			strcpy(t.name, c.name);
 			ui_sb_target(p->target, sizeof p->target, &t);
+		} else {
+			strcpy(p->target, "TG 9");
 		}
 		sb_str(&b, "TS");
 		sb_u32(&b, s->valid && s->ts ? s->ts : ch.timeslot ? ch.timeslot : 1u, 1);
@@ -258,6 +297,7 @@ static void snap_take(uint8_t i, const radio_view_t *v)
 {
 	snap_t *s = &snap[i];
 	bool was = s->valid;
+	bool lock = s->tx_voice_lock, clear = s->tx_voice_clear;
 	uint8_t power = s->power;
 	static channel_t ch;
 	ch = s->ch;
@@ -280,6 +320,10 @@ static void snap_take(uint8_t i, const radio_view_t *v)
 	s->power = v->power;
 	s->temp = v->temp;
 	s->squelch = v->squelch;
+	if (v->state != RS_TX) {
+		s->tx_voice_lock = ui_voice_lock_for_tx(v);
+		s->tx_voice_clear = ui_voice_clear_for_tx(v);
+	}
 #if CONFIG_DMR
 	s->active = v->dmr.active;
 	s->rmo = v->dmr.rmo;
@@ -306,7 +350,8 @@ static void snap_take(uint8_t i, const radio_view_t *v)
 	if (target != s->target_id || ts != s->ts)
 		refill[i] = true;
 #endif
-	if (!was || power != s->power || memcmp(&ch, &s->ch, sizeof ch) != 0)
+	if (!was || power != s->power || lock != s->tx_voice_lock || clear != s->tx_voice_clear ||
+	    memcmp(&ch, &s->ch, sizeof ch) != 0)
 		refill[i] = true;
 }
 
@@ -809,10 +854,22 @@ void ui_dual_key(void)
 }
 
 // "Joe Smith TG 91", with "Joe Smith" as the shorter alternate (font.h): the caller's name gives way last
-static void caller_text(char *out, size_t len, bool dmr, uint32_t src, const char *name, uint32_t dst, bool group)
+static void caller_text(char *out, size_t len, uint8_t mode, uint32_t src, const char *name, uint32_t dst, bool group)
 {
 	sbuf_t b;
 	sb_init(&b, out, len);
+	bool dmr = mode == RADIO_MODE_DMR;
+	if (!dmr && mode != RADIO_MODE_FM) {
+		sb_str(&b, ui_mode_name(mode));
+		if (src || name[0]) {
+			sb_chr(&b, ' ');
+			if (name[0])
+				sb_str(&b, name);
+			else
+				sb_u32(&b, src, 1);
+		}
+		return;
+	}
 	if (!dmr || (!src && !dst)) {
 		sb_str(&b, dmr ? TR(DUAL_VALUE_DMR_CALL, "DMR call") : TR(DUAL_VALUE_FM_SIGNAL, "FM signal"));
 		return;
@@ -945,6 +1002,8 @@ static bool find_again(ui_dual_t *d)
 {
 	cp_serial = codeplug_serial();
 	for (uint8_t i = 0; i < 2; i++) {
+		snap[i].tx_voice_lock = d->pane[i].tx_voice_lock = false;
+		snap[i].tx_voice_clear = d->pane[i].tx_voice_clear = false;
 		if (ref[i].vfo)
 			continue;
 		ui_dual_ref_t r;
@@ -1090,9 +1149,16 @@ __attribute__((noinline)) bool ui_dual_tick(const radio_view_t *v, uint32_t now)
 	static ui_dual_rx_t r[2];	// static: not on the UI task's stack
 	memset(r, 0, sizeof r);
 	bool own = d->both && ui_svc_dual_rx(0, &r[0]) && ui_svc_dual_rx(1, &r[1]);
+	uint8_t rx_tuned = v->state == RS_RX ? tuned_pane(v) : UI_DUAL_NONE;
 	if (!own) {
 		memset(r, 0, sizeof r);
-		uint8_t t = v->state == RS_RX ? tuned_pane(v) : UI_DUAL_NONE;
+		uint8_t t = rx_tuned;
+#if CONFIG_DMR
+		// Sync and idle repeater traffic have no voice call identity and must not fill call history.
+		if (v->ch.mode == RADIO_MODE_DMR &&
+		    (v->dmr.state != RDMR_RX || (v->dmr.call.src == 0 && v->dmr.call.dst == 0)))
+			t = UI_DUAL_NONE;
+#endif
 		if (t != UI_DUAL_NONE) {
 			ui_dual_rx_t *x = &r[t];
 			x->active = x->heard = true;
@@ -1117,7 +1183,26 @@ __attribute__((noinline)) bool ui_dual_tick(const radio_view_t *v, uint32_t now)
 				talk_back(d, i, now);
 		}
 		if (x->active) {
-			caller_text(caller_buf, sizeof caller_buf, x->dmr, x->src, x->src_name, x->dst, x->group);
+			uint8_t mode = x->dmr ? RADIO_MODE_DMR : i == rx_tuned ? v->ch.mode : p->mode;
+			uint32_t src = x->dmr ? x->src : 0;
+			const char *name = x->dmr ? x->src_name : "";
+#if CONFIG_DSTAR
+			if (i == rx_tuned && mode == RADIO_MODE_DSTAR)
+				name = v->dstar.source;
+#endif
+#if CONFIG_P25
+			if (i == rx_tuned && mode == RADIO_MODE_P25) {
+				src = v->p25.src;
+				name = v->air_src_name;
+			}
+#endif
+#if CONFIG_NXDN
+			if (i == rx_tuned && mode == RADIO_MODE_NXDN) {
+				src = v->nxdn.src;
+				name = v->air_src_name;
+			}
+#endif
+			caller_text(caller_buf, sizeof caller_buf, mode, src, name, x->dst, x->group);
 			if (strcmp(caller_buf, p->caller) != 0) {
 				strcpy(p->caller, caller_buf);
 				dirty = true;
@@ -1126,9 +1211,33 @@ __attribute__((noinline)) bool ui_dual_tick(const radio_view_t *v, uint32_t now)
 				heard = i;
 		}
 		bool busy = !own && !x->active && (v->dual_busy & (1u << i)) != 0;
-		if (p->rx != x->active || p->heard != x->heard || p->rssi_dbm != x->rssi_dbm || p->busy != busy)
+		bool rx_lock = false, blocked = false;
+		if (x->active && i == rx_tuned) {
+#if CONFIG_DMR
+			if (v->ch.mode == RADIO_MODE_DMR) {
+				rx_lock = v->dmr.codec && v->dmr.rx_decrypt;
+				blocked = v->dmr.rx_privacy_blocked;
+			}
+#endif
+#if CONFIG_P25
+			if (v->ch.mode == RADIO_MODE_P25 && (v->p25.flags & RADIO_P25_ENC)) {
+				rx_lock = (v->p25.flags & RADIO_P25_PLAYED) != 0;
+				blocked = !rx_lock;
+			}
+#endif
+#if CONFIG_NXDN
+			if (v->ch.mode == RADIO_MODE_NXDN && (v->nxdn.flags & RADIO_NXDN_ENC)) {
+				rx_lock = (v->nxdn.flags & RADIO_NXDN_PLAYED) != 0;
+				blocked = !rx_lock;
+			}
+#endif
+		}
+		if (p->rx != x->active || p->heard != x->heard || p->rssi_dbm != x->rssi_dbm || p->busy != busy ||
+		    p->rx_voice_lock != rx_lock || p->rx_privacy_blocked != blocked)
 			dirty = true;
 		p->busy = busy;
+		p->rx_voice_lock = rx_lock;
+		p->rx_privacy_blocked = blocked;
 		p->rx = x->active;
 		p->heard = x->heard;
 		p->rssi_dbm = x->rssi_dbm;

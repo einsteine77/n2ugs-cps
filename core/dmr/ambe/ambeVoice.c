@@ -4,6 +4,9 @@
 #include "dmr/ambe/ambeVoice.h"
 #include "dmr/ambe/ambeFec.h"
 #include "config.h"
+#include "radio/digital_rx_trim.h"
+#include "radio/mic_gain_pcm.h"
+#include "radio/sigtone.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -62,6 +65,28 @@ static bool cb_mixing;
 static bool cb_tx_on, cb_dec_fresh;
 static uint16_t mic_gain_q8 = 256;	// ambeVoiceSetMicGain: the mic samples times this / 256 before encoding
 static bool test_signal;		// ambeVoiceSetTestSignal
+
+#if CONFIG_SIG_TONES
+// A tone sequence sent in place of the mic (ambeVoiceTxTone): the request is handed over from the radio task with a
+// sequence counter; the rest is the audio callback's, but for tone_last_*, which the call task reads (busy)
+static beep_seg_t tone_req_seg[SIG_AIR_STEPS];
+static uint8_t tone_req_n;
+static bool tone_req_final;
+static uint8_t tone_req_seq, cb_tone_seq;
+static int16_t tone_stale = -1;	// the call task's: the request number the over had ended with (source_end), -1 none
+static beep_gen_t tone_gen;
+static beep_seg_t tone_seg[SIG_AIR_STEPS];	// the running tone's own copy of the steps: a new request may overwrite tone_req_seg
+static bool tone_active;		// the generator still has samples
+static bool tone_mute;			// after a final tone: silence in the mic's place until the transmission ends
+static uint32_t tone_last_n;		// tx_pushed after the last frame of the tone
+static uint8_t tone_last_seq;		// the transmission it belongs to
+static bool tone_last_valid;
+#define TONE_AMP_Q15	14000		// about -7 dBFS: a tone frame carries its level, speech-like peaks stay below it
+#endif
+#if CONFIG_SIG_TONES
+static uint32_t tx_pushed;		// frames the audio callback queued, and the call task removed (pulled or dropped)
+static uint32_t tx_pulled;
+#endif
 static uint16_t test_phase;		// the test signal's phase (a full cycle is 65536) and its pitch step
 static uint8_t test_blocks;
 static uint8_t tx_prev[VOCODER_BITS];	// the transmission's previous frame (tx_repeats)
@@ -69,10 +94,14 @@ static bool tx_have_prev;
 static uint32_t enc_opts = VOCODER_OPT_DEFAULT;	// ambeVoiceSetEncodeOptions: any task
 static uint32_t cb_enc_opts;		// what the vocoder was last given (audio callback)
 static bool cb_enc_opts_set;		// cb_enc_opts is valid
+static bool route_stale;		// set by the call task before a start, cleared by the audio callback
 
 static void ensure_streaming(void)
 {
 	if (!streaming && aud != NULL) {
+		// The stream may be taken over from another user (a beep's own stream) that left the speaker route on: our
+		// first block sends our own route (ambeVoiceAudioBlock)
+		STORE(route_stale, true);
 		streaming = aud->start(ambeVoiceAudioBlock, NULL);
 	}
 }
@@ -135,10 +164,194 @@ uint8_t ambeVoiceCapture(const ambe_cap_entry_t **entries, uint8_t *want)
 #define cap_put(frame) ((void)0)
 #endif
 
+#if CONFIG_DMR_REPLAY
+// Replay shares the AMBE stream with the live call task (the air provider for NXDN). Control and playback
+// from the radio task are serialized against the provider. The audio task still consumes the usual queue.
+static void (*replay_lock)(void), (*replay_unlock)(void);
+static char dmr_sink_context;
+#if CONFIG_NXDN
+static char nxdn_sink_context;
+#endif
+static struct {
+	uint8_t *storage;
+	const dmr_caller_t *caller;
+	uint16_t frames, next;
+	bool enabled, ready, playing, good, keep_stream;
+#if CONFIG_NXDN
+	bool nxdn;
+#endif
+} replay;
+
+void ambeVoiceReplaySetLock(void (*lock)(void), void (*unlock)(void))
+{
+	replay_lock = lock;
+	replay_unlock = unlock;
+}
+
+static bool replay_recording(void)
+{
+	return replay.caller != NULL
+#if CONFIG_NXDN
+	       || replay.nxdn
+#endif
+		;
+}
+
+static void replay_clear(void)
+{
+	if (replay.frames != 0)
+		memset(replay.storage, 0, (size_t)replay.frames * 7u);
+	replay.caller = NULL;
+#if CONFIG_NXDN
+	replay.nxdn = false;
+#endif
+	replay.frames = 0;
+	replay.ready = replay.good = false;
+}
+
+void ambeVoiceReplayInit(uint8_t storage[AMBE_REPLAY_BYTES])
+{
+	memset(&replay, 0, sizeof replay);
+	replay.storage = storage;
+	if (storage != NULL)
+		memset(storage, 0, AMBE_REPLAY_BYTES);	// AHB SRAM can survive a warm reset
+}
+
+static void replay_cancel(void)
+{
+	if (replay.playing) {
+		replay.playing = false;
+		uint8_t next = (uint8_t)(rx_seq + 1u);
+		STORE(rx_end_seq, next);
+		STORE(rx_seq, next);	// the audio task discards queued replay frames from the old sequence
+		if (streaming && aud != NULL) {
+			if (!replay.keep_stream) {
+				aud->stop();
+				streaming = false;
+			}
+			if (aud->speaker_pcm != NULL)
+				aud->speaker_pcm(false);
+		}
+		STORE(rx_head, LOAD(rx_tail));
+	}
+}
+
+void ambeVoiceReplayCancel(void)
+{
+	if (replay_lock != NULL)
+		replay_lock();
+	replay_cancel();
+	if (replay_unlock != NULL)
+		replay_unlock();
+}
+
+void ambeVoiceReplayRetune(void)
+{
+	if (replay_lock != NULL)
+		replay_lock();
+	replay_cancel();
+	if (replay_recording())
+		replay_clear();
+	if (replay_unlock != NULL)
+		replay_unlock();
+}
+
+void ambeVoiceReplayEnable(bool on)
+{
+	if (replay_lock != NULL)
+		replay_lock();
+	if (!on) {
+		replay_cancel();
+		replay_clear();
+	}
+	replay.enabled = on && replay.storage != NULL;
+	if (replay_unlock != NULL)
+		replay_unlock();
+}
+
+uint8_t ambeVoiceReplayFlags(void)
+{
+	if (replay_lock != NULL)
+		replay_lock();
+	uint8_t flags = (replay.enabled ? AMBE_REPLAY_ENABLED : 0u) | (replay.ready ? AMBE_REPLAY_READY : 0u) |
+			(replay.playing ? AMBE_REPLAY_PLAYING : 0u);
+	if (replay_unlock != NULL)
+		replay_unlock();
+	return flags;
+}
+
+static bool voc_ok(void);
+
+static bool replay_clear_group(const dmr_caller_t *c)
+{
+	return c != NULL && c->src != 0 && c->group && !c->encrypted && !c->pi_header && !c->late_entry;
+}
+
+static void replay_record(const uint8_t *bits)
+{
+	if (!replay_recording())
+		return;
+	if (replay.caller != NULL && !replay_clear_group(replay.caller)) {
+		replay_clear();	// a PI or privacy announcement can arrive after the header
+		return;
+	}
+	if (replay.frames == AMBE_REPLAY_FRAMES)
+		return;
+	uint8_t *frame = replay.storage + (size_t)replay.frames++ * 7u;
+	memset(frame, 0, 7u);
+	if (bits == NULL) {
+		frame[6] = 0x80u;
+		return;
+	}
+	for (unsigned bit = 0; bit < VOCODER_BITS; bit++)
+		frame[bit / 8u] |= (uint8_t)((bits[bit] & 1u) << (bit % 8u));
+	replay.good = true;
+}
+
+static void replay_done(void)
+{
+	if ((replay.caller != NULL && !replay_clear_group(replay.caller)) || !replay.good) {
+		replay_clear();
+		return;
+	}
+	replay.caller = NULL;
+#if CONFIG_NXDN
+	replay.nxdn = false;
+#endif
+	replay.ready = true;
+}
+
+#if CONFIG_NXDN
+void ambeVoiceReplayNxdnBegin(bool eligible)
+{
+	if (replay.enabled) {
+		replay_clear();
+		replay.nxdn = eligible;
+	}
+}
+
+void ambeVoiceReplayNxdnReject(void)
+{
+	if (replay.nxdn)
+		replay_clear();
+}
+#endif
+#endif
+
 static void sink_begin(const dmr_caller_t *caller, void *ctx)
 {
 	(void)caller;
 	(void)ctx;
+#if CONFIG_DMR_REPLAY
+	if (ctx != NULL) {
+		ambeVoiceReplayCancel();
+		if (ctx == &dmr_sink_context && replay.enabled) {
+			replay_clear();
+			if (replay_clear_group(caller))
+				replay.caller = caller;
+		}
+	}
+#endif
 	rx_place = 0;
 	rx_have_prev = false;
 	STORE(rx_seq, (uint8_t)(rx_seq + 1));
@@ -151,7 +364,7 @@ static void sink_frame(const uint8_t ambe72[DMR_AMBE_FRAME_BYTES], void *ctx)
 	uint8_t bits[VOCODER_BITS];
 	ambe_fec_result_t r;
 	if (rx_end_seq == rx_seq) {
-		sink_begin(NULL, NULL);	// frames with no call open: a new call
+		sink_begin(NULL, ctx);	// frames with no call open: a new call
 	}
 	stats.rx_in++;
 	cap_put(ambe72);
@@ -167,6 +380,10 @@ static void sink_frame(const uint8_t ambe72[DMR_AMBE_FRAME_BYTES], void *ctx)
 		memcpy(rx_prev, bits, VOCODER_BITS);
 		rx_have_prev = true;
 	}
+#if CONFIG_DMR_REPLAY
+	if (ctx != NULL)
+		replay_record(r.c0_failed ? NULL : bits);
+#endif
 	rx_push(bits, r.c0_failed ? 1 : 0);
 	rx_place = (uint8_t)((rx_place + 1u) % 3u);
 }
@@ -176,6 +393,10 @@ static void sink_lost(void *ctx)
 	(void)ctx;
 	stats.rx_lost++;
 	cap_put(NULL);
+#if CONFIG_DMR_REPLAY
+	if (ctx != NULL)
+		replay_record(NULL);
+#endif
 	rx_push(NULL, 2);
 	rx_place = (uint8_t)((rx_place + 1u) % 3u);
 }
@@ -183,15 +404,87 @@ static void sink_lost(void *ctx)
 static void sink_end(void *ctx)
 {
 	(void)ctx;
+#if CONFIG_DMR_REPLAY
+	if (ctx != NULL && replay_recording())
+		replay_done();
+#endif
 	STORE(rx_end_seq, rx_seq);
 }
+
+#if CONFIG_DMR_REPLAY
+static void replay_service(void);
+
+static bool replay_start(bool keep_stream)
+{
+	if (!replay.ready || replay.playing || replay_recording() || !voc_ok() ||
+	    LOAD(rx_tail) != rx_head || rx_seq != rx_end_seq || tx_seq != tx_end_seq)
+		return false;
+	sink_begin(NULL, NULL);
+	if (!streaming) {
+		sink_end(NULL);
+		return false;
+	}
+	replay.next = 0;
+	replay.keep_stream = keep_stream;
+	replay.playing = true;
+	replay_service();
+	return true;
+}
+
+bool ambeVoiceReplayStart(bool keep_stream)
+{
+	if (replay_lock != NULL)
+		replay_lock();
+	bool started = replay_start(keep_stream);
+	if (replay_unlock != NULL)
+		replay_unlock();
+	return started;
+}
+
+static void replay_service(void)
+{
+	if (!replay.playing)
+		return;
+	while (replay.next < replay.frames && (uint8_t)(rx_head - LOAD(rx_tail)) < AMBE_VOICE_PRIME) {
+		const uint8_t *frame = replay.storage + (size_t)replay.next++ * 7u;
+		uint8_t bits[VOCODER_BITS];
+		if (frame[6] & 0x80u) {
+			rx_push(NULL, 2);
+		} else {
+			for (unsigned bit = 0; bit < VOCODER_BITS; bit++)
+				bits[bit] = (uint8_t)((frame[bit / 8u] >> (bit % 8u)) & 1u);
+			rx_push(bits, 0);
+		}
+	}
+	if (replay.next == replay.frames) {
+		sink_end(NULL);
+		if (LOAD(rx_tail) == rx_head && (aud->spk_pending == NULL || !aud->spk_pending()))
+			replay.playing = false;
+	}
+}
+
+void ambeVoiceReplayService(void)
+{
+	if (replay_lock != NULL)
+		replay_lock();
+	replay_service();
+	if (replay_unlock != NULL)
+		replay_unlock();
+}
+#endif
 
 // --- source (call task) ---
 
 static void source_begin(void *ctx)
 {
 	(void)ctx;
+#if CONFIG_DMR_REPLAY
+	ambeVoiceReplayCancel();
+#endif
 	STORE(tx_seq, (uint8_t)(tx_seq + 1));
+#if CONFIG_SIG_TONES
+	tx_pulled += (uint8_t)(LOAD(tx_head) - tx_tail);
+#endif
 	STORE(tx_tail, LOAD(tx_head));	// drop what an earlier transmission left (next() also skips by sequence)
 	ensure_streaming();
 }
@@ -210,6 +503,9 @@ static bool source_next(uint8_t ambe72[DMR_AMBE_FRAME_BYTES], void *ctx)
 			memcpy(ambe72, e->frame, AMBE_FRAME_BYTES);
 		}
 		STORE(tx_tail, (uint8_t)(t + 1));
+#if CONFIG_SIG_TONES
+		tx_pulled++;
+#endif
 		if (current) {
 			return true;
 		}
@@ -221,7 +517,32 @@ static void source_end(void *ctx)
 {
 	(void)ctx;
 	STORE(tx_end_seq, tx_seq);
+#if CONFIG_SIG_TONES
+	// A tone asked for a transmission that never went on air is not for the next one. Not a request of its own (that
+	// is the radio task's: both would write tone_req_*): the number of the latest request is noted, and the audio
+	// callback drops it if it has not taken it by then. A later request has another number
+	STORE(tone_stale, (int16_t)LOAD(tone_req_seq));
+#endif
 }
+
+#if CONFIG_SIG_TONES
+// Voice still to send after PTT: the end tone's frames not yet pulled (dmr_voice_source_t.busy). Only while a
+// transmission runs: a request the audio side has not taken yet (it takes them in a transmission's blocks) is nothing
+// to wait for once the over has ended
+static bool source_busy(void *ctx)
+{
+	(void)ctx;
+	if (LOAD(tx_end_seq) == LOAD(tx_seq)) {
+		return false;
+	}
+	// Asked for (a cancel is a request with no steps: nothing to wait for), or sounding
+	bool playing = LOAD(tone_active) || (tone_req_n != 0 && LOAD(tone_req_seq) != LOAD(cb_tone_seq));
+	if (!LOAD(tone_last_valid) || LOAD(tone_last_seq) != LOAD(tx_seq)) {
+		return playing;
+	}
+	return playing || (int32_t)(LOAD(tone_last_n) - tx_pulled) > 0;
+}
+#endif
 
 // --- audio callback (audio task) ---
 
@@ -455,10 +776,37 @@ static void tx_block(const int16_t *mic)
 		stats.tx_mic_peak = 0;
 		tx_have_prev = false;
 		test_blocks = 0;
+#if CONFIG_SIG_TONES
+		tone_active = tone_mute = false;	// the request below may be for this transmission
+#endif
 	}
+#if CONFIG_SIG_TONES
+	// A tone sequence asked for: it starts with this block. n == 0 cancels the one running
+	uint8_t tseq = LOAD(tone_req_seq);
+	if (tseq != cb_tone_seq) {
+		cb_tone_seq = tseq;
+		tone_mute = false;
+		tone_active = tone_req_n != 0 && LOAD(tone_stale) != (int16_t)tseq;
+		if (tone_active) {
+			memcpy(tone_seg, tone_req_seg, tone_req_n * sizeof(beep_seg_t));
+			beep_gen_start(&tone_gen, tone_seg, tone_req_n, TONE_AMP_Q15);
+		}
+	}
+	// The queue is full (the call stack is in its headers, or behind): the tone waits for room rather than losing
+	// its first frames to an overflow, which the mic's blocks would
+	if (tone_active && (uint8_t)(tx_head - LOAD(tx_tail)) >= AMBE_VOICE_QUEUE) {
+		return;
+	}
+#endif
 	mic_stats(mic);	// the board's samples, before the gain scaling
-	// Options change only between frames, in this task, so both halves of a frame see the same ones
+	// Options change only between frames, in this task, so both halves of a frame see the same ones. A tone is sent
+	// as a tone frame, and the noise reduction (which would take a steady tone for noise) is off for it
 	uint32_t opts = LOAD(enc_opts);
+#if CONFIG_SIG_TONES
+	if (tone_active) {
+		opts = (opts | VOCODER_OPT_TONE_FRAMES) & ~VOCODER_OPT_NOISE_REDUCTION;
+	}
+#endif
 	if (voc_ok() && voc->set_options != NULL && (!cb_enc_opts_set || opts != cb_enc_opts)) {
 		voc->set_options(opts);
 		cb_enc_opts = opts;
@@ -476,14 +824,27 @@ static void tx_block(const int16_t *mic)
 		test_block(scaled);
 		mic = scaled;
 	}
-	uint16_t g = LOAD(mic_gain_q8);
+	uint16_t g = mic_gain_limit_q8(mic, AUDIO_BLOCK_SAMPLES, LOAD(mic_gain_q8));
 	if (g != 256) {
 		for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++) {
-			int32_t v = ((int32_t)mic[i] * g) / 256;
-			scaled[i] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
+			scaled[i] = (int16_t)(((int32_t)mic[i] * g) / 256);
 		}
 		mic = scaled;
 	}
+#if CONFIG_SIG_TONES
+	// The tone's last block: tone_active stays set until its frame is queued and tone_last_* published below, so
+	// source_busy() never reads false with the end tone's frames still to go. A full queue drops this frame and the
+	// block is made again next time (the generator is spent: silence)
+	bool tone_last = false;
+	if (tone_active) {
+		bool more = beep_gen_block(&tone_gen, scaled, AUDIO_BLOCK_SAMPLES);
+		mic = scaled;
+		tone_last = !more;
+	} else if (tone_mute) {
+		memset(scaled, 0, sizeof(scaled));
+		mic = scaled;
+	}
+#endif
 	if (voc_ok()) {
 		voc->encode(mic, bits);
 	} else {
@@ -503,15 +864,32 @@ static void tx_block(const int16_t *mic)
 	e->seq = seq;
 	ambeFecEncode(bits, e->frame);
 	STORE(tx_head, (uint8_t)(h + 1));
+#if CONFIG_SIG_TONES
+	tx_pushed++;
+	if (tone_last) {
+		tone_last_n = tx_pushed;
+		STORE(tone_last_seq, seq);
+		STORE(tone_last_valid, true);
+		tone_mute = tone_req_final;
+		tone_active = false;
+	}
+#endif
 	stats.tx_frames++;
 }
 
 void ambeVoiceAudioBlock(const int16_t *mic, int16_t *spk, void *ctx)
 {
 	(void)ctx;
+	// A (re)started stream: our route is off until this block turns it on (ambeVoiceStop left cb_speaker as it was)
+	bool stale = LOAD(route_stale);
+	if (stale) {
+		STORE(route_stale, false);
+		cb_speaker = false;
+	}
 	// DMR is simplex: TX first (a fresh transmission resets the vocoder), then RX playback (silent while transmitting)
 	tx_block(mic);
 	rx_block(spk);
+	digital_rx_trim_apply(spk);
 	ambe_voice_mixer_t mix = LOAD(mixer);
 	if (mix != NULL && mix(spk)) {
 		cb_mixing = true;
@@ -522,15 +900,19 @@ void ambeVoiceAudioBlock(const int16_t *mic, int16_t *spk, void *ctx)
 			speaker(false);
 		}
 	}
+	// A talk permit beep on its own stream, handed over at the key-up, left the route and the amplifier on through the
+	// whole first transmission, and the microphone reached the codec flat (measured on a radio: 3 dB against 39 dB)
+	if (stale && !cb_speaker && aud != NULL && aud->speaker_pcm != NULL) {
+		aud->speaker_pcm(false);
+	}
 }
 
 // --- set-up ---
 
-// 2 dB per step around step 5 (unity): -10 dB .. +10 dB, Q8
+// Manual software microphone gain. Step 5 passes the original samples.
 void ambeVoiceSetMicGain(uint8_t step)
 {
-	static const uint16_t q8[11] = { 81, 102, 128, 161, 203, 256, 322, 406, 511, 643, 810 };
-	STORE(mic_gain_q8, q8[step > 10 ? 10 : step]);
+	STORE(mic_gain_q8, mic_gain_step_q8(step));
 }
 
 void ambeVoiceSetEncodeOptions(uint32_t opts)
@@ -551,8 +933,24 @@ uint32_t ambeVoiceEncodeOptionsSupported(void)
 static const dmr_voice_sink_t sink = {
 	.begin = sink_begin, .frame = sink_frame, .lost = sink_lost, .end = sink_end, .ctx = NULL,
 };
+#if CONFIG_DMR_REPLAY
+static const dmr_voice_sink_t dmr_sink = {
+	.begin = sink_begin, .frame = sink_frame, .lost = sink_lost, .end = sink_end, .ctx = &dmr_sink_context,
+};
+const dmr_voice_sink_t *ambeVoiceDmrSink(void) { return &dmr_sink; }
+#if CONFIG_NXDN
+static const dmr_voice_sink_t nxdn_sink = {
+	.begin = sink_begin, .frame = sink_frame, .lost = sink_lost, .end = sink_end, .ctx = &nxdn_sink_context,
+};
+const dmr_voice_sink_t *ambeVoiceNxdnSink(void) { return &nxdn_sink; }
+#endif
+#endif
 static const dmr_voice_source_t source = {
-	.begin = source_begin, .next = source_next, .end = source_end, .ctx = NULL,
+	.begin = source_begin, .next = source_next, .end = source_end,
+#if CONFIG_SIG_TONES
+	.busy = source_busy,
+#endif
+	.ctx = NULL,
 };
 
 void ambeVoiceInit(const hal_audio_t *audio, const hal_vocoder_t *vocoder)
@@ -574,6 +972,9 @@ const dmr_voice_source_t *ambeVoiceSource(void)
 
 void ambeVoiceStop(void)
 {
+#if CONFIG_DMR_REPLAY
+	ambeVoiceReplayRetune();
+#endif
 	STORE(rx_end_seq, rx_seq);
 	STORE(tx_end_seq, tx_seq);
 	if (streaming && aud != NULL) {
@@ -599,6 +1000,27 @@ void ambeVoiceSetMixer(ambe_voice_mixer_t m)
 {
 	STORE(mixer, m);
 }
+
+#if CONFIG_SIG_TONES
+void ambeVoiceTxTone(const beep_seg_t *steps, uint8_t n, bool final)
+{
+	if (n > SIG_AIR_STEPS) {
+		n = SIG_AIR_STEPS;
+	}
+	if (steps != NULL && n != 0) {
+		memcpy(tone_req_seg, steps, n * sizeof(beep_seg_t));
+	}
+	tone_req_n = steps != NULL ? n : 0;
+	tone_req_final = final;
+	STORE(tone_last_valid, false);
+	STORE(tone_req_seq, (uint8_t)(tone_req_seq + 1));
+}
+
+void ambeVoiceTxToneCancel(void)
+{
+	ambeVoiceTxTone(NULL, 0, false);
+}
+#endif
 
 void ambeVoiceSetTestSignal(bool on)
 {

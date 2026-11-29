@@ -9,7 +9,8 @@ import { EE, FL } from "./image.js";
 import {
 	getFreq, putFreq, getBcdId, putBcdId, getTone, putTone, getName, putName, getCoord, coordBytes, u16, put16,
 } from "./fields.js";
-import { decodeArea, getKey, putKeys, keyValid, KEYS } from "./kv.js";
+import { decodeArea, getKey, getValue, KEYS } from "./kv.js";
+import { BOOT_IMAGE_KEY, bootImageValid, decodeBootColor } from "./bootimage.js";
 
 export const LIMITS = {
 	channels: 1024, zones: 68, zoneChannels: 80, contacts: 1024, rxLists: 76, rxListContacts: 32,
@@ -19,6 +20,10 @@ export const LIMITS = {
 // --- Layout ---
 
 export const CH_SIZE = 56;
+// 0 keeps the established "radio default" meaning; 22 is RadioFoundry's explicit always-open level 0.
+export const SQUELCH_OPEN = 22;
+export const DMR_PRIV = { default: 0, aes: 1, basic: 2, enhanced: 3, off: 4, aes128: 5 };
+const DMR_PRIV_BASE = 0x5AA4, DMR_AES128_TX = 0x5AAA;
 const CH_PER_BANK = 128;
 const BANK0 = EE + 0x3780;
 const BANK1 = FL + 0x7B1B0;
@@ -58,12 +63,24 @@ export function blankChannel() {
 	return r;
 }
 
+// An FM channel's signaling ID (open-firmware-cps.md 7.3.3.2), in the per-channel DMR ID bytes: byte 0x27 has bit 7
+// set (a kind's unit ID can too: channelmodes.js gives it back), whether received IDs are decoded in bit 6, when the
+// ID is sent in bits 5-4, the type in bits 3-0
+export const ANI_NONE = 0, ANI_MDC1200 = 1;
+export const ANI_SEND_OFF = 0, ANI_SEND_START = 1, ANI_SEND_END = 2, ANI_SEND_BOTH = 3;
+const ANI_TYPES = 2;
+// The byte 0x27 as the signaling ID of a channel (and its first two bytes with the ID, back to the number they were)
+export const aniByte = (c) => 0x80 | (c.aniDecode ? 0x40 : 0) | ((c.aniSend & 0x03) << 4) | (c.aniType & 0x0F);
+
 // A record, or null if its frequencies don't decode (an erased or broken record)
-export function decodeChannel(r) {
+export function decodeChannel(r, memory = false) {
 	const rxHz = getFreq(r, 0x10), txHz = getFreq(r, 0x14);
 	if (rxHz === null || txHz === null) return null;
 	const l1 = r[0x26], f1 = r[0x30], f4 = r[0x33];
 	const hasLoc = (l1 & 0x08) !== 0;
+	// FM: the ID bytes may hold the signaling ID; a type this version doesn't know reads as none, the bytes unchanged
+	const ani = r[0x18] !== 1 && (l1 & 0x80) && (r[0x27] & 0x80) && (r[0x27] & 0x0F) !== ANI_NONE && (r[0x27] & 0x0F) < ANI_TYPES ? r[0x27] : 0;
+	const aniType = ani & 0x0F;
 	return {
 		name: getName(r, 0, 16),
 		rxHz, txHz,
@@ -73,17 +90,23 @@ export function decodeChannel(r) {
 		rxTone: getTone(r, 0x20),
 		txTone: getTone(r, 0x22),
 		bw: f4 & 0x02 ? 25 : 12.5,
-		rxOnly: (f4 & 0x04) !== 0,
+		rxOnly: (f4 & 0x04) !== 0 && !(memory && r[0x18] === 1 && u16(r, 0x34) === DMR_AES128_TX),
 		allSkip: (f4 & 0x10) !== 0,
 		zoneSkip: (f4 & 0x20) !== 0,
 		vox: (f4 & 0x40) !== 0,
-		squelch: r[0x37] <= 21 ? r[0x37] : 10,
+		squelch: r[0x37] <= SQUELCH_OPEN ? r[0x37] : 10,
 		colorCode: r[0x2C] & 0x0F,
 		timeslot: r[0x31] & 0x40 ? 2 : 1,
 		contact: u16(r, 0x2E),
 		rxList: r[0x2B],
 		aprs: r[0x2D],
-		dmrId: l1 & 0x80 ? (r[0x27] << 16) | (r[0x28] << 8) | r[0x29] : 0,
+		...(memory && r[0x18] === 1 && dmrPrivacy(r) ?
+			{ dmrPrivacy: dmrPrivacy(r), dmrPrivacyKey: r[0x36] } : {}),
+		dmrId: (l1 & 0x80) && !ani ? (r[0x27] << 16) | (r[0x28] << 8) | r[0x29] : 0,
+		aniType,
+		aniSend: aniType ? (ani >> 4) & 0x03 : ANI_SEND_OFF,
+		aniDecode: aniType ? (ani & 0x40) !== 0 : false,
+		aniId: aniType ? (r[0x28] << 8) | r[0x29] : 0,
 		noBeep: (l1 & 0x40) !== 0,
 		noEco: (l1 & 0x20) !== 0,
 		dmo: (l1 & 0x04) !== 0,
@@ -96,24 +119,34 @@ export function decodeChannel(r) {
 		sfr: (l1 & 0x02) !== 0,
 		sfrA: r[0x25],
 		sfrB: r[0x2A] & ~0x40,
+		acceptBadCrc: (r[0x2A] & 0x30) === 0x20,
 		toneBurst: r[0x2A] !== 0xFF && (r[0x2A] & 0x40) !== 0,	// FM: SFR byte B bit 6, read without the SFR flag (7.3.3); 0xFF = not set
 	};
 }
 
 // Write a channel's fields onto its stored record r (a blank one if r doesn't decode); r is changed in place
-export function encodeChannel(c, r) {
+export function encodeChannel(c, r, memory = false) {
 	if (getFreq(r, 0x10) === null) r.set(blankChannel());
 	putName(r, 0, 16, c.name);
 	putFreq(r, 0x10, c.rxHz);
 	putFreq(r, 0x14, c.txHz);
 	r[0x18] = c.mode === "dmr" ? 1 : 0;
+	// Named DMR memory extension used by the DM32 firmware; the VFO uses these bytes for offset/step.
+	const priv = c.dmrPrivacy ?? (c.dmrAesKid ? DMR_PRIV.aes : DMR_PRIV.default);
+	const aes128 = memory && !c.kind && c.mode === "dmr" && priv === DMR_PRIV.aes128;
+	if (memory && !c.kind && c.mode === "dmr" && priv > DMR_PRIV.default && priv <= DMR_PRIV.aes128) {
+		put16(r, 0x34, aes128 && !c.rxOnly ? DMR_AES128_TX : DMR_PRIV_BASE + priv);
+		r[0x36] = priv === DMR_PRIV.off ? 0 : clamp(c.dmrPrivacyKey ?? c.dmrAesKid ?? 0, 0, 255);
+	} else if (memory && dmrPrivacy(r)) {
+		r.fill(0, 0x34, 0x37);
+	}
 	r[0x19] = clamp(c.power, 0, 255);
 	r[0x1B] = clamp(Math.ceil((c.tot || 0) / 15), 0, 255);
 	putTone(r, 0x20, c.rxTone);
 	putTone(r, 0x22, c.txTone);
-	r[0x33] = (r[0x33] & ~0x76) | (c.bw === 25 ? 0x02 : 0) | (c.rxOnly ? 0x04 : 0) | (c.allSkip ? 0x10 : 0) |
+	r[0x33] = (r[0x33] & ~0x76) | (c.bw === 25 ? 0x02 : 0) | (c.rxOnly || aes128 ? 0x04 : 0) | (c.allSkip ? 0x10 : 0) |
 		(c.zoneSkip ? 0x20 : 0) | (c.vox ? 0x40 : 0);
-	r[0x37] = clamp(c.squelch, 0, 21);
+	r[0x37] = clamp(c.squelch, 0, SQUELCH_OPEN);
 	r[0x2C] = (r[0x2C] & 0xF0) | (c.colorCode & 0x0F);
 	r[0x31] = (r[0x31] & ~0x40) | (c.timeslot === 2 ? 0x40 : 0);
 	put16(r, 0x2E, c.contact || 0);
@@ -130,6 +163,12 @@ export function encodeChannel(c, r) {
 		r[0x28] = 0x16;
 		r[0x29] = 0x00;
 	}
+	if (c.mode === "fm" && !c.kind && c.aniType) {
+		r[0x26] |= 0x80;
+		r[0x27] = aniByte(c);
+		r[0x28] = (c.aniId >> 8) & 0xFF;
+		r[0x29] = c.aniId & 0xFF;
+	}
 	r[0x30] = (r[0x30] & ~0x0F) | (c.aliasTs1 & 3) | ((c.aliasTs2 & 3) << 2);
 	// Location bytes only when they change, so a record whose location bytes hold something else keeps them
 	const old = { lat: getCoord(r[0x1D], r[0x1C], r[0x1A]), lon: getCoord(r[0x24], r[0x1F], r[0x1E]) };
@@ -141,8 +180,25 @@ export function encodeChannel(c, r) {
 	}
 	r[0x25] = c.sfrA & 0xFF;
 	r[0x2A] = (c.sfrB & 0xBF) | (c.toneBurst ? 0x40 : 0);
-	if (r[0x2A] === 0xFF) r[0x2A] = 0xCF;	// 0xFF reads as not set: the unused bits 5-4 cleared (as the firmware)
+	if (c.acceptBadCrc) r[0x2A] = (r[0x2A] & ~0x30) | 0x20;
+	else if (r[0x2A] === 0xFF || (c.acceptBadCrc === false && (r[0x2A] & 0x30) === 0x20)) r[0x2A] &= ~0x30;
 	return r;
+}
+
+function dmrPrivacy(r) {
+	const marker = u16(r, 0x34);
+	if (marker === DMR_AES128_TX) return DMR_PRIV.aes128;
+	const priv = marker - DMR_PRIV_BASE;
+	return priv > DMR_PRIV.default && priv <= DMR_PRIV.aes128 ? priv : DMR_PRIV.default;
+}
+
+// Includes deleted channels, whose underlying record can still hold a Basic Privacy key number.
+export function redactDmrBasicKeys(b) {
+	for (let n = 1; n <= LIMITS.channels; n++) {
+		const at = channelAddr(n);
+		const r = b.subarray(at, at + CH_SIZE);
+		if (r.length === CH_SIZE && r[0x18] === 1 && dmrPrivacy(r) === DMR_PRIV.basic) r[0x36] = 0;
+	}
 }
 
 function clamp(v, lo, hi) {
@@ -317,6 +373,8 @@ export function encodeAprs(a, r) {
 export function decodeGeneral(b) {
 	const g = b.subarray(GENERAL, GENERAL + GENERAL_SIZE);
 	const kv = decodeArea(b).entries;
+	const bootImage = getValue(kv, BOOT_IMAGE_KEY);
+	const bootColor = decodeBootColor(b, bootImage);
 	return {
 		radioName: getName(g, 0, 8),
 		dmrId: getBcdId(g, 8),
@@ -324,6 +382,8 @@ export function decodeGeneral(b) {
 		privateHang: g[0x19] === 0xFF ? 0 : g[0x19],
 		bootLine1: getName(b, BOOT_TEXT, 16),
 		bootLine2: getName(b, BOOT_TEXT + 16, 16),
+		...(bootImageValid(bootImage) ? { bootImage } : {}),
+		...(bootColor ? { bootColor } : {}),
 		...Object.fromEntries(KEYS.map((row) => [row.name, getKey(kv, row)])),
 	};
 }
@@ -340,12 +400,4 @@ export function encodeGeneral(s, b) {
 	if (was.privateHang !== s.privateHang) g[0x19] = s.privateHang & 0xFF;
 	if (was.bootLine1 !== s.bootLine1) putName(b, BOOT_TEXT, 16, s.bootLine1);
 	if (was.bootLine2 !== s.bootLine2) putName(b, BOOT_TEXT + 16, 16, s.bootLine2);
-	// the settings area only when one of its keys changed; an area of a newer version is never written (model.js
-	// validate() warns), nor is a value out of range (validate()'s error)
-	const vals = {};
-	for (const row of KEYS) {
-		const v = s[row.name] ?? null;
-		if (was[row.name] !== v && (v === null || keyValid(row, v))) vals[row.name] = v;
-	}
-	if (Object.keys(vals).length) putKeys(b, vals);
 }

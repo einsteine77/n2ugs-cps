@@ -27,6 +27,14 @@ A field changed for now (a temporary change) is drawn in a highlight color on Ho
 
 The battery percentage turns to the warning color at the low battery warning level (15 % by default) and below.
 
+When GPS is on, a satellite dish blinks while searching and stays visible after a position fix. It gives way to other status icons on narrow screens.
+
+On supported large color screens, choose **Settings > Display > Visual style > Centered Home** for a centered
+channel and talk target on single-channel Home, a highlighted divider, and larger battery and signal icons when space permits.
+**Zone name on Home** controls the zone row independently of **Large text**.
+
+<img src="../ux/home-centered.png" width="220" alt="Centered Home with a DMR channel and its current zone">
+
 ## Hint row messages
 
 The hint row changes with the situation. What the **Back** key does is always at the right end of the row, above the
@@ -104,9 +112,22 @@ once with the deny tone. On a busy channel there is no tone, and the call you ar
 
 The low and critical battery levels also limit transmitting. See [Battery and power](16-battery-and-power.md).
 
+## Large channel name
+
+On the Pink visual style, turn on **Settings > Display > Large channel name** to make a stored channel’s name
+bigger than its frequency. The radio saves the setting and continues to show the frequency and the rest of Home.
+
 ## Large text
 
 **Settings > Display > Large text** shows only the status line, the channel name and the talk target, each as large as
 it fits. The radio keeps this setting across power off. It keeps **Settings > Display > Hint row** too.
 
 <img src="../ux/screens/160x120i5/home_large_text.png" width="200" alt="Home in large text">
+
+
+## RSSI graph
+
+Open **Tools > RSSI graph** to see the receive level over time in dBm. Press **Up** or **Down** to select
+a window of 2, 5, 10, 20, or 30 seconds. Press **OK** to switch between **Fixed** and **Auto**.
+Fixed keeps the same dBm scale while you rotate the antenna. Auto adjusts the scale to the levels in view.
+Press **Back** to return to Tools. Gaps indicate periods without a current reading on the tuned frequency.

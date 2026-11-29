@@ -8,6 +8,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include "codeplug/codeplug.h"
+#if CONFIG_DSTAR
+#include "codeplug/codeplug_tag.h"
+#include "dstar/dstar_codeplug.h"
+#endif
 #include "storage/storage.h"
 #include "sim/sim_flash.h"
 
@@ -156,11 +160,54 @@ static void test_encode(void)
 	r[0x2A] = 0xFF;
 	CHECK(codeplug_openfw_decode(r, &d) && !d.tone_burst);
 	codeplug_openfw_encode(&d, r);
-	CHECK(r[0x2A] == 0xBF);
+	CHECK(r[0x2A] == 0xBF && !d.accept_bad_crc);
+	d.accept_bad_crc = true;
+	codeplug_openfw_encode(&d, r);
+	CHECK(r[0x2A] == 0xAF && codeplug_openfw_decode(r, &d) && d.accept_bad_crc);
+	d.accept_bad_crc = false;
+	codeplug_openfw_encode(&d, r);
+	CHECK(r[0x2A] == 0x8F && codeplug_openfw_decode(r, &d) && !d.accept_bad_crc);
 	r[0x2A] = 0xFF;
 	d.tone_burst = true;
 	codeplug_openfw_encode(&d, r);
 	CHECK(r[0x2A] == 0xCF && codeplug_openfw_decode(r, &d) && d.tone_burst);
+}
+
+static void test_channel_dmr_aes(void)
+{
+	fresh();
+	channel_t ch = make("DMR AES", 433000000, 433000000), back;
+	ch.mode = RADIO_MODE_DMR;
+	ch.dmr_privacy = CP_DMR_PRIV_AES;
+	ch.dmr_privacy_key = 255;
+	CHECK(codeplug_set_channel(10, &ch));
+	CHECK(codeplug_init() == CODEPLUG_OPENFW);
+	CHECK(codeplug_channel(10, &back) && back.dmr_privacy == CP_DMR_PRIV_AES && back.dmr_privacy_key == 255);
+	back.dmr_privacy = CP_DMR_PRIV_BASIC;
+	back.dmr_privacy_key = 179;
+	CHECK(codeplug_set_channel(10, &back));
+	CHECK(codeplug_channel(10, &back) && back.dmr_privacy == CP_DMR_PRIV_BASIC && back.dmr_privacy_key == 179);
+	back.dmr_privacy = CP_DMR_PRIV_ENHANCED;
+	back.dmr_privacy_key = 9;
+	CHECK(codeplug_set_channel(10, &back));
+	CHECK(codeplug_channel(10, &back) && back.dmr_privacy == CP_DMR_PRIV_ENHANCED && back.dmr_privacy_key == 9);
+	back.dmr_privacy = CP_DMR_PRIV_AES128;
+	back.dmr_privacy_key = 98;
+	CHECK(codeplug_set_channel(10, &back));
+	CHECK(codeplug_channel(10, &back) && back.dmr_privacy == CP_DMR_PRIV_AES128 && back.dmr_privacy_key == 98);
+	CHECK(!back.rx_only);
+	back.rx_only = true;
+	CHECK(codeplug_set_channel(10, &back));
+	CHECK(codeplug_channel(10, &back) && back.dmr_privacy == CP_DMR_PRIV_AES128 && back.rx_only);
+	back.dmr_privacy = CP_DMR_PRIV_OFF;
+	CHECK(codeplug_set_channel(10, &back));
+	CHECK(codeplug_channel(10, &back) && back.dmr_privacy == CP_DMR_PRIV_OFF && back.dmr_privacy_key == 0);
+	ch.dmr_privacy_key = 7;
+	CHECK(codeplug_set_channel(10, &ch) && codeplug_delete_channel(10));
+	ch.dmr_privacy = CP_DMR_PRIV_DEFAULT;
+	ch.dmr_privacy_key = 0;
+	CHECK(codeplug_set_channel(10, &ch));
+	CHECK(codeplug_channel(10, &back) && back.dmr_privacy_key == 0);
 }
 
 static void test_materialize(void)
@@ -191,6 +238,32 @@ static void test_materialize(void)
 	CHECK(codeplug_init() == CODEPLUG_OPENFW && codeplug_channel_count() == 1024);
 	CHECK(codeplug_channel(129, &back) && same_channel(&c, &back));
 	CHECK(sim_flash_data[FL + 0x7B1B0] == 0x01);	// bank 1 bitmap: its channel 0
+	// The frequency record is eight BCD digits in 10 Hz units: its exact maximum round-trips. At 1 GHz and more the
+	// top nibble is a 0xA/0xB marker over seven BCD digits, up to 1199.99999 MHz; a channel past that is refused
+	// without modifying the previous channel rather than wrapping into an unrelated frequency
+	c = make("BCD edge", 999999990, 999999990);
+	c.rx_only = true;
+	CHECK(codeplug_set_channel(5, &c) && codeplug_channel(5, &back) && same_channel(&c, &back));
+	// GHz round-trips at the band's own end and at the field's, 10 Hz resolution kept, and the stored word is the
+	// marker form an old firmware reads as malformed BCD rather than as another frequency
+	c = make("GHz RX", 1120000000, 1120000000);
+	c.rx_only = true;
+	CHECK(codeplug_set_channel(5, &c) && codeplug_channel(5, &back) && same_channel(&c, &back));
+	CHECK((sim_flash_data[EE + 0x3790u + 4u * 56u + 0x13u] & 0xF0u) == 0xB0u);	// RX field's top nibble: 1100 MHz marker
+	c = make("GHz base", 1000000000, 1000000000);
+	c.rx_only = true;
+	CHECK(codeplug_set_channel(5, &c) && codeplug_channel(5, &back) && same_channel(&c, &back));
+	CHECK((sim_flash_data[EE + 0x3790u + 4u * 56u + 0x13u] & 0xF0u) == 0xA0u);	// 1000 MHz marker
+	c = make("GHz max", 1199999990, 1199999990);
+	c.rx_only = true;
+	CHECK(codeplug_set_channel(5, &c) && codeplug_channel(5, &back) && same_channel(&c, &back));
+	c = make("GHz fine", 1123456780, 1123456780);
+	c.rx_only = true;
+	CHECK(codeplug_set_channel(5, &c) && codeplug_channel(5, &back) && same_channel(&c, &back));
+	c = make("Past the field", 1200000000, 1200000000);
+	c.rx_only = true;
+	CHECK(!codeplug_set_channel(5, &c));
+	CHECK(codeplug_channel(5, &back) && back.rx_hz == 1123456780 && back.tx_hz == 1123456780);
 	// Refused
 	c.rx_hz = 0;
 	CHECK(!codeplug_set_channel(5, &c));
@@ -772,10 +845,63 @@ static void test_foreign(void)
 	free(before);
 }
 
+#if CONFIG_DSTAR
+bool radio_dstar_fits(void) { return true; }
+
+static void test_dstar_memory(void)
+{
+	fresh();
+	channel_t ch = make("DV simplex", 433450000, 433450000);
+	CHECK(codeplug_set_channel(21, &ch));
+	ch.mode = RADIO_MODE_DSTAR;
+	CHECK(dstar_channel_save(21, 0, &ch, NULL));
+	sim_flash_power_on();
+	CHECK(storage_init());
+	CHECK(codeplug_init() == CODEPLUG_OPENFW);
+	channel_t saved;
+	CHECK(codeplug_channel(21, &saved));
+	CHECK(saved.kind == CODEPLUG_KIND_DSTAR && !saved.rx_only && saved.rx_hz == ch.rx_hz);
+	codeplug_tag_t tag;
+	CHECK(codeplug_tag_read(21, &tag) && (tag.flags & CODEPLUG_TAG_TX));
+	dstar_route_t direct;
+	dstar_channel_read(21, &saved, &direct);
+	CHECK(!direct.call[DSTAR_UR][0] && !direct.call[DSTAR_RPT1][0] && !direct.call[DSTAR_RPT2][0]);
+	dstar_route_t route = { .call = { "e", "n0abc b", "n0abc g" } };
+	CHECK(dstar_channel_save(21, 21, &saved, &route));
+	dstar_header_t header;
+	CHECK(dstar_channel_route(21, &saved, &header));
+	CHECK(header.flags[0] == DSTAR_FLAG_REPEATER && !memcmp(header.ur, "       E", 8) &&
+	      !memcmp(header.rpt1, "N0ABC  B", 8) && !memcmp(header.rpt2, "N0ABC  G", 8));
+	saved.rx_only = true;
+	CHECK(dstar_channel_save(22, 21, &saved, NULL));
+	CHECK(codeplug_channel(22, &saved) && saved.kind == CODEPLUG_KIND_DSTAR && saved.rx_only);
+	dstar_channel_read(22, &saved, &route);
+	CHECK(!strcmp(route.call[DSTAR_RPT1], "N0ABC  B") && !strcmp(route.call[DSTAR_RPT2], "N0ABC  G"));
+	dstar_route_t incomplete = { .call = { "", "N0ABC B", "" } };
+	CHECK(!dstar_channel_save(22, 22, &saved, &incomplete));
+	CHECK(dstar_channel_route(22, &saved, &header) && header.flags[0] == DSTAR_FLAG_REPEATER);
+	CHECK(dstar_channel_save(22, 22, &saved, &direct));
+	CHECK(dstar_channel_route(22, &saved, &header) && header.flags[0] == 0 && !memcmp(header.ur, "CQCQCQ  ", 8));
+	CHECK(codeplug_tag_remove(21));
+	CHECK(codeplug_channel(21, &saved) && saved.kind == CODEPLUG_KIND_NONE &&
+	      saved.mode == RADIO_MODE_DMR && saved.rx_only);
+	saved.mode = RADIO_MODE_FM;
+	saved.rx_only = false;
+	CHECK(codeplug_set_channel(22, &saved));
+	CHECK(codeplug_channel(22, &saved) && saved.kind == CODEPLUG_KIND_NONE &&
+	      saved.mode == RADIO_MODE_FM && !saved.rx_only);
+	CHECK(sim_flash_violations() == 0);
+}
+#endif
+
 int main(void)
 {
+#if CONFIG_DSTAR
+	test_dstar_memory();
+#endif
 	test_encode();
 	test_materialize();
+	test_channel_dmr_aes();
 	test_unread();
 	test_zones();
 #if CONFIG_DMR

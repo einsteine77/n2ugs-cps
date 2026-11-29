@@ -23,9 +23,11 @@
 #define RFOUNDRY_AMBE_VOICE_H
 
 #include <stdint.h>
+#include "config.h"
 #include <stdbool.h>
 #include "hal_audio.h"
 #include "hal_vocoder.h"
+#include "radio/beep.h"	// beep_seg_t
 #include "dmr/call/dmr_call.h"
 
 #define AMBE_VOICE_QUEUE	8	// frames each way (160 ms), power of two
@@ -69,6 +71,29 @@ typedef struct {
 // and TX sends the vocoder's output (silence)
 void ambeVoiceInit(const hal_audio_t *audio, const hal_vocoder_t *vocoder);
 const dmr_voice_sink_t *ambeVoiceSink(void);
+
+// Optional local replay: the call task owns storage and supplies the RX queue. Each 20 ms frame takes seven bytes.
+#define AMBE_REPLAY_FRAMES	1500u
+#define AMBE_REPLAY_BYTES	(AMBE_REPLAY_FRAMES * 7u)
+#define AMBE_REPLAY_ENABLED	0x01u
+#define AMBE_REPLAY_READY	0x02u
+#define AMBE_REPLAY_PLAYING	0x04u
+void ambeVoiceReplaySetLock(void (*lock)(void), void (*unlock)(void));
+void ambeVoiceReplayInit(uint8_t storage[AMBE_REPLAY_BYTES]);
+void ambeVoiceReplayEnable(bool on);
+uint8_t ambeVoiceReplayFlags(void);
+const dmr_voice_sink_t *ambeVoiceDmrSink(void);
+#if CONFIG_NXDN
+const dmr_voice_sink_t *ambeVoiceNxdnSink(void);
+// The NXDN provider starts a recording only from an eligible header and rejects it if later fields rule it out.
+void ambeVoiceReplayNxdnBegin(bool eligible);
+void ambeVoiceReplayNxdnReject(void);
+#endif
+// NXDN already holds the audio stream open for calls from its provider task.
+bool ambeVoiceReplayStart(bool keep_stream);
+void ambeVoiceReplayCancel(void);
+void ambeVoiceReplayRetune(void);
+void ambeVoiceReplayService(void);
 const dmr_voice_source_t *ambeVoiceSource(void);
 // Stop the audio stream (leaving DMR mode); the next begin restarts it
 void ambeVoiceStop(void);
@@ -88,6 +113,15 @@ void ambeVoiceSetMicGain(uint8_t step);
 // Test signal for DMR transmissions (the debug link's RADIO op 33, RAM only): on, the encoder gets a generated tone
 // that changes pitch every 60 ms in place of the mic, so an over carries known, varying audio whatever the mic hears
 // (the HIL audio smoke test). Any task
+#if CONFIG_SIG_TONES
+// A tone sequence (up to SIG_AIR_STEPS steps of {Hz, ms}, sigtone.h) sent as voice in place of the mic: from the next block
+// of the transmission, or from its first if it has not started. Encoded as a tone frame, noise reduction off for it.
+// final: after the tone the mic stays muted until the transmission ends (an end of transmission tone). The encoder
+// waits for room in its queue, so none of the tone is lost. Radio task. A request for a transmission that never
+// starts is cancelled by ambeVoiceTxToneCancel (the stack's end of transmission drops it too, in the audio callback)
+void ambeVoiceTxTone(const beep_seg_t *steps, uint8_t n, bool final);
+void ambeVoiceTxToneCancel(void);
+#endif
 void ambeVoiceSetTestSignal(bool on);
 bool ambeVoiceTestSignal(void);
 // Encode options for DMR transmissions (VOCODER_OPT_*, default VOCODER_OPT_DEFAULT; Settings > Talk & listen > Mic

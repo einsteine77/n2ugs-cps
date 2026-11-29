@@ -103,6 +103,8 @@ typedef struct {
 	int8_t cc;		// channel's TX code and initial RX filter; -1 = follow RX (no channel configured)
 	dmr_access_t access;
 	bool repeater;		// RMO framing (BS sync expected) vs DMO
+	bool recheck_headers;	// send flagged Tier III CSBK and voice LC to their software decoders
+	bool voice_no_lc;	// digital monitor: voice whose LC never checks out (a RAS repeater's) is wanted too
 } dmr_config_t;
 
 typedef struct {
@@ -166,6 +168,10 @@ typedef struct {
 	void (*tx_end)(void);		// send what is queued, then DMR_EV_TX_DONE
 	void (*tx_abort)(void);
 	void (*set_embedded_lc)(const uint8_t lc[9]);	// spread over B-E from the next superframe
+	// Optional (NULL: the driver can't): the 4 already-BPTC-encoded octets the chip sends as burst F's embedded
+	// signalling while we transmit with AES late entry (the LE single block, dmrFecSbEncode). The driver writes
+	// them where burst F takes its EMB filler and stops the chip's own RC encoder doing it; cleared at TX end
+	void (*set_burst_f_emb)(const uint8_t filler[4]);
 	// The receive filter: -1 = any, else the configured code (the call layer passes nothing else, so a driver that
 	// writes it to the chip's one CC register leaves the TX code as configured). configure() keeps any-CC listening:
 	// callers set the filter after start() and configure()

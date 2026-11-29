@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The RadioFoundry Authors
+# Copyright (c) 2026 lyra XE1POC (changes)
 ## Firmware build, one tree for every radio:
 ##
 ##   make BOARD=<radio>         -> build/<radio>/rfoundry_<radio>.{elf,bin,map}, plus rfoundry_<radio>_codec.bin when the
@@ -104,11 +105,26 @@ endif
 ifeq ($(CONFIG_AIR),y)
 CORE_DIRS += core/air core/fec
 endif
+ifneq ($(filter y,$(CONFIG_AIR_AES) $(CONFIG_STARTUP_PIN)),)
+CORE_DIRS += core/crypto
+endif
 ifeq ($(CONFIG_P25),y)
 CORE_DIRS += core/p25
 endif
 ifeq ($(CONFIG_NXDN),y)
 CORE_DIRS += core/nxdn
+endif
+ifeq ($(CONFIG_MDC1200),y)
+CORE_DIRS += core/mdc
+endif
+ifeq ($(CONFIG_YSF),y)
+CORE_DIRS += core/ysf
+endif
+ifeq ($(CONFIG_M17),y)
+CORE_DIRS += core/m17
+endif
+ifeq ($(CONFIG_DSTAR),y)
+CORE_DIRS += core/dstar
 endif
 ifeq ($(CONFIG_MBE),y)
 CORE_DIRS += core/mbe
@@ -130,6 +146,12 @@ APP_DIRS := $(CORE_DIRS) $(PLATFORM_DIRS) $(BOARD_DIRS)
 # Sorted: the link order steers LTO's code, and $(wildcard)'s order depends on the make (gotchas 13.10)
 APP_SRC := $(foreach d,$(APP_DIRS),$(sort $(wildcard $(d)/*.c)))
 APP_ASM := $(foreach d,$(APP_DIRS),$(sort $(wildcard $(d)/*.S)))
+ifneq ($(CONFIG_CW),y)
+APP_SRC := $(filter-out core/radio/cw_rx.c,$(APP_SRC))
+endif
+ifeq ($(filter y,$(CONFIG_HOTSPOT) $(CONFIG_SFR_CWID) $(CONFIG_CW)),)
+APP_SRC := $(filter-out core/radio/morse.c,$(APP_SRC))
+endif
 # The stub entry without the debug link: its listener uses the debug link's framing (dl_frame.c, no RTOS or board)
 ifeq ($(CONFIG_STUB_ENTRY)$(CONFIG_DEBUGLINK),yn)
 APP_SRC += core/debuglink/dl_frame.c
@@ -155,6 +177,9 @@ endif
 # Single files of core/dmr, whose other files belong to other features
 ifeq ($(CONFIG_DMR_PRIVACY),y)
 APP_SRC += core/dmr/dmrPrivacy.c
+ifeq ($(CONFIG_AIR_AES),y)
+APP_SRC += core/dmr/dmrAes.c	# DMR AES-256 (the privacy type; docs/spec/air-encryption.md 8)
+endif
 endif
 # DMR data (SMS, ARS, LRRP, CSBK signaling)
 ifeq ($(CONFIG_DMR_DATA_CORE),y)
@@ -297,6 +322,14 @@ BIN_SECTIONS ?= .isr_vector .text .rodata .ARM.extab .ARM .preinit_array .init_a
 APP_OBJ := $(APP_SRC:%.c=$(BUILD)/%.o) $(APP_ASM:%.S=$(BUILD)/%.o)
 TP_OBJ := $(patsubst %.c,$(BUILD)/%.o,$(filter %.c,$(PLATFORM_3P_SRC))) $(patsubst %.s,$(BUILD)/%.o,$(filter %.s,$(PLATFORM_3P_SRC)))
 OBJ := $(APP_OBJ) $(TP_OBJ)
+# Codec 2 for M17 voice (core/codec2, vendored LGPL code; its README.md): the third-party flags, only its 3200 bit/s
+# mode, and its allocations sent to the arena of core/m17/m17_voice.c
+ifeq ($(CONFIG_M17),y)
+C2_OBJ := $(patsubst %.c,$(BUILD)/%.o,$(sort $(wildcard core/codec2/*.c)))
+OBJ += $(C2_OBJ)
+$(C2_OBJ): CFLAGS_3P += -Icore/codec2 -D__EMBEDDED__ -DNDEBUG -DCODEC2_FIXED_3200=1 -DCODEC2_MODE_EN_DEFAULT=0 \
+	-DCODEC2_MODE_3200_EN=1 -Dmalloc=codec2_malloc -Dcalloc=codec2_calloc -Dfree=codec2_free
+endif
 
 # No built-in suffix rules (the .S -> .s rule deletes sources on case-insensitive file systems, gotchas 13.3)
 .SUFFIXES:
@@ -343,12 +376,17 @@ ABOUT_MORE :=
 ifeq ($(CONFIG_IMBE),y)
 ABOUT_MORE += core/mbe/THIRD_PARTY
 endif
+ifeq ($(CONFIG_M17),y)
+ABOUT_MORE += core/codec2/THIRD_PARTY
+endif
 $(shell python3 tools/gen_about.py AUTHORS platform/$(PLATFORM)/THIRD_PARTY $(BUILD)/gen/rfoundry_about.h $(ABOUT_MORE) | grep -q changed \
 	&& rm -f $(ABOUT_OBJ))
 # The language tables (tools/i18n.py, core/ui/lang/*.po) and the text keys every file that includes i18n.h needs
 # (tr_keys.h, rewritten only when a key changed: the dependency files rebuild those); i18n.o is rebuilt when the tables
 # changed. A failure stops the build: the old tables would link without a word
-I18N_GEN := $(shell python3 tools/i18n.py --gen $(BUILD)/gen/lang_tables.h || echo i18n-failed)
+I18N_OMIT := $(if $(filter y,$(CONFIG_MONITOR_SCAN)),,--without-monitor-scan) \
+             $(if $(filter y,$(CONFIG_CW)),,--without-cw)
+I18N_GEN := $(shell python3 tools/i18n.py --gen $(BUILD)/gen/lang_tables.h $(I18N_OMIT) || echo i18n-failed)
 ifneq ($(filter i18n-failed,$(I18N_GEN)),)
 $(error tools/i18n.py --gen failed (above))
 endif
@@ -369,7 +407,7 @@ $(shell python3 tools/gen_http_assets.py $(if $(filter y,$(CONFIG_NET_HTTP_GZIP)
 	$(HTTP_ASSETS) | grep -q changed && rm -f $(BUILD)/core/net/http.o)
 endif
 endif
-$(APP_OBJ) $(TP_OBJ): $(BUILD)/flags
+$(OBJ): $(BUILD)/flags
 $(BUILD)/core/hostlink/build_info.o: CFLAGS_APP += -DRFOUNDRY_FEATURES_OFF=\"$(RFOUNDRY_OFF)\" -DRFOUNDRY_PRESET=\"$(RFOUNDRY_PRESET)\"
 $(VERSION_OBJ): $(BUILD)/version
 $(VERSION_OBJ): CFLAGS_APP += -DRFOUNDRY_GIT=\"$(RFOUNDRY_VERSION)\" -DRFOUNDRY_GIT_ID=$(RFOUNDRY_GIT_ID) -DRFOUNDRY_GIT_DIRTY=$(RFOUNDRY_GIT_DIRTY) \
@@ -394,6 +432,9 @@ endif
 $(filter %.o,$(APP_SRC:%.c=$(BUILD)/%.o)): $(BUILD)/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS_APP) -c $< -o $@
+$(BUILD)/core/codec2/%.o: core/codec2/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS_3P) -c $< -o $@
 $(BUILD)/third_party/%.o: third_party/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS_3P) -c $< -o $@

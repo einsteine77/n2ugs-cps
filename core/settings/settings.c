@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // The settings store (settings.h, docs/spec/settings-store.md 2). The settings area is a ring of sectors, each split
 // into SLOT_SIZE slots:
 //   0   u32 magic "OSET"     4  u32 sequence number     8  u16 layout     10  u16 payload length n
@@ -28,7 +29,7 @@ _Static_assert(SETTINGS_PAGES <= SETTINGS_PAGES_MAX, "settings_t outgrew its pag
 _Static_assert(sizeof(settings_t) % 4 == 0, "settings_t has tail padding");
 _Static_assert(offsetof(settings_t, dual_b) == SETTINGS_PAGE_BYTES, "page 1 starts at its first field");
 _Static_assert(offsetof(settings_t, ref_trim_ppb) % 2 == 0, "ref_trim_ppb is aligned");
-_Static_assert(sizeof(settings_t) == 400, "settings_t changed size: update docs/spec/settings-store.md 3 and this");
+_Static_assert(sizeof(settings_t) == 460, "settings_t changed size: update docs/spec/settings-store.md 3 and this");
 
 static settings_t live;			// under the quick lock
 static settings_t saved;		// what the newest record holds (or the defaults)
@@ -44,6 +45,9 @@ void settings_defaults(settings_t *s)
 {
 	memset(s, 0, sizeof(*s));
 	s->squelch = SETTINGS_UNSET8;
+#if CONFIG_RX_EXT && CONFIG_RX_EXT_ON
+	s->cp_flags = SETTINGS_CP_RX_EXT | SETTINGS_CP_RX_EXT_SET;
+#endif
 	s->vfo_power = SETTINGS_UNSET8;
 	s->vfo_ts = 1;
 	s->vfo_cc = 1;
@@ -221,6 +225,23 @@ settings_load_t settings_init(void)
 			if (found && read_slot(sk, lk, r) == SLOT_VALID) {
 				uint16_t nk = (uint16_t)(r[10] | (r[11] << 8));
 				memcpy((uint8_t *)&live + k * SETTINGS_PAGE_BYTES, &r[HDR], nk < page_len(k) ? nk : page_len(k));
+#if CONFIG_STARTUP_PIN
+				// A short, CRC-valid legacy page may end inside a new credential.
+				// Never interpret a salt without its complete verifier as a configured PIN.
+				if (k == 1) {
+					size_t end = k * SETTINGS_PAGE_BYTES + nk;
+					if (end < offsetof(settings_t, pin_verifier) + sizeof live.pin_verifier) {
+						live.pin_salt = 0;
+						memset(live.pin_verifier, 0, sizeof live.pin_verifier);
+						live.pin_protect_programming = 0;
+						live.startup_digits = 0;
+					}
+					if (end < offsetof(settings_t, cps_read_verifier) + sizeof live.cps_read_verifier) {
+						live.cps_read_salt = 0;
+						memset(live.cps_read_verifier, 0, sizeof live.cps_read_verifier);
+					}
+				}
+#endif
 				whole = whole && nk == page_len(k) && qk == seq0 - k;
 				valid_mask |= 1u << sk;	// part of the set in force: saves must not erase it either
 			} else {
@@ -232,7 +253,15 @@ settings_load_t settings_init(void)
 	}
 	storage_unlock();
 	saved = live;
-	dirty = false;
+#if CONFIG_RX_EXT && CONFIG_RX_EXT_ON
+	// Older records only stored the on/off bit, so a saved zero overrode
+	// this build's default. Apply it once and persist the explicit choice.
+	if (board.rx_ext_count != 0 && (live.cp_flags & SETTINGS_CP_RX_EXT_SET) == 0) {
+		live.cp_flags |= SETTINGS_CP_RX_EXT | SETTINGS_CP_RX_EXT_SET;
+		changed_ms = 0; // the settings task can save this from boot
+	}
+#endif
+	dirty = live.cp_flags != saved.cp_flags;
 	return (settings_load_t)stats.load;
 }
 

@@ -37,8 +37,13 @@ Some settings are on the menu before the feature behind them exists, or don't ap
 |---|---|---|---|---|
 | Key tones | On, Off | On | A short beep on each key press | Works |
 | Volume | 0 to 16 | 8 | The speaker volume, on radios without a volume knob only (the row is not shown on the others). 0 is mute. The **Volume** key opens a screen that changes it faster ([Radio reference](23-radios.md#key-roles)) | Works |
+| Digital RX level | 0, −6, −12, −18 dB | 0 dB | Lowers received digital voice before the speaker knob. The knob and the tone level work as usual | Works where offered |
 | Tone volume | 0 to 10 | 5 | The loudest the radio's beeps get. Beeps follow the speaker volume up to this level, so turning the volume down makes them quieter too | Works |
-| Talk permit tone | On, Off | On | The beep when a DMR transmission starts ([DMR](09-dmr.md)) | Works |
+| Talk permit tone | On, Off | On | The tone when a DMR transmission starts (MOTOTRBO-style chirp), and before a P25 or NXDN one (three 910 Hz beeps) ([DMR](09-dmr.md#the-talk-permit-tone)) | Works |
+| Talk permit sound | Default, Chirp, Triple beep | Default | Pick a local sound for all supported modes. Chirp or Triple beep also enables a tone before the radio keys on FM. | Works |
+| DMR Motorola roger | On, Off | Off | Plays a local three-note chirp after your DMR voice transmission ends | Works |
+| FM roger beep | Off, Classic, XTS 3000 | Off | Classic sends two tones when PTT is released on FM. XTS 3000 sends an MDC-1200 end ID. | XTS 3000 requires MDC-1200 support |
+| MDC roger ID | 0 to 65535 (decimal) | 0 | Fallback unit ID for the XTS 3000 roger. A channel MDC ID takes precedence. With neither ID set, the radio sends no MDC roger. | Requires MDC-1200 support |
 | Call end tone | On, Off | On | The two-note beep when a DMR call you heard ends | Works |
 | TOT warning tone | On, Off | On | The beep a few seconds before the transmit time-out cuts a transmission | Works |
 | Battery tone | On, Off | On | The beeps for a low and a critical battery | Works |
@@ -46,7 +51,7 @@ Some settings are on the menu before the feature behind them exists, or don't ap
 | Scan stop tone | On, Off | Off | A short beep when a scan stops on a signal | Works |
 | Emergency tone | On, Off | On | The warble when the radio hears someone's emergency. Dimmed in a build without DMR emergency | Works |
 | Voice prompts | On, Off | Off | Spoken prompts. There is no recorded speech yet | Dimmed |
-| Message tone | On, Off | On | A three-note tone when a text message arrives | Works |
+| Message / alert tones | On, Off | On | A chime for incoming text messages and a double ring for DMR call alerts | Works |
 | Vibrate | On, Off | On | The radio vibrates for a text message, a call alert, a private call to you and an emergency it hears. Only on radios with a vibration motor ([Radio reference](23-radios.md)) | Works |
 
 ### Display (key 2)
@@ -58,7 +63,14 @@ Some settings are on the menu before the feature behind them exists, or don't ap
 | Theme | Dark, Light, High contrast | Dark | The screen colors. Not on radios with a monochrome screen | Works |
 | Highlight color | Default, Red, Orange, Yellow, Teal, Light blue, Purple, Pink | Default | The color of the selected row or tile and of the channel number on Home. Not on radios with a monochrome screen | Works |
 | Filled status bar | On, Off | On | Fills the top status line with the highlight color (light gray with Default, white in the high-contrast theme) and draws its text black. Not on radios with a monochrome screen | Works |
+| Visual style | Pink, RadioFoundry, Centered Home | Pink | Available on supported large color screens. Centered Home uses the existing themes and emphasizes the channel and talk target | Works |
 | Large text | On, Off | Off | Home shows only the status line, the channel and the talk target, large | Works |
+| Large channel name | On, Off | Off | On Pink Home, emphasizes a stored channel’s name and keeps the frequency visible | Works |
+| Zone name on Home | On, Off | On | Shows the active zone when there is room. The VFO still shows its frequency information. | Works |
+| Scan channel number | On, Off | On | Shows the number before the name on Home during a zone scan. Turn it off to give the name more space. | Scan builds |
+| Home text color | Default, Red, Orange, Yellow, Teal, Light blue, Purple, Pink | Default | Changes the Home foreground without replacing transmit, receive or warning colors. The display adjusts the tint for the chosen background. | Color screens |
+| Hide second watch pane | On, Off | Off | Home shows the selected channel and the DUAL or DW indicator. Both channels remain in the watch. | Dual watch builds |
+| Status LEDs | Default, Scan amber, Off | Default | Gives an amber blink while a zone or VFO scan is searching, or turns the indicators off | Works |
 | Hint row | On, Off | On | The bottom line with key hints | Works |
 | Talkgroup name first | On, Off | Off | Home's talk line reads "World TG 91" instead of "TG 91 World": on a small screen the name is what fits. A side key set to **TG name / number** switches it too. On radios with DMR | Works |
 | Language | English, Español, Italiano | English, or the Radio language picked in the web installer | The language of the menus and messages. A factory reset goes back to that default. The list shows every language RadioFoundry has; one that isn't in your firmware is dimmed. Pick it when you install with the web flasher to get it ([Installing](02-installing.md)). Names, callsigns and the standard radio abbreviations (TG, CC, VFO) stay as they are | Works |
@@ -72,10 +84,10 @@ Some settings are on the menu before the feature behind them exists, or don't ap
 | Default squelch | 0 to 9 | 5 | The FM squelch level when a channel doesn't set one | Works |
 | VFO step | Auto, 2.5, 5, 6.25, 8.33, 10, 12.5, 20, 25, 50, 100 kHz | Auto | The step of Up, Down and the knob in the VFO. Auto is 25 kHz at width 25K and in AM, else 12.5 kHz. Only on radios with a VFO | Works |
 | FM broadcast step | 200 kHz, 100 kHz | 200 kHz | The VFO step in the broadcast band. 200 kHz lands on the odd tenths (88.1, 88.3), the stations in the Americas. You can still type any frequency. Only on radios with a broadcast receiver ([Air band and FM broadcast](07-channels-zones-vfo.md#air-band-and-fm-broadcast)) | Works |
-| Mic gain | 0 to 10 | 5 | Microphone level, 2 dB a step. 5 is the radio's normal level. Sets DMR, and FM on the radios that set the level in their microphone path ([Radio reference](23-radios.md)). A change counts from the next transmission. Shows "AGC" and can't be changed while Mic AGC is on | Works (DMR); FM not checked on air |
-| Mic AGC | On, Off | Off | Evens out your level on DMR: a quiet voice is raised and a loud one lowered, so you don't need to set Mic gain. While it's on, Mic gain stays at 5. Dimmed on radios whose voice codec can't do it | Needs an on-air check (DMR) |
+| Mic gain | 0 to 10 | 5 | Microphone level, 2 dB a step. 5 is the radio's normal level. Sets DMR and D-STAR transmit audio, and FM on radios that set the level in their microphone path ([Radio reference](23-radios.md)). In DMR and D-STAR, positive software gain is limited by each block's peak. On radios with software mic gain, D-STAR keeps the manual level even while DMR uses AGC | Works (DMR); D-STAR checked in simulation; FM not checked on air |
+| Mic AGC | On, Off | Off | Evens out your level on DMR. While it is on, DMR uses the board's base level and the vocoder controls gain. Dimmed on radios whose voice codec can't do it | Needs an on-air check (DMR) |
 | Mic noise reduction | On, Off | On | Reduces steady background noise (fans, engines, wind) in what you send on DMR, also between words. Turn it off if a steady sound you want heard is cut. Dimmed on radios whose voice codec can't do it | Needs an on-air check (DMR) |
-| Monitor by default | On, Off | Off | Digital monitor (DMR: every talkgroup, promiscuous) goes on each time you select a DMR channel, and a scan started from it keeps it on at every channel. **Back** on Home turns it off until the next channel | Works |
+| Monitor by default | On, Off | Off | Digital monitor (DMR: every talkgroup, promiscuous) goes on each time you select a DMR channel, and applies at digital stops during a zone scan, even when starting on FM. Changing the setting during a zone scan takes effect immediately. **Back** on Home turns it off until the next channel | Works |
 | Show talker alias | On, Off | On | Show received talker aliases (names) under the caller's ID | Works |
 | Dual watch talk back | On, Off | Off | Off: a call on the other channel never moves **PTT**. On: when a call ends on the other channel, that channel becomes the selected one for 10 s (restarting with each reply and call there), so **PTT** answers there ([Dual watch](12-scan.md#talk-back)) | Works |
 | Dual watch delay | 0.5 s, 1 s, 1.5 s, 2 s, 3 s, 5 s | 1 s | How long dual watch stays on a channel after a call ends, for the reply. It looks at the other channel meanwhile and shows **Busy** there ([Dual watch](12-scan.md#the-wait-after-a-call)) | Works |
@@ -86,15 +98,15 @@ Some settings are on the menu before the feature behind them exists, or don't ap
 
 | Setting | Values | Default | What it does | Status |
 |---|---|---|---|---|
-| Key type | Off, Motorola, Anytone | Off | The kind of basic privacy key ([DMR](09-dmr.md#privacy)). Off removes the key | Works |
-| Key | Motorola 1 to 255, Anytone 0 to 65535 | | The key value, typed with the number keys. Dimmed until a type is chosen | Works |
+| Key type | Off, Motorola, Anytone, AES-256 | Off | The kind of privacy key ([DMR](09-dmr.md#privacy)). AES-256 only on radios with AES voice. Off removes the key | Works |
+| Key | Motorola 1 to 255, Anytone 0 to 65535, AES-256 1 to 255 | | The key value, typed with the number keys; for AES-256 the key ID of a key loaded with the Codeplug Editor. Dimmed until a type is chosen | Works |
 
 ### Location (key 5)
 
 | Setting | Values | Default | What it does | Status |
 |---|---|---|---|---|
 | GPS | On, Off | On | The GPS receiver, on radios that have one ([Radio reference](23-radios.md)). Off powers the module down and the radio has no fix (APRS and DMR use the computer's or the fixed position); the change takes effect at once. Without GPS the row is dimmed and says "No GPS on this radio" | Dimmed without GPS |
-| Position format | Degrees, Deg min sec, Grid | Degrees | How positions are shown | Dimmed without GPS |
+| Position format | Degrees, Deg min sec, Grid, UTM | Degrees | Coordinate format on Tools > Position > Status. UTM shows WGS 84 zone, hemisphere, easting and northing in meters when included in the build | Dimmed without GPS |
 | Send position | Off, 1 min, 5 min, 15 min | Off | Send your position at this interval | Dimmed without GPS |
 | Answer GPS requests | On, Off | On | Answer LRRP location requests (Find also finds it as "position"). With no position the answer is "no fix" | Works |
 | Position source | Auto, GPS, Computer, Fixed | Auto | Where your position comes from, for DMR calls, location requests and APRS. See Position below | Works |
@@ -102,6 +114,8 @@ Some settings are on the menu before the feature behind them exists, or don't ap
 | Send in DMR calls | On, Off | Off | Put your position into your DMR voice calls ([DMR](09-dmr.md#position-in-calls)) | Works |
 
 #### Position
+
+**Tools > Position > Clock** shows UTC time and date once the GPS has a fix. Use **Up** or **Down** to reach Clock.
 
 Your position is used by DMR calls (Send in DMR calls), by location requests from a dispatcher (Answer GPS requests)
 and by APRS. None of them needs the others: a radio without APRS still reports its position over DMR.
@@ -189,7 +203,7 @@ When the keys lock by themselves and what still works while they are locked ([Ke
 | Backlight tests | Only in builds with `CONFIG_BACKLIGHT_TEST` ([Build configuration](../build-config.md)): a bench tool for measuring the backlight, in English only. **OK** steps through the pages the radio supports. **Compare value**: the knob steps 1, **Up** / **Down** 50 (1 on a radio whose channel knob has end stops), digits type a value (it applies when it has as many digits as the maximum; **#** applies a shorter one, **Back** deletes a digit), **\*** changes the PWM rate, holding **OK** switches to full and back; it shows the duty and the on and off time each period. **Brightness**: 0 to 100 % in steps of 10, kept as the Brightness setting (10 % for 0). **PWM rate**: the rates the radio has, at that brightness; the standard rate again on leaving. How to use them: [Backlight curve](../testing/backlight-curve.md) |
 | Factory reset | Puts every setting back to its default ([below](#factory-reset)) |
 | Crash log | What the last crash left, and sending it to the developers ([below](#crash-log)) |
-| RX past bands | Only on radios with a range for it: receive above the radio's rated bands, FM only. Off by default. Sensitivity isn't rated there, and the radio never transmits there |
+| RX past bands | Only on radios with a range for it: receive above the radio's rated bands, in every mode, and store channels there (RX only). **Tools > RX past bands** is a direct On/Off shortcut for this same setting. On the DM-32UV it starts Off and the choice is kept after a restart. Sensitivity isn't rated there, and the radio never transmits there |
 | Freq trim | Moves the radio's receive and transmit frequency together, for a radio that is off frequency. Measure the error (a frequency counter, a service monitor, or a hotspot's BER test) and enter it with the sign reversed. The page shows what the trim comes to in Hz at 440 MHz and 144 MHz: a radio 2 kHz high at 440 MHz takes about -4.5 ppm (-1980 Hz). The page shows the trim in large type over a slider from -10 to +10, with "+ to increase frequency" under it where the display has room. Up and Down (or the knob) step 0.1 ppm, # flips the sign, digits type it (# 4 5 OK is -4.5 ppm). Takes effect once you stop changing it. Only on radios that have it ([which radios](../feature-matrix.md)). Range -10.0 to +10.0 ppm in 0.1 ppm steps, default 0 |
 | Hardware | Only on radios that need it: facts about the radio the firmware can't detect, such as a board revision (one the radio detects isn't listed). **OK** steps through the choices, holding **OK** stores the one shown. "Not set" shows in the warning color until one is stored, and the radio won't transmit until then. A choice other than the one the radio runs applies from the next start-up |
 
@@ -252,3 +266,21 @@ Roaming** ([DMR](09-dmr.md#roaming)).
 
 A build without the Settings menu (`CONFIG_UI_SETTINGS=n`) shows "Set them with qdmr" instead, and keeps the stored
 values.
+
+### Startup PIN
+
+On a keypad radio that offers **Set or change startup PIN** under **Settings → My radio**, enter the same
+four digits twice. An existing six-digit PIN keeps its original length until changed. After the next power-on, enter that PIN and press **OK**. The radio and its host services
+start after the PIN is accepted. Changing or removing the PIN requires the current PIN. Three wrong attempts
+pause entry for 20 seconds. There is no default PIN.
+
+This is a local access lock. It does not encrypt the codeplug or protect memory from access outside the running
+firmware, such as the hardware bootloader. Keep your PIN somewhere you can recover it.
+
+The **CPS read PIN** is a separate, optional six-digit password. Set it under **Settings → My radio → Set or change CPS read PIN**, even if startup protection is off. The web editor asks for it on each **Read from radio**, over the programming cable. The read password authorizes only codeplug reads. For writing, backups or older software, use **Unlock or relock programming** on the radio, then relock after use. **Remove CPS read PIN** requires the existing read PIN. Both PINs are off on a fresh radio.
+
+After setting a startup PIN, use **Set or remove programming lock** in the same menu and confirm with the PIN.
+Reading, writing and backing up the codeplug through the running firmware then require a second local unlock.
+Choose **Unlock or relock programming**, enter the PIN on the radio and reconnect the computer.
+Choose that option again and enter the PIN to relock without restarting. Switching the radio off also relocks
+programming. Enter the startup PIN and the legacy programming unlock on the radio keypad. Host reads pause while the PIN prompt is open.

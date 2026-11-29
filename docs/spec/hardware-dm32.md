@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 Open25-DM32 Authors -->
 # Baofeng DM-32UV hardware
 
 This page covers what is needed to bring up the DM-32UV: SoC, memory, peripherals, pins, RF chip, audio, flash,
@@ -216,11 +217,12 @@ CONTROLREG: bit 0 enable, bit 1 user-defined (periodic reload) mode, bit 2 inter
 
 | Timer | Vector | Use |
 |---|---|---|
-| 1 (0x14000000) | 33 | Registered as the RTOS tick, **but never started** (see section 16) |
-| 2 (0x14000014) | 34 | 1 kHz system tick |
+| 1 (0x14000000) | 33 | RTOS tick (`TIMER_TICK`, started by the FreeRTOS port) |
+| 2 (0x14000014) | 34 | Free-running system clock (`TIMER_CLOCK`) |
 | 3 (0x14000028) | 35 | DMR PA one-shot (`TIMER_PA`) |
 | 4 (0x1400003C) | 36 | APRS AFSK: tops up the prompt FIFO (`TIMER_AFSK`) |
-| 5, 6 | 37, 38 | unused |
+| 5 (0x14000050) | 37 | Board sequence waits (`TIMER_BOARD`), including DMR RF burst timing |
+| 6 (0x14000064) | 38 | Speaker PCM FIFO readiness and deferred settling/write (`TIMER_PCM`) |
 
 ### 3.5 Watchdog (0x14010000)
 
@@ -410,7 +412,9 @@ PIC_MASK_1 for v ≥ 64.
 Level mode still acts on the line rising (measured with timer 6, source 6, through the debug link's SoC register
 access, debuglink.md 3.24): a rise while the source is masked sets its INT_ST bit and is delivered when it is unmasked;
 after the request is taken, a line still high does not interrupt again, unmasked and with the INT_ST bit still set,
-until it falls and rises. A handler must clear its device's cause, or the source stays silent (gotchas 2.9).
+until it falls and rises. A handler must clear its device's cause, or the source stays silent (gotchas 2.9). Clearing the
+INT_ST bit while the source is masked does not drop a held rise: the request is still delivered at the unmask
+(measured on the modem's system source, 29). A source left masked stays silent.
 
 Dispatch: all 64 user vectors (32–95) point at one common entry; it saves context, writes 0x04 to PIC_COW1, takes the
 vector number from PSR bits 23:16, subtracts 32 and calls through a 64-entry software table.
@@ -482,7 +486,7 @@ ground. Whether F1/F2 are routed anywhere on the DM-32UV board is unknown (3.11)
 | 0x28 | PTB8 | Keypad backlight | out | high = on |
 | 0x2B | PTB11 | PTT | in | low = pressed |
 | 0x2C | PTB12 | GPS power | out | **low = GPS on**, high = off |
-| 0x2E | PTB14 | Audio path select: mic to analog FM path vs to DMR codec | out | 1 = analog (FM TX), 0 = DMR; set at each TX start |
+| 0x2E | PTB14 | Audio path select: mic to analog FM path vs to DMR codec | out | 1 = analog FM TX, 0 = codec path. FM AFSK uses the muted codec path while tones play |
 | 0x2F | PTB15 | FD6818 audio switch | out | 1 = the FD6818's audio output to the speaker and away from the C7000's ADC; 0 = the audio into the C7000 (DMR receive needs this) and the speaker on the codec (measured) |
 | 0x31–0x34 | PTB17–20 | Keypad columns 1–4 | in | low = key closed |
 | 0x35 | PTB21 | Audio power amplifier enable | out | high = on |
@@ -750,6 +754,11 @@ Band select by frequency (f in 10 Hz units; first matching row wins):
 
 Below 16 MHz nothing is written.
 
+The fork's default image receives 66–88 MHz analog FM through the FD6818 and the normal VHF front end.
+Both 12.5 and 25 kHz channel bandwidths are selectable.
+Above 88 MHz the RDA5807M receives broadcast FM until the air band starts at 108 MHz.
+Low-band PLL lock and sensitivity have not been verified on either RF section.
+
 Reference trim ([radio-features.md](radio-features.md) 6.1): the modem's DC bias stays the factory's tune. RadioFoundry
 programs the FD6818 at f x (1 + trim), in receive, FM transmit and every DMR burst; the next tune applies a new trim.
 Checked on the radio by hand (2026-10-30): 10 ppm moved the carrier 4400 Hz, as expected at 440 MHz.
@@ -767,13 +776,21 @@ Checked on the radio by hand (2026-10-30): 10 ppm moved the carrier 4400 Hz, as 
 | Tone generator 1 | 0x71 | tone in Hz × 10 (1750 Hz burst) |
 | CSS status | 0x0C | b10 CTCSS detected; b14 DCS normal, b15 DCS inverted. Polled; nothing to clear. The datasheet puts the same results in 0x60 |
 
+For normal VHF and UHF FM, the DM-32UV maps raw noise references 52 and 43 respectively to 68 on the core
+squelch scale. The reference stays above the level-1 close line. Readings decrease by two scale units for every raw
+unit of quieting, so weak FM can open even at the default level. Extended frequencies use the shared FD6818 mapping.
+The raw readings remain available to diagnostics. Verify the opening and return to idle on both RF sections. See
+[radio-features.md](radio-features.md) 3.5 for the shared squelch and tone rules.
+
 Receive sequences, in the radio's own order. CTCSS: 0x07 = the tone word, 0x07 = 0x21CE, 0x52, then 0x51. DCS: 0x07 =
 0x0AD7 first, the two 0x08 halves, then 0x51. Off: 0x07 = 0x0470, 0x07 = 0x21CE, 0x51 = 0.
 
 The C7000 does the FM modulation (two-point, `modem-hrc7000.md`) and makes the TX sub-audio. Receive tones come from
 the FD6818: the speaker switch (PTB15) takes the FD6818's audio away from the C7000's ADC in FM receive, so the C7000's
 detector hears nothing. The FD6818 detects on its own demodulated audio. RadioFoundry turns the FD6818's sub-audio off before
-FM TX because 0x51 b15 also enables its transmitter.
+FM TX because 0x51 b15 also enables its transmitter. Entering DMR turns it off too (`fd6818_set_mode`), and on set-up B
+puts 0x2E / 0x2F back to the no-tone pair: an FM channel's receive tone left in 0x51 put the tone on the 4FSK of every
+digital over after it (gotchas 3.18).
 
 ### 8.5 TX/RX switching, PA and LNA
 
@@ -1076,14 +1093,17 @@ So with the gain loop the RSSI half of the chip's squelch always passes (0x67 is
 decides; the factory rows can't be compared with 0x67 as it reads here.
 
 What RadioFoundry does: `rx_am` in `boards/dm32/radio_dm32.c` is the FM receive path (VHF LNA, speaker source to the
-FD6818, A2) with that set-up: 0x43 = 0x0048, 0x47 = 0x6740, 0x13 = 0x03FF and its gain loop at every status poll, 0x4A
-= 0x5450, each AM tune (`fd6818_set_am`, `fd6818_am_status`). Leaving AM writes 0x13 = 0x037E, 0x47 = 0x0140 and 0x4A as
-it read before. The gain loop (`fd6818_agc_step`) runs at each status poll, so its hold counts polls; it starts from
-full gain at each AM tune and writes 0x13 only when the gain changes. The squelch works on noise_sq plus 17 (`fd6818_am_noise`): level 1 opens under 47, as the chip's own
-squelch does, and each level is 3 dB tighter; the factory rows are not read. The RSSI shown adds the gain the loop took
-off back. The RDA5807M runs through the shared HR_C7000 glue (`platform/hrc7000/bcast_hrc.c`)
+FD6818, A2) with that set-up: 0x43 = 0x0048, 0x47 = 0x6740, the stock default AM AF gain 0x48 = 0x31ED (completing
+the stock AM set-up instead of leaving FM's 0xBBBF), 0x13 = 0x03FF and its gain loop at every status poll, 0x4A
+= 0x5450, each AM tune (`fd6818_set_am`, `fd6818_am_status`). Leaving AM writes 0x13 = 0x037E, 0x47 = 0x0140, 0x48 to
+the variant's FM word and 0x4A as it read before. The AM AF word is a property of the variant: another variant without
+a documented AM value keeps its previous behavior. The gain loop (`fd6818_agc_step`) runs at each status poll, so its
+hold counts polls; it starts from full gain at each AM tune and writes 0x13 only when the gain changes. The squelch
+works on noise_sq plus 17 (`fd6818_am_noise`): level 1 opens under 47, as the chip's own squelch does, and each level is
+3 dB tighter; the factory rows are not read. The RSSI shown adds the gain the loop took off back. The RDA5807M runs
+through the shared HR_C7000 glue (`platform/hrc7000/bcast_hrc.c`)
 on PTA25 / PTA26 with no enable pin; its audio path turns the amplifier on and leaves the speaker source alone (B4).
-The air band is an RX-only band of 108-136 MHz and the broadcast range 65-108 MHz in `boards/dm32/board.c`.
+The board table has an RX-only AM air band of 108–136 MHz. The default build includes both the low-band FM receiver and the broadcast tuner.
 
 **Where the gain loop settles.** Measured on a DM-32UV (rf A): a steady AM carrier from the SDR bench at four levels
 10 dB apart (30 dB in all) (on a 2 m frequency, which a bench build received as AM: same set-up and VHF path), 0x67 read over the
@@ -1160,6 +1180,9 @@ With no receive tone RadioFoundry writes the DCS 0x2E / 0x2F pair, which is also
 
 ## 9. Audio path
 
+D-STAR uses a 6 dB software preamp on the microphone PCM stream. The AMBE encoder receives the result of the
+manual Mic gain and the preamp together, limited by the peak of each frame.
+
 | Element | Detail |
 |---|---|
 | Mic | into the C7000 codec ADC (MIC input 2: CR_MIC2 bit 6 = 1) |
@@ -1194,10 +1217,10 @@ Values written at init; field meanings from the datasheet:
 | 0x30 | DR_ADC_AGC | 0x34 | AGC data byte |
 | modem 0x088 | LINEOUT_CTRL | 0x01 | line out 2 enabled |
 
-APRS AFSK transmit (measured on the SDR bench, 2026-10-16, a UHF test frequency, 25 kHz, lowest power, a canned frame through
-`hal_afsk_t.tx_start`): a valid FCS at every level tried, 29 flags of TX delay, twist about -1.1 dB, 14-15 degrees phase
-residual. Level 50 (PCM amplitude 2750) gives 3.1 kHz peak with 2.2 / 2.5 kHz mark / space deviation; level 75 gives
-4.5 kHz peak; PCM 5850 and up is limited at 5.1 kHz peak. Receive decodes off air. While AFSK receive runs, the
+APRS AFSK transmit routes the microphone through the muted codec (GPIO 0x2E = 0) while the prompt FIFO plays the
+tones. RadioFoundry [#875](https://github.com/RadioFoundry/RadioFoundry/pull/875) measured a valid FCS both with
+a quiet microphone and while speaking, with about 3.2 kHz peak deviation at level 50 (PCM amplitude 450) and
+25 kHz channel width. The previous analog microphone route could corrupt the transmitted frame. While AFSK receive runs, the
 speaker plays FM through the HR_C7000 instead of straight from the FD6818. A flat transmitter at a strong level shows
 320-400 Hz 1-10 dB under the tones: 50-80 % decode with one demodulator path, 12 of 12 with both. Both paths take about
 6 % of the CPU at 8 kHz.
@@ -1487,7 +1510,7 @@ Runs on a radio: `docs/testing/dm32-bringup.md` is the bring-up checklist and li
 | Image | linked at 0x0300C000, crt0 (`Reset_Handler`) is the first byte; wrapped with `tools/serial_loader.py --wrap` for the Baofeng updater | `boards/dm32/memory.ld`, `platform/hrc7000/crt0.S` |
 | Program flash | app 0x0300C000..0x030E8000 (880 KB); codec slot 0x030E8000..0x03100000, filled only on the user's machine by `tools/hrc7000_codec.py` | `boards/dm32/memory.ld` |
 | SRAM | one region, 0x10000..0x43A00 (211,456 B): vector table (VBR = 0x10000), RAM code (interrupt entry, clock set-up, the DMR slot engine and the board's DMR glue), `.ram_lo` (the state the core marks `RFOUNDRY_CPU_RAM`, the zeroed state of the radio task, APRS, hotspot rings and DMR data buffers, and the interrupt stack), data, bss (RTOS heap inside, the network buffers) and the start-up stack. 0x43A00..0x58000 (83,456 B) is the codec window and is not linked. See 17.1 | `boards/dm32/memory.ld`, `platform/hrc7000/common.ld` |
-| Modem SRAM | 0x18000000..0x1800013F PCM buffers; 0x18000E48..0x18003E38 the codec's tables (copied at first use) | `platform/hrc7000/audio_pcm.c`, `platform/hrc7000/vocoder.c` |
+| Modem SRAM | 0x18000000..0x1800013F PCM buffers; 0x18000E48..0x18003E38 the codec's tables (copied at first use); 0x18005000..0x18007EEF reserved for optional local DMR replay; 0x18007EF0..0x18007FFF retained crash data | `platform/hrc7000/audio_pcm.c`, `platform/hrc7000/vocoder.c`, `boards/dm32/memory.ld` |
 | Clocks | XIP quad mode and divider (1.1 steps 2-3) always; the rest of 1.1 only when the bootloader left the system clock on the oscillator; watchdog off (then `main()` starts it, [watchdog.md](watchdog.md)); cache as 1.3 | `platform/hrc7000/clock.c` |
 | Interrupts | PIC sources 0-63 as vectors 32-95 (assumed vectored), level mode, one level, never nested; EOI by writing 0x04 to 0x17000010 in the common entry | `platform/hrc7000/irq.c`, `freertos/portasm.S` |
 | Timers | 1: RTOS tick (1 kHz); 2: free-running cycle clock (microseconds, `hal_millis`); 3: DMR PA one-shot; 4: APRS AFSK, tops up the prompt FIFO every 2 ms while sending | `platform/hrc7000/time.c`, `platform/hrc7000/dmr_glue.c`, `platform/hrc7000/hrc_afsk.c` |
@@ -1585,4 +1608,15 @@ calibration (modem-hrc7000.md 10.4).
 
 ## Receive past the rated bands
 
-16-65, 174-400 and 480-740 MHz: the FD6818 band table (8.3). The chip documents give no other range. Receive only, FM, off by default ([radio-features.md](radio-features.md) 6.2). Not measured on the radio.
+240-270 MHz is available for reception with either setting of **Tools > RX past bands**. For example, an FM memory
+written by the CPS at 255.550 MHz can be recalled from its zone with extended RX off. This range has no TX band entry.
+
+16-65, 174-400 and 480-1120 MHz are receive-only ranges while **Tools > RX past bands** is On
+([radio-features.md](radio-features.md) 6.2). The option is Off on first start and after a factory reset. The saved
+choice survives a restart. The 222-225 MHz band falls inside 174-400 MHz. Enter `222500` in the VFO for 222.500 MHz.
+Receiver sensitivity in this band has yet to be measured. Through 740 MHz the ranges follow the FD6818 band table
+(8.3). The 740-1120 MHz extension is experimental and reuses the top band-select words, whose row also ends at
+1120 MHz in the related FD6818SH driver. Sensitivity, synthesizer lock and reception above 740 MHz have yet to be
+measured on a DM-32UV.
+
+The VFO accepts nine digits above 1 GHz (`112000000` = 1120.00000 MHz); existing entries of up to eight digits keep their 3+5 MHz/decimal meaning. Channel records hold a GHz frequency too, the top nibble of the frequency word a 0xA/0xB marker over seven BCD digits rather than eight (`open-firmware-cps.md` 7.3.3): a build without it reads the record as malformed and skips the channel instead of tuning another frequency. Every mode receives there; PTT remains denied throughout every receive-only extension.

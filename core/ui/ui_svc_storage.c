@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // The ui_svc.h calls storage-cps answers (docs/spec/settings-store.md, core/codeplug editing):
 //   - settings: each UI setting is read from where it is kept across power cycles. The radio core's own settings
 //     (key tones, tone volume, TX timeout, backlight time, battery saver) from radio_get_settings, which the radio
@@ -19,6 +20,7 @@
 #include "radio/radio.h"
 #include "settings/settings.h"
 #include "radio/ref_trim.h"
+#include "radio/digital_rx_trim.h"
 #include "storage/storage.h"
 #include "codeplug/codeplug.h"
 #include "codeplug/codeplug_kv.h"
@@ -52,6 +54,17 @@
 #if CONFIG_NXDN
 #include "nxdn/nxdn_codeplug.h"
 #include "radio/radio_nxdn.h"
+#endif
+#if CONFIG_YSF
+#include "ysf/ysf_codeplug.h"
+#include "radio/radio_ysf.h"
+#endif
+#if CONFIG_DSTAR
+#include "dstar/dstar_codeplug.h"
+#endif
+#if CONFIG_M17
+#include "m17/m17_codeplug.h"
+#include "radio/radio_m17.h"
 #endif
 #if CONFIG_KEY_ASSIGN
 #include "input/input.h"
@@ -215,6 +228,11 @@ int32_t ui_svc_setting_get(uint8_t id)
 	case UI_SET_MIC_GAIN:
 		settings_read(&st);
 		return st.mic_gain <= 10 ? st.mic_gain : 5;
+#if CONFIG_DIGITAL_RX_TRIM
+	case UI_SET_DIGITAL_RX_TRIM:
+		settings_read(&st);
+		return -DIGITAL_RX_TRIM_DB * (int32_t)digital_rx_trim_step(st.digital_rx_trim);
+#endif
 	case UI_SET_REF_TRIM:
 		settings_read(&st);
 		return ref_trim_clamp(st.ref_trim_ppb);
@@ -244,7 +262,7 @@ int32_t ui_svc_setting_get(uint8_t id)
 		return st.gps != 0;
 	case UI_SET_POS_FORMAT:
 		settings_read(&st);
-		return st.pos_format <= 2 ? st.pos_format : 0;
+		return st.pos_format <= UI_POS_FORMAT_MAX ? st.pos_format : UI_POS_DEGREES;
 	case UI_SET_POS_SEND_S:
 		settings_read(&st);
 		return st.pos_send_s;
@@ -265,6 +283,29 @@ int32_t ui_svc_setting_get(uint8_t id)
 	case UI_SET_VIBRATE:
 		settings_read(&st);
 		return (st.ui_flags & SETTINGS_UI_NO_VIBRATE) == 0;
+#if CONFIG_UI_KAWAII
+	case UI_SET_CLASSIC_STYLE:
+		settings_read(&st);
+		return st.classic_style < UI_STYLE_COUNT ? st.classic_style : UI_STYLE_PINK;
+	case UI_SET_HOME_NAME_FIRST:
+		settings_read(&st);
+		return st.home_name_first == 1;
+#endif
+	case UI_SET_HOME_ZONE:
+	case UI_SET_HOME_COMPACT_DUAL:
+		settings_read(&st);
+		return id == UI_SET_HOME_ZONE ? !(st.home_flags & SETTINGS_HOME_NO_ZONE) :
+		       (st.home_flags & SETTINGS_HOME_COMPACT_DUAL) != 0;
+	case UI_SET_SCAN_CHANNEL_NUMBER:
+		settings_read(&st);
+		return !(st.home_flags & SETTINGS_HOME_NO_SCAN_NUMBER);
+#if CONFIG_DMR_REPLAY
+	case UI_SET_DMR_REPLAY:
+		return ui_svc_view.dmr.replay_enabled;
+#endif
+	case UI_SET_HOME_TEXT_COLOR:
+		settings_read(&st);
+		return st.home_text_color < UI_ACCENT_COUNT ? st.home_text_color : UI_ACCENT_DEFAULT;
 	case UI_SET_THEME:
 		settings_read(&st);
 		return settings_theme(&st);
@@ -290,6 +331,31 @@ int32_t ui_svc_setting_get(uint8_t id)
 	case UI_SET_SCAN_TONE:
 		radio_get_settings(&rs);
 		return id == UI_SET_TALK_PERMIT ? rs.talk_permit : rs.scan_beep;
+	case UI_SET_PERMIT_STYLE:
+		radio_get_settings(&rs);
+		return rs.permit_style;
+	case UI_SET_ROGER_BEEP:
+		radio_get_settings(&rs);
+		return !CONFIG_MDC1200 && rs.roger_beep == RADIO_FM_ROGER_MDC ? RADIO_FM_ROGER_OFF : rs.roger_beep;
+	case UI_SET_FM_ROGER_MDC_ID:
+		radio_get_settings(&rs);
+		return rs.fm_roger_mdc_id;
+	case UI_SET_VFO_SCAN_LOW:
+	case UI_SET_VFO_SCAN_HIGH:
+		radio_get_settings(&rs);
+		return (int32_t)(id == UI_SET_VFO_SCAN_LOW ? rs.scan_lo_hz : rs.scan_hi_hz);
+	case UI_SET_RADIO_LED_MODE:
+		radio_get_settings(&rs);
+		return rs.led_mode;
+	case UI_SET_ZONE_SCAN_DWELL:
+		radio_get_settings(&rs);
+		return rs.zone_scan_dwell_ms;
+	case UI_SET_SCAN_DELAY_MS:
+		radio_get_settings(&rs);
+		return rs.scan_delay_ms;
+	case UI_SET_DMR_ROGER:
+		radio_get_settings(&rs);
+		return rs.dmr_roger;
 	case UI_SET_CALL_END_TONE:
 	case UI_SET_TOT_WARN_TONE:
 	case UI_SET_BATTERY_TONE:
@@ -418,6 +484,15 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 	case UI_SET_REPLY_S:
 	case UI_SET_TALK_PERMIT:
 	case UI_SET_SCAN_TONE:
+	case UI_SET_RADIO_LED_MODE:
+	case UI_SET_PERMIT_STYLE:
+	case UI_SET_ROGER_BEEP:
+	case UI_SET_FM_ROGER_MDC_ID:
+	case UI_SET_VFO_SCAN_LOW:
+	case UI_SET_VFO_SCAN_HIGH:
+	case UI_SET_ZONE_SCAN_DWELL:
+	case UI_SET_SCAN_DELAY_MS:
+	case UI_SET_DMR_ROGER:
 #if CONFIG_SFR
 	case UI_SET_SFR_RX:
 #endif
@@ -460,6 +535,43 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 		st = settings_begin();
 		st->ui_flags = (uint8_t)(value != 0 ? st->ui_flags & ~SETTINGS_UI_NO_VIBRATE :
 					 st->ui_flags | SETTINGS_UI_NO_VIBRATE);
+		settings_end(hal_millis());
+		return true;
+#if CONFIG_UI_KAWAII
+	case UI_SET_CLASSIC_STYLE:
+		st = settings_begin();
+		st->classic_style = value >= 0 && value < UI_STYLE_COUNT ? (uint8_t)value : UI_STYLE_PINK;
+		settings_end(hal_millis());
+		return true;
+	case UI_SET_HOME_NAME_FIRST:
+		st = settings_begin();
+		st->home_name_first = value != 0;
+		settings_end(hal_millis());
+		return true;
+#endif
+	case UI_SET_HOME_ZONE:
+	case UI_SET_HOME_COMPACT_DUAL: {
+		uint8_t flag = id == UI_SET_HOME_ZONE ? SETTINGS_HOME_NO_ZONE : SETTINGS_HOME_COMPACT_DUAL;
+		bool set = (value != 0) != (id == UI_SET_HOME_ZONE);
+		st = settings_begin();
+		st->home_flags = (uint8_t)(set ? st->home_flags | flag : st->home_flags & ~flag);
+		settings_end(hal_millis());
+		return true;
+	}
+	case UI_SET_SCAN_CHANNEL_NUMBER:
+		st = settings_begin();
+		st->home_flags = (uint8_t)(value != 0 ? st->home_flags & ~SETTINGS_HOME_NO_SCAN_NUMBER :
+					   st->home_flags | SETTINGS_HOME_NO_SCAN_NUMBER);
+		settings_end(hal_millis());
+		return true;
+#if CONFIG_DMR_REPLAY
+	case UI_SET_DMR_REPLAY:
+		return (value == 0 || ui_svc_view.dmr.codec) &&
+		       radio_req_dmr_replay(value ? RADIO_DMR_REPLAY_ON : RADIO_DMR_REPLAY_OFF);
+#endif
+	case UI_SET_HOME_TEXT_COLOR:
+		st = settings_begin();
+		st->home_text_color = (uint8_t)clamp16(value, 0, UI_ACCENT_COUNT - 1);
 		settings_end(hal_millis());
 		return true;
 	case UI_SET_THEME:
@@ -529,7 +641,7 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 		} else if (id == UI_SET_GPS) {
 			st->gps = value != 0;
 		} else if (id == UI_SET_POS_FORMAT) {
-			st->pos_format = (uint8_t)clamp16(value, 0, 2);
+			st->pos_format = (uint8_t)clamp16(value, UI_POS_DEGREES, UI_POS_FORMAT_MAX);
 		} else {
 			st->pos_send_s = clamp16(value, 0, 0xFFFF);
 		}
@@ -549,6 +661,18 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 							st->sound_flags & ~SETTINGS_KNOB_LOCK);
 		settings_end(hal_millis());
 		return true;
+#if CONFIG_DIGITAL_RX_TRIM
+	case UI_SET_DIGITAL_RX_TRIM: {
+		if (value < -DIGITAL_RX_TRIM_DB * DIGITAL_RX_TRIM_MAX || value > 0 || value % DIGITAL_RX_TRIM_DB != 0)
+			return false;
+		uint8_t step = (uint8_t)(value / -DIGITAL_RX_TRIM_DB);
+		st = settings_begin();
+		st->digital_rx_trim = step;
+		settings_end(hal_millis());
+		digital_rx_trim_set(step);
+		return true;
+	}
+#endif
 	case UI_SET_VOLUME:
 		st = settings_begin();
 		st->volume = radio_volume_stored((uint8_t)clamp16(value, 0, RADIO_VOLUME_MAX));
@@ -569,7 +693,8 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 #if CONFIG_RX_EXT
 	case UI_SET_RX_EXT:
 		st = settings_begin();
-		st->cp_flags = (uint8_t)(value != 0 ? (st->cp_flags | SETTINGS_CP_RX_EXT) : (st->cp_flags & ~SETTINGS_CP_RX_EXT));
+		st->cp_flags = (uint8_t)((st->cp_flags & ~SETTINGS_CP_RX_EXT) | SETTINGS_CP_RX_EXT_SET |
+					 (value != 0 ? SETTINGS_CP_RX_EXT : 0));
 		settings_end(hal_millis());
 		board_rx_ext_set(value != 0);
 		radio_req_reload();	// a VFO past the table goes back in band when this goes off
@@ -735,7 +860,7 @@ static void save_failed(tr_id_t why)
 // talk target for a permanent one. Only the UI task fills it, and only while no job is pending
 static struct {
 	uint16_t channel;
-	uint8_t temp;
+	uint16_t temp;
 	uint8_t power;
 	uint8_t squelch;
 	uint8_t held;		// a write held for the foreign codeplug question: cp_jobs[held - 1], 0 none (in padding)
@@ -751,9 +876,24 @@ static struct {
 	};
 	uint32_t id;		// the talk target's, or the radio's own DMR ID
 	bool private_call;
-#if CONFIG_P25 || CONFIG_NXDN
+#if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF || CONFIG_DSTAR
 	bool air_set;		// write_channel_job: air is the channel's block
+	bool air_own;		// ... and the channel's talk target and talkaround are its own, not the radio's settings
 	ui_air_conv_t air;
+#endif
+#if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF
+	uint8_t air_quick_mask;
+	union {
+#if CONFIG_P25
+		radio_p25_settings_t p25;
+#endif
+#if CONFIG_NXDN
+		radio_nxdn_settings_t nxdn;
+#endif
+#if CONFIG_YSF
+		radio_ysf_settings_t ysf;
+#endif
+	} air_quick;
 #endif
 } job;
 
@@ -964,22 +1104,27 @@ static channel_t job_ch;	// the job's working copy of the stored channel
 // A plain channel in P25 (the VFO, a mode changed for now) made a stored P25 channel from the radio's P25 settings
 // (p25-codeplug.md 2.3): its NACs, the squelch, the talk target's stored contact (none: talk group 1), talkaround
 // on or automatic; the NACs and squelch from conv instead when given (the channel editor's). Uses job_ch
-static bool p25_save_now(uint16_t number, const channel_t *ch, const p25_conv_t *given)
+static bool p25_save_now(uint16_t number, const channel_t *ch, const p25_conv_t *given, bool own)
 {
 	radio_p25_settings_t s;
 	radio_p25_settings(&s);
 	p25_conv_t conv = { .rx_nac = s.rx_nac, .tx_nac = s.tx_nac,
-			    .squelch = s.rx_tgid != 0 ? P25_SQUELCH_SELECTIVE : P25_SQUELCH_NORMAL };
+			    .squelch = s.rx_tgid != 0 ? P25_SQUELCH_SELECTIVE : P25_SQUELCH_NORMAL,
+			    .aes = (ch->vfo_digital & VFO_DIG_P25_AES) != 0, .kid = ch->vfo_p25_kid };
 	if (given != NULL)
 		conv = *given;
 	if (ch != &job_ch)
 		job_ch = *ch;
+	// A channel the editor's Mode row made P25 (own) has its contact and talkaround already: they are the user's, and
+	// the radio's P25 settings are those of a mode it is in, which this channel is not
+	if (!own) {
 #if CONFIG_DMR
-	job_ch.contact = codeplug_contact_find_index(s.tx_dst, !s.unit_call, NULL);
+		job_ch.contact = codeplug_contact_find_index(s.tx_dst, !s.unit_call, NULL);
 #else
-	job_ch.contact = 0;
+		job_ch.contact = 0;
 #endif
-	job_ch.dmo = s.talkaround == RADIO_P25_TA_ON;
+		job_ch.dmo = s.talkaround == RADIO_P25_TA_ON;
+	}
 	return p25_conv_save(number, &job_ch, &conv);
 }
 #endif
@@ -988,36 +1133,105 @@ static bool p25_save_now(uint16_t number, const channel_t *ch, const p25_conv_t 
 // A plain channel in NXDN (the VFO, a mode changed for now) made a stored NXDN channel from the radio's NXDN settings
 // (nxdn-codeplug.md 2.2): the rate, the RANs, the squelch, the talk target's stored contact (none: group 1); the
 // block from conv instead when given (the channel editor's). Uses job_ch
-static bool nxdn_save_now(uint16_t number, const channel_t *ch, const nxdn_conv_t *given)
+static bool nxdn_save_now(uint16_t number, const channel_t *ch, const nxdn_conv_t *given, bool own)
 {
 	radio_nxdn_settings_t s;
 	radio_nxdn_settings(&s);
 	nxdn_conv_t conv = { .rate9600 = s.rate9600, .rx_ran = s.rx_ran, .tx_ran = s.tx_ran,
-			     .squelch = s.rx_gid != 0 ? NXDN_SQUELCH_SELECTIVE : NXDN_SQUELCH_RAN };
+			     .squelch = s.rx_gid != 0 ? NXDN_SQUELCH_SELECTIVE : NXDN_SQUELCH_RAN,
+			     .trunk = s.trunk != RADIO_NXDN_TRUNK_OFF, .trunk_all = s.trunk == RADIO_NXDN_TRUNK_ALL,
+			     .aes = ch->vfo_nxdn_key != 0,
+			     .kid = ch->vfo_nxdn_key == 0 ? 0 : ch->vfo_nxdn_key - 1u };
+	uint8_t variant = ch->vfo_digital & VFO_DIG_NXDN_MASK;
+	if (variant != 0)
+		conv.rate9600 = variant == VFO_VARIANT_SECOND;
 	if (given != NULL)
 		conv = *given;
 	if (ch != &job_ch)
 		job_ch = *ch;
-	job_ch.contact = codeplug_contact_find_index(s.tx_dst, !s.unit_call, NULL);	// CONFIG_NXDN needs CONFIG_DMR
+	if (!own)
+		job_ch.contact = codeplug_contact_find_index(s.tx_dst, !s.unit_call, NULL);	// CONFIG_NXDN needs CONFIG_DMR
 	return nxdn_conv_save(number, &job_ch, &conv);
+}
+#endif
+
+#if CONFIG_YSF
+// A plain channel in YSF (the VFO, a mode changed for now) made a stored YSF channel from the radio's YSF settings
+// (ysf-codeplug.md 2.4): the data type, the deviation, the DG-IDs and the destination call sign; the block from conv
+// instead when given (the channel editor's). The source, downlink and uplink call signs are the radio-wide record's,
+// not the channel's. Uses job_ch
+static bool ysf_save_now(uint16_t number, const channel_t *ch, const ysf_conv_t *given, bool own)
+{
+	radio_ysf_settings_t s;
+	(void)own;		// a YSF channel has no talk target of its own to keep
+	radio_ysf_settings(&s);
+	ysf_conv_t conv = { .dt = s.dt, .narrow = s.narrow, .rx_dgid = s.rx_dgid, .tx_dgid = s.tx_dgid };
+	uint8_t variant = (ch->vfo_digital & VFO_DIG_YSF_MASK) >> 2;
+	if (variant != 0)
+		conv.narrow = variant == VFO_VARIANT_SECOND;
+	strcpy(conv.dest, s.dest);
+	if (given != NULL)
+		conv = *given;
+	if (ch != &job_ch)
+		job_ch = *ch;
+	return ysf_conv_save(number, &job_ch, &conv);
+}
+#endif
+
+#if CONFIG_M17
+// A plain channel in M17 made a stored M17 channel from the radio's M17 settings (the CAN, the destination), or from
+// conv when given (the channel editor's). The source is the radio-wide record's. Uses job_ch
+static bool m17_save_now(uint16_t number, const channel_t *ch, const m17_conv_t *given)
+{
+	radio_m17_settings_t s;
+	m17_conv_t conv;
+
+	radio_m17_settings(&s);
+	conv.can = s.can;
+	strcpy(conv.dest, s.dest);
+	if (given != NULL)
+		conv = *given;
+	if (ch != &job_ch)
+		job_ch = *ch;
+	return m17_conv_save(number, &job_ch, &conv);
 }
 #endif
 
 // A plain channel in an air mode written as a stored channel of its kind (the VFO, a mode changed for now); false in
 // *ok's place when it isn't one: the caller writes it as a plain channel
-static bool air_save_now(uint16_t number, const channel_t *ch, bool *ok)
+static bool air_save_now(uint16_t number, uint16_t from, const channel_t *ch, bool *ok)
 {
+#if CONFIG_DSTAR
+	if (ch->kind == CODEPLUG_KIND_DSTAR || (ch->kind == CODEPLUG_KIND_NONE && ch->mode == RADIO_MODE_DSTAR)) {
+		*ok = dstar_channel_save(number, from, ch, NULL);
+		return true;
+	}
+#else
+	(void)from;
+#endif
 	if (ch->kind != CODEPLUG_KIND_NONE)
 		return false;
 #if CONFIG_P25
 	if (ch->mode == RADIO_MODE_P25) {
-		*ok = p25_save_now(number, ch, NULL);
+		*ok = p25_save_now(number, ch, NULL, false);
 		return true;
 	}
 #endif
 #if CONFIG_NXDN
 	if (ch->mode == RADIO_MODE_NXDN) {
-		*ok = nxdn_save_now(number, ch, NULL);
+		*ok = nxdn_save_now(number, ch, NULL, false);
+		return true;
+	}
+#endif
+#if CONFIG_YSF
+	if (ch->mode == RADIO_MODE_YSF) {
+		*ok = ysf_save_now(number, ch, NULL, false);
+		return true;
+	}
+#endif
+#if CONFIG_M17
+	if (ch->mode == RADIO_MODE_M17) {
+		*ok = m17_save_now(number, ch, NULL);
 		return true;
 	}
 #endif
@@ -1025,6 +1239,119 @@ static bool air_save_now(uint16_t number, const channel_t *ch, bool *ok)
 	(void)ok;
 	return false;
 }
+
+#if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF
+// Quick's masked digital fields into the channel's block. The block and every field Quick didn't touch stay as read.
+// P25/NXDN targets are contacts in this codeplug format: an unknown TG remains temporary, never silently becomes TG 1.
+static bool air_quick_save(bool *ok, bool *missing)
+{
+	*ok = false;
+	*missing = false;
+	if (job.air_quick_mask == 0)
+		return false;
+#if CONFIG_P25
+	if (job_ch.kind == CODEPLUG_KIND_P25 ||
+	    (job_ch.kind == CODEPLUG_KIND_NONE && job_ch.mode == RADIO_MODE_P25)) {
+		p25_conv_t conv;
+		if (job_ch.kind == CODEPLUG_KIND_P25) {
+			p25_conv_cfg_t cc;
+			if (!p25_conv_load(job.channel, &job_ch, &cc))
+				return true;
+			conv = cc.conv;
+		} else {
+			radio_p25_settings_t base;
+			radio_p25_settings(&base);
+			conv = (p25_conv_t){ .rx_nac = base.rx_nac, .tx_nac = base.tx_nac,
+				.squelch = base.rx_tgid != 0 ? P25_SQUELCH_SELECTIVE : P25_SQUELCH_NORMAL,
+				.aes = (job_ch.vfo_digital & VFO_DIG_P25_AES) != 0, .kid = job_ch.vfo_p25_kid };
+			job_ch.contact = codeplug_contact_find_index(base.tx_dst, !base.unit_call, NULL);
+			job_ch.dmo = base.talkaround == RADIO_P25_TA_ON;
+		}
+		if (job.air_quick_mask & RADIO_P25_QUICK_NAC) {
+			conv.rx_nac = job.air_quick.p25.rx_nac;
+			conv.tx_nac = job.air_quick.p25.tx_nac;
+		}
+		if (job.air_quick_mask & RADIO_P25_QUICK_TG) {
+			uint16_t contact = codeplug_contact_find_index(job.air_quick.p25.tx_dst, true, NULL);
+			if (contact == 0) {
+				*missing = true;
+				return true;
+			}
+			job_ch.contact = contact;
+		}
+		*ok = p25_conv_save(job.channel, &job_ch, &conv);
+		return true;
+	}
+#endif
+#if CONFIG_NXDN
+	if (nxdn_cp_kind(job_ch.kind) ||
+	    (job_ch.kind == CODEPLUG_KIND_NONE && job_ch.mode == RADIO_MODE_NXDN)) {
+		nxdn_conv_t conv;
+		if (nxdn_cp_kind(job_ch.kind)) {
+			nxdn_conv_cfg_t cc;
+			if (!nxdn_conv_load(job.channel, &job_ch, &cc))
+				return true;
+			conv = cc.conv;
+		} else {
+			radio_nxdn_settings_t base;
+			radio_nxdn_settings(&base);
+			conv = (nxdn_conv_t){ .rate9600 = base.rate9600, .rx_ran = base.rx_ran, .tx_ran = base.tx_ran,
+				.squelch = base.rx_gid != 0 ? NXDN_SQUELCH_SELECTIVE : NXDN_SQUELCH_RAN,
+				.aes = job_ch.vfo_nxdn_key != 0,
+				.kid = job_ch.vfo_nxdn_key == 0 ? 0 : job_ch.vfo_nxdn_key - 1u };
+			uint8_t variant = job_ch.vfo_digital & VFO_DIG_NXDN_MASK;
+			if (variant != 0)
+				conv.rate9600 = variant == VFO_VARIANT_SECOND;
+			job_ch.contact = codeplug_contact_find_index(base.tx_dst, !base.unit_call, NULL);
+		}
+		if (job.air_quick_mask & RADIO_NXDN_QUICK_RAN) {
+			conv.rx_ran = job.air_quick.nxdn.rx_ran;
+			conv.tx_ran = job.air_quick.nxdn.tx_ran;
+		}
+		if (job.air_quick_mask & RADIO_NXDN_QUICK_TG) {
+			uint16_t contact = codeplug_contact_find_index(job.air_quick.nxdn.tx_dst, true, NULL);
+			if (contact == 0) {
+				*missing = true;
+				return true;
+			}
+			job_ch.contact = contact;
+		}
+		*ok = nxdn_conv_save(job.channel, &job_ch, &conv);
+		return true;
+	}
+#endif
+#if CONFIG_YSF
+	if (job_ch.kind == CODEPLUG_KIND_YSF ||
+	    (job_ch.kind == CODEPLUG_KIND_NONE && job_ch.mode == RADIO_MODE_YSF)) {
+		ysf_conv_t conv;
+		if (job_ch.kind == CODEPLUG_KIND_YSF) {
+			ysf_conv_cfg_t cc;
+			if (!ysf_conv_load(job.channel, &job_ch, &cc))
+				return true;
+			conv = cc.conv;
+		} else {
+			radio_ysf_settings_t base;
+			radio_ysf_settings(&base);
+			conv = (ysf_conv_t){ .dt = base.dt, .narrow = base.narrow,
+				.rx_dgid = base.rx_dgid, .tx_dgid = base.tx_dgid };
+			uint8_t variant = (job_ch.vfo_digital & VFO_DIG_YSF_MASK) >> 2;
+			if (variant != 0)
+				conv.narrow = variant == VFO_VARIANT_SECOND;
+			strcpy(conv.dest, base.dest);
+		}
+		if (job.air_quick_mask & RADIO_YSF_QUICK_DGID) {
+			conv.rx_dgid = job.air_quick.ysf.rx_dgid;
+			conv.tx_dgid = job.air_quick.ysf.tx_dgid;
+		}
+		if (job.air_quick_mask & RADIO_YSF_QUICK_DEST)
+			strcpy(conv.dest, job.air_quick.ysf.dest);
+		*ok = ysf_conv_save(job.channel, &job_ch, &conv);
+		return true;
+	}
+#endif
+	return false;
+}
+#endif
 
 // Power, bandwidth, tones, mode, color code and timeslot go into the channel; the squelch is radio-wide (the default
 // squelch preference). The radio core re-reads the channel (codeplug_serial), and the clear makes the remaining
@@ -1050,11 +1377,17 @@ static void save_channel_job(void *ctx)
 		job_ch.color_code = job.now.color_code;
 	if (job.temp & RADIO_TEMP_TS)
 		job_ch.timeslot = job.now.timeslot;
-	bool ok;
-	if (!air_save_now(job.channel, &job_ch, &ok))
+	bool ok = false, missing = false;
+	bool done = false;
+#if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF
+	if (job.temp & RADIO_TEMP_AIR)
+		done = air_quick_save(&ok, &missing);
+#endif
+	if (!done && !air_save_now(job.channel, 0, &job_ch, &ok))
 		ok = codeplug_set_channel(job.channel, &job_ch);
 	if (!ok) {
-		save_failed(TRN(STORE_ERR_CODEPLUG_WRITE, "Couldn't write the codeplug: not saved"));
+		save_failed(missing ? TRN(STORE_ERR_TARGET_NOT_STORED, "Not a stored contact: for now only") :
+			TRN(STORE_ERR_CODEPLUG_WRITE, "Couldn't write the codeplug: not saved"));
 		return;
 	}
 	if (job.temp & RADIO_TEMP_SQUELCH) {
@@ -1077,6 +1410,23 @@ static bool take_channel(void)
 	}
 	job.channel = ui_svc_view.channel_number;
 	job.temp = ui_svc_view.temp;
+#if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF
+	job.air_quick_mask = 0;
+	if (job.temp & RADIO_TEMP_AIR) {
+#if CONFIG_P25
+		if (ui_svc_view.ch.mode == RADIO_MODE_P25)
+			job.air_quick_mask = radio_p25_quick_settings(&job.air_quick.p25);
+#endif
+#if CONFIG_NXDN
+		if (ui_svc_view.ch.mode == RADIO_MODE_NXDN)
+			job.air_quick_mask = radio_nxdn_quick_settings(&job.air_quick.nxdn);
+#endif
+#if CONFIG_YSF
+		if (ui_svc_view.ch.mode == RADIO_MODE_YSF)
+			job.air_quick_mask = radio_ysf_quick_settings(&job.air_quick.ysf);
+#endif
+	}
+#endif
 	job.power = ui_svc_view.power;
 	job.squelch = ui_svc_view.squelch;
 	job.now = ui_svc_view.ch;
@@ -1088,34 +1438,73 @@ bool ui_svc_save_channel(void)
 	return take_channel() && cp_post(save_channel_job);
 }
 
-#if CONFIG_P25 || CONFIG_NXDN
-// The channel editor's P25 or NXDN channel with its block: a plain one in that mode becomes a stored one as in
+#if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF || CONFIG_DSTAR
+// The channel editor's P25, NXDN or YSF channel with its block: a plain one in that mode becomes a stored one as in
 // air_save_now; one of the kind is written with the block over its tag's, the rest of the tag kept. A copy (from: the
 // source, another number) takes the source's tag first, so it keeps the same; where that fails its tag is new. False
 // in *ok's place when ch is neither: the caller writes it as usual
-static bool air_conv_save(uint16_t number, uint16_t from, const channel_t *ch, const ui_air_conv_t *conv, bool *ok)
+static bool air_conv_save(uint16_t number, uint16_t from, const channel_t *ch, const ui_air_conv_t *conv, bool own, bool *ok)
 {
 	bool plain = ch->kind == CODEPLUG_KIND_NONE;
-	bool p25 = false, nxdn = false;
+#if CONFIG_DSTAR
+	if (plain ? ch->mode == RADIO_MODE_DSTAR : ch->kind == CODEPLUG_KIND_DSTAR) {
+		*ok = dstar_channel_save(number, from, ch, &conv->dstar);
+		return true;
+	}
+#endif
+	bool p25 = false, nxdn = false, ysf = false, m17 = false;
+#if CONFIG_M17
+	m17 = plain ? ch->mode == RADIO_MODE_M17 : ch->kind == CODEPLUG_KIND_M17;
+#endif
 #if CONFIG_P25
 	p25 = plain ? ch->mode == RADIO_MODE_P25 : ch->kind == CODEPLUG_KIND_P25;
 #endif
 #if CONFIG_NXDN
-	nxdn = plain ? ch->mode == RADIO_MODE_NXDN : ch->kind == CODEPLUG_KIND_NXDN;
+	nxdn = plain ? ch->mode == RADIO_MODE_NXDN : nxdn_cp_kind(ch->kind);
 #endif
-	if (!p25 && !nxdn)
+#if CONFIG_YSF
+	ysf = plain ? ch->mode == RADIO_MODE_YSF : ch->kind == CODEPLUG_KIND_YSF;
+#endif
+	if (!p25 && !nxdn && !ysf && !m17)
 		return false;
 	if (!plain && from != 0 && from != number && codeplug_set_channel(number, ch))
 		(void)codeplug_tag_copy(from, number, ch);
 #if CONFIG_P25
 	if (p25)
-		*ok = plain ? p25_save_now(number, ch, &conv->p25) : p25_conv_save(number, ch, &conv->p25);
+		*ok = plain ? p25_save_now(number, ch, &conv->p25, own) : p25_conv_save(number, ch, &conv->p25);
 #endif
 #if CONFIG_NXDN
 	if (nxdn)
-		*ok = plain ? nxdn_save_now(number, ch, &conv->nxdn) : nxdn_conv_save(number, ch, &conv->nxdn);
+		*ok = plain ? nxdn_save_now(number, ch, &conv->nxdn, own) : nxdn_conv_save(number, ch, &conv->nxdn);
 #endif
+#if CONFIG_YSF
+	if (ysf)
+		*ok = plain ? ysf_save_now(number, ch, &conv->ysf, own) : ysf_conv_save(number, ch, &conv->ysf);
+#endif
+#if CONFIG_M17
+	if (m17)
+		*ok = plain ? m17_save_now(number, ch, &conv->m17) : m17_conv_save(number, ch, &conv->m17);
+#endif
+	(void)own;
 	return true;
+}
+#endif
+
+#if CONFIG_AM_RX
+// An AM channel (radio_am.h): the base record in its safe stand-in shape, DMR and receive only, then the tag, which has
+// no parameter block (channel-modes.md 2.3, 2.4). Uses job_ch
+static bool am_save(uint16_t number, const channel_t *ch, uint16_t from)
+{
+	job_ch = *ch;
+	job_ch.kind = CODEPLUG_KIND_AM;
+	job_ch.system = CODEPLUG_SYSTEM_NONE;
+	job_ch.mode = RADIO_MODE_DMR;	// the safe stand-in of channel-modes.md 2.3: a reader that knows no tags never transmits
+	job_ch.rx_only = true;
+	job_ch.tx_hz = job_ch.rx_hz;
+	codeplug_tag_t t = { .kind = CODEPLUG_KIND_AM, .system = CODEPLUG_SYSTEM_NONE, .flags = 0 };
+	(void)from;
+	return codeplug_set_channel(number, &job_ch) &&
+	       (codeplug_tag_rewrite(number, job_ch.name, &t, NULL, 0) || codeplug_tag_write(number, job_ch.name, &t, NULL, 0));
 }
 #endif
 
@@ -1130,10 +1519,16 @@ static void write_channel_job(void *ctx)
 	bool ok = false;
 	uint16_t from = (uint16_t)job.id;
 	bool done = false;
-#if CONFIG_P25 || CONFIG_NXDN
-	done = job.air_set && air_conv_save(job.channel, from, &job.now, &job.air, &ok);
+#if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF || CONFIG_DSTAR
+	done = job.air_set && air_conv_save(job.channel, from, &job.now, &job.air, job.air_own, &ok);
 #endif
-	if (!done && !air_save_now(job.channel, &job.now, &ok))
+#if CONFIG_AM_RX
+	if (!done && job.now.kind == CODEPLUG_KIND_AM) {
+		ok = am_save(job.channel, &job.now, from);
+		done = true;
+	}
+#endif
+	if (!done && !air_save_now(job.channel, from, &job.now, &ok))
 		ok = codeplug_set_channel(job.channel, &job.now) &&
 		     (job.now.kind == CODEPLUG_KIND_NONE || from == 0 || from == job.channel ||
 		      codeplug_tag_copy(from, job.channel, &job.now));
@@ -1147,7 +1542,7 @@ static void write_channel_job(void *ctx)
 }
 
 // conv: the block of a P25 or NXDN channel (the channel editor's), NULL: none given
-static bool write_channel_post(uint16_t number, const channel_t *ch, uint16_t from, const void *conv)
+static bool write_channel_post(uint16_t number, const channel_t *ch, uint16_t from, const void *conv, bool own)
 {
 	if (number == 0 || number > CODEPLUG_CHANNELS_MAX || job_busy()) {
 		return false;
@@ -1157,8 +1552,9 @@ static bool write_channel_post(uint16_t number, const channel_t *ch, uint16_t fr
 	job.temp = !ui_svc_view.vfo && ui_svc_view.channel_number == number && ui_svc_view.temporary;	// here: drop the temporary changes after it
 	job.now = *ch;
 	job.id = from;
-#if CONFIG_P25 || CONFIG_NXDN
+#if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF || CONFIG_DSTAR
 	job.air_set = conv != NULL;	// before the post: the job may run at once on its own task
+	job.air_own = own;
 	if (conv != NULL)
 		job.air = *(const ui_air_conv_t *)conv;
 #else
@@ -1169,13 +1565,18 @@ static bool write_channel_post(uint16_t number, const channel_t *ch, uint16_t fr
 
 bool ui_svc_write_channel(uint16_t number, const channel_t *ch, uint16_t from)
 {
-	return write_channel_post(number, ch, from, NULL);
+	return write_channel_post(number, ch, from, NULL, false);
 }
 
-#if CONFIG_P25 || CONFIG_NXDN
+#if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF || CONFIG_DSTAR
 bool ui_svc_write_channel_air(uint16_t number, const channel_t *ch, uint16_t from, const ui_air_conv_t *conv)
 {
-	return write_channel_post(number, ch, from, conv);
+	return write_channel_post(number, ch, from, conv, false);
+}
+
+bool ui_svc_write_channel_air_own(uint16_t number, const channel_t *ch, uint16_t from, const ui_air_conv_t *conv)
+{
+	return write_channel_post(number, ch, from, conv, true);
 }
 #endif
 
@@ -1331,7 +1732,7 @@ static void factory_reset_job(void *ctx)
 	(void)ctx;
 	settings_t *st = settings_begin();
 	settings_defaults(st);	// cp_flags too: "Use anyway" doesn't outlive a reset
-	board_rx_ext_set(false);
+	board_rx_ext_set((st->cp_flags & SETTINGS_CP_RX_EXT) != 0);
 	settings_end(hal_millis());
 	codeplug_accept(false);
 	bool saved = settings_flush();

@@ -140,6 +140,26 @@ int codeplug_system_secret(uint8_t n, uint8_t *buf, uint16_t cap)
 	return n == CODEPLUG_SYSTEM_NONE ? -1 : codeplug_kv_get((uint16_t)(CODEPLUG_KEY_SYS_KEY + n), buf, cap);
 }
 
+int codeplug_key_step(uint8_t alg, uint8_t bytes, int32_t current, int dir, uint16_t min, uint16_t max)
+{
+	uint8_t hdr[CODEPLUG_TRAFFIC_HDR];
+	codeplug_kv_cursor_t cursor;
+	uint16_t index;
+	int32_t best = dir > 0 ? (int32_t)max + 1 : (int32_t)min - 1;
+	if (dir < 0 && current < 0)
+		current = (int32_t)max + 1;
+	codeplug_kv_begin(&cursor, CODEPLUG_KEY_TRAFFIC, (uint16_t)(CODEPLUG_KEY_TRAFFIC + TRAFFIC_MAX - 1u));
+	int len;
+	while ((len = codeplug_kv_next(&cursor, &index, hdr, sizeof hdr)) >= 0) {
+		if (len != (int)CODEPLUG_TRAFFIC_HDR + bytes || hdr[0] != CODEPLUG_SYSTEM_NONE || hdr[1] != alg)
+			continue;
+		uint16_t id = rec_rd16(&hdr[2]);
+		if (id >= min && id <= max && (dir > 0 ? id > current && id < best : id < current && id > best))
+			best = id;
+	}
+	return best < min || best > max ? -1 : (int)best;
+}
+
 int codeplug_traffic_key(uint8_t system, uint8_t alg, uint16_t key_id, uint8_t *key, uint16_t cap)
 {
 	// A walk over the family: keys are few, and only a call that needs one looks

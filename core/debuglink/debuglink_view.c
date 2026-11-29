@@ -62,7 +62,7 @@ static const char *state_key(uint8_t s)
 // The channel's mode (radio_mode_t) as the view names it
 static const char *mode_key(uint8_t m)
 {
-	static const char *const names[] = { "fm", "dmr", "p25", "nxdn" };
+	static const char *const names[] = { "fm", "dmr", "p25", "nxdn", "ysf", "m17" };
 	return m < sizeof(names) / sizeof(names[0]) ? names[m] : "?";
 }
 
@@ -71,7 +71,7 @@ static const char *deny_key(uint8_t d)
 	static const char *const names[] = { "none", "rx_only", "band", "timeout", "no_freq", "mode", "no_codec",
 					     "no_dmr", "busy", "no_repeater", "rejected", "hotspot", "no_id", "inhibit",
 					     "battery", "am", "bcast", "sfr_rpt", "hwopt", "refused", "ceased", "bench",
-					     "trunk", "air_no_tx" };
+					     "trunk", "air_no_tx", "cpu" };
 	return d < sizeof(names) / sizeof(names[0]) ? names[d] : "?";
 }
 
@@ -144,7 +144,7 @@ static void core_section(const radio_view_t *v, dl_text_t *t)
 		dl_text(t, "%s%u-%u", i != 0 ? "," : "", (unsigned)board.bands[i].lo_hz, (unsigned)board.bands[i].hi_hz);
 	}
 	dl_text(t, "\n");
-	dl_text(t, "temporary=%u\ntemp=0x%02x\n", v->temporary, v->temp);
+	dl_text(t, "temporary=%u\ntemp=0x%03x\n", v->temporary, v->temp);
 	dl_text(t, "squelch=%u\nmonitor=%u\ntone_ok=%u\n", v->squelch, v->monitor, v->tone_ok);
 	dl_text(t, "rssi_dbm=%d\nnoise=%u\n", v->rssi_dbm, v->noise);
 	dl_text(t, "tx_elapsed_ms=%u\ntot_s=%u\n", (unsigned)v->tx_elapsed_ms, v->tot_s);
@@ -181,6 +181,13 @@ static void channel_section(const radio_view_t *v, dl_text_t *t)
 	dl_text(t, "ch.contact=%u\nch.listen_list=%u\n", c->contact, c->listen_list);
 	dl_text(t, "ch.dmr_id=%u\nch.dmo=%u\n", (unsigned)c->dmr_id, c->dmo);
 	dl_text(t, "ch.tone_burst=%u\n", c->tone_burst);
+#if CONFIG_TONE_SCAN
+	if (board.radio != NULL && board.radio->rx_tone_test != NULL) {
+		static const char *const phases[] = { "idle", "wait", "check", "found", "no_match" };
+		dl_text(t, "tone_search=%s\n", phases[v->tone_scan_phase]);
+		tone(t, "tone_search_tone", &v->tone_scan_tone);
+	}
+#endif
 	// The SFR bytes A and B as stored (sfr.h; 0,0 = none); dmr.sfr_role is the role in force
 	dl_text(t, "ch.sfr=%u,%u\n", c->sfr_flag1 ? c->sfr_a : 0u, c->sfr_flag1 ? c->sfr_b : 0u);
 }
@@ -469,6 +476,7 @@ static void storage_section(dl_text_t *t)
 	int ref_trim = sv->ref_trim_ppb;
 	unsigned updown_home = settings_updown_home(sv), low_batt_pct = sv->low_batt_pct, auto_off_min = sv->auto_off_min;
 	unsigned privacy_type = sv->privacy_type[0], privacy_active = sv->privacy_active;
+	unsigned zone_scan_dwell = sv->zone_scan_dwell_25ms;
 	// bit 0 noise reduction off, bit 1 AGC on (settings_t.accent bits 6-7)
 	unsigned audio_flags = (unsigned)((sv->accent & SETTINGS_AUDIO_MASK) >> SETTINGS_AUDIO_SHIFT);
 	// The UI's language: its two code letters, "en" when none is stored (HIL tests read English text)
@@ -486,6 +494,7 @@ static void storage_section(dl_text_t *t)
 		lang[0] ? lang : lang_code(lang_find(0)));
 	// The reference trim: stored, and in effect (the SETTING op's, or - on a radio without one)
 	dl_text(t, "settings.ref_trim=%d\n", ref_trim);
+	dl_text(t, "settings.zone_scan_dwell_25ms=%u\n", zone_scan_dwell);
 	if (ref_trim_available()) {
 		dl_text(t, "ref_trim=%d\n", (int)radio_ref_trim());
 	} else {
@@ -587,7 +596,7 @@ static const char *const section_names[DL_VIEW_COUNT] = { "core", "channel", "dm
 						  "dmr_data_stats", "roam", "aprs", "aprs_set", "dmr_ip", "net", "snmp", "usrp",
 						  "sfr", "tasks", "crash", "watchdog", "reset", "air", "net_svc",
 						  "net_link", "cps", "board", "audio", "t3", "t3_svc", "t3_roam", "voice_cap", "t3_msg",
-						  "t3_ra", "p25", "p25_trunk", "nxdn" };
+						  "t3_ra", "p25", "p25_trunk", "nxdn", "ysf", "nxdn_trunk" };
 
 const char *debuglink_view_name(uint8_t section)
 {
@@ -724,6 +733,12 @@ void debuglink_view_section(uint8_t section, const radio_view_t *v, dl_text_t *t
 		break;
 	case DL_VIEW_NXDN:
 		debuglink_view_nxdn(v, t);
+		break;
+	case DL_VIEW_NXDN_TRUNK:
+		debuglink_view_nxdn_trunk(v, t);
+		break;
+	case DL_VIEW_YSF:
+		debuglink_view_ysf(v, t);
 		break;
 	case DL_VIEW_USRP:
 #if CONFIG_NET_USRP

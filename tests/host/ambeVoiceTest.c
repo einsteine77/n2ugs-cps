@@ -7,6 +7,7 @@
 #include "dmr/ambe/ambeVoice.h"
 #include "dmr/ambe/ambeFec.h"
 #include "vocoder/ambe2_flags.h"
+#include "radio/digital_rx_trim.h"
 
 static int failures, checks;
 #define CHECK(cond, ...) do { checks++; if (!(cond)) { failures++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -15,6 +16,14 @@ static int failures, checks;
 static audio_block_cb_t cb;
 static int starts, stops, speaker_on, speaker_calls;
 static bool fake_start(audio_block_cb_t c, void *ctx) { (void)ctx; cb = c; starts++; return true; }
+// The tone is asked for, playing, or its frames are not yet pulled by the call stack (the source's busy: the over is
+// held open for it after PTT)
+static bool ambeVoiceTxToneBusy(void)
+{
+	const dmr_voice_source_t *s = ambeVoiceSource();
+	return s->busy != NULL && s->busy(s->ctx);
+}
+
 static void fake_stop(void) { stops++; cb = NULL; }
 static void fake_speaker(bool on) { speaker_on = on; speaker_calls++; }
 static const hal_audio_t audio = { .start = fake_start, .stop = fake_stop, .speaker_pcm = fake_speaker };
@@ -37,7 +46,8 @@ static void fake_decode(const uint8_t bits[VOCODER_BITS], int16_t pcm[VOCODER_FR
 		pcm[i] = bits[i];
 	pcm[159] = 1000;
 }
-static const hal_vocoder_t vocoder = { fake_present, fake_reset, fake_encode, fake_decode, NULL, NULL, NULL, NULL, NULL };
+static const hal_vocoder_t vocoder = { fake_present, fake_reset, fake_encode, fake_decode, NULL, NULL, NULL, NULL, NULL,
+					    NULL, NULL, NULL };
 
 // A vocoder with encode options, built as the AMBE+2 hosts are: set_options keeps the flags word, and each frame is
 // two codec calls (two halves) that both pass it. Every call's flags are recorded
@@ -560,15 +570,341 @@ static void testCapture(void)
 }
 #endif
 
+static bool mixOn(int16_t *s) { (void)s; return true; }
+
+// A talk permit beep on its own stream holds the speaker route on as the voice stream takes it over at the key-up: the
+// voice's first block gives it back (on the radio the microphone reached the codec flat through the whole call)
+static void testRouteHandoff(void)
+{
+	const dmr_voice_source_t *src = ambeVoiceSource();
+	ambeVoiceStop();
+	fake_speaker(true);	// the beep's last block
+	int calls = speaker_calls;
+	src->begin(src->ctx);
+	block();
+	CHECK(!speaker_on && speaker_calls == calls + 1, "the first block gives the route back (on %d)", speaker_on);
+	block();
+	CHECK(speaker_calls == calls + 1, "once");
+	src->end(src->ctx);
+
+	// A beep still mixed in that first block keeps the route, then lets it go
+	ambeVoiceStop();
+	fake_speaker(true);
+	ambeVoiceSetMixer(mixOn);
+	src->begin(src->ctx);
+	block();
+	CHECK(speaker_on, "a mixed beep keeps the route");
+	ambeVoiceSetMixer(NULL);
+	block();
+	CHECK(!speaker_on, "off after the beep");
+	src->end(src->ctx);
+}
+
+#if CONFIG_DIGITAL_RX_TRIM
+static bool addTone(int16_t *samples)
+{
+	samples[AUDIO_BLOCK_SAMPLES - 1] += 2000;
+	return true;
+}
+
+static void testRxTrim(void)
+{
+	const dmr_voice_sink_t *sink = ambeVoiceSink();
+	uint8_t bits[VOCODER_BITS], frame[AMBE_FRAME_BYTES];
+	static const int16_t expected[] = { 1000, 500, 250, 125 };
+
+	sink->begin(NULL, sink->ctx);
+	makeFrame(1, bits, frame);
+	for (unsigned i = 0; i < AMBE_VOICE_PRIME + DIGITAL_RX_TRIM_MAX + 1; i++)
+		sink->frame(frame, sink->ctx);
+
+	ambeVoiceSetMixer(addTone);
+	for (uint8_t step = 0; step <= DIGITAL_RX_TRIM_MAX; step++) {
+		digital_rx_trim_set(step);
+		block();
+		CHECK(spk[AUDIO_BLOCK_SAMPLES - 1] == expected[step] + 2000, "RX voice trim step %u, tone stays at 2000", step);
+	}
+	digital_rx_trim_set(UINT8_MAX);
+	block();
+	CHECK(spk[AUDIO_BLOCK_SAMPLES - 1] == 3000, "unknown setting keeps unity");
+
+	memset(spk, 0, sizeof spk);
+	spk[0] = INT16_MIN;
+	spk[1] = INT16_MAX;
+	spk[2] = -1;
+	digital_rx_trim_set(1);
+	digital_rx_trim_apply(spk);
+	CHECK(spk[0] == -16384 && spk[1] == 16383 && spk[2] == 0, "signed limits halve without overflow");
+	digital_rx_trim_set(0);
+	ambeVoiceSetMixer(NULL);
+	sink->end(sink->ctx);
+	ambeVoiceStop();
+}
+#endif
+
+#if CONFIG_DMR_REPLAY
+static void replay_test_call(const dmr_caller_t *c, unsigned n)
+{
+	const dmr_voice_sink_t *sink = ambeVoiceDmrSink();
+	uint8_t bits[49], frame[9];
+	sink->begin(c, sink->ctx);
+	for (unsigned i = 0; i < n; i++) {
+		makeFrame((int)i, bits, frame);
+		sink->frame(frame, sink->ctx);
+		if (i % 3 == 2)
+			for (unsigned j = 0; j < 3; j++)
+				block();
+	}
+	sink->end(sink->ctx);
+	for (unsigned i = 0; i < 4; i++)
+		block();
+}
+
+static void testReplay(void)
+{
+	static uint8_t store[AMBE_REPLAY_BYTES + 1];
+	uint8_t bits[49], frame[9];
+	dmr_caller_t c = { .src = 31, .dst = 9, .group = true };
+	ambeVoiceStop();
+	memset(store, 0xa5, sizeof store);
+	ambeVoiceReplayInit(store);
+	CHECK(!ambeVoiceReplayFlags() && store[0] == 0 && store[AMBE_REPLAY_BYTES] == 0xa5,
+	      "boot erases only its private area and is off");
+	replay_test_call(&c, 3);
+	CHECK(!ambeVoiceReplayStart(false) && store[0] == 0, "no recording before opt-in");
+	ambeVoiceReplayEnable(true);
+	replay_test_call(&c, AMBE_REPLAY_FRAMES + 6);
+	CHECK(ambeVoiceReplayFlags() == (AMBE_REPLAY_ENABLED | AMBE_REPLAY_READY), "a clear group call is ready");
+	CHECK(ambeVoiceReplayStart(false), "replay starts");
+	for (unsigned i = 0; i < AMBE_REPLAY_FRAMES; i++) {
+		block();
+		makeFrame((int)i, bits, frame);
+		CHECK(speaker_on && spkIs(bits), "frame %u plays in order through the speaker", i);
+		ambeVoiceReplayService();
+	}
+	block();
+	CHECK(!(ambeVoiceReplayFlags() & AMBE_REPLAY_PLAYING) && !speaker_on && spkSilent() && store[AMBE_REPLAY_BYTES] == 0xa5,
+	      "playback and storage stop at exactly 30 seconds");
+	CHECK(ambeVoiceReplayStart(false), "a second replay starts");
+	block();
+	CHECK(speaker_on, "second replay reaches the speaker");
+	ambeVoiceReplayCancel();
+	CHECK(!speaker_on && cb == NULL && !(ambeVoiceReplayFlags() & AMBE_REPLAY_PLAYING), "preemption cuts the route and flushes audio");
+	CHECK(ambeVoiceReplayStart(false), "can restart a preempted recording");
+	c.encrypted = true;
+	replay_test_call(&c, 6);
+	CHECK(!ambeVoiceReplayStart(false) && store[0] == 0, "an encrypted call is never retained even if offered to the sink");
+	c.encrypted = false;
+	c.group = false;
+	replay_test_call(&c, 6);
+	CHECK(!ambeVoiceReplayStart(false), "a private call is never retained");
+	c.group = true;
+	c.late_entry = true;
+	replay_test_call(&c, 6);
+	CHECK(!ambeVoiceReplayStart(false), "late entry without its initial privacy signaling is excluded");
+	c.late_entry = false;
+	const dmr_voice_sink_t *sink = ambeVoiceDmrSink();
+	sink->begin(&c, sink->ctx);
+	makeFrame(3, bits, frame);
+	sink->frame(frame, sink->ctx);
+	c.pi_header = true;
+	sink->frame(frame, sink->ctx);
+	sink->end(sink->ctx);
+	CHECK(!ambeVoiceReplayStart(false) && store[0] == 0, "a late privacy header purges a provisional buffer");
+	c.pi_header = false;
+	replay_test_call(&c, 6);
+	CHECK(ambeVoiceReplayStart(false), "a subsequent clear call is available");
+	ambeVoiceReplayEnable(false);
+	CHECK(!ambeVoiceReplayFlags() && store[0] == 0 && !speaker_on && !ambeVoiceReplayStart(false), "opt-out clears the clip");
+}
+#endif
+
+// A vocoder that keeps the PCM it was handed and the options in force for each encode
+static int16_t cap_pcm[64][160];
+static uint32_t cap_opts[64];
+static int ncap;
+static void cap_encode(const int16_t pcm[VOCODER_FRAME_SAMPLES], uint8_t bits[VOCODER_BITS])
+{
+	if (ncap < 64) {
+		memcpy(cap_pcm[ncap], pcm, sizeof cap_pcm[0]);
+		cap_opts[ncap] = opt_last_set;
+	}
+	ncap++;
+	fake_encode(pcm, bits);
+}
+static const hal_vocoder_t cap_vocoder = {
+	.present = fake_present, .reset = fake_reset, .encode = cap_encode, .decode = fake_decode,
+	.options = opt_options, .set_options = opt_set, .encode_flags = opt_encode_flags,
+};
+
+static void testTxMicGain(void)
+{
+	ambeVoiceInit(&audio, &cap_vocoder);
+	const dmr_voice_source_t *src = ambeVoiceSource();
+	ncap = 0;
+	src->begin(src->ctx);
+	memset(mic, 0, sizeof mic);
+	mic[0] = -1000;
+	mic[1] = 1000;
+	ambeVoiceSetMicGain(10);
+	block();
+	CHECK(cap_pcm[0][0] == -6308 && cap_pcm[0][1] == 6308, "quiet PCM gets the requested gain");
+
+	mic[0] = -20000;
+	mic[1] = 20000;
+	mic[2] = 10000;
+	block();
+	CHECK(cap_pcm[1][0] == -32734 && cap_pcm[1][1] == 32734 && cap_pcm[1][2] == 16367,
+	      "loud PCM keeps one linear gain for the whole block");
+	mic[0] = INT16_MIN;
+	mic[1] = INT16_MAX;
+	block();
+	CHECK(memcmp(mic, cap_pcm[2], sizeof mic) == 0, "full-scale PCM receives no extra gain");
+
+	ambeVoiceSetMicGain(0);
+	block();
+	CHECK(cap_pcm[3][0] == -10368 && cap_pcm[3][1] == 10367, "manual attenuation is preserved");
+	CHECK(ncap == 4, "each PCM block reached the vocoder (%d)", ncap);
+	src->end(src->ctx);
+	block();
+	ambeVoiceSetMicGain(5);
+	ambeVoiceInit(&audio, &vocoder);
+}
+
+static int zeroCrossings(const int16_t *p, int n)
+{
+	int c = 0;
+	for (int i = 1; i < n; i++)
+		c += (p[i - 1] < 0) != (p[i] < 0);
+	return c;
+}
+
+static bool isMic(const int16_t *p)
+{
+	for (int i = 0; i < 160; i++)
+		if (p[i] != 5000)
+			return false;
+	return true;
+}
+
+// A tone sequence in place of the mic (ambeVoiceTxTone): from the first block, as a tone frame with the noise reduction
+// off, then the mic again; paced by the queue; final mutes the rest; busy until the call stack has the frames; a
+// cancelled or unused request does not leak into the next transmission
+static void testTxTone(void)
+{
+	ambeVoiceInit(&audio, &cap_vocoder);
+	ambeVoiceSetEncodeOptions(VOCODER_OPT_DEFAULT);
+	const dmr_voice_source_t *src = ambeVoiceSource();
+	uint8_t frame[9];
+	for (int i = 0; i < 160; i++)
+		mic[i] = 5000;
+	// the request comes before the transmission: it is for the first blocks
+	beep_seg_t one[] = { { 1000, 40 } };
+	ncap = 0;
+	ambeVoiceTxTone(one, 1, false);
+	CHECK(!ambeVoiceTxToneBusy(), "no transmission: nothing to wait for");
+	src->begin(src->ctx);
+	CHECK(ambeVoiceTxToneBusy(), "asked for: busy");
+	for (int n = 0; n < 4; n++)
+		block();
+	CHECK(ncap == 4, "four blocks encoded (%d)", ncap);
+	int c = zeroCrossings(cap_pcm[0] + 16, 128);
+	CHECK(!isMic(cap_pcm[0]) && c >= 2 * 1000 * 128 / 8000 - 2 && c <= 2 * 1000 * 128 / 8000 + 2, "block 0 is the 1 kHz tone (%d)", c);
+	CHECK(!isMic(cap_pcm[1]), "block 1 is the tone's second half");
+	CHECK(isMic(cap_pcm[2]) && isMic(cap_pcm[3]), "the mic again after the tone");
+	CHECK((cap_opts[0] & VOCODER_OPT_TONE_FRAMES) && !(cap_opts[0] & VOCODER_OPT_NOISE_REDUCTION), "tone frame, no noise reduction (%#x)", (unsigned)cap_opts[0]);
+	CHECK(cap_opts[2] == VOCODER_OPT_DEFAULT, "the options back after it (%#x)", (unsigned)cap_opts[2]);
+	CHECK(ambeVoiceTxToneBusy(), "frames not pulled: busy");
+	int got = 0;
+	while (src->next(frame, src->ctx))
+		got++;
+	CHECK(got == 4 && !ambeVoiceTxToneBusy(), "all pulled: not busy (%d)", got);
+	src->end(src->ctx);
+	block();
+
+	// paced: 200 ms is ten frames and the queue holds eight; none is lost to an overflow
+	ambeVoiceResetStats();
+	beep_seg_t ten[] = { { 1500, 200 } };
+	ncap = 0;
+	ambeVoiceTxTone(ten, 1, false);
+	src->begin(src->ctx);
+	for (int n = 0; n < 14; n++)
+		block();
+	ambe_voice_stats_t st;
+	ambeVoiceGetStats(&st);
+	CHECK(ncap == AMBE_VOICE_QUEUE && st.tx_overflows == 0, "waits for room: %d encoded, %u overflows", ncap, st.tx_overflows);
+	got = 0;
+	for (int n = 0; n < 6; n++) {
+		while (src->next(frame, src->ctx))
+			got++;
+		block();
+		block();
+		block();
+	}
+	CHECK(got >= 10, "the whole tone comes out (%d)", got);
+	bool allTone = true;
+	for (int n = 0; n < 10; n++)
+		allTone = allTone && !isMic(cap_pcm[n]);
+	CHECK(allTone && ncap >= 10, "ten blocks of tone");
+	src->end(src->ctx);
+	block();
+
+	// final: the mic is muted after the tone until the transmission ends
+	ncap = 0;
+	src->begin(src->ctx);
+	block();
+	ambeVoiceTxTone(one, 1, true);
+	for (int n = 0; n < 4; n++)
+		block();
+	CHECK(isMic(cap_pcm[0]) && !isMic(cap_pcm[1]) && !isMic(cap_pcm[2]), "mic, then the tone");
+	bool muted = true;
+	for (int i = 0; i < 160; i++)
+		muted = muted && cap_pcm[3][i] == 0 && cap_pcm[4][i] == 0;
+	CHECK(muted, "muted after a final tone");
+	while (src->next(frame, src->ctx))
+		;
+	CHECK(!ambeVoiceTxToneBusy(), "pulled: not busy");
+	src->end(src->ctx);
+	block();
+
+	// a request for a transmission that never started does not play in the next one
+	ambeVoiceTxTone(ten, 1, false);
+	src->begin(src->ctx);
+	src->end(src->ctx);		// the stack's end of the over cancels it
+	ncap = 0;
+	src->begin(src->ctx);
+	block();
+	block();
+	CHECK(ncap == 2 && isMic(cap_pcm[0]) && isMic(cap_pcm[1]) && !ambeVoiceTxToneBusy(), "no stale tone");
+	// cancelled while it plays
+	ambeVoiceTxTone(ten, 1, false);
+	block();
+	ambeVoiceTxToneCancel();
+	block();
+	CHECK(!isMic(cap_pcm[2]) && isMic(cap_pcm[3]), "the tone stops when cancelled");
+	while (src->next(frame, src->ctx))
+		;
+	src->end(src->ctx);
+	block();
+	ambeVoiceInit(&audio, &vocoder);
+}
+
 int main(void)
 {
 	ambeVoiceInit(&audio, &vocoder);
 	testRx();
+#if CONFIG_DIGITAL_RX_TRIM
+	digital_rx_trim_set(DIGITAL_RX_TRIM_MAX);
+#endif
 	testTx();
+#if CONFIG_DIGITAL_RX_TRIM
+	digital_rx_trim_set(0);
+#endif
 	testSimplex();
 	testMicStats();
 	testFlagsMap();
 	testEncodeOptions();
+	testTxTone();
 	testRepeats();
 #if CONFIG_VOICE_CAPTURE
 	testCapture();
@@ -577,6 +913,14 @@ int main(void)
 	CHECK(stops == 1 && !speaker_on, "stop");
 	ambeVoiceSink()->begin(NULL, NULL);
 	CHECK(starts == 2, "restarted after stop");
+	testRouteHandoff();
+	testTxMicGain();
+#if CONFIG_DMR_REPLAY
+	testReplay();
+#endif
+#if CONFIG_DIGITAL_RX_TRIM
+	testRxTrim();
+#endif
 	printf("# ambeVoiceTest: %d checks, %s\n", checks, failures ? "FAILED" : "PASSED");
 	return failures ? 1 : 0;
 }

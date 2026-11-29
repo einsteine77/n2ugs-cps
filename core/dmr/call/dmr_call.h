@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 /*
  * The DMR voice call stack, modem neutral: it talks only to a hal_dmr_modem_t (docs/spec/dmr-modem.md section 6) and
  * runs at task level.
@@ -24,6 +25,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include "config.h"
 #include "hal_dmr_modem.h"
 #include "dmr/call/dmr_lc.h"
 
@@ -48,7 +50,7 @@
 #define DMR_CALL_LBT_DMO_MS		120	// machine traffic: quiet needed before sending (gotcha 3.6)
 #define DMR_CALL_LBT_RMO_MS		180
 #define DMR_CALL_RMO_HANG_MS		3000	// machine traffic waits this long after a call through a repeater
-#define DMR_CALL_PERMIT_MAX_MS		400	// the talk permit hold keys after this long whatever permit_busy says
+#define DMR_CALL_PERMIT_MAX_MS		400u	// the talk permit hold keys after this long whatever permit_busy says
 // SFR user: which copies of a call are heard (dmr_call_config_t.sfr_rx)
 typedef enum {
 	DMR_SFR_RX_REPEATER,	// the repeat only: the talker's own copy is dropped
@@ -58,6 +60,7 @@ typedef enum {
 } dmr_sfr_rx_t;
 #define DMR_SFR_DUALPATH_MS		120	// a burst with a failed frame waits this long for the other copy (90 ms behind)
 
+#define DMR_CALL_NO_LC_RUN		6	// hear all: voice bursts in order with no LC that decodes (a RAS repeater) before they play as a call
 #define DMR_CALL_OWN_ECHO_MS		700	// a call from our own ID this soon after we stopped transmitting is the repeater's echo of it; later, a parrot's playback
 #define DMR_CALL_ALIGN_MS		300	// DMO: reply aligned to a station heard this recently (within the modem's slot memory, 390 ms on the HR_C6000)
 #define DMR_CALL_TX_DONE_GUARD_MS	1500	// tx_done overdue after the last burst: force receive
@@ -83,7 +86,7 @@ typedef struct {
 // (0xFFFFFF), the reply target's during the reply window, in groups[], or group_ok() says so.
 typedef struct {
 	bool hear_all;		// every talkgroup (and private calls between others) on our timeslot
-	bool any_cc;		// monitor: any color code too
+	bool any_cc;		// monitor: any color code too, and voice with no LC (RAS)
 	bool both_ts;		// monitor: either timeslot, the first call heard until it ends
 	const uint32_t *groups;	// the channel's listen list (RX group list), owned by the caller, may be NULL
 	uint16_t group_count;
@@ -113,6 +116,12 @@ typedef struct {
 	uint8_t tx_svc;			// voice LC service options (privacy bit, emergency, priority)
 	dmr_privacy_fn privacy;		// NULL = none: bursts with PI set are not played
 	void *privacy_ctx;
+	uint32_t privacy_profile;	// identity of the static configuration, even when its context address stays fixed
+	bool basic_ras;		// configured Motorola BP also applies to a no-LC call on the configured CC/slot
+	// MI-based voice privacy instead of the static hook. cipher_alg 0 means none. A configured algorithm
+	// requires its key and key ID for TX, and matching PI or late-entry signalling for RX.
+	const uint8_t *cipher_key;
+	uint8_t cipher_alg, cipher_kid;
 	char tx_alias[DMR_TA_TEXT_MAX + 1];	// our talker alias, "" = none (CONFIG_DMR_TALKER_ALIAS)
 	uint8_t tx_alias_format;	// DMR_TA_7BIT or DMR_TA_ISO8
 	// A user of a single frequency repeater (CONFIG_SFR, docs/spec/sfr.md 4; never with rmo): ts is the inbound slot.
@@ -126,11 +135,15 @@ typedef struct {
 	int8_t cc2;			// a second color code heard (an ERDM repeater's outbound), -1 = none
 	// Talk permit before keying (radios whose beeps can't sound on air): once a voice call is admitted (the channel
 	// free, the repeater up) it waits, receiving, at least permit_hold_ms and while permit_busy() is true, at most
-	// DMR_CALL_PERMIT_MAX_MS, then keys. Each hold counts in view.permit_seq: the tone's cue. 0 = keys at once
+	// permit_max_ms (0 uses DMR_CALL_PERMIT_MAX_MS), then keys. Each hold counts in view.permit_seq: the tone's cue. 0 = keys at once
 	uint16_t permit_hold_ms;
+#if CONFIG_SIG_TONES
+	uint16_t permit_max_ms;
+#endif
 	bool (*permit_busy)(void);	// NULL = the minimum alone
 	// Receive both slots through a repeater (rmo): a trunked control channel (CONFIG_DMR_TRUNK). The stack still
 	// takes calls on ts only; the other slot reaches the RX tap (dmr_call_set_rx_tap)
+	bool recheck_headers;
 	bool both_slots;
 } dmr_call_config_t;
 
@@ -169,8 +182,12 @@ typedef struct {
 	void (*begin)(void *ctx);	// optional: the transmission was granted, start encoding
 	bool (*next)(uint8_t ambe72[DMR_AMBE_FRAME_BYTES], void *ctx);
 	void (*end)(void *ctx);		// optional: stop encoding
+	// Optional: voice still to send after PTT is let go (an end of transmission tone, ambeVoiceTxTone). While it
+	// returns true the over goes on at each superframe boundary, up to DMR_CALL_TX_TAIL_HOLDS of them
+	bool (*busy)(void *ctx);
 	void *ctx;
 } dmr_voice_source_t;
+#define DMR_CALL_TX_TAIL_HOLDS	3	// superframes (360 ms each) the over is held open for the source's tail
 
 typedef enum { DMR_CALL_STATE_IDLE, DMR_CALL_STATE_RX, DMR_CALL_STATE_TX } dmr_call_state_t;
 
@@ -209,6 +226,8 @@ typedef struct {
 	uint8_t rx_ts;			// its timeslot, 0 = unknown (simplex without TDMA direct mode sync)
 	bool rmo;
 	bool repeater_up;		// RMO: outbound heard recently
+	bool rx_decrypt;		// the privacy path supplied a decrypted burst to the sink
+	bool rx_privacy_blocked;	// protected voice was withheld without a usable key or cipher stream
 	int16_t rssi_dbm;		// last burst of the current / last call, 0 = unknown
 	dmr_caller_t caller;		// RX: the current call; TX: us -> target
 	uint32_t call_start_ms;
@@ -233,6 +252,9 @@ void dmr_call_init(const hal_dmr_modem_t *modem);
 void dmr_call_set_voice(const dmr_voice_sink_t *sink, const dmr_voice_source_t *source);
 // Apply a channel / talk target / filter. A change of CC, TS or RMO ends any call in progress
 void dmr_call_configure(const dmr_call_config_t *cfg);
+#if CONFIG_SIG_TONES
+void dmr_call_set_permit(uint16_t hold_ms, uint16_t max_ms, bool (*busy)(void));
+#endif
 // The board's RF side is in DMR mode: start the modem (false if it can't)
 bool dmr_call_start(void);
 // Leaving DMR: abort any call and stop the modem
@@ -256,6 +278,9 @@ void dmr_call_poll(uint32_t now_ms);
 void dmr_call_set_wake(void (*fn)(void));
 
 const dmr_call_view_t *dmr_call_view(void);
+#if CONFIG_MONITOR_SCAN
+bool dmr_call_rx_cc_known(void);	// current call; only the radio task
+#endif
 
 // Diagnostics counters (the debug link's GET_DIAG / RESET_COUNTERS; wrap freely)
 typedef struct {
@@ -282,6 +307,7 @@ typedef struct {
 	uint32_t rx_emergency_calls;	// rx_calls with the emergency service option
 	uint32_t rx_encrypted_calls;	// rx_calls marked private by the service options, PI or a PI header
 	uint32_t rx_pi_headers;		// PI headers with a good CRC on our call's slot
+	uint32_t rx_le_aes;		// encrypted calls whose keystream started from a late entry, not a PI header
 	uint32_t rx_alias_complete;	// talker aliases completed
 	uint32_t tx_alias_lcs;		// superframes sent with a talker alias block instead of the voice LC
 	uint32_t rx_gps;		// GPS Info LCs decoded on our call
@@ -290,6 +316,7 @@ typedef struct {
 	uint32_t rx_sfr_direct;		// SFR user, repeat only: bursts of the talker's own copy dropped
 	uint32_t rx_sfr_held;		// SFR user, dual-path RX: bursts held for the other copy (a frame's FEC failed)
 	uint32_t rx_sfr_fixed;		// ... frames taken from the other copy
+	uint32_t rx_no_lc_calls;	// rx_calls started with hear all from voice whose LC never decoded (a RAS repeater)
 	uint32_t rx_end_term;		// received calls ended by their terminator
 	uint32_t rx_end_sync;		// ... by the modem losing the channel
 	uint32_t rx_end_fade;		// ... by no burst on the call for the fade time
@@ -304,6 +331,9 @@ void dmr_call_tx_alias(char out[DMR_TA_TEXT_MAX + 1]);
 // Zero the counters only (the view's evq_overflows / tx_underruns keep counting). From any task; an increment racing
 // the reset may survive it
 void dmr_call_reset_stats(void);
+// A channel/VFO change: forget the previous channel's last-heard contact and any reply/hang window. The active call,
+// if one is being retuned by the normal configure/stop path, is not ended here
+void dmr_call_clear_last_heard(void);
 
 // RX trace (CONFIG_DEBUGLINK builds, DMR_RX_TRACE): every burst event as the stack saw it and what it did with it,
 // packed into dlog() lines "crx @<slot> <entries>" (docs: dmr_call.c, rx trace). On by default; off saves the lines

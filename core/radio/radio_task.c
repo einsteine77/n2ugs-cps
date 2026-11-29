@@ -6,10 +6,14 @@
 // so the host link's MMDVM replies stay fast (docs/testing/mmdvm-audit.md A-15).
 #include <string.h>
 #include "radio/radio.h"
+#include "radio/radio_deadline.h"
 #include "radio/radio_sm.h"
 #include "radio/radio_trunk.h"
 #include "hal_time.h"
 #include "config.h"
+#if CONFIG_MONITOR_SCAN
+#include "board.h"
+#endif
 #if CONFIG_HOTSPOT
 #include "hotspot/hotspot.h"
 #include "radio/radio_hotspot.h"
@@ -19,6 +23,9 @@
 #endif
 #if CONFIG_DMR_DATA_CORE
 #include "dmr/dmrDataService.h"
+#endif
+#if CONFIG_DMR_REPLAY
+#include "dmr/ambe/ambeVoice.h"
 #endif
 #if CONFIG_DMR_EMERGENCY
 #include "dmr/dmr_emergency.h"
@@ -42,26 +49,39 @@
 
 // Task layout (see core/app/app.c for the whole picture)
 #define RADIO_TASK_PRIORITY	4
+#ifndef RADIO_TASK_STACK
 #if CONFIG_DMR
 #define RADIO_TASK_STACK	768	// words: the DMR call stack and the AMBE FEC run here
 #else
 #define RADIO_TASK_STACK	512	// words
 #endif
+#endif
 #define RADIO_QUEUE_LEN		16
 
 static radio_sm_t sm RFOUNDRY_CPU_RAM;	// owned by the radio task; CPU only
 static radio_settings_t pending_settings;	// radio_set_settings -> the radio task, under view_lock
+#if CONFIG_MONITOR_SCAN
+static struct mc_cfg pending_monitor;
+static bool monitor_start_pending;	// both under view_lock
+#endif
 static radio_settings_t shared_settings;	// the published copy, under view_lock
 // Settings generations, under view_lock: radio_set_settings counts sent, the radio task notes the one it copied
 // (taken) and publish() the one shared_settings now holds (published). While published lags sent, the last sent
 // settings are the ones in force soon, so radio_get_settings answers with them
 static uint32_t settings_sent, settings_taken, settings_published;
 static radio_view_t shared_view;	// the published copy, under view_lock
+#if CONFIG_CW
+static char cw_pending_text[MORSE_TEXT_MAX];	// one text submission at a time, under view_lock
+static uint8_t cw_pending_len;
+#endif
 #if CONFIG_P25
 static radio_p25_settings_t pending_p25;	// radio_req_p25_settings -> the radio task, under view_lock
 #endif
 #if CONFIG_NXDN
 static radio_nxdn_settings_t pending_nxdn;	// radio_req_nxdn_settings -> the radio task, under view_lock
+#endif
+#if CONFIG_YSF
+static radio_ysf_settings_t pending_ysf;	// radio_req_ysf_settings -> the radio task, under view_lock
 #endif
 #if CONFIG_AIR_RAW
 static volatile bool bench_held, bench_keyed;	// published sm.air_bench, sm.bench_keyed
@@ -90,11 +110,21 @@ static QueueHandle_t requests;
 
 static volatile uint32_t req_handled, req_dropped;
 
-static void send(const radio_req_t *req, TickType_t wait)
+static bool send(const radio_req_t *req, TickType_t wait)
 {
+#if CONFIG_MONITOR_SCAN
+	// A producer that arrives before Stop finishes must not wait behind Stop
+	// in the queue and key the restored channel.
+	if (board.radio->monitor_tx_blocked != NULL && board.radio->monitor_tx_blocked() &&
+	    req->type != RREQ_MONITOR_SCAN && req->type != RREQ_SETTINGS &&
+	    req->type != RREQ_POWER_OFF && req->type != RREQ_STANDBY)
+		return false;
+#endif
 	if (xQueueSend(requests, req, wait) != pdTRUE) {
 		req_dropped++;	// the queue was full: the request is lost
+		return false;
 	}
+	return true;
 }
 
 #if CONFIG_DMR
@@ -195,7 +225,10 @@ static void radio_task(void *arg)
 					xSemaphoreTake(view_lock, portMAX_DELAY);
 					p = pending_p25;
 					xSemaphoreGive(view_lock);
-					radio_p25_set_settings(&p);
+					if (req.arg != 0)
+						radio_p25_set_quick(&p, (uint8_t)req.arg, sm.view.vfo);
+					else
+						radio_p25_set_settings(&p);
 					radio_sm_request(&sm, &req, hal_millis());
 #endif
 #if CONFIG_NXDN
@@ -204,8 +237,46 @@ static void radio_task(void *arg)
 					xSemaphoreTake(view_lock, portMAX_DELAY);
 					n = pending_nxdn;
 					xSemaphoreGive(view_lock);
-					radio_nxdn_set_settings(&n);
+					if (req.arg != 0)
+						radio_nxdn_set_quick(&n, (uint8_t)req.arg, sm.view.vfo);
+					else
+						radio_nxdn_set_settings(&n);
 					radio_sm_request(&sm, &req, hal_millis());
+#endif
+#if CONFIG_YSF
+				} else if (req.type == RREQ_YSF_SET) {
+					radio_ysf_settings_t y;
+					xSemaphoreTake(view_lock, portMAX_DELAY);
+					y = pending_ysf;
+					xSemaphoreGive(view_lock);
+					if (req.arg != 0)
+						radio_ysf_set_quick(&y, (uint8_t)req.arg, sm.view.vfo);
+					else
+						radio_ysf_set_settings(&y);
+					radio_sm_request(&sm, &req, hal_millis());
+#endif
+#if CONFIG_MONITOR_SCAN
+				} else if (req.type == RREQ_MONITOR_SCAN_START) {
+					xSemaphoreTake(view_lock, portMAX_DELAY);
+					struct mc_cfg cfg = pending_monitor;
+					monitor_start_pending = false;
+					xSemaphoreGive(view_lock);
+					radio_sm_monitor_start(&sm, &cfg, hal_millis());
+#endif
+#if CONFIG_CW
+				} else if (req.type == RREQ_CW_TOOL && ((uint8_t)req.arg == CW_PREVIEW_TEXT || (uint8_t)req.arg == CW_SEND_TEXT)) {
+					char text[MORSE_TEXT_MAX];
+					xSemaphoreTake(view_lock, portMAX_DELAY);
+					uint8_t len = cw_pending_len;
+					memcpy(text, cw_pending_text, len);
+					cw_pending_len = 0;
+					xSemaphoreGive(view_lock);
+					if (len != 0) {
+						if ((uint8_t)req.arg == CW_SEND_TEXT)
+							radio_sm_cw_send_text(&sm, text, len, (uint32_t)req.arg, hal_millis());
+						else
+							radio_sm_cw_text(&sm, text, len, (uint32_t)req.arg);
+					}
 #endif
 				} else if (req.type == RREQ_SETTINGS) {
 					radio_settings_t set;
@@ -222,20 +293,17 @@ static void radio_task(void *arg)
 		TickType_t now = xTaskGetTickCount();
 		if (woken || (int32_t)(now - next_tick) >= 0) {
 			radio_sm_tick(&sm, hal_millis());
-			next_tick += tick_period;
-			if (woken || (int32_t)(now - next_tick) >= 0) {
-				next_tick = now + tick_period;	// a wake's tick counts as the next one
-			}
+			now = xTaskGetTickCount();
+			next_tick = radio_deadline_advance(woken ? now : next_tick, tick_period, now);
 		}
 		if ((int32_t)(now - next_poll) >= 0) {
 			radio_sm_poll(&sm, hal_millis());
 #if CONFIG_HOTSPOT
 			radio_hs_watch(&sm, hal_millis());
 #endif
-			next_poll += period;
-			if ((int32_t)(now - next_poll) >= 0) {	// fell behind: don't try to catch up
-				next_poll = now + period;
-			}
+			// A scan retune can take a whole poll period. Check the clock after it so repeated retunes
+			// leave CPU time for the UI and the watchdog's idle task.
+			next_poll = radio_deadline_advance(next_poll, period, xTaskGetTickCount());
 		}
 		publish();
 	}
@@ -248,8 +316,8 @@ static void data_lock(void) { vTaskSuspendAll(); }
 static void data_unlock(void) { (void)xTaskResumeAll(); }
 #endif
 
-#if CONFIG_POSITION
-// The position service's and the APRS engine's any-task calls (position.h, aprs.h): short copies, the same way
+#if CONFIG_POSITION || CONFIG_DMR_REPLAY
+// Short copies shared across tasks. Replay also serializes its audio queue producer with the NXDN provider.
 static void copy_lock(void) { vTaskSuspendAll(); }
 static void copy_unlock(void) { (void)xTaskResumeAll(); }
 #endif
@@ -261,6 +329,9 @@ void radio_core_start(void)
 #endif
 #if CONFIG_POSITION
 	position_set_lock(copy_lock, copy_unlock);
+#endif
+#if CONFIG_DMR_REPLAY
+	ambeVoiceReplaySetLock(copy_lock, copy_unlock);
 #endif
 #if CONFIG_DMR_DATA_CORE
 	dmrDataServiceSetLock(data_lock, data_unlock);
@@ -393,12 +464,99 @@ radio_vfo_copy_t radio_req_vfo_copy_checked(void)
 	return r;
 }
 void radio_req_vfo_set(uint32_t hz) { post(RREQ_VFO_SET, (int32_t)hz, 0); }
+#if CONFIG_CW
+static int32_t cw_control(uint8_t action, uint8_t wpm, uint16_t pitch_hz)
+{
+	return (int32_t)((uint32_t)pitch_hz << 16 | (uint32_t)wpm << 8 | action);
+}
+
+void radio_req_cw(uint8_t action, uint8_t wpm, uint16_t pitch_hz)
+{
+	if (action != CW_PREVIEW_TEXT && action < CW_SEND_TEXT)
+		post(RREQ_CW_TOOL, cw_control(action, wpm, pitch_hz), pdMS_TO_TICKS(50));
+}
+
+static bool cw_queue_text(const char *text, uint8_t len, uint8_t wpm, uint16_t pitch_hz, uint8_t action)
+{
+	if (text == NULL || len == 0 || len > MORSE_TEXT_MAX || requests == NULL || view_lock == NULL)
+		return false;
+	xSemaphoreTake(view_lock, portMAX_DELAY);
+	bool queued = false;
+	if (cw_pending_len == 0) {
+		memcpy(cw_pending_text, text, len);
+		cw_pending_len = len;
+		radio_req_t req = { .type = RREQ_CW_TOOL, .arg = cw_control(action, wpm, pitch_hz) };
+		queued = send(&req, 0);
+		if (!queued)
+			cw_pending_len = 0;
+	}
+	xSemaphoreGive(view_lock);
+	return queued;
+}
+
+bool radio_req_cw_text(const char *text, uint8_t len, uint8_t wpm, uint16_t pitch_hz)
+{
+	return cw_queue_text(text, len, wpm, pitch_hz, CW_PREVIEW_TEXT);
+}
+
+bool radio_req_cw_send_text(const char *text, uint8_t len, uint8_t wpm, uint16_t pitch_hz)
+{
+	return cw_queue_text(text, len, wpm, pitch_hz, CW_SEND_TEXT);
+}
+#endif
 void radio_req_vfo_tx(uint32_t hz) { post(RREQ_VFO_TX, (int32_t)hz, 0); }
 void radio_req_vfo_step_size(uint32_t hz) { post(RREQ_VFO_STEP_SIZE, (int32_t)hz, 0); }
 // PTT and monitor edges must not be lost (a lost release would keep transmitting until the time-out)
 void radio_req_ptt(bool down) { post(RREQ_PTT, down, pdMS_TO_TICKS(50)); }
 void radio_req_ptt_host(bool down) { post(RREQ_PTT, down ? 2 : 0, pdMS_TO_TICKS(50)); }
 void radio_req_monitor(bool down) { post(RREQ_MONITOR, down, pdMS_TO_TICKS(50)); }
+#if CONFIG_MONITOR_SCAN
+bool radio_req_monitor_scan_start(uint32_t lo_hz, uint32_t hi_hz, uint32_t step_hz, int16_t threshold_dbm, uint8_t filter)
+{
+	if (requests == NULL || step_hz < 6250 || lo_hz > hi_hz || threshold_dbm < -150 ||
+	    threshold_dbm > -30 || !filter || (filter & ~(MC_BOTH | MC_MORSE)))
+		return false;
+	xSemaphoreTake(view_lock, portMAX_DELAY);
+	bool sent = false;
+	if (!monitor_start_pending) {
+		static const radio_req_t req = { .type = RREQ_MONITOR_SCAN_START };
+		pending_monitor = (struct mc_cfg){ .lo = lo_hz, .hi = hi_hz, .step = step_hz,
+			.threshold = threshold_dbm, .filter = filter };
+		sent = monitor_start_pending = send(&req, 0);
+	}
+	xSemaphoreGive(view_lock);
+	return sent;
+}
+
+bool radio_req_monitor_scan_list(const uint32_t *hz, uint8_t count, uint16_t mask)
+{
+	if (!requests || !view_lock || !hz || !count || count > MC_LIST_MAX)
+		return false;
+	xSemaphoreTake(view_lock, portMAX_DELAY);
+	bool sent = false;
+	if (!monitor_start_pending) {
+		static const radio_req_t req = { .type = RREQ_MONITOR_SCAN_START };
+		pending_monitor = (struct mc_cfg){ .lo = UINT32_MAX, .step = 10u,
+			.threshold = -105, .filter = MC_BOTH, .probe_mask = mask, .auto_resume = true };
+		for (unsigned i = 0; i < count; ++i) {
+			uint32_t f = hz[i];
+			if (!f) continue;
+			bool duplicate = false;
+			for (unsigned j = 0; j < pending_monitor.list_count; ++j)
+				if (pending_monitor.list[j] == f) duplicate = true;
+			if (duplicate) continue;
+			pending_monitor.list[pending_monitor.list_count++] = f;
+			if (f < pending_monitor.lo) pending_monitor.lo = f;
+			if (f > pending_monitor.hi) pending_monitor.hi = f;
+		}
+		if (pending_monitor.list_count)
+			sent = monitor_start_pending = send(&req, 0);
+	}
+	xSemaphoreGive(view_lock);
+	return sent;
+}
+void radio_req_monitor_scan(uint8_t cmd) { post(RREQ_MONITOR_SCAN, cmd, pdMS_TO_TICKS(50)); }
+#endif
 void radio_req_monitor_held_up(void) { post(RREQ_MONITOR, 2, pdMS_TO_TICKS(50)); }
 void radio_req_power(int8_t dir) { post(RREQ_POWER, dir, 0); }
 void radio_req_squelch(int8_t dir) { post(RREQ_SQUELCH, dir, 0); }
@@ -410,6 +568,9 @@ void radio_req_clear_temporary(void) { post(RREQ_CLEAR_TEMP, 0, 0); }
 void radio_req_retune(void) { post(RREQ_RETUNE, 0, pdMS_TO_TICKS(50)); }
 void radio_req_reload(void) { post(RREQ_RELOAD, 0, pdMS_TO_TICKS(50)); }
 void radio_req_bandwidth(radio_bw_t bw) { post(RREQ_BANDWIDTH, bw, 0); }
+#if CONFIG_TONE_SCAN
+void radio_req_tone_scan(radio_tscan_cmd_t cmd) { post(RREQ_TONE_SCAN, cmd, pdMS_TO_TICKS(50)); }
+#endif
 void radio_req_tone(uint8_t which, subtone_t tone) { post(RREQ_TONE, radio_tone_arg(which, tone), 0); }
 #if CONFIG_DMR
 void radio_req_reply_cancel(void) { post(RREQ_REPLY_CANCEL, 0, 0); }
@@ -443,11 +604,15 @@ static void post_pair(uint8_t type, int32_t arg, uint32_t arg2, TickType_t wait)
 	send(&req, wait);
 }
 
-#if CONFIG_DMR || CONFIG_P25 || CONFIG_NXDN
+#if CONFIG_DMR || CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF
 void radio_req_mode(uint8_t mode) { post(RREQ_MODE, mode, 0); }
+void radio_req_vfo_mode(uint8_t mode, uint8_t variant) { post_pair(RREQ_MODE, mode, variant, 0); }
+#if CONFIG_AIR_AES
+void radio_req_vfo_aes(uint8_t mode, int32_t kid) { post_pair(RREQ_VFO_AES, kid, mode, 0); }
+#endif
 #endif
 #if CONFIG_P25
-void radio_req_p25_settings(const radio_p25_settings_t *s)
+static void p25_post(const radio_p25_settings_t *s, uint8_t quick)
 {
 	if (view_lock == NULL) {
 		return;
@@ -455,11 +620,13 @@ void radio_req_p25_settings(const radio_p25_settings_t *s)
 	xSemaphoreTake(view_lock, portMAX_DELAY);
 	pending_p25 = *s;
 	xSemaphoreGive(view_lock);
-	post(RREQ_P25_SET, 0, pdMS_TO_TICKS(50));
+	post(RREQ_P25_SET, quick, pdMS_TO_TICKS(50));
 }
+void radio_req_p25_settings(const radio_p25_settings_t *s) { p25_post(s, 0); }
+void radio_req_p25_quick(const radio_p25_settings_t *s, uint8_t mask) { p25_post(s, mask); }
 #endif
 #if CONFIG_NXDN
-void radio_req_nxdn_settings(const radio_nxdn_settings_t *s)
+static void nxdn_post(const radio_nxdn_settings_t *s, uint8_t quick)
 {
 	if (view_lock == NULL) {
 		return;
@@ -467,8 +634,24 @@ void radio_req_nxdn_settings(const radio_nxdn_settings_t *s)
 	xSemaphoreTake(view_lock, portMAX_DELAY);
 	pending_nxdn = *s;
 	xSemaphoreGive(view_lock);
-	post(RREQ_NXDN_SET, 0, pdMS_TO_TICKS(50));
+	post(RREQ_NXDN_SET, quick, pdMS_TO_TICKS(50));
 }
+void radio_req_nxdn_settings(const radio_nxdn_settings_t *s) { nxdn_post(s, 0); }
+void radio_req_nxdn_quick(const radio_nxdn_settings_t *s, uint8_t mask) { nxdn_post(s, mask); }
+#endif
+#if CONFIG_YSF
+static void ysf_post(const radio_ysf_settings_t *s, uint8_t quick)
+{
+	if (view_lock == NULL) {
+		return;
+	}
+	xSemaphoreTake(view_lock, portMAX_DELAY);
+	pending_ysf = *s;
+	xSemaphoreGive(view_lock);
+	post(RREQ_YSF_SET, quick, pdMS_TO_TICKS(50));
+}
+void radio_req_ysf_settings(const radio_ysf_settings_t *s) { ysf_post(s, 0); }
+void radio_req_ysf_quick(const radio_ysf_settings_t *s, uint8_t mask) { ysf_post(s, mask); }
 #endif
 
 #if CONFIG_AIR_RAW
@@ -505,6 +688,14 @@ static bool bench_tx(bool on, uint16_t max_ms)
 }
 
 static const debuglink_air_core_t bench_core = { bench_enter, bench_leave, bench_tx };
+#endif
+
+#if CONFIG_DMR_REPLAY
+bool radio_req_dmr_replay(radio_dmr_replay_cmd_t cmd)
+{
+	radio_req_t req = { .type = RREQ_DMR_REPLAY, .arg = cmd };
+	return requests != NULL && send(&req, pdMS_TO_TICKS(50));
+}
 #endif
 
 void radio_req_scan(uint8_t cmd) { post(RREQ_SCAN, cmd, 0); }
@@ -619,6 +810,11 @@ void radio_req_power_off_cancel(void)
 {
 	power_off_busy = false;
 	post(RREQ_POWER_OFF, 1, pdMS_TO_TICKS(50));
+}
+
+void radio_req_standby(bool on)
+{
+	post(RREQ_STANDBY, on ? 1 : 0, pdMS_TO_TICKS(50));
 }
 
 bool radio_power_off_busy(void)

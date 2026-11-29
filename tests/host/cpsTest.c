@@ -11,6 +11,7 @@
 #include "codeplug/codeplug.h"
 #include "codeplug/codeplug_kv.h"
 #include "settings/settings.h"
+#include "settings/settings_pin.h"
 #include "storage/storage.h"
 #include "sim/sim_flash.h"
 
@@ -59,6 +60,7 @@ static size_t out_first;	// the bytes of a reply's first write
 static int out_writes;
 static int reboots, reboot_saved;
 static uint32_t now = 1000;
+uint32_t hal_millis(void) { return now; }
 
 static void io_write(const uint8_t *buf, size_t len)
 {
@@ -191,6 +193,7 @@ static void boot(void)
 	sim_flash_power_on();
 	CHECK(storage_init());
 	settings_init();
+	settings_pin_boot();
 	codeplug_init();
 	cps_init(&io);
 }
@@ -753,9 +756,39 @@ static void test_bad_requests(void)
 	CHECK(sim_flash_violations() == 0);
 }
 
+static void test_programming_pin(void)
+{
+	uint8_t b[16];
+	CHECK(settings_programming_allowed());
+	settings_programming_protect(true);
+	CHECK(settings_programming_allowed());  // requires a PIN before protection can start
+	settings_pin_set(123456, 98765, 6);
+	settings_programming_protect(true);
+	CHECK(!settings_programming_allowed());
+	CHECK(!read_block(1, 0xA0, sizeof b, b) && is_nak());
+	CHECK(!read_block(5, 100, sizeof b, b) && is_nak());
+	CHECK(!read_block(10, 0x1000, sizeof b, b) && is_nak());
+	settings_programming_grant(true);
+	CHECK(read_block(1, 0xA0, sizeof b, b));
+	settings_pin_prompt(true);
+	CHECK(!read_block(1, 0xA0, sizeof b, b) && is_nak());
+	settings_pin_prompt(false);
+	CHECK(read_block(1, 0xA0, sizeof b, b));
+	CHECK(settings_flush());
+	boot();
+	CHECK(!settings_programming_allowed() && !read_block(1, 0xA0, sizeof b, b));
+	settings_programming_grant(true);
+	CHECK(read_block(1, 0xA0, sizeof b, b));
+	settings_programming_grant(false);
+	CHECK(!read_block(1, 0xA0, sizeof b, b));
+	settings_pin_clear();
+	CHECK(settings_programming_allowed() && settings_flush());
+}
+
 int main(void)
 {
 	populate();
+	test_programming_pin();
 	test_info();
 	test_read_session();
 	test_qdmr_framing();

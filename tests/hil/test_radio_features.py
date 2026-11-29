@@ -23,9 +23,9 @@ Pass criteria:
   unavailable. knob: step 3 gives volume.src=override, volume.override=3 and volume.sent=19 (round(3 * 100 / volume.max))
   within 1 s, then "knob" gives volume.src=knob and override -1. soft: step 3 gives volume.step=3 and
   volume.sent=19, and the old step is put back (the op stores it like the UI).
-- test_zone_scan_cancel: (zone of 2+ channels) scan=zone within 1 s; at least 2 different zone positions within 4 s
-  unless the scan stopped on a busy channel (scan_phase probe / hold / resume); CANCEL: scan=off and back on the
-  starting position within 1 s.
+- test_zone_scan_cancel: (zone of 2+ channels) scan=zone within 1 s; at least 2 different zone positions during 6 s
+  of scanning unless the scan stopped on a busy channel (scan_phase probe / hold / resume). The radio's uptime
+  continues advancing through the scan. CANCEL: scan=off and back on the starting position within 1 s.
 - test_zone_scan_nuisance: (zone of 3+ channels) NUISANCE while scanning: scan_skipped=1 within 1 s; STOP: scan=off,
   scan_skipped=0.
 - test_vfo_scan: (FM VFO) SCAN_VFO over the VFO frequency + 0..10 steps: rx_hz takes 3+ values, all inside the range,
@@ -269,15 +269,36 @@ def test_volume_op(radio):
 
 
 @pytest.mark.feature("scan")
+def test_zone_scan_dwell_setting(radio):
+    need_scan(radio)
+    key = "settings.zone_scan_dwell_25ms"
+    before = radio.link.view(["storage"])
+    if key not in before:
+        skip("not_built", "firmware without the zone dwell setting in the storage view")
+    old = as_int(before[key], 0)
+    try:
+        for dwell in (50, 500):
+            radio.link.setting("zone_scan_dwell_ms", dwell)
+            radio.wait_for(lambda v: as_int(v.get(key), 0) == dwell // 25, 1.0, sections=("storage",),
+                           what=f"zone scan dwell set to {dwell} ms")
+            time.sleep(0.06)    # radio request rate limit
+    finally:
+        radio.link.setting("zone_scan_dwell_ms", min(max(old, 1), 20) * 25)
+
+
+@pytest.mark.feature("scan")
 def test_zone_scan_cancel(radio):
     need_scan(radio)
     on_channel(radio, 2)
     start = radio.core()["zone_pos"]
     with settings(radio, scan_resume=1):
+        up_before = as_int(radio.link.view(["link"])["uptime_ms"])
         radio.link.scan("zone")
         try:
             wait_features(radio, lambda v: v.get("scan") == "zone", 1.0, "scan=zone")
-            seen, f = collect(radio, "zone_pos", 4.0)
+            seen, f = collect(radio, "zone_pos", 6.0)
+            up_after = as_int(radio.link.view(["link"])["uptime_ms"])
+            assert up_after - up_before >= 5000, (up_before, up_after)
             print("positions:", seen, "phase:", f.get("scan_phase"))
             assert len(set(seen)) >= 2 or f.get("scan_phase") in ("probe", "hold", "resume"), (seen, f)
         finally:

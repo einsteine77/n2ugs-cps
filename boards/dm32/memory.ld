@@ -26,6 +26,14 @@ MEMORY
 {
 	FLASH  (rx)  : ORIGIN = __app_start, LENGTH = __codec_slot - __app_start
 	RAM    (rwx) : ORIGIN = 0x00010000, LENGTH = __codec_run_lo - 0x00010000	/* up to the codec window */
+	DMR_REPLAY (rw) : ORIGIN = 0x18005000, LENGTH = 0x2EF0	/* modem AHB SRAM, below the retained crash area */
 }
 
 INCLUDE common.ld
+
+SECTIONS
+{
+	.dmr_replay (NOLOAD) : { *(.dmr_replay) } > DMR_REPLAY
+	ASSERT(ORIGIN(DMR_REPLAY) >= __codec_tab_hi, "replay RAM overlaps the codec tables")
+	ASSERT(ORIGIN(DMR_REPLAY) + LENGTH(DMR_REPLAY) <= 0x18007EF0, "replay RAM overlaps the crash area")
+}

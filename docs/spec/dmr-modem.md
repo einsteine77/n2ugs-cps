@@ -323,7 +323,10 @@ The CC fields are defined by TS 102 361-1 9.1.2 (EMB), 9.1.3 (slot type) and 9.3
 - **Receivers without the key**: drop bursts with PI set (do not play them).
 - **Enhanced / AES schemes**: need a PI header (DT 0) before the voice and the per-superframe privacy information in
   burst F. The modem must let the stack send a PI header burst and set the burst F embedded content, or at least
-  pass them through. Late entry needs the IV from burst F (not supported by the HR_C6000 path today).
+  pass them through. Late entry takes the IV from burst F: the single block there (key ID and algorithm) plus the
+  MI fragments in the superframe's AMBE bits. A modem reports the single block as a `DMR_EV_RC` with
+  `DMR_RC_EMBEDDED` and sets the burst-F filler with `set_burst_f_emb` (the HR_C7000 path does both; the HR_C6000
+  path does neither, so a late entry never starts on it).
 - The HR_C6000 has its own "end-to-end encryption" interrupts (TX-start sub-status bit 5); not used.
 
 ---

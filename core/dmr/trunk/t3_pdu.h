@@ -302,6 +302,8 @@ typedef struct {
 
 // CRC-CCITT of octets 0-9 with a mask into octets 10-11, and its check
 void t3_crc_append(uint8_t pdu[T3_CSBK_BYTES], uint16_t mask);
+// Correct a single flipped bit of a flagged 96-bit downlink block when its CRC syndrome identifies that bit.
+void t3_crc_recover(uint8_t pdu[T3_CSBK_BYTES], uint16_t mask);
 bool t3_crc_ok(const uint8_t pdu[T3_CSBK_BYTES], uint16_t mask);
 
 // Parse a single-block CSBK or an MBC header (octets 0-9; the CRC is not checked here). False for an opcode this

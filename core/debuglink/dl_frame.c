@@ -2,6 +2,7 @@
 // Copyright (c) 2026 The RadioFoundry Authors
 // The host link's framing and dispatch (see dl_frame.h)
 #include "debuglink/dl_frame.h"
+#include <string.h>
 
 enum { S_SOF1, S_SOF2, S_CMD, S_SEQ, S_LEN0, S_LEN1, S_DATA, S_CRC0, S_CRC1 };
 
@@ -142,6 +143,7 @@ size_t dl_parser_feed(dl_parser_t *p, const uint8_t *buf, size_t len, uint32_t n
 				}
 				write(reply_buf, dl_frame(reply_buf, (uint8_t)(p->cmd | DL_REPLY_FLAG), p->seq, (uint16_t)n));
 			}
+			memset(p->req, 0, p->len);
 			reset(p);
 			return i + 1;	// one frame per call: the caller looks at what follows
 		}

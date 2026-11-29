@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // P25 in the codeplug (core/p25/p25_codeplug.c, docs/spec/p25-codeplug.md) on a simulated NOR flash: the shared vectors
 // (tests/vectors/channel-modes.txt, also read by the Codeplug Editor's tests), defaults, zeroed and short blocks, a
 // conventional channel's set-up from its tag, the radio-wide record and its record; with CONFIG_P25_TRUNK a trunked
@@ -97,8 +98,25 @@ static void test_vectors(void)
 			p25_conv_t c;
 			p25_conv_decode(b, unhex(w[1], b, sizeof b), &c);
 			CHECK(c.rx_nac == h(w[2]) && c.tx_nac == h(w[3]) && c.squelch == h(w[4]));
+		} else if (strcmp(w[0], "p25aes") == 0) {
+			p25_conv_t c;
+			p25_conv_decode(b, unhex(w[1], b, sizeof b), &c);
+			CHECK(!c.des && c.aes == (h(w[2]) != 0) && c.kid == h(w[3]));
+		} else if (strcmp(w[0], "p25des") == 0) {
+			p25_conv_t c;
+			uint8_t e[P25_CP_CONV_LEN];
+			int len = unhex(w[1], b, sizeof b);
+			p25_conv_decode(b, len, &c);
+			CHECK(c.des && !c.aes && c.kid == h(w[2]));
+			p25_conv_encode(&c, e);
+			CHECK(len == P25_CP_CONV_LEN && memcmp(e, b, sizeof e) == 0);
+		} else if (strcmp(w[0], "p25aesenc") == 0) {
+			p25_conv_t c = { (uint16_t)h(w[1]), (uint16_t)h(w[2]), (uint8_t)h(w[3]), h(w[4]) != 0, false, (uint16_t)h(w[5]) };
+			uint8_t e[P25_CP_CONV_LEN];
+			p25_conv_encode(&c, e);
+			CHECK(unhex(w[6], b, sizeof b) == P25_CP_CONV_LEN && memcmp(e, b, P25_CP_CONV_LEN) == 0);
 		} else if (strcmp(w[0], "p25enc") == 0) {
-			p25_conv_t c = { (uint16_t)h(w[1]), (uint16_t)h(w[2]), (uint8_t)h(w[3]) };
+			p25_conv_t c = { (uint16_t)h(w[1]), (uint16_t)h(w[2]), (uint8_t)h(w[3]), false, false, 0 };
 			uint8_t e[P25_CP_CONV_LEN];
 			p25_conv_encode(&c, e);
 			CHECK(unhex(w[4], b, sizeof b) == P25_CP_CONV_LEN && memcmp(e, b, P25_CP_CONV_LEN) == 0);
@@ -154,7 +172,7 @@ static void test_conv_load(void)
 	CHECK(codeplug_set_dmr_id(1234567));
 	channel_t c = make("P25 Ops", 453100000, 458100000);
 	CHECK(codeplug_set_channel(10, &c));
-	p25_conv_t pc = { 0x34, 0x293, P25_SQUELCH_SELECTIVE };
+	p25_conv_t pc = { 0x34, 0x293, P25_SQUELCH_SELECTIVE, false, false, 0 };
 	uint8_t blk[P25_CP_CONV_LEN];
 	p25_conv_encode(&pc, blk);
 	codeplug_tag_t t = { .kind = CODEPLUG_KIND_P25, .system = CODEPLUG_SYSTEM_NONE, .flags = CODEPLUG_TAG_TX };
@@ -182,6 +200,19 @@ static void test_conv_load(void)
 	c.dmo = true;
 	CHECK(p25_conv_load(10, &c, &cfg) && cfg.unit_id == 7654321 && cfg.talkaround);
 
+	// A unit ID of 0x800000 and above, in a record of FM shape (the channel's own frequencies): the ID bytes look like
+	// an FM channel's MDC-1200 ID (marker bit 7, type 1, sent at the start), and the tagged channel gets its unit ID as it was
+	channel_t big = make("P25 Big ID", 453400000, 458400000);
+	big.mode = RADIO_MODE_FM;
+	big.dmr_id = 0x911A2B;
+	CHECK(codeplug_set_channel(14, &big));
+	codeplug_tag_t tb = { .kind = CODEPLUG_KIND_P25, .system = CODEPLUG_SYSTEM_NONE,
+			      .flags = CODEPLUG_TAG_TX | CODEPLUG_TAG_BASE_OWN };
+	CHECK(codeplug_tag_write(14, "P25 Big ID", &tb, blk, sizeof blk));
+	channel_t got;
+	CHECK(codeplug_channel(14, &got) && got.kind == CODEPLUG_KIND_P25);
+	CHECK(got.dmr_id == 0x911A2B && got.ani_type == CODEPLUG_ANI_NONE && got.ani_id == 0 && got.ani_opts == 0);
+
 	// A tag without a block: the defaults, receive only
 	c = make("Zeroed", 453200000, 453200000);
 	CHECK(codeplug_set_channel(11, &c));
@@ -204,7 +235,7 @@ static void test_conv_save(void)
 	c.mode = RADIO_MODE_P25;	// as the radio core runs it
 	c.rx_only = false;
 	c.contact = 0;
-	p25_conv_t pc = { 0x2A0, 0x2A1, P25_SQUELCH_SELECTIVE };
+	p25_conv_t pc = { 0x2A0, 0x2A1, P25_SQUELCH_SELECTIVE, false, false, 0 };
 	// Over a plain channel with a stale tag of another kind at the number: the tag is replaced
 	channel_t old = make("Old", 453100000, 453100000);
 	CHECK(codeplug_set_channel(30, &old));
@@ -246,7 +277,7 @@ static void test_conv_save(void)
 	strcpy(r.name, "Kept");
 	r.rx_only = false;
 	r.mode = RADIO_MODE_P25;
-	p25_conv_t ed = { 0x123, 0x124, P25_SQUELCH_NORMAL };
+	p25_conv_t ed = { 0x123, 0x124, P25_SQUELCH_NORMAL, false, false, 0 };
 	CHECK(p25_conv_save(33, &r, &ed));
 	CHECK(codeplug_channel(33, &r) && r.kind == CODEPLUG_KIND_P25 && r.system == 2 && !r.rx_only &&
 	      r.mode == RADIO_MODE_DMR && strcmp(r.name, "Kept") == 0);

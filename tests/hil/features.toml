@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The RadioFoundry Authors
+# Copyright (c) 2026 lyra XE1POC (changes)
 #
 # The feature checklist (tests/hil/README.md, "Bring-up mode"): one table per feature, never a column per radio. The
 # tests say which feature they check (@pytest.mark.feature("<id>")), so this file lists no tests. A radio's state for
@@ -75,6 +76,11 @@ switch = "RX_EXT"
 hardware = "a receiver chip whose documents give a range past the rated bands"
 spec = "docs/spec/radio-features.md"
 
+# The RX past bands switch (Tools, or Settings > Advanced) starts on in the feature-test build: no hardware of its own
+[feature.rx_ext_on]
+switch = "RX_EXT_ON"
+spec = "docs/spec/radio-features.md"
+
 # P25 brings the air interface, the full-rate voice decoder and the MBE core (derived switches AIR, IMBE, MBE)
 [feature.p25]
 switch = "P25"
@@ -92,6 +98,23 @@ switch = "NXDN"
 spec = "docs/spec/nxdn.md"
 source = ["core/nxdn", "core/air", "core/fec", "core/radio/radio_nxdn.c", "core/radio/radio_nxdn.h",
           "core/radio/radio_air.h", "core/debuglink/debuglink_view_nxdn.c"]
+
+[feature.ysf]
+switch = "YSF"
+spec = "docs/spec/ysf.md"
+source = ["core/ysf", "core/air", "core/fec", "core/radio/radio_ysf.c", "core/radio/radio_ysf.h",
+          "core/radio/radio_air.h", "core/debuglink/debuglink_view_ysf.c"]
+
+# AES-256 voice encryption of P25 and NXDN (core/crypto, p25_aes.c, nxdn_aes.c): no hardware of its own, needs an air mode
+[feature.air_aes]
+switch = "AIR_AES"
+spec = "docs/spec/air-encryption.md"
+source = ["core/crypto", "core/p25/p25_aes.c", "core/p25/p25_aes.h", "core/nxdn/nxdn_aes.c", "core/nxdn/nxdn_aes.h"]
+
+[feature.p25_des]
+switch = "P25_DES"
+spec = "docs/spec/air-encryption.md"
+source = ["core/crypto/des.c", "core/p25/p25_call.c", "core/radio/radio_p25.c"]
 
 [feature.dmr_voice]
 switch = "DMR"
@@ -185,6 +208,10 @@ spec = "docs/spec/radio-features.md"
 switch = "KEY_ASSIGN"
 spec = "docs/spec/ui.md"
 
+[feature.tone_scan]
+switch = "TONE_SCAN"
+spec = "docs/spec/radio-features.md"
+
 [feature.scan]
 switch = "SCAN"
 spec = "docs/spec/radio-features.md"
@@ -276,6 +303,10 @@ spec = "docs/spec/aprs.md"
 [feature.aprs_igate]
 switch = "APRS_IGATE"
 spec = "docs/spec/aprs.md"
+
+[feature.mdc1200]
+switch = "MDC1200"
+spec = "docs/spec/radio-features.md"
 
 [feature.gps_sky]
 switch = "GPS_SKY"

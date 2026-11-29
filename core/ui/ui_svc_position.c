@@ -28,6 +28,7 @@ bool ui_svc_position(ui_position_t *out)
 	out->speed_kmh = g.speed_kmh;
 	out->course = g.course;
 	out->utc_hms = g.utc_hms;
+	out->utc_date = g.date;
 	return true;
 }
 

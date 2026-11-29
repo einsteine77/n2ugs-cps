@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // NXDN conventional on a channel, the radio core's side (docs/spec/nxdn.md 6): the engine (core/nxdn/nxdn_engine.h)
 // on the memory it runs in, its voice frames to and from the vocoder the board hosts for DMR (core/dmr/ambe), the
 // channel's NXDN parameters, and a compact view for the radio view. radio_sm.c decides when NXDN runs and keys the
@@ -25,7 +26,12 @@ typedef struct {
 	bool unit_call;		// PTT calls the unit tx_dst (individual), else the group tx_dst
 	uint16_t tx_dst;
 	bool emergency;		// what we send has the emergency bit
+	uint8_t trunk;		// the VFO (nxdn-trunking.md 3): RADIO_NXDN_TRUNK_*; its RX frequency is then the control channel
 } radio_nxdn_settings_t;
+
+#define RADIO_NXDN_TRUNK_OFF	0	// conventional
+#define RADIO_NXDN_TRUNK_GROUP	1	// Type-C trunked: our group, all calls and calls to us
+#define RADIO_NXDN_TRUNK_ALL	2	// ... every group of the site
 
 #define RADIO_NXDN_RAN_MAX	63
 #define RADIO_NXDN_UNIT_MAX	65519u	// the IDs above are special (TS 1-B)
@@ -44,6 +50,7 @@ typedef struct {
 typedef struct {
 	uint8_t flags;		// RADIO_NXDN_*
 	uint8_t tx;		// air_tx_state_t of the engine
+	bool tx_aes_ready;	// an active AES voice configuration has its key
 	uint8_t ran;		// the RAN of the call heard
 	uint8_t rx_ran;		// the settings' (0: any)
 	uint8_t tx_ran;
@@ -52,7 +59,10 @@ typedef struct {
 	uint16_t src;		// the caller's unit ID, 0 not known yet
 	uint16_t dst;		// the group or unit called
 	uint16_t talk;		// what PTT calls (the settings' tx_dst): a group, or a unit with RADIO_NXDN_TALK_UNIT
+	uint8_t trunk;		// RADIO_NXDN_TRUNK_* in force (the VFO's setting when the engine is off)
+	uint8_t tstate;		// trunked: RADIO_NXDN_TS_*
 } radio_nxdn_view_t;
+enum { RADIO_NXDN_TS_OFF, RADIO_NXDN_TS_CONTROL, RADIO_NXDN_TS_VOICE, RADIO_NXDN_TS_TALK, RADIO_NXDN_TS_UNREG };
 
 // Counters for the debug link (any task reads them; the radio task writes them while NXDN runs)
 typedef struct {
@@ -82,6 +92,14 @@ bool radio_nxdn_receives(const channel_t *ch, uint16_t number);
 void radio_nxdn_settings(radio_nxdn_settings_t *out);		// any task
 void radio_nxdn_set_settings(const radio_nxdn_settings_t *s);	// radio task (RREQ_NXDN_SET)
 
+// The Quick menu's changes (RREQ_NXDN_SET with a mask): which fields radio_nxdn_set_quick takes, as P25's
+#define RADIO_NXDN_QUICK_RAN	0x01u	// the RAN (receive and transmit)
+#define RADIO_NXDN_QUICK_TG	0x02u	// the group PTT calls
+#define RADIO_NXDN_QUICK_TRUNK	0x04u	// the VFO's trunking (RADIO_NXDN_TRUNK_*)
+void radio_nxdn_set_quick(const radio_nxdn_settings_t *s, uint8_t mask, bool vfo);	// radio task
+uint8_t radio_nxdn_quick_settings(radio_nxdn_settings_t *out);	// the mask in force, the values in out (any task)
+void radio_nxdn_clear_quick(void);
+
 // The parameters in force, as settings: false when the engine isn't running. Any task: a read that crosses a change
 // of channel may mix the two (diagnostics only)
 bool radio_nxdn_in_force(radio_nxdn_settings_t *out);
@@ -95,8 +113,37 @@ bool radio_nxdn_running(void);
 void radio_nxdn_retuned(void);
 // The settings changed: the engine takes them (not while transmitting). A new rate starts the engine over
 void radio_nxdn_apply(const channel_t *ch, uint16_t number);
+// Digital monitor (nxdn.md 6.5): while on, the squelch hears every RAN and every call, to any group or unit,
+// whatever the channel or the settings say. Taken by the next begin or apply
+void radio_nxdn_monitor(bool on);
 // Every tick: the view and the counters. True when the view changed
 bool radio_nxdn_poll(radio_nxdn_view_t *v);
+
+// Type-C trunking (docs/spec/nxdn-trunking.md), radio task. The same contract as radio_p25.h's trunk calls
+bool radio_nxdn_trunked(void);		// a trunked channel runs
+bool radio_nxdn_trunk_tx(void);		// ... with the transmit side on
+// PTT pressed or released: pressed, RADIO_NXDNT_WHY_NONE when a voice request goes out, else why not
+enum { RADIO_NXDNT_WHY_NONE, RADIO_NXDNT_WHY_OFF, RADIO_NXDNT_WHY_NO_CC, RADIO_NXDNT_WHY_NOT_REG };
+uint8_t radio_nxdn_trunk_ptt(bool down);
+// After PTT: WAIT while the request waits, GO when assigned and the receiver on the voice channel (*hz: where to
+// transmit), FAIL when it won't come
+enum { RADIO_NXDNT_WAIT, RADIO_NXDNT_GO, RADIO_NXDNT_FAIL };
+uint8_t radio_nxdn_trunk_talk(uint32_t *hz);
+void radio_nxdn_trunk_talk_end(void);
+// An inbound burst the follower asked: its frequency, 0 none. start: the engine primes it; drop: refused
+uint32_t radio_nxdn_trunk_burst_hz(void);
+bool radio_nxdn_trunk_burst_start(void);
+void radio_nxdn_trunk_burst_drop(void);
+
+// Debug link snapshot. Counters are for the current trunked session.
+typedef struct {
+	uint32_t cac_ok, cac_fail, cac_dropped, control_hz, listen_hz, location;
+	uint32_t assigns, follows, refusals, assigned_hz;
+	uint16_t assigned_chan;
+	uint8_t base, step, reason;
+	bool site_known, dfa, tx_enabled;
+} radio_nxdn_trunk_diag_t;
+bool radio_nxdn_trunk_diag(radio_nxdn_trunk_diag_t *out);
 
 void radio_nxdn_stats(radio_nxdn_stats_t *out);
 void radio_nxdn_reset_stats(void);

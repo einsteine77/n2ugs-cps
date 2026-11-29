@@ -35,7 +35,8 @@ enum {
 	CPSF_OP_END,		// -> none: the block is decoded, checked and written (direct) or staged
 	CPSF_OP_COMMIT,		// -> none: staged: the commit starts (poll STATUS); direct: the session ends
 	CPSF_OP_STATUS,		// -> state u8, mode u8, blocks u16, copied u16, reason u8
-	CPSF_OP_ABORT,		// -> none: the session ends; staged blocks are dropped
+	CPSF_OP_ABORT = 9,		// -> none: the session ends; staged blocks are dropped
+	CPSF_OP_PIN_READ = 10,	// six ASCII digits, then INFO, SUMS or READ
 };
 
 // Block formats: an LZ4 stream, or none at all for a block of 0xFF (0 is kept for a raw block, not offered: an LZ4

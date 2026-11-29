@@ -98,6 +98,9 @@ typedef enum
 	DMR_DATA_EV_ZONE_SENT,					// id: the destination; our zone went out whole
 	DMR_DATA_EV_ZONE_FAILED,				// id: the destination; it couldn't be sent
 	DMR_DATA_EV_ZONE_REFUSED,				// id: the directory service; it answered our request with a refusal
+	DMR_DATA_EV_POSITION,					// id: peer, lat_e7 / lon_e7: reported coordinates
+	DMR_DATA_EV_POSITION_NO_FIX,			// id: peer responded without a usable fix
+	DMR_DATA_EV_POSITION_FAILED,			// id: no report, or request could not be sent
 } dmrDataEventKind_t;
 
 typedef struct
@@ -106,6 +109,7 @@ typedef struct
 	uint8_t  kind;							// dmrDataEventKind_t
 	uint32_t id;
 	uint32_t atMs;
+	int32_t lat_e7, lon_e7;
 } dmrDataEvent_t;
 
 typedef enum { DMR_ARS_STATE_OFF, DMR_ARS_STATE_REGISTERING, DMR_ARS_STATE_REGISTERED, DMR_ARS_STATE_REFUSED, DMR_ARS_STATE_NO_ANSWER } dmrArsState_t;

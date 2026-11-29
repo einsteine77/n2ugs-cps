@@ -32,9 +32,42 @@ static hal_display_t disp = { .width = 160, .height = 120, .bpp = 16, .init = d_
 
 static const band_t bands[] = { { 136000000, 174000000, true }, { 400000000, 480000000, true } };
 static const char *const power_names[] = { "50mW", "250mW", "500mW", "750mW", "1W", "2W", "3W", "4W", "5W" };
+#if CONFIG_SPLASH_IMAGE
+#include <zlib.h>
+#include "codeplug/codeplug_kv.h"
+#include "storage/storage.h"
+
+#define COLOR_ADDR 0xB000u
+static uint8_t legacy_image[1024];
+static uint8_t color_image[12 + 32 + 128 * 128 / 2];
+static const hal_flash_map_t splash_map = { .openfw_flash = 0x20000u };
+static bool splash_read(uint32_t addr, void *buf, uint32_t len)
+{
+	if (addr < COLOR_ADDR || addr - COLOR_ADDR + len > sizeof(color_image))
+		return false;
+	memcpy(buf, color_image + addr - COLOR_ADDR, len);
+	return true;
+}
+static const hal_flash_t splash_flash = { .size = 0x100000u, .map = &splash_map, .read = splash_read };
+const hal_flash_map_t *storage_map(void) { return &splash_map; }
+void storage_lock(void) {}
+void storage_unlock(void) {}
+uint32_t storage_crc32(uint32_t crc, const void *buf, uint32_t len) { return (uint32_t)crc32(crc, buf, len); }
+int codeplug_kv_get(uint16_t key, void *out, uint16_t cap)
+{
+	if (key != 0x2000 || cap < sizeof(legacy_image))
+		return -1;
+	memcpy(out, legacy_image, sizeof(legacy_image));
+	return sizeof(legacy_image);
+}
+#endif
+
 const board_t board = {
 	.name = "Test radio", .bands = bands, .band_count = 2, .power_count = 9, .power_names = power_names,
 	.power_default = 4, .display = &disp,
+#if CONFIG_SPLASH_IMAGE
+	.flash = &splash_flash,
+#endif
 };
 
 static void save(const char *name)
@@ -371,6 +404,50 @@ static void test_big_text(void)
 	ui_layout_init();
 }
 
+#if CONFIG_SPLASH_IMAGE
+static void put_splash_crc(uint8_t *p, uint32_t crc)
+{
+	for (unsigned i = 0; i < 4; i++)
+		p[i] = (uint8_t)(crc >> (8 * i));
+}
+
+static void test_color_splash(void)
+{
+	disp.width = 240; disp.height = 320; disp.bpp = 4; disp.flush_indexed = d_flush_indexed;
+	CHECK(gfx_init(&disp));
+	ui_layout_init();
+	memcpy(color_image, "RFB1", 4);
+	for (unsigned i = 0; i < 16; i++) {
+		color_image[12 + 2 * i] = (uint8_t)(i * 13);
+		color_image[13 + 2 * i] = (uint8_t)(i * 17);
+	}
+	memset(color_image + 44, 0x12, sizeof(color_image) - 44);
+	for (unsigned i = 0; i < 8; i++)
+		color_image[44 + i] = (uint8_t)((2 * i << 4) | (2 * i + 1));
+	put_splash_crc(color_image + 4, storage_crc32(0, legacy_image, sizeof(legacy_image)));
+	put_splash_crc(color_image + 8, storage_crc32(0, color_image + 12, sizeof(color_image) - 12));
+	ui_draw_user_splash("", "", "", "");
+	for (unsigned i = 0; i < 16; i++) {
+		unsigned x = (i * 240 + 127) / 128;
+		CHECK(gfx_get_pixel(x, 40) == ((i * 17) << 8 | i * 13));
+	}
+	CHECK(gfx_get_pixel(239, 279) == 0x221A);
+	CHECK(gfx_get_pixel(0, 39) == 0);
+	CHECK(gfx_get_pixel(0, 280) == 0);
+
+	color_image[sizeof(color_image) - 1] ^= 1;
+	ui_draw_user_splash("", "", "", "");
+	CHECK(gfx_get_pixel(239, 279) == ui_col.bg);
+	color_image[sizeof(color_image) - 1] ^= 1;
+
+	legacy_image[0] = 0xC0;
+	ui_draw_user_splash("", "", "", "");
+	CHECK(gfx_get_pixel(0, 40) == ui_col.fg);
+	CHECK(gfx_get_pixel(239, 279) == ui_col.bg);
+	legacy_image[0] = 0;
+}
+#endif
+
 // The splash footer (board and version) stays on a 128 px display with an 11-character board name and the longest
 // release name, a beta's: the board name goes before the version is cut
 static void test_splash_footer(void)
@@ -653,6 +730,9 @@ int main(void)
 	test_idle_pill_contrast();
 	test_big_text();
 	test_hc_strip_white();
+#if CONFIG_SPLASH_IMAGE
+	test_color_splash();
+#endif
 
 	printf(fails ? "# FAILED gfxTest: %d\n" : "# PASSED gfxTest\n", fails);
 	return fails != 0;

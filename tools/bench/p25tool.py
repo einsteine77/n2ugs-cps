@@ -83,7 +83,7 @@ RV = ("accepted", "failed", "denied", "refused")
 def build():
     """The program, built when it is missing or older than any source it is made of."""
     deps = [os.path.join(SRC, "p25tool.c"), os.path.join(SRC, "Makefile")]
-    for d in ("core/p25", "core/air", "core/fec"):
+    for d in ("core/p25", "core/air", "core/fec", "core/crypto"):
         p = os.path.join(ROOT, d)
         deps += [os.path.join(p, f) for f in os.listdir(p) if f.endswith((".c", ".h"))]
     if os.path.exists(BIN) and os.path.getmtime(BIN) >= max(os.path.getmtime(f) for f in deps):
@@ -275,6 +275,8 @@ def compare(lines, exp):
         for v, w in zip(u.get("voice", []), want[j].get("voice", [])):
             r["voice_frames"] += 1
             x = int.from_bytes(bytes.fromhex(v["imbe"]), "big") ^ int.from_bytes(bytes.fromhex(w), "big")
+            # Bit 87 is the sync bit the transmitter replaces; compare the 87 vocoder bits here
+            x &= ~1
             diff, bare = bin(x).count("1"), bin(x & 0x7F).count("1")
             r["voice_bit_errs"] += diff
             r["voice_frames_wrong"] += 1 if diff else 0

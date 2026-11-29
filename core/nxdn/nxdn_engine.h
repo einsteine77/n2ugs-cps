@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // NXDN conventional voice on a channel (docs/spec/nxdn.md 7): the call layer (nxdn.h) on an air interface session
 // (core/air/air_session.h). The radio core begins it on an NXDN channel and ends it on leaving; in between it
 // receives calls, hands their voice frames to a sink, and transmits when the radio core says so. No RTOS call: the
@@ -18,9 +19,21 @@ typedef struct {
 	void (*rx_update)(const nxdn_call_t *c, void *ctx);
 	void (*rx_voice)(const uint8_t ehr[NXDN_EHR_BYTES], void *ctx);
 	void (*rx_end)(void *ctx);
+	// Trunked: a control channel message (CAC, NXDN_CAC_MSG_BYTES) of our RAN, from the provider's task. NULL: the
+	// receiver drops control channel frames
+	void (*rx_cac)(const uint8_t *msg, void *ctx);
 	// Transmit, from the provider's task: the next 72-bit voice frame with its FEC, false when none is ready. NULL:
 	// every frame is `silence`
 	bool (*tx_voice)(uint8_t ehr[NXDN_EHR_BYTES], void *ctx);
+#if CONFIG_NXDN_SCRAMBLER
+	// Seed for this key ID, or 0 when unavailable. Valid IDs are 0–63; seeds are 1–32767.
+	uint16_t (*scramble_key)(uint8_t id, void *ctx);
+#endif
+#if CONFIG_AIR_AES
+	// An encrypted transmission is about to start (cfg.aes_tx), from the task that starts it: an IV that no
+	// transmission with the key has had before (NXDN_IV_BYTES). False: none can be made, PTT is refused
+	bool (*tx_iv)(uint8_t iv[8], void *ctx);
+#endif
 } nxdn_engine_hooks_t;
 
 typedef struct {
@@ -34,7 +47,17 @@ typedef struct {
 	uint8_t tx_call_type;	// NXDN_CALL_GROUP or NXDN_CALL_INDIVIDUAL
 	uint16_t tx_dst;	// the group or unit we call
 	bool emergency;
+	bool trunk;		// a trunked traffic channel: what we send is RTCH, not RDCH
 	const uint8_t *silence;	// a voice frame of silence (NXDN_EHR_BYTES), from the vocoder
+#if CONFIG_NXDN_SCRAMBLER
+	uint8_t scramble_kid;	// the key ID advertised in a scrambled transmission
+	bool scramble_tx;	// refuse PTT if the key is missing or the channel is trunked
+#endif
+#if CONFIG_AIR_AES
+	const uint8_t *aes_key;	// this channel's AES-256 key (32 octets, valid while the engine runs), or NULL
+	uint8_t aes_kid;	// its key id (6 bits): calls encrypted with another one stay silent
+	bool aes_tx;		// what we send is encrypted with it. Without the key PTT is refused: never clear instead
+#endif
 } nxdn_engine_cfg_t;
 
 typedef struct {
@@ -53,6 +76,9 @@ typedef struct {
 	nxdn_call_tx_t tx;
 	nxdn_engine_cfg_t cfg;
 	nxdn_engine_hooks_t hooks;
+#if CONFIG_AIR_AES
+	uint8_t aes_key[32];		// room for the channel's key, which the radio core loads (cfg.aes_key points here)
+#endif
 	void *ctx;
 	volatile bool tx_stop;		// the radio core let go: end at the next frame boundary
 	bool tx_ended;			// ... and the call layer knows
@@ -83,6 +109,9 @@ void nxdn_engine_set(nxdn_engine_t *e, const nxdn_engine_cfg_t *cfg);
 // the transmitter off (hal_radio_t.tx_off), then clear
 bool nxdn_engine_tx_prepare(nxdn_engine_t *e);
 bool nxdn_engine_tx_go(nxdn_engine_t *e);
+// Trunking: one inbound control channel burst with msg (NXDN_LCAC_MSG_BYTES) on the TX RAN, primed as prepare does;
+// then hal_radio_t.tx() on the control channel's inbound frequency and go. False: not idle, no transmit fit
+bool nxdn_engine_tx_burst(nxdn_engine_t *e, const uint8_t *msg);
 void nxdn_engine_tx_stop(nxdn_engine_t *e);
 void nxdn_engine_tx_abort(nxdn_engine_t *e);
 air_tx_state_t nxdn_engine_tx_state(const nxdn_engine_t *e);

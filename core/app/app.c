@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // The application: the start-up task brings up the board and starts the core tasks, then stays on as housekeeping
 // (power switch watch).
 //
@@ -27,8 +28,12 @@
 #include "radio/radio.h"
 #include "input/input.h"
 #include "ui/ui.h"
+#include "ui/ui_pin.h"
 #include "ui/ui_svc.h"
 #include "config.h"
+#if CONFIG_AIR_AES
+#include "crypto/air_nonce.h"
+#endif
 #if CONFIG_HOSTLINK
 #include "hostlink/hostlink.h"
 #endif
@@ -50,7 +55,9 @@
 #define START_TASK_PRIORITY	5
 // words: the radio core's set-up runs here at boot (radio_sm_init, 584 bytes of frame on an HR_C7000 radio, then the APRS
 // identity load or a DMR VFO's contact search down to the flash driver); 512 left that radio 88 bytes (make stack-check)
+#ifndef START_TASK_STACK
 #define START_TASK_STACK	640
+#endif
 #define HOUSEKEEPING_MS		100
 #define POWER_OFF_TX_MS		200	// after the PTT release, before the latch drops
 #define POWER_OFF_DEREG_MS	3000	// at most this long for the ARS deregistration (gotcha 7.4)
@@ -115,7 +122,14 @@ static void startup_task(void *arg)
 	}
 	codeplug_accept((cp->cp_flags & SETTINGS_CP_ACCEPTED) != 0);
 	board_rx_ext_set((cp->cp_flags & SETTINGS_CP_RX_EXT) != 0);	// before the radio core checks the stored VFO against the bands
+#if CONFIG_AIR_AES
+	cp->air_epoch++;			// a new start: no indicator of an earlier one repeats (air_nonce.h)
+	air_nonce_set_epoch(cp->air_epoch);
+#endif
 	settings_end(hal_millis());
+#if CONFIG_STARTUP_PIN
+	ui_pin_startup();
+#endif
 	codeplug_init();
 	board.radio->init();
 	radio_core_start();

@@ -6,11 +6,11 @@
 
 import { h, button } from "../flasher/dom.js";
 import { parseFreq, parseTone, mhz } from "../codeplug/fields.js";
-import { LIMITS, POWER_NAMES } from "../codeplug/records.js";
+import { LIMITS, POWER_NAMES, DMR_PRIV, SQUELCH_OPEN } from "../codeplug/records.js";
 import { refNumber, listenBand } from "../codeplug/model.js";
 import { keyValid } from "../codeplug/kv.js";
 import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js";
-import { setKind } from "../codeplug/channelmodes.js";
+import { KEY_ALGS, validKeyHex, setKind } from "../codeplug/channelmodes.js";
 import { specField } from "./modefields.js";
 
 // --- Parsers shared by the columns and the forms ---
@@ -94,13 +94,30 @@ const recordField = (r, key) => !r.kind || !!kindMod(r)?.recordFields?.includes(
 const ownFreqs = (r) => !r.kind || kindMod(r)?.ownFreqs !== false;
 // Receive only: for a channel of a kind, its tag's transmit allowed turned round (the record is receive only)
 const rxOnlyGet = (r) => (r.kind ? !r.tagTx : r.rxOnly);
-const rxOnlySet = (r, v) => (r.kind ? (r.tagTx = !v) : (r.rxOnly = !!v));
+const rxOnlySet = (r, v) => {
+	// Column setters return an error string or nothing, never the assigned Boolean: Bulk Edit treats truthy as an error.
+	if (r.kind) r.tagTx = !v;
+	else r.rxOnly = !!v;
+};
 
 const tone = (t) => (r, k, v) => {
 	const s = parseTone(v);
 	if (s === null) return t("editor.err.bad_tone");
 	r[k] = s;
 };
+
+// An FM channel's MDC-1200 unit ID: 4 hex digits, blank for none
+const mdcId = (t) => (r, k, v) => {
+	const s = String(v ?? "").trim();
+	if (s === "") {
+		r[k] = 0;
+		return;
+	}
+	if (!/^(0x)?[0-9a-f]{1,4}$/i.test(s)) return t("editor.err.mdc_id");
+	r[k] = parseInt(s.replace(/^0x/i, ""), 16);
+};
+const mdcIdText = (v) => (v ? v.toString(16).toUpperCase().padStart(4, "0") : "");
+const aniOn = (r) => r.mode === "fm" && !r.kind && !!r.aniType;
 
 const dmrId = (t) => (r, k, v) => {
 	const s = String(v ?? "").trim();
@@ -149,7 +166,31 @@ const refLabel = (v, t) => (v == null ? "" : typeof v === "number" ? t("editor.m
 
 // The columns Bulk Edit can set: every editable one but the name and number, which must differ per record. None on a
 // table whose members are edited in its own dialog (zones, RX lists): Bulk Edit isn't offered there
-export const bulkColumns = (table, m, t, opts) => columns(table, m, t, opts).filter((c) => c.readOnly !== true && c.key !== "name" && c.key !== "number");
+export function bulkColumns(table, m, t, { rows = [], ...opts } = {}) {
+	const out = columns(table, m, t, opts).filter((c) => c.readOnly !== true && c.key !== "name" && c.key !== "number");
+	if (table !== "channels" || rows.length === 0) return out;
+	const first = rows[0];
+	const token = first.kind ? kindRow(first.kind)?.token.toLowerCase() : first.mode;
+	const alg = ["dmr", "p25", "nxdn"].includes(token) ? KEY_ALGS.find((a) => a.token === token) : undefined;
+	if (!alg || !rows.every((r) => first.kind ? r.kind === first.kind : !r.kind && r.mode === "dmr")) return out;
+	const dmr = !first.kind;
+	out.push({
+		key: "bulkAes", label: t(`editor.keys.alg.${alg.token}`), type: "select",
+		options: () => aesOptions(m, t, alg, null, "editor.none"),
+		set: (r, id) => {
+			if (!dmr) {
+				if (token === "p25" && r.params?.des && id == null) return;
+				r.params = { ...r.params, aes: id != null, keyId: id ?? 0 };
+				if (token === "p25" && id != null) r.params.des = false;
+			} else if (id != null || r.dmrPrivacy === DMR_PRIV.aes || r.dmrAesKid) {
+				r.dmrPrivacy = id != null ? DMR_PRIV.aes : DMR_PRIV.off;
+				r.dmrPrivacyKey = id ?? 0;
+				delete r.dmrAesKid;
+			}
+		},
+	});
+	return out;
+}
 
 export function columns(table, m, t, { features = null } = {}) {
 	const col = (key, label, type, parse, extra = {}) => ({
@@ -283,6 +324,16 @@ export function systemOptions(m, t, type, current) {
 	return out;
 }
 
+// The installed IDs are selectable without rendering key material. Keep an existing
+// reference where the image was deliberately exported without keys.
+function aesOptions(m, t, alg, current, fallback) {
+	const format = (id) => alg.hex ? id.toString(16).toUpperCase().padStart(4, "0") : String(id);
+	const ids = new Set((m.keyring ?? []).filter((k) => k.alg === alg.alg && validKeyHex(k.alg, k.key) &&
+		Number.isInteger(k.id) && k.id >= (alg.idMin ?? 0) && k.id <= alg.idMax).map((k) => k.id));
+	if (current != null) ids.add(current);
+	return [[null, t(fallback)], ...[...ids].sort((a, b) => a - b).map((id) => [id, format(id)])];
+}
+
 // features: the connected radio's (null: none), which says the kinds a channel may be made
 export function channelForm(m, t, { features = null } = {}) {
 	const sel = (key, label, options, extra = {}) => ({ key, label: t(label), type: "select", options, ...extra });
@@ -304,8 +355,61 @@ export function channelForm(m, t, { features = null } = {}) {
 		if (mod.fallback) {
 			kindFields.push({ ...sel(`k${k.id}.fallback`, "editor.modes.fallback", (r) => fallbackOptions(m, t, r.fallback, r)), get: (r) => r.fallback, set: (r, v) => on(r) && (r.fallback = v), show: (r) => on(r) && !r.noFallback });
 		}
-		for (const spec of mod.fields()) kindFields.push(specField(spec, t, holder, `k${k.id}`));
+		const alg = KEY_ALGS.find((a) => a.token.toUpperCase() === k.token);
+		for (const spec of mod.fields()) {
+			if (alg && spec.key === "keyId") {
+				if (mod.requiredKeyAlg) {
+					const get = (r) => on(r) ? r.params?.keyId : null;
+					kindFields.push(sel(`k${k.id}.keyId`, `editor.keys.alg.${alg.token}`,
+						(r) => aesOptions(m, t, alg, get(r), "editor.none"), {
+							show: on, get, help: t("editor.nxdn.scrambler_help"),
+							set: (r, id) => on(r) && (r.params = { ...r.params, keyId: id }),
+						}));
+				}
+				continue;
+			}
+			if (spec.ciphers) {
+				const have = Array.isArray(features) ? features : String(features ?? "").split(",");
+				const ciphers = spec.ciphers.map(([flag, token]) => ({ flag, alg: KEY_ALGS.find((a) => a.token === token) }));
+				const get = (r) => {
+					const active = on(r) && ciphers.find(({ flag }) => r.params?.[flag]);
+					return active ? `${active.flag}:${r.params.keyId}` : null;
+				};
+				kindFields.push(sel(`k${k.id}.encryption`, spec.label, (r) => [
+					[null, t("editor.alias.off")],
+					...ciphers.flatMap(({ flag, alg }) => {
+						const current = r.params?.[flag] ? r.params.keyId : null;
+						if (alg.feature && features != null && !have.includes(alg.feature) && current == null) return [];
+						return aesOptions(m, t, alg, current, "editor.alias.off").slice(1)
+							.map(([id, text]) => [`${flag}:${id}`, `${t(`editor.keys.alg.${alg.token}`)} · ${text}`]);
+					}),
+				], {
+					show: on, get, help: t(spec.help),
+					set: (r, v) => {
+						if (!on(r)) return;
+						const [selected, id] = (v ?? "").split(":");
+						r.params = { ...r.params, keyId: id == null ? 0 : Number(id) };
+						for (const { flag } of ciphers) r.params[flag] = flag === selected;
+					},
+				}));
+			} else if (alg && spec.key === "aes") {
+				const get = (r) => on(r) && r.params?.aes ? r.params.keyId : null;
+				kindFields.push(sel(`k${k.id}.aes`, `editor.keys.alg.${alg.token}`,
+					(r) => aesOptions(m, t, alg, get(r), "editor.alias.off"), {
+						show: on, get, help: t(spec.help),
+						set: (r, id) => on(r) && (r.params = { ...r.params, aes: id != null, keyId: id ?? 0 }),
+					}));
+			} else {
+				kindFields.push(specField(spec, t, holder, `k${k.id}`));
+			}
+		}
 	}
+	const dmrAlg = KEY_ALGS.find((a) => a.token === "dmr");
+	const dmr128Alg = KEY_ALGS.find((a) => a.token === "dmr128");
+	const arc4Alg = KEY_ALGS.find((a) => a.token === "arc4");
+	const privacy = (r) => r.dmrPrivacy ?? (r.dmrAesKid ? DMR_PRIV.aes : DMR_PRIV.default);
+	const plainDmr = (r) => r.mode === "dmr" && !r.kind;
+	const keyId = (r) => (r.dmrPrivacyKey ?? r.dmrAesKid) || null;
 	return [
 		{ group: t("editor.form.basic") },
 		txt("name", "editor.col.name", name(LIMITS.name)(t)),
@@ -332,16 +436,48 @@ export function channelForm(m, t, { features = null } = {}) {
 		fm(sel("bw", "editor.col.bw", () => [[12.5, "12.5 kHz"], [25, "25 kHz"]])),
 		fm(txt("rxTone", "editor.col.rx_tone", tone(t), (v) => v)),
 		fm(txt("txTone", "editor.col.tx_tone", tone(t), (v) => v)),
-		fm(sel("squelch", "editor.col.squelch", () => [[0, t("editor.squelch.default")], ...[...Array(21).keys()].map((n) => [n + 1, String(n + 1)])])),
+		fm(sel("squelch", "editor.col.squelch", () => [[0, t("editor.squelch.default")], [SQUELCH_OPEN, t("editor.squelch.open")],
+			...[...Array(21).keys()].map((n) => [n + 1, String(n + 1)])])),
+		fm({ type: "note", key: "squelchOpen", text: (value, w) => w.squelch === SQUELCH_OPEN ? t("editor.squelch.open_help") : "" }),
 		fm(chk("vox", "editor.col.vox")),
 		fm(chk("toneBurst", "editor.col.tone_burst")),
-		dmr({ group: t("editor.form.digital") }),
+		// the signaling ID the channel sends (MDC-1200 PTT ID); when and which ID once a type is chosen
+		fm(sel("aniType", "editor.col.ani_type", () => [[0, t("editor.ani.none")], [1, "MDC-1200"]])),
+		{ ...sel("aniSend", "editor.col.ani_send", () => [[0, t("editor.ani.send_off")], [1, t("editor.ani.send_start")],
+			[2, t("editor.ani.send_end")], [3, t("editor.ani.send_both")]]), show: aniOn },
+		{ ...txt("aniId", "editor.col.ani_id", mdcId(t), mdcIdText), show: aniOn },
+		{ ...chk("aniDecode", "editor.col.ani_decode"), show: aniOn },
+		{ group: t("editor.form.digital"), show: (r) => r.mode === "dmr" && (!r.kind || r.kind === 1) },
 		dmr(sel("colorCode", "editor.col.cc", () => [...Array(16).keys()].map((n) => [n, String(n)]))),
 		dmr(sel("timeslot", "editor.col.ts", () => [[1, "1"], [2, "2"]])),
 		dmr(sel("contact", "editor.col.contact", () => refOptions(m.contacts, t))),
 		dmr(sel("rxList", "editor.col.rx_list", () => refOptions(m.rxLists, t))),
 		dmr(txt("dmrId", "editor.col.channel_id", dmrId(t), (v) => (v ? String(v) : ""))),
+		{ ...chk("acceptBadCrc", "editor.col.t3_crc_recheck"), show: (r) => r.kind === 1 },
 		dmr(chk("dmo", "editor.col.dmo")),
+		sel("dmrPrivacy", "editor.col.dmr_privacy", () => [
+			[DMR_PRIV.default, t("editor.tot.default")], [DMR_PRIV.off, t("editor.none")],
+			[DMR_PRIV.basic, "Motorola Basic Privacy"], [DMR_PRIV.enhanced, "Motorola Enhanced Privacy"],
+			[DMR_PRIV.aes, "AES-256"], [DMR_PRIV.aes128, "AES-128"],
+		], {
+			show: plainDmr, get: privacy,
+			set: (r, kind) => {
+				if (!plainDmr(r) || privacy(r) === kind) return;
+				r.dmrPrivacy = kind;
+				r.dmrPrivacyKey = 0;
+				delete r.dmrAesKid;
+			},
+		}),
+		sel("dmrPrivacyKey", "editor.keys.id", (r) =>
+			privacy(r) === DMR_PRIV.basic
+				? [[null, t("editor.none")], ...Array.from({ length: 255 }, (_, n) => [n + 1, String(n + 1)])]
+				: aesOptions(m, t, privacy(r) === DMR_PRIV.enhanced ? arc4Alg :
+					privacy(r) === DMR_PRIV.aes128 ? dmr128Alg : dmrAlg, keyId(r), "editor.none"), {
+			show: (r) => plainDmr(r) && privacy(r) !== DMR_PRIV.default && privacy(r) !== DMR_PRIV.off,
+			optionsKey: privacy,
+			get: keyId,
+			set: (r, id) => { if (plainDmr(r)) r.dmrPrivacyKey = id ?? 0; },
+		}),
 		dmr(sel("aliasTs1", "editor.col.alias_ts1", () => aliasOptions(t))),
 		dmr(sel("aliasTs2", "editor.col.alias_ts2", () => aliasOptions(t))),
 		dmr(chk("noBeep", "editor.col.no_beep")),
@@ -395,6 +531,7 @@ export function formDialog(title, fields, record, t, onSave, opts = {}) {
 			input = h("select", { id }, ...opts.map(([, label], i) => h("option", { value: String(i) }, label)));
 			input.selectedIndex = Math.max(0, opts.findIndex(([v]) => v === get(work)));
 			input._opts = opts;
+			if (f.optionsKey) input._optionsKey = f.optionsKey(work);
 		} else {
 			const v = get(work);
 			input = h("input", { type: "text", id, value: f.format ? f.format(v ?? "") : v ?? "", spellcheck: "false" });
@@ -478,6 +615,12 @@ export function formDialog(title, fields, record, t, onSave, opts = {}) {
 				continue;
 			}
 			if (f.type === "select") {
+				if (f.optionsKey && input._optionsKey !== f.optionsKey(work)) {
+					input._optionsKey = f.optionsKey(work);
+					input._opts = f.options(work);
+					input.replaceChildren(...input._opts.map(([, text], i) => h("option", { value: String(i) }, text)));
+					input.selectedIndex = Math.max(0, input._opts.findIndex(([v]) => v === f.get(work)));
+				}
 				const v = input._opts[input.selectedIndex]?.[0];
 				f.set ? f.set(work, v) : (work[f.key] = v);
 			}

@@ -59,3 +59,30 @@ void debuglink_nxdn_reset(void)
 	radio_nxdn_reset_stats();
 #endif
 }
+
+void debuglink_view_nxdn_trunk(const radio_view_t *v, dl_text_t *t)
+{
+#if CONFIG_NXDN
+	radio_nxdn_trunk_diag_t trunk;
+	if (radio_nxdn_trunk_diag(&trunk)) {
+		const radio_nxdn_view_t *n = &v->nxdn;
+		dl_text(t, "nxdn.trunk.mode=%u\nnxdn.trunk.state=%u\nnxdn.trunk.tx_enabled=%u\n", n->trunk,
+			n->tstate, trunk.tx_enabled);
+		dl_text(t, "nxdn.trunk.cac_ok=%u\nnxdn.trunk.cac_fail=%u\nnxdn.trunk.cac_dropped=%u\n",
+			(unsigned)trunk.cac_ok, (unsigned)trunk.cac_fail, (unsigned)trunk.cac_dropped);
+		dl_text(t, "nxdn.trunk.control_hz=%u\nnxdn.trunk.listen_hz=%u\nnxdn.trunk.site_known=%u\n"
+			"nxdn.trunk.location=%06x\nnxdn.trunk.dfa=%u\nnxdn.trunk.base=%u\nnxdn.trunk.step=%u\n",
+			(unsigned)trunk.control_hz, (unsigned)trunk.listen_hz, trunk.site_known,
+			(unsigned)trunk.location, trunk.dfa, trunk.base, trunk.step);
+		dl_text(t, "nxdn.trunk.assigns=%u\nnxdn.trunk.follows=%u\nnxdn.trunk.refusals=%u\n"
+			"nxdn.trunk.reason=%u\nnxdn.trunk.assigned_chan=%u\nnxdn.trunk.assigned_hz=%u\n",
+			(unsigned)trunk.assigns, (unsigned)trunk.follows, (unsigned)trunk.refusals, trunk.reason,
+			trunk.assigned_chan, (unsigned)trunk.assigned_hz);
+	} else {
+		dl_text(t, "nxdn.trunk.mode=0\n");
+	}
+#else
+	(void)v;
+	dl_text(t, "nxdn.built=0\n");
+#endif
+}

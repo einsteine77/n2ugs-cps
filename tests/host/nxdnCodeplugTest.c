@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // NXDN in the codeplug (core/nxdn/nxdn_codeplug.c, docs/spec/nxdn-codeplug.md) on a simulated NOR flash: the shared
 // vectors (tests/vectors/channel-modes.txt, also read by the Codeplug Editor's tests), defaults, zeroed and short
 // blocks, a channel's set-up from its tag, the radio-wide record and its record, and a channel written from the radio
@@ -11,6 +12,7 @@
 #include "codeplug/codeplug_tag.h"
 #include "codeplug/codeplug_records.h"
 #include "nxdn/nxdn_codeplug.h"
+#include "nxdn/nxdn.h"
 #include "storage/storage.h"
 #include "sim/sim_flash.h"
 
@@ -86,10 +88,26 @@ static void test_vectors(void)
 			nxdn_conv_decode(b, unhex(w[1], b, sizeof b), &c);
 			CHECK(c.rate9600 == (h(w[2]) != 0) && c.rx_ran == h(w[3]) && c.tx_ran == h(w[4]) && c.squelch == h(w[5]));
 		} else if (strcmp(w[0], "nxdnenc") == 0) {
-			nxdn_conv_t c = { h(w[1]) != 0, (uint8_t)h(w[2]), (uint8_t)h(w[3]), (uint8_t)h(w[4]) };
+			nxdn_conv_t c = { .rate9600 = h(w[1]) != 0, .rx_ran = (uint8_t)h(w[2]),
+					  .tx_ran = (uint8_t)h(w[3]), .squelch = (uint8_t)h(w[4]) };
 			uint8_t e[NXDN_CP_CONV_LEN];
 			nxdn_conv_encode(&c, e);
 			CHECK(unhex(w[5], b, sizeof b) == NXDN_CP_CONV_LEN && memcmp(e, b, NXDN_CP_CONV_LEN) == 0);
+		} else if (strcmp(w[0], "nxdnaes") == 0) {
+			nxdn_conv_t c;
+			nxdn_conv_decode(b, unhex(w[1], b, sizeof b), &c);
+			CHECK(c.aes == (h(w[2]) != 0) && c.kid == h(w[3]));
+		} else if (strcmp(w[0], "nxdnaesenc") == 0) {
+			nxdn_conv_t c = { .rate9600 = h(w[1]) != 0, .rx_ran = (uint8_t)h(w[2]), .tx_ran = (uint8_t)h(w[3]),
+					  .squelch = (uint8_t)h(w[4]), .aes = h(w[5]) != 0, .kid = (uint8_t)h(w[6]) };
+			uint8_t e[NXDN_CP_CONV_LEN];
+			nxdn_conv_encode(&c, e);
+			CHECK(unhex(w[7], b, sizeof b) == NXDN_CP_CONV_LEN && memcmp(e, b, NXDN_CP_CONV_LEN) == 0);
+		} else if (strcmp(w[0], "nxdntrunk") == 0) {
+			nxdn_conv_t c;
+			nxdn_conv_decode(b, unhex(w[1], b, sizeof b), &c);
+			CHECK(c.trunk == (atoi(w[2]) != 0) && c.trunk_all == (atoi(w[3]) != 0) &&
+			      c.plan_base_hz == strtoul(w[4], NULL, 10) && c.plan_spacing_hz == strtoul(w[5], NULL, 10));
 		} else if (strcmp(w[0], "nxdnunit") == 0) {
 			int len = unhex(w[1], b, sizeof b);
 			CHECK(nxdn_unit_id_decode(b, len == 0 ? -1 : len, h(w[2])) == h(w[3]));
@@ -244,7 +262,7 @@ static void test_conv_save(void)
 	// The block edited on a channel that is NXDN already (the channel editor's RAN and rate): the tag keeps its
 	// system, its fallback, its other flags and what its block holds after this firmware's
 	{
-		uint8_t longer[NXDN_CP_CONV_LEN + 3];
+		uint8_t longer[NXDN_CP_SAVE_LEN + 3] = { 0 };
 		uint8_t raw[sizeof longer + CODEPLUG_TAG_HEAD_MAX];
 		codeplug_tag_t kt = { .kind = CODEPLUG_KIND_NXDN, .system = 2, .fb_chan = 30, .fb_check = 0x1234,
 				      .flags = CODEPLUG_TAG_FALLBACK | 0x40u };
@@ -252,7 +270,7 @@ static void test_conv_save(void)
 		channel_t base = make("Keep", 453100000, 458100000);
 
 		nxdn_conv_encode(&nc, longer);
-		memcpy(&longer[NXDN_CP_CONV_LEN], "\xA1\xA2\xA3", 3);
+		memcpy(&longer[NXDN_CP_SAVE_LEN], "\xA1\xA2\xA3", 3);
 		CHECK(codeplug_set_channel(33, &base) && codeplug_tag_write(33, "Keep", &kt, longer, sizeof longer));
 		CHECK(codeplug_channel(33, &r) && r.kind == CODEPLUG_KIND_NXDN && r.system == 2 && r.rx_only);
 		strcpy(r.name, "Kept");
@@ -266,7 +284,7 @@ static void test_conv_save(void)
 		CHECK(nxdn_conv_load(33, &r, &back) && !back.conv.rate9600 && back.conv.rx_ran == 21 &&
 		      back.conv.tx_ran == 22 && back.conv.squelch == NXDN_SQUELCH_RAN);
 		CHECK(codeplug_tag_params(33, &r, raw, sizeof longer) == (int)sizeof longer &&
-		      memcmp(&raw[NXDN_CP_CONV_LEN], "\xA1\xA2\xA3", 3) == 0);
+		      memcmp(&raw[NXDN_CP_SAVE_LEN], "\xA1\xA2\xA3", 3) == 0);
 	}
 	// A mixed channel: its record is an FM channel of its own (wide, transmitting), its tag the NXDN side (receive
 	// only). The RAN edited on the radio, which holds the channel as it runs (NXDN, narrow, the tag's receive only):
@@ -296,11 +314,64 @@ static void test_conv_save(void)
 	}
 }
 
+#if CONFIG_NXDN_SCRAMBLER
+static void test_scrambler_codeplug(void)
+{
+	fresh();
+	fits = true;
+	channel_t c = make("NXDN-S", 453100000, 453100000), read;
+	c.rx_only = false;
+	nxdn_conv_t enc = { .rate9600 = false, .rx_ran = 2, .tx_ran = 7, .scramble = true, .kid = 0 };
+	nxdn_conv_cfg_t cfg;
+	codeplug_tag_t tag;
+	CHECK(nxdn_conv_save(7, &c, &enc) && codeplug_channel(7, &read));
+	CHECK(read.kind == CODEPLUG_KIND_NXDN_SCRAMBLER && !read.rx_only && codeplug_kind_built(read.kind));
+	CHECK(codeplug_tag_read(7, &tag) && tag.flags == CODEPLUG_TAG_TX && tag.system == CODEPLUG_SYSTEM_NONE);
+	CHECK(nxdn_conv_load(7, &read, &cfg) && cfg.conv.scramble && !cfg.conv.aes && !cfg.conv.trunk &&
+	      !cfg.conv.rate9600 && cfg.conv.kid == 0 && cfg.conv.rx_ran == 2 && cfg.conv.tx_ran == 7);
+	CHECK(codeplug_tag_remove(7) && codeplug_channel(7, &read));
+	CHECK(read.kind == CODEPLUG_KIND_NONE && read.mode == RADIO_MODE_DMR && read.rx_only);
+	CHECK(nxdn_conv_save(7, &c, &enc));
+	enc.aes = true;
+	CHECK(!nxdn_conv_save(7, &c, &enc));
+	enc.aes = false;
+	enc.trunk = true;
+	CHECK(!nxdn_conv_save(7, &c, &enc));
+	uint8_t short_tag[] = { 0x00, 0, 0, NXDN_CP_ENC_SCRAMBLER };
+	CHECK(codeplug_tag_write(7, c.name, &tag, short_tag, sizeof short_tag) && codeplug_channel(7, &read));
+	CHECK(nxdn_conv_load(7, &read, &cfg) && cfg.conv.scramble && cfg.conv.kid == UINT8_MAX);
+	enc = (nxdn_conv_t){ .rate9600 = true, .aes = true, .kid = 63, .trunk = true };
+	CHECK(nxdn_conv_save(7, &read, &enc) && codeplug_channel(7, &read));
+	CHECK(read.kind == CODEPLUG_KIND_NXDN && nxdn_conv_load(7, &read, &cfg));
+	CHECK(cfg.conv.aes && cfg.conv.trunk && !cfg.conv.scramble && cfg.conv.kid == 63);
+
+	const uint8_t key0[] = { CODEPLUG_SYSTEM_NONE, NXDN_CIPHER_SCRAMBLE, 0, 0, 0, 0x01, 0x00 };
+	const uint8_t key5[] = { CODEPLUG_SYSTEM_NONE, NXDN_CIPHER_SCRAMBLE, 5, 0, 0, 0x34, 0x12 };
+	const uint8_t key63[] = { CODEPLUG_SYSTEM_NONE, NXDN_CIPHER_SCRAMBLE, 63, 0, 0, 0xFF, 0x7F };
+	const uint8_t bad[] = { CODEPLUG_SYSTEM_NONE, NXDN_CIPHER_SCRAMBLE, 6, 0, 0, 0x00, 0x80 };
+	const uint8_t aes[] = { CODEPLUG_SYSTEM_NONE, NXDN_CIPHER_AES, 5, 0, 0, 0x78, 0x56 };
+	uint16_t keys[NXDN_CP_KID_MAX + 1u];
+	CHECK(codeplug_kv_set(CODEPLUG_KEY_TRAFFIC, key0, sizeof key0));
+	CHECK(codeplug_kv_set(CODEPLUG_KEY_TRAFFIC + 1, key5, sizeof key5));
+	CHECK(codeplug_kv_set(CODEPLUG_KEY_TRAFFIC + 2, key63, sizeof key63));
+	CHECK(codeplug_kv_set(CODEPLUG_KEY_TRAFFIC + 3, bad, sizeof bad));
+	CHECK(codeplug_kv_set(CODEPLUG_KEY_TRAFFIC + 4, aes, sizeof aes));
+	nxdn_scrambler_keyring(keys);
+	CHECK(keys[0] == 1 && keys[5] == 0x1234 && keys[6] == 0 && keys[63] == 32767);
+	CHECK(codeplug_kv_set(CODEPLUG_KEY_TRAFFIC + 5, key5, sizeof key5));
+	nxdn_scrambler_keyring(keys);
+	CHECK(keys[0] == 1 && keys[5] == 0 && keys[63] == 32767);
+}
+#endif
+
 int main(void)
 {
 	test_vectors();
 	test_conv_load();
 	test_conv_save();
+#if CONFIG_NXDN_SCRAMBLER
+	test_scrambler_codeplug();
+#endif
 	sim_flash_free();
 	if (failures) {
 		printf("nxdnCodeplugTest: %d failure(s)\n", failures);

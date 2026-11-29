@@ -80,6 +80,11 @@ bool dmr_data_send_udp(uint32_t dst, bool group, uint16_t src_port, uint16_t dst
 dmr_req_state_t dmr_data_udp_state(void);
 #endif
 
+#if CONFIG_DMR_LRRP
+// Ask for one position from a cooperating unit on the current channel. Safe from any task.
+bool dmr_lrrp_request_position(uint32_t dst);
+#endif
+
 // --- Status ---
 uint32_t dmr_data_serial(void);		// bumped on every event and inbox change
 dmrDataEvent_t dmr_data_last_event(void);
@@ -103,7 +108,7 @@ static inline bool dmr_signal_radio_check(uint32_t dst) { (void)dst; return fals
 static inline dmr_req_state_t dmr_signal_state(uint8_t *kind, uint32_t *dst)
 { if (kind) *kind = 0; if (dst) *dst = 0; return DMR_REQ_IDLE; }
 static inline uint32_t dmr_data_serial(void) { return 0; }
-static inline dmrDataEvent_t dmr_data_last_event(void) { dmrDataEvent_t e = { 0, 0, 0, 0 }; return e; }
+static inline dmrDataEvent_t dmr_data_last_event(void) { dmrDataEvent_t e = { 0 }; return e; }
 static inline void dmr_data_get_settings(dmrDataSettings_t *out) { (void)out; }
 static inline void dmr_data_set_settings(const dmrDataSettings_t *in) { (void)in; }
 static inline dmrArsState_t dmr_data_ars_state(void) { return DMR_ARS_STATE_OFF; }

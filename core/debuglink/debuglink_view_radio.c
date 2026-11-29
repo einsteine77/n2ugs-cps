@@ -35,6 +35,10 @@
 #if CONFIG_GPS
 #include "position/position.h"
 #endif
+#if CONFIG_YSF
+#include <string.h>
+#include "ysf/ysf_codeplug.h"
+#endif
 
 #define DL_SETTING_MIC_GAIN	29u	// SETTING id of the mic gain step (radio/mic_gain.h)
 #define DL_SETTING_ENC_OPTIONS	31u	// SETTING id of the vocoder's encode options (VOCODER_OPT_*)
@@ -274,6 +278,10 @@ static bool set_one(radio_settings_t *s, uint8_t id, uint16_t v)
 	case 30: if (v > RADIO_DUAL_DELAY_MAX_MS) return false; s->dual_delay_ms = v; break;
 	case 33: if (v >= RADIO_CWID_CODES || !CONFIG_SFR_CWID) return false; s->sfr_cwid = (uint8_t)v; break;
 	case 34: if (v > 2 || (v == 2 && !CONFIG_SFR_DUALPATH_RX)) return false; s->sfr_rx = (uint8_t)v; break;
+	case 38:
+		if (v < RADIO_ZONE_SCAN_DWELL_MIN_MS || v > RADIO_ZONE_SCAN_DWELL_MAX_MS || v % 25u != 0) return false;
+		s->zone_scan_dwell_ms = v;
+		break;
 	default: return false;
 	}
 	return true;
@@ -389,12 +397,13 @@ uint8_t debuglink_radio_feature_op(uint8_t op, const uint8_t *a, uint16_t len)
 	case DL_OP_DMR_FIELDS:
 		// mode (0xFF = keep, else radio_mode_t), color code (0xFF = keep), timeslot (0 = keep): on a channel they are
 		// temporary changes, in the VFO the VFO's own settings. The radio core refuses what it can't do
-		if (len < 3 || (a[0] != 0xFF && a[0] > RADIO_MODE_NXDN) || (a[1] != 0xFF && a[1] > 15) || a[2] > 2) {
+		if (len < 3 || (a[0] != 0xFF && a[0] > RADIO_MODE_M17) || (a[1] != 0xFF && a[1] > 15) || a[2] > 2) {
 			return DL_ST_BAD_ARG;
 		}
 #if CONFIG_DMR || CONFIG_P25
 		if ((a[0] == RADIO_MODE_DMR && !CONFIG_DMR) || (a[0] == RADIO_MODE_P25 && !CONFIG_P25) ||
-		    (a[0] == RADIO_MODE_NXDN && !CONFIG_NXDN) ||
+		    (a[0] == RADIO_MODE_NXDN && !CONFIG_NXDN) || (a[0] == RADIO_MODE_YSF && !CONFIG_YSF) ||
+		    (a[0] == RADIO_MODE_M17 && !CONFIG_M17) ||
 		    ((a[1] != 0xFF || a[2] != 0) && !CONFIG_DMR)) {
 			return DL_ST_UNAVAILABLE;
 		}
@@ -461,6 +470,32 @@ uint8_t debuglink_radio_feature_op(uint8_t op, const uint8_t *a, uint16_t len)
 			return DL_ST_BAD_ARG;
 		}
 		radio_req_nxdn_settings(&n);
+		return DL_ST_OK;
+#else
+		return DL_ST_UNAVAILABLE;
+#endif
+	}
+	case DL_OP_YSF: {
+		// The YSF settings (radio_ysf_settings_t, RAM only; docs/spec/debuglink.md 3.8): u8 flags (bit 0: Narrow
+		// deviation, else Wide; bits 1-2: the data type), u8 rx_dgid (0 any), u8 tx_dgid, then the call signs as 10
+		// ASCII characters each (space padded): source, destination, downlink, uplink. The engine takes them when
+		// not transmitting; a new data type or deviation starts it over
+		if (len < 43 || (a[0] & 0xF8u) != 0 || a[1] > RADIO_YSF_DGID_MAX || a[2] > RADIO_YSF_DGID_MAX) {
+			return DL_ST_BAD_ARG;
+		}
+#if CONFIG_YSF
+		radio_ysf_settings_t y;
+		y.dt = (uint8_t)((a[0] >> 1) & YSF_CP_DT_MASK);
+		y.narrow = (a[0] & 1u) != 0;
+		y.rx_dgid = a[1];
+		y.tx_dgid = a[2];
+		ysf_callsign_unpack(&a[3], y.src);
+		ysf_callsign_unpack(&a[13], y.dest);
+		ysf_callsign_unpack(&a[23], y.down);
+		ysf_callsign_unpack(&a[33], y.up);
+		if (y.dest[0] == '\0')
+			strcpy(y.dest, YSF_CP_DEST_ALL);
+		radio_req_ysf_settings(&y);
 		return DL_ST_OK;
 #else
 		return DL_ST_UNAVAILABLE;

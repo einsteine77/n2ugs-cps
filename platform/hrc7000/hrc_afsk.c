@@ -29,6 +29,7 @@ static afsk_mod_t mod;
 static const uint8_t *tones;
 static uint16_t nbits;
 static int16_t amp;
+static uint16_t space_hz;	// the space tone of this transmission: Bell 202's, or MDC-1200's
 static volatile bool busy;
 static bool routed;
 static bool done;
@@ -47,7 +48,7 @@ static void fill(void)
 			if (done) {
 				return;
 			}
-			size_t n = afsk_mod(&mod, tones, nbits, amp, chunk, C7_PROMPT_CHUNK);
+			size_t n = afsk_mod_fsk(&mod, tones, nbits, amp, AFSK_MARK_HZ, space_hz, chunk, C7_PROMPT_CHUNK);
 			if (n == 0) {
 				done = true;
 				return;
@@ -102,14 +103,17 @@ static bool route(bool on)
 
 static bool tx_start(const uint8_t *t, uint16_t n, uint16_t baud, uint16_t mark, uint16_t space, uint8_t level)
 {
-	if (modem == NULL || busy || n == 0 || baud != AFSK_BAUD || mark != AFSK_MARK_HZ || space != AFSK_SPACE_HZ) {
-		return false;	// afsk_mod makes Bell 202 only
+	// 1200 baud with the mark at 1200 Hz: Bell 202 (space 2200 Hz), or MDC-1200 (space 1800 Hz, core/mdc)
+	if (modem == NULL || busy || n == 0 || baud != AFSK_BAUD || mark != AFSK_MARK_HZ ||
+	    (space != AFSK_SPACE_HZ && space != 1800u)) {
+		return false;
 	}
 	if (!route(true)) {
 		return false;
 	}
 	tones = t;
 	nbits = n;
+	space_hz = space;
 	int32_t a = (int32_t)level * hooks->amp_per_level;
 	amp = (int16_t)(a > 32000 ? 32000 : a);
 	afsk_mod_init(&mod, 8000u);

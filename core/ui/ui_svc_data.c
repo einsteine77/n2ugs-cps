@@ -11,11 +11,12 @@
 #include "dmr/dmr_data_api.h"
 #include "codeplug/codeplug.h"
 #include "hal_time.h"
+#include "fmt.h"
 
 uint32_t ui_svc_feat_data(void)
 {
 	return (CONFIG_DMR_SMS ? UI_FEAT_SMS : 0) | (CONFIG_DMR_SIGNALING ? UI_FEAT_SIGNALING : 0) |
-	       (CONFIG_ZONE_SHARE ? UI_FEAT_ZONE_SHARE : 0);
+	       (CONFIG_ZONE_SHARE ? UI_FEAT_ZONE_SHARE : 0) | (CONFIG_DMR_LRRP ? UI_FEAT_LRRP : 0);
 }
 
 static void contact_name(uint32_t id, bool group, char *out, size_t len)
@@ -92,6 +93,13 @@ bool ui_svc_radio_check(uint32_t id)
 	return dmr_signal_radio_check(id);
 }
 
+#if CONFIG_DMR_LRRP
+bool ui_svc_request_position(uint32_t id)
+{
+	return dmr_lrrp_request_position(id);
+}
+#endif
+
 bool ui_svc_call_alert(uint32_t id)
 {
 	return dmr_signal_call_alert(id);
@@ -136,6 +144,22 @@ void ui_svc_poll(void)
 		ev.kind = UI_EV_CALL_ALERT_RESULT;
 		ev.ok = d.kind == DMR_DATA_EV_CALL_ALERT_ACKED;
 		break;
+#if CONFIG_DMR_LRRP
+	case DMR_DATA_EV_POSITION:
+	case DMR_DATA_EV_POSITION_NO_FIX:
+	case DMR_DATA_EV_POSITION_FAILED:
+		ev.kind = UI_EV_POSITION_RESULT;
+		ev.ok = d.kind == DMR_DATA_EV_POSITION;
+		ev.index = d.kind == DMR_DATA_EV_POSITION_NO_FIX ? 1 : 0;
+		if (ev.ok) {
+			sbuf_t b;
+			sb_init(&b, ev.text, sizeof ev.text);
+			sb_coord(&b, d.lat_e7, 'N', 'S');
+			sb_chr(&b, ' ');
+			sb_coord(&b, d.lon_e7, 'E', 'W');
+		}
+		break;
+#endif
 	case DMR_DATA_EV_RADIO_CHECK_OK:
 	case DMR_DATA_EV_RADIO_CHECK_FAILED:
 		ev.kind = UI_EV_RADIO_CHECK;

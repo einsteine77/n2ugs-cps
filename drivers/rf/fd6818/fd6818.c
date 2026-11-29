@@ -86,6 +86,7 @@ const fd6818_variant_t fd6818_variant_default = {
 	.bw_fm_25k = FD6818_BW_FM_25K, .bw_fm_12k5 = FD6818_BW_FM_12K5, .bw_dmr = FD6818_BW_DMR,
 	.band_words = fd6818_band_words,
 	.park_10hz = 14400000u,
+	.am_af_gain = FD6818_AF_GAIN_AM,
 };
 
 #define RSSI_CAL_BAND_GAP_MHZ	100u
@@ -131,6 +132,7 @@ void fd6818_attach_variant(fd6818_t *dev, rfbus_t *bus, const fd6818_variant_t *
 	dev->am = false;
 	dev->am_noise_off = 0;
 	dev->r13 = 0;
+	dev->r48 = 0;
 	dev->r4a = 0;
 	fd6818_agc_reset(&dev->agc);
 #endif
@@ -178,6 +180,9 @@ void fd6818_set_mode(fd6818_t *dev, fd6818_mode_t mode)
 		if (v->dmr != NULL) {
 			write_table(dev, v->dmr, v->dmr_n);
 		}
+		// An FM channel's receive tone would stay in 0x51, and its bit 15 also turns on the chip's sub-audio
+		// transmitter: the tone rides on the 4FSK and no digital burst decodes (hardware-dm32.md 8.4, gotchas 3.18)
+		fd6818_set_rx_tone(dev, FD6818_TONE_NONE, 0);
 	} else {
 		write_table(dev, v->fm, v->fm_n);
 	}
@@ -362,12 +367,15 @@ void fd6818_set_am(fd6818_t *dev, bool am)
 {
 	if (am) {
 		if (!dev->am) {
-			// FM's 0x13 and 0x4A differ by board: the last value the variant's tables write, or the chip's own
+			// FM's 0x13, 0x48 and 0x4A differ by board: the last value the variant's tables write, or the chip's own
 			if (!fm_value(dev->variant, FD6818_REG_GAIN, &dev->r13)) {
 				dev->r13 = fd6818_read(dev, FD6818_REG_GAIN);
 			}
 			if (!fm_value(dev->variant, FD6818_REG_AM_4A, &dev->r4a)) {
 				dev->r4a = fd6818_read(dev, FD6818_REG_AM_4A);
+			}
+			if (dev->variant->am_af_gain != 0u && !fm_value(dev->variant, FD6818_REG_VOLUME, &dev->r48)) {
+				dev->r48 = fd6818_read(dev, FD6818_REG_VOLUME);
 			}
 			// The squelch's level 1 at the chip's own noise threshold, as this board sets it
 			uint16_t r4f;
@@ -377,12 +385,18 @@ void fd6818_set_am(fd6818_t *dev, bool am)
 			dev->am_noise_off = fd6818_am_noise_offset(r4f);
 		}
 		fd6818_write(dev, FD6818_REG_AF, FD6818_AF_AM);
+		if (dev->variant->am_af_gain != 0u) {
+			fd6818_write(dev, FD6818_REG_VOLUME, dev->variant->am_af_gain);
+		}
 		fd6818_write(dev, FD6818_REG_GAIN, FD6818_GAIN_AM_FULL);
 		fd6818_write(dev, FD6818_REG_AM_4A, FD6818_AM_4A);
 		fd6818_agc_reset(&dev->agc);
 	} else if (dev->am) {
 		fd6818_write(dev, FD6818_REG_GAIN, dev->r13);
 		fd6818_write(dev, FD6818_REG_AF, FD6818_AF_FM);
+		if (dev->variant->am_af_gain != 0u) {
+			fd6818_write(dev, FD6818_REG_VOLUME, dev->r48);
+		}
 		fd6818_write(dev, FD6818_REG_AM_4A, dev->r4a);
 	}
 	dev->am = am;

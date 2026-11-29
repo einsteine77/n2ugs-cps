@@ -8,9 +8,11 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-// RADIO_MODE_P25 and RADIO_MODE_NXDN are a channel's modes only (the radio core runs them with the board in
-// RADIO_MODE_DMR, its modem chip's digital mode, docs/spec/p25.md 7, docs/spec/nxdn.md 6): set_mode never gets them
-typedef enum { RADIO_MODE_FM, RADIO_MODE_DMR, RADIO_MODE_P25, RADIO_MODE_NXDN } radio_mode_t;
+// RADIO_MODE_P25, RADIO_MODE_NXDN and RADIO_MODE_YSF are a channel's modes only (the radio core runs them with the
+// board in RADIO_MODE_DMR, its modem chip's digital mode, docs/spec/p25.md 7, docs/spec/nxdn.md 6, docs/spec/ysf.md 8):
+// set_mode never gets them
+typedef enum { RADIO_MODE_FM, RADIO_MODE_DMR, RADIO_MODE_P25, RADIO_MODE_NXDN, RADIO_MODE_YSF, RADIO_MODE_M17,
+	RADIO_MODE_DSTAR } radio_mode_t;
 typedef enum { RADIO_BW_12K5, RADIO_BW_25K } radio_bw_t;
 
 typedef enum { TONE_NONE, TONE_CTCSS, TONE_DCS, TONE_DCS_INV } tone_type_t;
@@ -48,6 +50,8 @@ typedef struct {
 	// With volume: true when that level also scales the PCM speaker path (beeps, DMR voice). False: beeps on the PCM
 	// path would ignore it, so the core caps each beep at the volume percent (radio_beep_level)
 	bool volume_pcm;
+	// Extra noise units allowed to open FM at squelch 1. Must be less than the core's close hysteresis.
+	uint8_t fm_squelch_l1_margin;
 	// Optional: during FM TX, send a single audio tone of hz instead of the microphone (1750 Hz burst, roger beep);
 	// 0 = the microphone again. False when the board can't (not in FM TX)
 	bool (*tx_tone)(uint16_t hz);
@@ -55,6 +59,10 @@ typedef struct {
 	// CW ID): false = a silent carrier, true = the tone again. Only while a tone set with tx_tone runs. Without it the
 	// core keys with tx_tone(hz) / tx_tone(0), which lets the microphone through in the gaps
 	bool (*tx_tone_key)(bool down);
+	// Optional, with tx_tone: the tone being sent is also heard on the speaker (the modem's sidetone) while on is true.
+	// The core turns it on with the FM start tone on air, off when that tone ends or the transmission does. A board
+	// without it plays the start tone's speaker copy with the beep engine
+	void (*tx_tone_side)(bool on);
 	// Optional (CONFIG_DTMF): during FM TX, send the DTMF pair of digit ('0'-'9', '*', '#', 'A'-'D'; hal_dtmf.h)
 	// instead of the microphone until called again; 0 = the microphone again. A new digit replaces the one sounding.
 	// False when the board can't (not in FM TX, not a digit). The core never mixes it with tx_tone
@@ -76,11 +84,15 @@ typedef struct {
 	// receiver's readings tells a carrier from an empty channel in AM, with its own scale and receiver gain taken into
 	// account. False: out of band or the board can't. NULL = no AM on this radio
 	bool (*rx_am)(uint32_t hz, radio_bw_t bw);
+	// Optional: manual VFO AM eligibility on this RF revision and frequency. Queried by the UI and radio tasks.
+	bool (*rx_am_vfo_ok)(uint32_t hz);
 	// Optional: the microphone gain of FM and DMR transmissions, db relative to the board's own levels (the Mic gain
 	// setting, -10..+10; core/radio/mic_gain.h). The board only stores it and applies it at the next transmission
 	// start, so any task may call it. NULL = no gain in the board's audio path: DMR then scales the samples before the
 	// vocoder and FM stays as it is
 	void (*mic_gain)(int8_t db);
+	// Optional D-STAR PCM preamp, Q8: zero keeps the captured microphone level.
+	uint16_t dstar_mic_preamp_q8;
 	// Optional: the reference oscillator trim, parts per billion (the Freq trim setting, -10000..+10000 in steps of
 	// 100; core/radio/ref_trim.h). Positive raises the reference. It moves receive and transmit together, FM and DMR. Any task may call it. The board applies
 	// it now (false) or at the next tune (true: the caller asks the radio task for one, radio_req_retune). NULL = the
@@ -102,6 +114,14 @@ typedef struct {
 	uint16_t (*tx_drive_top)(void);
 	bool (*tx_drive_now)(uint16_t drive);
 	bool (*tx_mark)(int8_t step);
+	// Optional: configure the detector for one candidate on the current FM receive frequency.
+	// The board rearms the detector, and returns false if it cannot run now. Used by receive-only tone search.
+	bool (*rx_tone_test)(const subtone_t *tone);
+#if CONFIG_MONITOR_SCAN
+	// Take/release physical RX-only ownership. A refused take leaves keying untouched.
+	bool (*monitor_rx_only)(bool on);
+	bool (*monitor_tx_blocked)(void);
+#endif
 } hal_radio_t;
 
 #endif

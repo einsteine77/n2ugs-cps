@@ -59,7 +59,8 @@ Block 0x12: +0x00 the channel count (u16), records of 48 bytes from +0x10, chann
 | 0x18 | Bit 4: digital (D). Bits 1-2: power, 0 low, 1 mid, 2 high (D) |
 | 0x19 | Bit 7: wide (25 kHz) FM (D). Bits 2-6: scan list number, 0 none (D, lists 1 and 3 seen). Bits 0-1 unknown |
 | 0x1D | Bit 4: time slot 2 (D). Bits 0-3: color code (D). Bit 5 unknown |
-| 0x1F | RX group list number, 1-based, 0 none (D) |
+| 0x1E | Stock encryption slot when +0x1F bit 6 is set (reported in issue #42) |
+| 0x1F | RX group list number, 1-based, 0 none (D). Bit 6 marks encryption on a DMR channel (reported in issue #42) |
 | 0x21, 0x23 | RX, TX tone, u16. 0xFFFF or 0 none. CTCSS: 4 BCD digits of 0.1 Hz (0x1035 = 103.5 Hz) (D). DCS: bit 15 set, the code's three digits read as a decimal number in bits 0-11 (0x8114 = D276) (D on three codes, section 5) |
 | 0x1A, 0x1C, 0x20 | Unknown. Squelch, TX timeout and admit criterion are not mapped |
 
@@ -136,6 +137,20 @@ Channels past the first block are not read; their number is reported as `too_man
 The web installer runs the conversion as its last step (`c7000ui.js` `bringChannels`, [web-flasher.md](../dev/web-flasher.md)):
 from the stock area its check step read, or read through RadioFoundry's CPS at physical addresses, then written at
 0x700000 by the Codeplug Editor's transport. The stock pages are never written, so the original stays on the radio.
+
+### 4.1 AES-256 keys in stock CPS `.data` files
+
+The exact layout reported in [issue #42](https://github.com/donttellmeimcute/DM32-nxdn-p25/issues/42) has consecutive
+44-byte records starting at file offset `0xD300`. The slot is at byte 0, the 10-byte ASCII name at byte 1, the type at
+byte 11 and the 32 key octets at byte 12. Type `0x04` is AES-256. A record with an empty slot and erased filler ends
+the table. The converter only offers AES-256 records linked to an encrypted DMR channel, and it declines a malformed
+table or repeated slot. The file offset is specific to the reported export. The format of other versions remains open.
+
+Open a matching `.data` file in the Codeplug Editor. Enter the stock CPS **Encryption ID** for each key you want to
+migrate. The editor never uses the slot as the radio's key ID. The same confirmed ID is installed on every linked channel.
+Skipped keys and unsupported formats leave those channels receive-only. The automatic installer leaves them receive-only
+as well. **Write to radio** in the same session transfers the keys directly and keeps unrelated destination keys. A
+different AES-256 key at the same Encryption ID blocks the write. Drafts, exports and support attachments omit the keys.
 
 ## 5. Open points
 

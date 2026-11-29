@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 The RadioFoundry Authors -->
+<!-- Copyright (c) 2026 lyra XE1POC (changes) -->
 
 # NXDN in the codeplug
 
@@ -11,6 +12,7 @@ channel of kind 4 where the build has `CONFIG_NXDN` and the board's air interfac
 | Id | Kind | System type |
 |---|---|---|
 | 4 | NXDN conventional | none |
+| 8 | NXDN conventional voice scrambler | none |
 
 ## 1. Radio-wide record (kind 4)
 
@@ -32,10 +34,13 @@ The tag ([channel-modes.md](channel-modes.md) 2): no system, flag bit 0 transmit
 | 0 | 1 | Bits 0-1 squelch: 0 RAN (every call of the RX RAN), 1 selective (2.1); 2 and 3 read as RAN. Bit 2: 4800 bit/s; clear: 9600 bit/s. Bits 3-7: 0 |
 | 1 | 1 | RX RAN, 0 to 63; 0 = every RAN (TS 1-B 4.1.7.1). Above 63 reads as 0 |
 | 2 | 1 | TX RAN: bit 7 set = bits 5-0 hold it (0 to 63); clear = the RX RAN, 1 when the RX RAN is 0. Bit 6: 0, set reads as clear |
+| 3 | 1 | Bit 0: AES-256 on ([air-encryption.md](air-encryption.md) 3): the channel sends encrypted and plays calls encrypted with its key. Bits 1-7: 0 |
+| 4 | 1 | Key ID, 0 to 63, of the key in the radio's keyring; read only with bit 0 of byte 3 set |
+| 5-11 | 7 | Type-C trunking: trunked, follow every group, the channel plan ([nxdn-trunking.md](nxdn-trunking.md) 4). Shorter blocks are conventional; the radio writes octet 5 and keeps 6-11 |
 
 A zeroed block, or none, is 9600 bit/s, RAN squelch, every RAN received and RAN 1 sent; with the tag's flag bit 0
-clear, receive only. Both rates use 12.5 kHz channel settings ([nxdn.md](nxdn.md) 9). Encryption fields are appended
-later.
+clear, receive only. Both rates use 12.5 kHz channel settings ([nxdn.md](nxdn.md) 9). A block shorter than 5 octets (an
+older codeplug) reads as clear.
 
 The base record carries:
 
@@ -80,5 +85,17 @@ record keeps its own mode. A copy takes its source's tag first. A plain channel 
 
 ## 3. Sharing
 
-A zone share carries an NXDN channel's tag as it is ([zone-share.md](zone-share.md) 4.2): the block is 3 octets, inside
-the share's limit of 64.
+A zone share carries an NXDN channel's tag as it is ([zone-share.md](zone-share.md) 4.2). The key itself stays in the
+radio's keyring. Provision the same key on the receiving radio before transmitting.
+
+## 4. 15-bit voice scrambler (kind 8)
+
+Kind 8 uses the same rate, squelch and RAN bytes (0–2) as kind 4. Byte 3 is 0x02 and byte 4 is the key ID 0–63.
+This is conventional voice only. An absent or malformed block, a Type-C flag, or a missing key blocks transmission.
+Kind 4's AES-256 and Type-C fields retain their existing meanings. The kind 8 tag uses a DMR receive-only base record.
+Firmware without `CONFIG_NXDN_SCRAMBLER` parks kind 8 and refuses PTT. Readers without tag support see receive-only DMR.
+
+The keyring's traffic record uses system 0xFF, algorithm 1, a key ID 0–63 and a two-byte little-endian seed 1–32767.
+IDs are unique within the algorithm. Conventional RX chooses the key announced in the call; TX uses the channel's
+selected key. Clear conventional voice and AES-256 retain their own receive paths. See [nxdn.md](nxdn.md) for the call
+protocol.

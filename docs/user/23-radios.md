@@ -392,6 +392,10 @@ A 160 x 128 color screen, every row visible.
 
 A handheld for 136-174 and 400-480 MHz with a keypad, left and right arrow keys, a channel knob and a color screen.
 FM and DMR voice both ways, CTCSS and DCS, APRS, GPS data, the hotspot and the battery saver work on the radio.
+The default image receives analog FM from 66 through 88 MHz. Select 12.5 or 25 kHz in the VFO Quick menu
+or as the bandwidth of an FM memory channel. Above 88 MHz the radio uses the
+broadcast tuner until air-band AM starts at 108 MHz. In the VFO, type **1 0 5 7**, then **OK**, for 105.7 MHz.
+These bands are receive only. Low-band sensitivity and PLL lock still need measurements on the radio.
 As a [standalone SFR](14-hotspot.md#standalone-sfr) repeater it repeats calls on air 90 ms later and sends its CW ID; its repeated voice carries more bit errors than the original, though it plays.
 Installing: [Moving from stock DM-32UV firmware](19-moving-from-stock-dm32.md).
 
@@ -438,6 +442,11 @@ warning (**Settings > Power saving > Low battery warning**) applies, and a low b
 ### DM-32UV power switch
 
 The power switch is on the knob. The radio sees it turn off (three readings in a row), saves and drops its own power.
+
+The radio can't cut its own power while the knob is still on: the knob feeds the supply directly, in parallel with
+the power latch. So auto power off goes to soft off instead — black screen, receiver and GPS module asleep, no sound
+and no transmission — and any key wakes it again.
+
 The volume control works on the audio amplifier directly. RadioFoundry doesn't read it and can't set it from a PC either.
 
 ### DM-32UV display
@@ -459,13 +468,11 @@ A 240 x 320 color screen. RadioFoundry uses its full resolution, with smooth (an
 - The GPS module is checked at start-up (it must answer within 5 s) and is then powered only while **Settings >
   Location > GPS** is on, which takes effect at once. A fix outdoors hasn't been checked yet.
 - While APRS listens, FM on the APRS frequency plays through a different audio path, which may sound different.
-- Air band and FM broadcast receive
-  ([Air band and FM broadcast](07-channels-zones-vfo.md#air-band-and-fm-broadcast)) are built in but not checked on
-  the radio yet. Broadcast covers 65 to 108 MHz.
+- [Air-band AM receive](07-channels-zones-vfo.md#air-band-and-fm-broadcast) remains available on RF section A.
 - No VOX yet: the board code that reads the microphone level isn't written.
 - Audio linking (USRP) carries DMR only: the FM transmit path from the processor isn't written.
 - No beeps while transmitting: the radio's beep path would put them on the air. A beep still playing when the
-  transmission ends is heard from then on. The DMR talk permit tone is a single short beep played just before the
+  transmission ends is heard from then on. The DMR talk permit tone (the chirp) is played just before the
   radio transmits, while the screen shows ADMITTED ([DMR](09-dmr.md#the-talk-permit-tone)).
 - The signal strength in dBm is uncalibrated: strong signals read high.
 - No vibration alerts: RadioFoundry doesn't drive a vibration motor on it, and **Settings > Sound > Vibrate** isn't in the

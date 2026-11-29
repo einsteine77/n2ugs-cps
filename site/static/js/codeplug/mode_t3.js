@@ -16,7 +16,7 @@ export const siteMax = (model) => 2 ** (12 - NET_BITS[model & 3]) - 1;
 
 // The options word (1): the bits the editor knows, by field. Others are kept as stored
 export const OPTS = {
-	allCalls: 0x0002, emergencyAny: 0x0004, privateCalls: 0x0020, registerTalkgroups: 0x0040, acceptAls: 0x0080,
+	allCalls: 0x0002, emergencyAny: 0x0004, followAll: 0x0008, learnSystem: 0x0010, privateCalls: 0x0020, registerTalkgroups: 0x0040, acceptAls: 0x0080,
 	acceptKill: 0x0100, noRoaming: 0x0200, acceptStun: 0x0400, ipGateway: 0x1000,
 };
 const OPT_MASK = Object.values(OPTS).reduce((a, b) => a | b, 0);
@@ -81,9 +81,9 @@ export const validKey = (k) => /^[0-9A-Fa-f]{32}$/.test(String(k ?? "").replace(
 
 const range = (lo, hi) => ({ type: "int", min: lo, max: hi });
 // Each option's section in the system form, and its help (editor.t3.opt.<key>_help) where it has one
-const OPT_SECTION = { allCalls: "calls", emergencyAny: "calls", privateCalls: "calls", registerTalkgroups: "radio", ipGateway: "radio",
+const OPT_SECTION = { learnSystem: "identity", allCalls: "calls", emergencyAny: "calls", followAll: "calls", privateCalls: "calls", registerTalkgroups: "radio", ipGateway: "radio",
 	acceptAls: "commands", acceptKill: "commands", acceptStun: "commands", noRoaming: "roaming" };
-const OPT_HELP = new Set(["allCalls", "registerTalkgroups", "ipGateway", "acceptAls", "acceptKill", "acceptStun", "noRoaming"]);
+const OPT_HELP = new Set(["allCalls", "followAll", "learnSystem", "registerTalkgroups", "ipGateway", "acceptAls", "acceptKill", "acceptStun", "noRoaming"]);
 const optionFields = (section) => Object.keys(OPTS).filter((k) => OPT_SECTION[k] === section).map((k) =>
 	({ key: k, label: `editor.t3.opt.${k}`, type: "bool", section, help: OPT_HELP.has(k) ? `editor.t3.opt.${k}_help` : undefined }));
 
@@ -173,7 +173,8 @@ export const t3System = {
 export const t3Kind = {
 	id: 1,
 	systemType: 1,
-	contacts: true,		// the talk target is the record's contact, the groups followed its RX group list
+	contacts: true,
+	recordFields: ["contact", "rxList", "acceptBadCrc"],
 	ownFreqs: false,	// the record holds the system's first control channel
 	defaultTx: true,	// a site grants every transmission
 	fallback: true,

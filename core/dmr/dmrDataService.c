@@ -97,8 +97,8 @@ static void unlock(void)
 // --- The burst list being sent ---
 
 // What the list on air is for, so that its end reaches the right owner
-enum { TXK_OTHER, TXK_SMS, TXK_SIGNAL, TXK_ARS, TXK_REPLY, TXK_EMERGENCY, TXK_IP, TXK_UDP, TXK_COUNT };
-static const char *const txKindNames[TXK_COUNT] = { "other", "sms", "signal", "ars", "reply", "emergency", "ip", "udp" };
+enum { TXK_OTHER, TXK_SMS, TXK_SIGNAL, TXK_ARS, TXK_REPLY, TXK_EMERGENCY, TXK_IP, TXK_UDP, TXK_LRRP, TXK_COUNT };
+static const char *const txKindNames[TXK_COUNT] = { "other", "sms", "signal", "ars", "reply", "emergency", "ip", "udp", "lrrp" };
 
 DMR_DATA_BUFFER static dmrBurst_t txBursts[DMR_DATA_MAX_BURSTS];
 static int txBurstCount = 0;
@@ -249,13 +249,15 @@ DMR_DATA_BUFFER static dmrDataMessage_t inbox[DMR_DATA_INBOX_SIZE];
 static uint8_t inboxNewest = 0;
 static uint8_t inboxUsed = 0;
 
-static void post(uint8_t kind, uint32_t id)
+static void post_with_position(uint8_t kind, uint32_t id, int32_t lat, int32_t lon)
 {
 	lock();
 	lastEvent.serial++;
 	lastEvent.kind = kind;
 	lastEvent.id = id;
 	lastEvent.atMs = now;
+	lastEvent.lat_e7 = lat;
+	lastEvent.lon_e7 = lon;
 	dataSerial++;
 	dmrDataEvent_t copy = lastEvent;
 	unlock();
@@ -263,6 +265,11 @@ static void post(uint8_t kind, uint32_t id)
 	{
 		env.notify(&copy, env.ctx);
 	}
+}
+
+static void post(uint8_t kind, uint32_t id)
+{
+	post_with_position(kind, id, 0, 0);
 }
 
 static bool canTransmit(void)
@@ -1673,8 +1680,93 @@ bool dmrDataServiceOwnPosition(lrrpPosition_t *position)
 	return havePosition(position);
 }
 
+#if CONFIG_DMR_LRRP
+#define LRRP_QUERY_START_MS 2000u
+#define LRRP_QUERY_REPLY_MS 12000u
+
+static struct {
+	uint32_t queued, dst;  // API under the service lock, then radio task while dst is nonzero
+	uint32_t token, serial, channel, own, since;
+	bool submitted, sent;
+} lrrpQuery;
+
+bool dmr_lrrp_request_position(uint32_t dst)
+{
+	if (dst == 0 || dst > 0xffffffu)
+		return false;
+	lock();
+	bool ok = channel.ownId != 0 && dst != channel.ownId && lrrpQuery.queued == 0 && lrrpQuery.dst == 0;
+	if (ok) {
+		lrrpQuery.queued = dst;
+		lrrpQuery.channel = channel.channelKey;
+		lrrpQuery.own = channel.ownId;
+	}
+	unlock();
+	return ok;
+}
+
+static void lrrpQueryEnd(uint8_t kind, int32_t lat, int32_t lon)
+{
+	lock();
+	uint32_t dst = lrrpQuery.dst;
+	lrrpQuery.dst = 0;
+	lrrpQuery.submitted = lrrpQuery.sent = false;
+	unlock();
+	if (dst != 0)
+		post_with_position(kind, dst, lat, lon);
+}
+
+static bool lrrpQueryCurrent(void)
+{
+	return lrrpQuery.channel == channel.channelKey && lrrpQuery.own == channel.ownId;
+}
+
+static void lrrpQueryTick(void)
+{
+	if (lrrpQuery.dst == 0) {
+		lock();
+		lrrpQuery.dst = lrrpQuery.queued;
+		lrrpQuery.queued = 0;
+		unlock();
+		if (lrrpQuery.dst == 0)
+			return;
+		if (lrrpQuery.serial == 0)
+			lrrpQuery.serial = now ^ channel.channelKey ^ channel.ownId;
+		lrrpQuery.token = ++lrrpQuery.serial;
+		lrrpQuery.since = now;
+		lrrpQuery.submitted = lrrpQuery.sent = false;
+	}
+	uint32_t limit = lrrpQuery.sent ? LRRP_QUERY_REPLY_MS : LRRP_QUERY_START_MS;
+	if (passthrough || !lrrpQueryCurrent() || now - lrrpQuery.since >= limit ||
+	    (!lrrpQuery.submitted && !canTransmit())) {
+		if (txKind == TXK_LRRP && !txRunning)
+			txPending = false;  // a request cannot start on a new channel after the user retunes
+		lrrpQueryEnd(DMR_DATA_EV_POSITION_FAILED, 0, 0);
+		return;
+	}
+	if (!lrrpQuery.submitted && !dmrDataServiceIsBusy()) {
+		uint8_t doc[LRRP_MAX_DOCUMENT];
+		int n = lrrpBuildImmediateRequest(lrrpQuery.token, doc);
+		if (sendUDP(false, lrrpQuery.dst, DMR_UDP_PORT_LRRP, DMR_UDP_PORT_LRRP, doc, n, DMR_TYPE_RATE_1_2, TXK_LRRP)) {
+			lrrpQuery.since = now;
+			lrrpQuery.submitted = true;
+		}
+	}
+}
+#endif
+
 static void lrrpReceived(uint32_t src, const uint8_t *payload, int length)
 {
+#if CONFIG_DMR_LRRP
+	if (lrrpQuery.sent && lrrpQuery.dst == src && lrrpQueryCurrent()) {
+		bool fix;
+		int32_t lat, lon;
+		if (lrrpDecodeImmediateReport(payload, length, lrrpQuery.token, &fix, &lat, &lon)) {
+			lrrpQueryEnd(fix ? DMR_DATA_EV_POSITION : DMR_DATA_EV_POSITION_NO_FIX, lat, lon);
+			return;
+		}
+	}
+#endif
 	uint8_t next = (lrrpWriteIdx + 1) % LRRP_QUEUE_SIZE;
 	lrrpPendingRequest_t *pending = &lrrpQueue[lrrpWriteIdx];
 
@@ -2035,6 +2127,12 @@ static void txGiveUp(void)
 		case TXK_IP:
 			ipTxDone(false);
 			break;
+#if CONFIG_DMR_LRRP
+		case TXK_LRRP:
+			if (lrrpQuery.submitted)
+				lrrpQueryEnd(DMR_DATA_EV_POSITION_FAILED, 0, 0);
+			break;
+#endif
 #if DMR_DATA_UDP_API
 		case TXK_UDP:
 			udpTxDone(false);
@@ -2056,7 +2154,9 @@ void dmrDataServiceTick(uint32_t nowMs, const dmrDataChannel_t *ch)
 	}
 	if (ch != NULL)
 	{
+		lock();  // publish the channel identity together with the RX/TX attributes
 		channel = *ch;
+		unlock();
 	}
 
 	takeMailbox();
@@ -2133,6 +2233,9 @@ void dmrDataServiceTick(uint32_t nowMs, const dmrDataChannel_t *ch)
 #endif
 	arsTick();
 	lrrpTick();
+#if CONFIG_DMR_LRRP
+	lrrpQueryTick();
+#endif
 	// Confirmed data to us whose last blocks never came (lost bursts): what is missing is asked for
 	if (dmrDataRxConfirmedActive() && ((now - lastBlockWindow) > CNF_RX_STALL_MS))
 	{
@@ -2212,6 +2315,18 @@ void dmrDataServiceTxDone(uint8_t err)
 		case TXK_IP:
 			ipTxDone(err == 0);
 			break;
+#if CONFIG_DMR_LRRP
+		case TXK_LRRP:
+			if (!lrrpQuery.submitted)
+				break;
+			if (err != 0) {
+				lrrpQueryEnd(DMR_DATA_EV_POSITION_FAILED, 0, 0);
+			} else {
+				lrrpQuery.sent = true;
+				lrrpQuery.since = now;
+			}
+			break;
+#endif
 #if DMR_DATA_UDP_API
 		case TXK_UDP:
 			udpTxDone(err == 0);
@@ -2758,6 +2873,9 @@ void dmrDataServiceInit(const dmrDataEnv_t *e)
 	txEnded = false;
 	txEndStamp = false;
 	dmrDataRxReset();
+#if CONFIG_DMR_LRRP
+	memset(&lrrpQuery, 0, sizeof lrrpQuery);
+#endif
 }
 
 void dmrDataServiceSetSettings(const dmrDataSettings_t *s)

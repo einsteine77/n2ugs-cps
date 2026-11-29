@@ -4,6 +4,8 @@
 // or ACK (write) outstanding, resent after the timeout, a duplicate ACK never answered with a DATA (the "Sorcerer's
 // Apprentice" rule of RFC 1123 4.2.3.1). Block numbers roll over from 65535 to 0, as most clients expect.
 #include <string.h>
+#include "config.h"
+#include "settings/settings_pin.h"
 #include "net/tftp.h"
 
 #define OP_RRQ		1
@@ -328,6 +330,13 @@ void tftpReceive(uint32_t srcIp, uint16_t srcPort, uint16_t dstPort, const uint8
 		return;
 	}
 	uint16_t op = get16(p);
+#if CONFIG_STARTUP_PIN
+	if (!settings_programming_allowed()) {
+		if (dstPort == TFTP_PORT && (op == OP_RRQ || op == OP_WRQ))
+			send_error(srcIp, TFTP_PORT, srcPort, TFTP_ERR_ACCESS, "programming locked");
+		return;
+	}
+#endif
 	if (dstPort == TFTP_PORT) {
 		if (op == OP_RRQ || op == OP_WRQ) {
 			request(srcIp, srcPort, op == OP_WRQ, p, length, now);
@@ -410,6 +419,13 @@ void tftpTick(uint32_t now)
 		stats.state = TFTP_IDLE;
 		return;
 	}
+#if CONFIG_STARTUP_PIN
+	if (t.state != TFTP_COMMITTING && !settings_programming_allowed()) {
+		finish();  // do not retry a read block after the owner locks the interfaces
+		stats.state = TFTP_IDLE;
+		return;
+	}
+#endif
 	if (t.state == TFTP_COMMITTING) {
 		const char *msg = NULL;
 		int r = t.f->commit(t.size, &msg);

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // The registry of channel kinds and system types (docs/spec/channel-modes.md 4) in the Codeplug Editor: the same rows
 // as core/codeplug/codeplug_modes.h and the spec's tables (tools/check_modes.py checks all three). Each row names its
 // mode module, which knows the kind's or the type's bytes and fields; the generic layer (channelmodes.js) and the
@@ -9,7 +10,11 @@
 
 import { t3Kind, t3System } from "./mode_t3.js";
 import { p25Kind, p25TrunkKind, p25System } from "./mode_p25.js";
-import { nxdnKind } from "./mode_nxdn.js";
+import { nxdnKind, nxdnScramblerKind } from "./mode_nxdn.js";
+import { ysfKind } from "./mode_ysf.js";
+import { m17Kind } from "./mode_m17.js";
+import { amKind } from "./mode_am.js";
+import { dstarKind } from "./mode_dstar.js";
 
 // id, the C token, the short name the radio shows, the feature that runs it, its module
 export const KINDS = [
@@ -17,6 +22,11 @@ export const KINDS = [
 	{ id: 2, token: "P25", short: "P25", feature: "P25", module: p25Kind },
 	{ id: 3, token: "P25_TRUNK", short: "P25T", feature: "P25_TRUNK", module: p25TrunkKind },
 	{ id: 4, token: "NXDN", short: "NXDN", feature: "NXDN", module: nxdnKind },
+	{ id: 5, token: "AM", short: "AM", feature: "AM_RX", module: amKind },
+	{ id: 6, token: "YSF", short: "YSF", feature: "YSF", module: ysfKind },
+	{ id: 7, token: "M17", short: "M17", feature: "M17", module: m17Kind },
+	{ id: 8, token: "NXDN_SCRAMBLER", short: "NXDN-S", feature: "NXDN_SCRAMBLER", module: nxdnScramblerKind },
+	{ id: 9, token: "DSTAR", short: "D-STAR", feature: "DSTAR", module: dstarKind },
 ];
 
 export const SYSTEM_TYPES = [

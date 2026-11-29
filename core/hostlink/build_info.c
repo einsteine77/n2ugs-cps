@@ -4,11 +4,21 @@
 #include "config.h"
 #include "hostlink/build_info.h"
 #include "ui/i18n.h"
+#include <string.h>
 #if CONFIG_P25
 #include "radio/radio_p25.h"
 #endif
 #if CONFIG_NXDN
 #include "radio/radio_nxdn.h"
+#endif
+#if CONFIG_YSF
+#include "radio/radio_ysf.h"
+#endif
+#if CONFIG_M17
+#include "radio/radio_m17.h"
+#endif
+#if CONFIG_DSTAR
+#include "dstar/radio_dstar.h"
 #endif
 
 #ifndef RFOUNDRY_PRESET
@@ -30,8 +40,10 @@ const char *build_start_now(void) { return lang_code(lang_find(0)); }
 #elif CONFIG_P25
 #define P25_FEATURES	"P25,"
 #endif
-#if CONFIG_P25 && CONFIG_NXDN
-static const char modes_both[] = P25_FEATURES "NXDN,";
+#if CONFIG_P25_DES
+#define P25_DES_FEATURE	"P25_DES,"
+#else
+#define P25_DES_FEATURE	""
 #endif
 
 static const char features[] =
@@ -185,6 +197,12 @@ static const char features[] =
 #if CONFIG_SCAN
 	"SCAN,"
 #endif
+#if CONFIG_MONITOR_SCAN
+	"MONITOR_SCAN,"
+#endif
+#if CONFIG_CW
+	"CW,"
+#endif
 #if CONFIG_BEEP
 	"BEEP,"
 #endif
@@ -203,6 +221,9 @@ static const char features[] =
 #if CONFIG_CPS_FAST
 	"CPS_FAST,"
 #endif
+#if CONFIG_SPLASH_IMAGE
+	"SPLASH_COLOR,"
+#endif
 #if CONFIG_USB
 	"USB,"
 #endif
@@ -211,20 +232,36 @@ static const char features[] =
 #endif
 	"HOSTLINK";	// both listeners run on the host link (USB CDC or a UART)
 
-// P25 and NXDN run where the board's air interface carries them: the Codeplug Editor offers their channels only there
+// P25, NXDN and YSF run where the board's air interface carries them: the Codeplug Editor offers their channels only there
 const char *build_modes_now(void)
 {
-#if CONFIG_P25 && CONFIG_NXDN
-	bool p25 = radio_p25_fits(), nxdn = radio_nxdn_fits();
-
-	return p25 && nxdn ? modes_both : p25 ? P25_FEATURES : nxdn ? "NXDN," : "";
-#elif CONFIG_P25
-	return radio_p25_fits() ? P25_FEATURES : "";
-#elif CONFIG_NXDN
-	return radio_nxdn_fits() ? "NXDN," : "";
-#else
-	return "";
+	static char modes[64];
+	modes[0] = '\0';
+#if CONFIG_P25
+	if (radio_p25_fits())
+		strcat(modes, P25_FEATURES P25_DES_FEATURE);
 #endif
+#if CONFIG_NXDN
+	if (radio_nxdn_fits()) {
+		strcat(modes, "NXDN,");
+#if CONFIG_NXDN_SCRAMBLER
+		strcat(modes, "NXDN_SCRAMBLER,");
+#endif
+	}
+#endif
+#if CONFIG_YSF
+	if (radio_ysf_fits())
+		strcat(modes, "YSF,");
+#endif
+#if CONFIG_M17
+	if (radio_m17_fits())
+		strcat(modes, "M17,");
+#endif
+#if CONFIG_DSTAR
+	if (radio_dstar_fits())
+		strcat(modes, "DSTAR,");
+#endif
+	return modes;
 }
 
 const char *build_features_now(void)

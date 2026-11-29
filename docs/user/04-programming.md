@@ -86,7 +86,7 @@ TFTP ([USB network](15-usb-network.md#programming-over-the-network)).
 In a table, double-click a cell or type on it to edit it in place. Click a column heading to sort, and type in the
 filter to narrow the rows. Check rows and choose **Bulk Edit** to set one field on all of them (not on Zones or RX Lists, whose members are
 edited in their own dialog). **Undo** and **Redo**
-cover every change, including an import.
+cover every change, including an import. Select channels of the same supported DMR, P25 conventional or NXDN mode to assign an AES-256 key from the codeplug’s Keys tab. The selector only shows key IDs loaded for that mode. Choose None to remove AES.
 
 **ARS server** is the DMR ID of the presence server the radio registers with
 ([ARS](10-messages-and-signaling.md#registration-ars-and-location-lrrp)). **IP gateway** is the DMR ID of the radio
@@ -121,12 +121,13 @@ Per system:
 
 When the codeplug holds keys, **Save** as a codeplug file asks whether to include them;
 they are left out unless you tick **Include the keys in this file**. Anyone with a file that holds them can read them.
-CSV and qdmr files hold neither systems nor channel modes: a channel of another mode goes into them as a receive-only
-DMR channel, and comes back from one as that. Keep a codeplug file for them.
+qdmr files hold neither systems nor channel modes: a channel of another mode goes into one as a receive-only DMR
+channel, and comes back from one as that. CSV carries a conventional NXDN channel's mode, rate, squelch, RANs and
+scrambler key ID. Keep a codeplug file for the AES setting, systems and other channel modes. The keyring is separate.
 
 ### P25 and NXDN
 
-Pick **P25**, **P25 Trunking** or **NXDN** in the channel form's **Mode**. Using them on the radio:
+Pick **P25**, **P25 Trunking**, **NXDN** or **YSF** in the channel form's **Mode**. Using them on the radio:
 [Channels, zones and the VFO](07-channels-zones-vfo.md#p25-channels). The talk group is the channel's **TX contact**
 (a group contact) and the RX group list works as on DMR. **Own ID** on a channel overrides the radio's ID for that
 channel.
@@ -147,6 +148,28 @@ channel.
 | Squelch | RAN: every call on the RAN. Selective: the group and calls to this radio |
 | RX RAN | Radio access number heard, 0-63. 0 receives every RAN |
 | TX RAN | RAN sent. Blank: the RX RAN (1 when the RX RAN is 0) |
+
+In CSV, use **Mode** `NXDN 4800` or `NXDN 9600` (`NXDN` alone means 9600 bit/s). The optional **NXDN Squelch**,
+**RX RAN** and **TX RAN** columns carry those settings; a blank one keeps the channel's value.
+
+For conventional 15-bit voice scrambling, add an **NXDN scrambler** key in **Radio → Keyring**. Enter a decimal seed
+from 1 to 32767 and assign a key ID from 0 to 63. Choose **NXDN Scrambler** in the channel's **Mode**, set its rate
+and RANs, then select the matching key ID and write the codeplug. On the radio, a saved conventional NXDN channel
+can select an installed key from **Channels → [channel] → NXDN scrambler**. Hold **OK** to save. Both radios need
+the same seed and key ID. A scrambled memory with a missing key refuses PTT.
+
+In CSV, use `NXDN 4800 Scrambler` or `NXDN 9600 Scrambler` and **NXDN Scrambler Key ID**. The export sets the base
+**RX Only** on scrambled rows for older editors and carries the transmit setting in **NXDN Scrambler TX**. The CSV
+omits the seed. The 15-bit option interoperates with basic voice scrambling and provides limited privacy.
+
+**YSF channel:** the editor does not offer YSF yet, so a YSF channel comes from the radio (the VFO) or a zone shared by another radio. Its settings on the radio:
+
+| Field | Meaning |
+|---|---|
+| Mode | YSF Wide or YSF Narrow |
+| Data type | V/D-1 (voice and data), Data FR (data), DN (voice, narrow) or VW (voice, wide) |
+| DG-ID | Digital group ID, 0-127. 0 receives every DG-ID. The TX DG-ID follows the RX one when the RX one is not 0 |
+| Destination | The call sign called, up to 10 characters. Blank: ALL |
 
 **Radio tab**, per mode:
 

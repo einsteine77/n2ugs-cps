@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // P25 conventional voice on a channel (docs/spec/p25.md 6): the call layer (p25.h) on an air interface session
 // (core/air/air_session.h). The radio core begins it on a P25 channel and ends it on leaving; in between it
 // receives calls, hands their voice frames to a sink, and transmits when the radio core says so. No RTOS call:
@@ -20,6 +21,11 @@ typedef struct {
 	// Transmit, from the provider's task: the next encoded voice frame, false when none is ready. NULL: every
 	// frame is `silence`
 	bool (*tx_voice)(uint8_t imbe[P25_IMBE_BYTES], void *ctx);
+#if CONFIG_AIR_AES
+	// An encrypted transmission is about to start (cfg.enc_tx), from the task that starts it: a fresh message
+	// indicator, one never used before with the key. False: none can be made, PTT is refused
+	bool (*tx_mi)(uint8_t mi[P25_MI_CIPHER_BYTES], void *ctx);
+#endif
 #if CONFIG_P25_TRUNK
 	// A trunked channel (cfg.trunk), from the provider's task: every unit taken, trunking signaling included, and
 	// every call's fields as they come in, played or not (a trunking follower, p25_follow.h, takes both)
@@ -38,6 +44,12 @@ typedef struct {
 	p25_lc_t tx_lc;		// what we call: a talk group or a unit (src is set from unit_id)
 	bool talkaround;	// status symbols say direct (P25_SS_TALKAROUND); else unknown, as to a repeater
 	const uint8_t *silence;	// a voice frame of silence (P25_IMBE_BYTES), from the vocoder
+bool enc_tx;		// refuse PTT if this channel requires encryption and cannot encrypt
+#if CONFIG_AIR_AES
+	const uint8_t *enc_key;	// this channel's traffic key, valid while the engine runs, or NULL
+	uint16_t enc_kid;
+	uint8_t enc_alg;
+#endif
 #if CONFIG_P25_TRUNK
 	bool trunk;		// trunking signaling is received too (a control channel, or a voice channel it granted)
 #endif

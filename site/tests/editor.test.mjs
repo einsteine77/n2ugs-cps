@@ -7,12 +7,25 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { bulkColumns, channelForm, columns, parseAreaKey } from "../static/js/editor/views.js";
-import { empty } from "../static/js/codeplug/model.js";
+import { empty, newChannel } from "../static/js/codeplug/model.js";
+import { DMR_PRIV } from "../static/js/codeplug/records.js";
+import { KEY_ALGS } from "../static/js/codeplug/channelmodes.js";
 import { KEYS } from "../static/js/codeplug/kv.js";
 import { Grid } from "../static/js/editor/grid.js";
 
 const t = (k) => (k === "editor.tot.default" ? "Radio Default" : k);
 const field = (key) => channelForm(empty(), t).find((f) => f.key === key);
+
+test("channel squelch: explicit zero is distinct from the radio default and carries a noise warning", () => {
+	const f = field("squelch");
+	const opts = f.options({});
+	assert.deepEqual(opts.slice(0, 3).map(([v]) => v), [0, 22, 1]);
+	assert.equal(opts.at(-1)[0], 21);
+	assert.equal(opts[1][1], "editor.squelch.open");
+	const note = channelForm(empty(), t).find((x) => x.key === "squelchOpen");
+	assert.equal(note.text(null, { squelch: 22 }), "editor.squelch.open_help");
+	assert.equal(note.text(null, { squelch: 0 }), "");
+});
 
 test("channel TX timeout: 0 shows as the radio default, the rest in the 15 s steps the record stores", () => {
 	const f = field("tot");
@@ -61,6 +74,58 @@ test("the channel table shows the mode the radio uses in a receive-only band", (
 		["editor.mode.air", "editor.mode.bcast", "FM", "DMR"]);
 });
 
+test("Bulk Edit RX Only applies Yes and No to every selected channel without a false error", () => {
+	const m = empty();
+	m.channels.push(newChannel({ name: "One" }), newChannel({ name: "Two" }), newChannel({ name: "Three" }));
+	const c = bulkColumns("channels", m, t).find((x) => x.key === "rxOnly");
+	for (const want of [true, false]) {
+		let err = null;
+		// The same stop-on-error contract as app.js's bulkSet(). A concise setter returning true used to stop at row one.
+		for (const r of m.channels) {
+			err = c.set(r, want);
+			if (err) break;
+		}
+		assert.equal(err, undefined);
+		assert.deepEqual(m.channels.map((r) => r.rxOnly), [want, want, want]);
+	}
+});
+
+test("Bulk Edit AES selects installed keys of one scheme and clears only AES", () => {
+	const m = empty();
+	const byAlg = (token) => KEY_ALGS.find((x) => x.token === token);
+	m.keyring = ["dmr", "p25", "nxdn"].map((name, n) => ({ alg: byAlg(name).alg, id: n + 1, key: "ce".repeat(32) }));
+	const modes = [[0, "dmr"], [2, "p25"], [4, "nxdn"]];
+	for (const [n, [kind, mode]] of modes.entries()) {
+		const rows = [newChannel({ name: "One", mode: "dmr" }), newChannel({ name: "Two", mode: "dmr" })];
+		rows.forEach((r) => { r.kind = kind; });
+		const f = bulkColumns("channels", m, t, { rows }).find((c) => c.key === "bulkAes");
+		assert.equal(f.label, `editor.keys.alg.${mode}`);
+		assert.deepEqual(f.options().map(([k]) => k), [null, n + 1]);
+		for (const r of rows) assert.equal(f.set(r, n + 1), undefined);
+		for (const r of rows) {
+			assert.equal(kind ? r.params.aes : r.dmrPrivacy === DMR_PRIV.aes, true);
+			assert.equal(kind ? r.params.keyId : r.dmrPrivacyKey, n + 1);
+			f.set(r, null);
+			assert.equal(kind ? r.params.aes : r.dmrPrivacy === DMR_PRIV.aes, false);
+		}
+		if (kind === 2) {
+			rows[0].params = { aes: false, des: true, keyId: 17 };
+			f.set(rows[0], null);
+			assert.deepEqual(rows[0].params, { aes: false, des: true, keyId: 17 });
+			f.set(rows[0], n + 1);
+			assert.deepEqual(rows[0].params, { aes: true, des: false, keyId: n + 1 });
+		}
+		if (!kind) {
+			rows[0].dmrPrivacy = DMR_PRIV.basic;
+			rows[0].dmrPrivacyKey = 23;
+			f.set(rows[0], null);
+			assert.equal(rows[0].dmrPrivacyKey, 23);
+		}
+		rows.push(newChannel({ name: "FM" }));
+		assert.equal(bulkColumns("channels", m, t, { rows }).some((c) => c.key === "bulkAes"), false);
+	}
+});
+
 test("Bulk Edit sets no names or numbers, and has nothing to set on zones and RX lists", () => {
 	const keys = (table) => bulkColumns(table, empty(), t).map((c) => c.key);
 	assert.deepEqual([keys("zones"), keys("rxLists")], [[], []]);
@@ -89,4 +154,25 @@ test("Radio tab ARS server and IP gateway: empty is an absent key, 0 is off", ()
 	assert.deepEqual(typed(" 3100500 "), { value: 3100500 });
 	assert.deepEqual(typed("16776415"), { value: 16776415 });
 	for (const s of ["16776416", "-1", "1.5", "abc"]) assert.deepEqual(typed(s), { error: "editor.err.range 0-16776415" }, s);
+});
+
+test("an FM channel's signaling ID: its rows show once a type is chosen, the MDC-1200 ID is typed in hex", () => {
+	const form = channelForm(empty(), t);
+	const f = (key) => form.find((x) => x.key === key);
+	const fm = { mode: "fm", aniType: 0 }, mdc = { mode: "fm", aniType: 1 }, dmr = { mode: "dmr", aniType: 1 };
+	assert.deepEqual([fm, mdc, dmr].map((r) => f("aniType").show(r)), [true, true, false]);
+	assert.deepEqual([fm, mdc, dmr].map((r) => f("aniSend").show(r)), [false, true, false]);
+	assert.deepEqual([fm, mdc, dmr].map((r) => f("aniId").show(r)), [false, true, false]);
+	assert.deepEqual([fm, mdc, dmr].map((r) => f("aniDecode").show(r)), [false, true, false]);
+	assert.equal(f("aniDecode").type, "bool");
+	assert.deepEqual(f("aniType").options().map(([v]) => v), [0, 1]);
+	assert.deepEqual(f("aniSend").options().map(([v]) => v), [0, 1, 2, 3]);
+	const id = f("aniId");
+	assert.deepEqual([id.format(0), id.format(0x2B), id.format(0xBEEF)], ["", "002B", "BEEF"]);
+	const typed = (s) => {
+		const r = { aniId: 0x1234 };
+		return id.parse(r, "aniId", s) ?? r.aniId;
+	};
+	assert.deepEqual(["1a2b", " BEEF ", "0x10", "1", "", "  "].map(typed), [0x1A2B, 0xBEEF, 0x10, 1, 0, 0]);
+	for (const s of ["10000", "12G4", "-1", "any"]) assert.equal(typed(s), "editor.err.mdc_id", s);
 });

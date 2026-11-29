@@ -8,13 +8,30 @@
 #if CONFIG_P25 && CONFIG_IMBE
 #include "p25/p25Voice.h"
 #endif
+#if CONFIG_M17
+#include "m17/m17_voice.h"
+#endif
 
 static volatile uint8_t mic_step = MIC_GAIN_UNITY;
+#if CONFIG_DSTAR
+static volatile uint8_t manual_step = MIC_GAIN_UNITY;
+#endif
 
 void radio_set_mic_gain(uint8_t step)
 {
+	radio_set_mic_gain_with_agc(step, false);
+}
+
+void radio_set_mic_gain_with_agc(uint8_t step, bool agc)
+{
 	if (step > MIC_GAIN_STEPS) {
 		step = MIC_GAIN_STEPS;
+	}
+#if CONFIG_DSTAR
+	manual_step = step;
+#endif
+	if (agc) {
+		step = MIC_GAIN_UNITY;
 	}
 	mic_step = step;
 	bool hw = mic_gain_on_board();
@@ -28,9 +45,19 @@ void radio_set_mic_gain(uint8_t step)
 #if CONFIG_P25 && CONFIG_IMBE
 	p25VoiceSetMicGain(hw ? (uint8_t)MIC_GAIN_UNITY : step);
 #endif
+#if CONFIG_M17
+	m17VoiceSetMicGain(hw ? (uint8_t)MIC_GAIN_UNITY : step);
+#endif
 }
 
 uint8_t radio_mic_gain(void)
 {
 	return mic_step;
 }
+
+#if CONFIG_DSTAR
+uint8_t radio_dstar_mic_gain(void)
+{
+	return mic_gain_on_board() ? MIC_GAIN_UNITY : manual_step;
+}
+#endif

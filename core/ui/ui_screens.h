@@ -16,8 +16,9 @@
 #include "hotspot/hotspot.h"
 #endif
 
-#define UI_ENTRY_MAX	8	// VFO entry digits: 3 MHz digits and 5 decimals (10 Hz)
+#define UI_ENTRY_MAX	9	// eight digits keep 3+5 MHz/decimals; nine select 4+5 for GHz RX (10 Hz steps)
 #define UI_ENTRY_MHZ	3
+#define UI_ENTRY_GHZ_MHZ 4
 #define UI_QUICK_TILES	9
 #define UI_TALL_PX	200	// displays at least this high keep the whole status strip above a screen's title row
 #define UI_BANNER_TEXT	64	// two lines at the widest display class
@@ -45,6 +46,10 @@ typedef struct {
 	char text[UI_BANNER_TEXT];
 } ui_banner_t;
 
+// A loaded privacy key for the visible channel, or the protection of an active voice transmission.
+bool ui_voice_lock_for_tx(const radio_view_t *v);
+bool ui_voice_clear_for_tx(const radio_view_t *v);
+
 #if CONFIG_DUAL_WATCH
 // Dual watch (docs/ux/dual-watch.md): the two channels Home shows, A and B, each a channel of any zone or the VFO. Read
 // from the codeplug when they are picked, so the panes stay still while the radio alternates between them
@@ -60,6 +65,10 @@ typedef struct {
 	char detail[24];	// the rest, short: "TS1 CC1" (DMR), "T100.0 25k" (FM)
 	bool rx;		// a call or signal coming in on it now (on two receivers, both can)
 	bool heard;		// its audio is playing (with two calls at once, one of them)
+	bool tx_voice_lock;	// last tuned view showed a usable transmit privacy key
+	bool tx_voice_clear;	// last tuned view showed a DMR channel with privacy off
+	bool rx_voice_lock;	// current call supplied protected voice to the codec
+	bool rx_privacy_blocked;	// protected voice of the current call is withheld
 	bool busy;		// one receiver: a look in the wait after a call on the other pane found a signal here (not
 				// played; the watch comes here when the wait ends)
 	int16_t rssi_dbm;
@@ -89,6 +98,8 @@ typedef struct {
 } ui_dual_t;
 #endif
 
+enum { UI_GPS_OFF, UI_GPS_SEARCHING, UI_GPS_FIX };
+
 // What the screens show besides the radio view; owned by the UI (ui_app.c)
 typedef struct {
 	uint32_t now_ms;
@@ -100,17 +111,24 @@ typedef struct {
 	char entry_digits[UI_ENTRY_MAX + 1];
 	const char *toast;		// one-line message over the hint row, NULL = none
 	uint8_t quick_focus;		// 0..8 = tiles 1..9
+	int32_t aes_edit;		// VFO AES KID, -1 clear, -2 radio-wide DMR privacy
 	bool quick_edit;		// the focused tile's value editor is open
 	uint8_t brightness;		// backlight percent chosen in quick settings
 	uint8_t tone_target;		// Tone editor: RADIO_TONE_BOTH, RADIO_TONE_TX or RADIO_TONE_RX
 	subtone_t tone_edit;		// Tone editor: the value picked (shown at once, before the radio's view catches up)
 	uint8_t cc_edit;		// Color code editor: the value picked
+	uint32_t air_edit;		// the Quick air tile's value being edited (NAC, RAN, DG-ID or talk group)
+	char air_dest[YSF_CALLSIGN_LEN + 1];	// ... or its YSF destination
 	uint8_t diag_first;	// first board line on the diagnostics page
 	bool locked;		// keys locked (long QUICK)
 	bool scanning;
 	uint8_t usb_net;	// UI_USB_NET_*: the status strip's USB network word and link arrows
 	bool hints;		// the hint row is shown (Settings > Display)
 	bool large_text;	// Home shows only the channel and the talk target (Settings > Display)
+	bool home_no_zone, home_compact_dual;
+	bool home_no_scan_number;
+	uint8_t home_text_color;
+	uint8_t gps_status;	// UI_GPS_*
 	bool privacy;		// the next DMR transmission is encrypted
 	bool hear_all;		// hear all latched (quick tile 5 on DMR); follows the radio view where the radio has it
 	// Here, in the byte before auto_lock_s that was padding: the radio with the least RAM has none to spare in its
@@ -141,11 +159,19 @@ enum {
 	QT_POWER, QT_SQUELCH, QT_TONE, QT_MODE, QT_MONITOR, QT_VOX, QT_SCAN, QT_BANDWIDTH, QT_BRIGHTNESS,
 	QT_TIMESLOT, QT_CC, QT_HEAR_ALL, QT_PRIVACY, QT_TALK_TO,
 	QT_TO_VFO,		// on a channel, in place of QT_MODE: copy the channel to the VFO
+	QT_AES,		// AES-256 key for the current VFO and mode
 	QT_SPLIT,		// in the VFO, in place of QT_MONITOR (FM) / QT_PRIVACY (DMR): the TX frequency or offset
-
+	QT_AIR_CODE,		// P25 NAC, NXDN RAN or YSF DG-ID (tile 2 on those modes)
+	QT_AIR_TG,		// the talk group PTT calls (P25/NXDN, tile 8)
+	QT_YSF_DEST,		// the YSF destination PTT calls (tile 8)
+	QT_YSF_DT,		// the YSF VFO voice data type (tile 3)
+	QT_NXDN_TRUNK,		// the NXDN VFO's Type-C trunking: off, our group, every group (tile 9, nxdn-trunking.md)
 };
 // The tile kind at position 0..8 (keys 1..9) for this channel or the VFO
 uint8_t ui_quick_kind(int pos, const radio_view_t *v);
+const char *ui_vfo_mode_name(uint8_t mode, uint8_t variant);
+uint8_t ui_vfo_variant(const radio_view_t *v);
+int32_t ui_vfo_aes_id(const radio_view_t *v);
 // True when a contact name only repeats its ID ("TG 123" for talkgroup 123): Home then shows the ID once
 bool ui_name_is_id(const char *name, uint32_t id, bool private_call);
 
@@ -179,6 +205,12 @@ typedef struct {
 extern ui_colors_t ui_col;
 // Color theme on color displays (Settings > Display): 0 dark, 1 light, 2 high contrast. After ui_layout_init
 void ui_theme_set(uint8_t theme);
+#if CONFIG_UI_KAWAII
+bool ui_style_available(void);
+void ui_visual_style_set(uint8_t style);
+bool ui_home_name_first_available(void);
+void ui_home_name_first_set(bool on);
+#endif
 // Color displays (Settings > Display): the highlight color (UI_ACCENT_*, ui_svc.h) for list and tile focus and Home's
 // channel number, and whether the status strip is filled with it. Both re-apply the theme's colors
 void ui_accent_set(uint8_t accent);
@@ -227,6 +259,7 @@ typedef struct {
 	ui_item_fn item;
 	const char *empty;		// shown when count is 0
 	const char *hint;
+	bool grid;		// destination tiles; item order and number shortcuts stay the same
 } ui_list_t;
 
 void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l);
@@ -242,6 +275,7 @@ bool ui_list_body_fits(const ui_state_t *s, const ui_list_t *l);
 
 // The boot screen: the mark, the name, the owner's two boot text lines (empty: left out), board and version
 void ui_draw_splash(const char *board_name, const char *version, const char *line1, const char *line2);
+void ui_draw_user_splash(const char *board_name, const char *version, const char *line1, const char *line2);
 void ui_draw_home(const radio_view_t *v, const ui_state_t *s);
 #if CONFIG_DUAL_WATCH
 // Home while dual watch runs: both channels, each with its frequency, which one PTT uses (PTT) and which one a call is
@@ -271,8 +305,9 @@ uint8_t ui_diag_next_page(uint8_t first_line);
 bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *label, size_t label_len,
 	char *value, size_t value_len);
 
-// Frequency typed as digits (VFO entry, the channel editor): positional from 100 MHz down to 10 Hz, at most
-// UI_ENTRY_MAX of them in digits[UI_ENTRY_MAX + 1]. A digit is appended when some band can still start so; false
+// Frequency typed as digits (VFO entry, the channel editor): up to eight digits run from 100 MHz down to 10 Hz;
+// a ninth switches the whole entry to four MHz digits plus five decimals for GHz receive frequencies. Storage is
+// digits[UI_ENTRY_MAX + 1]. A digit is appended when some band can still start so; false
 // when the digits are full, or with a toast naming the bands when no band can
 bool ui_freq_entry_digit(char *digits, uint8_t *len, char d);
 // The typed frequency, or 0 with a toast saying why (fewer than the MHz digits, not in a band)

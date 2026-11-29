@@ -1,0 +1,361 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 lyra XE1POC
+// M17 stream mode voice on a channel (m17_engine.h).
+#include "m17_engine.h"
+
+#include <string.h>
+
+#include "../../hal/hal_radio.h"
+
+// The sync bursts are 8 symbols, so they turn up in payload and noise too: the head hook takes a stream frame only
+// when its LICH decodes (four Golay words, a counter of 0-5), or, inside a call, when the Viterbi decoder corrected
+// no more than this many of the 272 coded bits (frames of noise: 27 or more in m17Test's 500)
+#define M17_ERRS_MAX	15
+
+enum { SYNC_STREAM, SYNC_LSF, SYNC_EOT };
+enum { TX_PRE, TX_LSF, TX_STREAM, TX_EOT, TX_END };
+
+static uint16_t rx_head(const air_frame_t *f, void *ctx);
+static void rx_frame(const air_frame_t *f, void *ctx);
+static void rx_lost(void *ctx);
+
+const air_mode_t m17_air_mode = {
+	.name = "M17",
+	.profile = {
+		.sym_rate = 4800,
+		.levels = 4,
+		.shape = AIR_SHAPE_RRC,		// 4FSK Generation: root raised cosine, alpha 0.5
+		.shape_param = 50,
+		.dev_outer_hz = 2400,		// Dibit, Symbol, and Frequency-shift: +-2.4 kHz, +-0.8 kHz
+		.timing = AIR_TIMING_CONTINUOUS,
+		.bw = RADIO_BW_12K5,
+		.sync_every_syms = 0,		// no 24-symbol pattern
+		.sync_any_syms = M17_FRAME_SYMS,	// a sync burst opens every frame
+		.idle = M17_PREAMBLE_BYTE,
+		.nsyncs = 3,
+		.sync = {
+			{ .id = SYNC_STREAM, .nsyms = 8, .max_errs = 1, .flags = AIR_SYNC_PERIODIC, .frame_at = 0,
+			  .syms = { 0xFF, 0x5D } },
+			// The preamble's last 8 symbols with the LSF sync burst: an LSF only ever follows the preamble
+			{ .id = SYNC_LSF, .nsyms = 16, .max_errs = 2, .flags = AIR_SYNC_START_ONLY, .frame_at = 8,
+			  .syms = { 0x77, 0x77, 0x55, 0xF7 } },
+			// The EoT marker: the head hook ends the call on it
+			{ .id = SYNC_EOT, .nsyms = 8, .max_errs = 1, .flags = AIR_SYNC_PERIODIC, .frame_at = 0,
+			  .syms = { 0x55, 0x5D } },
+		},
+	},
+	.frame_syms = M17_FRAME_SYMS,
+	.head_syms = M17_FRAME_SYMS,	// the interleaver spreads the LICH over the whole frame
+	.lost_frames = 3,
+	.head = rx_head,
+	.rx_frame = rx_frame,
+	.rx_lost = rx_lost,
+};
+
+uint32_t m17_engine_fit(const hal_air_t *air)
+{
+	return air_session_fit(air, &m17_air_mode);
+}
+
+// ── Receive (provider's task) ──
+static void view_begin(m17_engine_t *e) { e->seq++; }
+static void view_end(m17_engine_t *e) { e->seq++; }
+
+static void view_call(m17_engine_t *e)
+{
+	view_begin(e);
+	e->view.rx = e->call;
+	e->view.rx_active = e->in_call;
+	e->view.rx_played = e->played;
+	view_end(e);
+}
+
+// What is played: a stream of 3200 bit/s voice in the clear, of our CAN (or any, rx_can M17_CAN_ANY)
+static bool wanted(const m17_engine_t *e)
+{
+	uint16_t t = e->call.type;
+
+	return e->call.have_lsf && (t & M17_TYPE_STREAM) && M17_TYPE_DT(t) == M17_DT_VOICE && M17_TYPE_ENC(t) == 0 &&
+	       (e->cfg.rx_can == M17_CAN_ANY || M17_TYPE_CAN(t) == e->cfg.rx_can);
+}
+
+static void judge(m17_engine_t *e)
+{
+	bool play = wanted(e);
+
+	if (play && !e->played) {
+		e->played = true;
+		if (e->hooks.rx_start)
+			e->hooks.rx_start(&e->call, e->ctx);
+	} else if (!play && e->played) {
+		e->played = false;
+		if (e->hooks.rx_end)
+			e->hooks.rx_end(e->ctx);
+	}
+	view_call(e);
+}
+
+static void call_begin(m17_engine_t *e)
+{
+	memset(&e->call, 0, sizeof(e->call));
+	e->in_call = true;
+	e->played = false;
+	e->acc_mask = 0;
+	view_begin(e);
+	e->view.rx_calls++;
+	view_end(e);
+}
+
+static void call_end(m17_engine_t *e)
+{
+	if (!e->in_call)
+		return;
+	e->in_call = false;
+	if (e->played && e->hooks.rx_end)
+		e->hooks.rx_end(e->ctx);
+	e->played = false;
+	view_call(e);
+}
+
+static void call_lsf(m17_engine_t *e, const uint8_t lsf[M17_LSF_BYTES], bool late)
+{
+	m17_lsf_t l;
+
+	if (!m17_lsf_unpack(lsf, &l))
+		return;
+	memcpy(e->lsf, lsf, M17_LSF_BYTES);
+	e->call.have_lsf = true;
+	e->call.late = late;
+	e->call.type = l.type;
+	m17_addr_decode(l.src, e->call.src);
+	m17_addr_decode(l.dst, e->call.dst);
+	if (!wanted(e)) {
+		view_begin(e);
+		e->view.rx_rejects++;
+		view_end(e);
+	}
+	judge(e);
+}
+
+static uint16_t rx_head(const air_frame_t *f, void *ctx)
+{
+	m17_engine_t *e = ctx;
+	uint8_t id = (f->flags & AIR_FRAME_NO_SYNC) ? SYNC_STREAM : f->sync_id;
+
+	e->kind = 0;
+	if (id == SYNC_EOT || ((f->flags & AIR_FRAME_NO_SYNC) && !e->locked))
+		return 0;
+	if (id == SYNC_LSF) {
+		if (m17_lsf_decode(f->hard, f->soft, &e->work, e->acc) < 0)
+			return 0;
+		e->kind = SYNC_LSF + 1;
+	} else {
+		m17_stream_decode(f->hard, f->soft, &e->work, &e->st);
+		if (!e->st.lich_ok && !(e->locked && e->st.errs <= M17_ERRS_MAX))
+			return 0;
+		e->kind = SYNC_STREAM + 1;
+	}
+	e->locked = true;
+	return M17_FRAME_SYMS;
+}
+
+static void rx_frame(const air_frame_t *f, void *ctx)
+{
+	m17_engine_t *e = ctx;
+
+	(void)f;
+	if (e->kind == SYNC_LSF + 1) {
+		// A new transmission: whatever was in hand has ended
+		call_end(e);
+		call_begin(e);
+		call_lsf(e, e->acc, false);
+		e->acc_mask = 0x3F;	// nothing more to rebuild
+		return;
+	}
+	if (e->kind != SYNC_STREAM + 1)
+		return;
+	if (!e->in_call)
+		call_begin(e);
+	view_begin(e);
+	e->view.rx_frames++;
+	view_end(e);
+	if (e->st.lich_ok && e->acc_mask != 0x3F) {
+		// Late entry: the LSF rebuilt from the six LICH chunks
+		uint8_t cnt = (uint8_t)(e->st.lich[5] >> 5);
+
+		memcpy(e->acc + 5 * cnt, e->st.lich, 5);
+		e->acc_mask |= (uint8_t)(1u << cnt);
+		if (e->acc_mask == 0x3F) {
+			if (m17_crc(e->acc, M17_LSF_BYTES) == 0)
+				call_lsf(e, e->acc, true);
+			else
+				e->acc_mask = 0;	// a chunk was wrong: collect them again
+		}
+	}
+	if (e->recheck) {
+		e->recheck = false;
+		judge(e);
+	}
+	e->call.frames++;
+	if (e->played && e->hooks.rx_voice)
+		e->hooks.rx_voice(e->st.data, e->ctx);
+	if (e->st.fn & 0x8000u)
+		call_end(e);	// the last frame of the stream
+}
+
+static void rx_lost(void *ctx)
+{
+	m17_engine_t *e = ctx;
+
+	e->locked = false;
+	call_end(e);
+}
+
+// ── Transmit ──
+// Symbols to the session while its queue has room: the preamble, the LSF, stream frames, the EoT marker. Stream
+// contents the encoder has not made yet are waited for as long as the air can spare, then silence goes instead
+static void tx_fill(void *ctx)
+{
+	m17_engine_t *e = ctx;
+	const hal_air_t *air = e->session.air;
+	uint16_t lead = (uint16_t)(((uint32_t)air->tx_lead_ms * m17_air_mode.profile.sym_rate) / 1000 + air->tx_chunk_syms);
+
+	for (;;) {
+		if (e->tx_pos >= M17_FRAME_SYMS) {
+			uint8_t data[M17_STREAM_BYTES];
+			bool last;
+
+			switch (e->tx_phase) {
+			case TX_PRE:
+				memset(e->tx_syms, M17_PREAMBLE_BYTE, M17_FRAME_BYTES);
+				e->tx_phase = TX_LSF;
+				break;
+			case TX_LSF:
+				m17_lsf_frame(e->tx_lsf, e->tx_syms);
+				e->tx_phase = TX_STREAM;
+				break;
+			case TX_STREAM:
+				last = e->tx_stop;
+				if (e->hooks.tx_voice && e->hooks.tx_voice(data, e->ctx)) {
+					// (voice ready)
+				} else if (!e->hooks.tx_voice || last ||
+					   (air_session_tx_state(&e->session) != AIR_TX_PRIMING &&
+					    air_session_tx_queued(&e->session) < lead)) {
+					static const uint8_t quiet[M17_STREAM_BYTES] = M17_C2_SILENCE;
+
+					if (e->hooks.tx_voice)
+						e->view.tx_filler++;
+					memcpy(data, quiet, sizeof(data));
+				} else {
+					return;
+				}
+				m17_stream_frame(e->tx_lsf, (uint8_t)(e->tx_fn % 6u), (uint16_t)(e->tx_fn | (last ? 0x8000u : 0)),
+						 data, e->tx_syms);
+				e->tx_fn = (uint16_t)((e->tx_fn + 1u) & 0x7FFFu);
+				if (last)
+					e->tx_phase = TX_EOT;
+				break;
+			case TX_EOT:
+				m17_eot_frame(e->tx_syms);
+				e->tx_phase = TX_END;
+				break;
+			default:
+				air_session_tx_finish(&e->session);
+				return;
+			}
+			e->tx_pos = 0;
+		}
+		uint16_t n = air_session_tx_space(&e->session);
+
+		if (!n)
+			return;
+		if (n > M17_FRAME_SYMS - e->tx_pos)
+			n = (uint16_t)(M17_FRAME_SYMS - e->tx_pos);
+		if (!air_session_tx(&e->session, e->tx_syms, e->tx_pos, n))
+			return;
+		e->tx_pos = (uint16_t)(e->tx_pos + n);
+	}
+}
+
+static const air_session_ops_t ops = { tx_fill, NULL };
+
+bool m17_engine_begin(m17_engine_t *e, const hal_air_t *air, const m17_engine_cfg_t *cfg,
+		      const m17_engine_hooks_t *hooks, void *ctx)
+{
+	memset(e, 0, sizeof *e);
+	e->cfg = *cfg;
+	e->hooks = *hooks;
+	e->ctx = ctx;
+	return air_session_open(&e->session, air, &m17_air_mode, e, e->frame, e->soft, M17_FRAME_SYMS, &ops, e);
+}
+
+void m17_engine_end(m17_engine_t *e)
+{
+	air_session_close(&e->session);
+}
+
+void m17_engine_retuned(m17_engine_t *e)
+{
+	air_session_retuned(&e->session);
+}
+
+void m17_engine_set(m17_engine_t *e, const m17_engine_cfg_t *cfg)
+{
+	e->cfg = *cfg;
+	e->recheck = true;
+}
+
+bool m17_engine_tx_prepare(m17_engine_t *e)
+{
+	if (!air_session_is_open(&e->session) || !(e->session.fit & AIR_FIT_TX))
+		return false;
+	if (air_session_tx_state(&e->session) == AIR_TX_IDLE) {
+		m17_lsf_t l = { .dst = e->cfg.dst, .src = e->cfg.src, .type = M17_TYPE_VOICE(e->cfg.tx_can) };
+
+		m17_lsf_pack(&l, e->tx_lsf);
+		e->tx_stop = false;
+		e->tx_phase = TX_PRE;
+		e->tx_pos = M17_FRAME_SYMS;
+		e->tx_fn = 0;
+	}
+	return air_session_tx_prime(&e->session);
+}
+
+bool m17_engine_tx_go(m17_engine_t *e)
+{
+	if (!air_session_tx_go(&e->session))
+		return false;
+	e->view.tx_calls++;
+	return true;
+}
+
+void m17_engine_tx_stop(m17_engine_t *e)
+{
+	e->tx_stop = true;
+}
+
+void m17_engine_tx_abort(m17_engine_t *e)
+{
+	air_session_tx_abort(&e->session);
+}
+
+air_tx_state_t m17_engine_tx_state(const m17_engine_t *e)
+{
+	return air_session_tx_state(&e->session);
+}
+
+void m17_engine_tx_clear(m17_engine_t *e)
+{
+	air_session_tx_clear(&e->session);
+}
+
+void m17_engine_view(const m17_engine_t *e, m17_engine_view_t *out)
+{
+	uint8_t seq;
+
+	do {
+		seq = e->seq;
+		*out = e->view;
+	} while ((seq & 1) || seq != e->seq);
+	out->tx = (uint8_t)air_session_tx_state(&e->session);
+}

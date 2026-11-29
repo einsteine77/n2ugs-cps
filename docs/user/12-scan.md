@@ -13,6 +13,14 @@ Which radios have scan and dual watch verified is in the [Radio reference](23-ra
 
 On a channel the radio scans the current zone ("Scanning this zone"). In the VFO it sweeps the band the VFO frequency
 is in ("Scanning the band"). The status line shows SCAN, and the channel name changes as the scan moves.
+For more room for the name on Home, set **Settings > Display > Scan channel number** to **Off**.
+The number comes back when you stop the zone scan.
+
+For a narrower VFO scan, tune the lower frequency and press **OK** on **Tools > Scan low**. Tune the upper frequency
+and press **OK** on **Tools > Scan high**. The radio remembers both. When the limits are in the active band and at least
+one VFO step apart, scanning stays within them. Set the step under **Settings > Talk & listen > VFO step**. Hold **OK**
+on either limit to clear it and scan the full band again. On the DM-32UV, a VHF NXDN VFO scan skips the overlap
+with the AM airband below 137 MHz, keeping the selected NXDN rate throughout the sweep.
 
 A scan needs at least one other channel to go to. It doesn't run in hotspot mode or while you transmit.
 
@@ -22,13 +30,17 @@ If dual watch is running, starting a scan stops it. The radio stays on the selec
 
 - The scan visits the zone's channels in order, from the one it started on. It skips empty positions and channels
   the codeplug marks to skip. FM, DMR, P25 and NXDN channels can be mixed. P25 trunked channels are skipped.
-- On each channel it listens for 150 ms. An FM channel stops the scan when the squelch opens (with the channel's tone,
-  if it needs one). A DMR, P25 or NXDN channel stops it when the radio plays a call. On a signal it listens up to
-  1.5 s for a call it would play.
+- **Tools > Zone scan speed** sets the wait on empty channels from 25 to 500 ms. At the fastest setting, empty
+  DMR channels take 50 ms in zone or VFO scans. If the readings are inconclusive the radio listens for 75 ms.
+  An FM channel stops the scan when the squelch opens, with the
+  channel's tone if it needs one. DMR, P25 and NXDN channels stop it when the radio plays a call. On a signal
+  the radio can listen up to 1.5 s for a call it would play. It advances as soon as it identifies a call it would skip.
 - Turn on [digital monitor](09-dmr.md) before you start the scan to stop on a call to any talkgroup, not only
   the channel's talkgroup and RX group list. It stays on at every channel and on the one the scan ends on. Pressing
   **Monitor** on a DMR channel during the scan turns it off or on for the rest of the scan.
-- On a signal the scan holds. It moves on 2 s after the signal ends, and stays if the signal comes back.
+- **Tools > Zone scan speed > Resume after call** sets how long a zone or VFO scan stays after a call ends.
+  Choose 0 to 10 s. The default is 2 s. The delay starts again each time a reply ends on the same channel.
+  Dual watch has its own delay.
 - Holding **Monitor** pauses the scan.
 
 ## While scanning
@@ -49,6 +61,16 @@ The scan actions:
 | 1 | Skip channel for now | Skips the channel until the scan stops ("Skipped until the scan stops") |
 | 2 | Stay here | Stops the scan on this channel |
 | 3 | Always skip | Not built yet. Edit scan lists in qdmr |
+
+## Find a CTCSS tone or DCS code
+
+Select a conventional FM channel or tune the FM VFO. Stop scan or dual watch and open **Tools > Tone search**.
+Choose **Search CTCSS** or **Search DCS**. The radio waits for a carrier and checks the standard tones or codes.
+Searching DCS covers both normal and inverted codes and may take up to about 95 seconds of carrier time.
+
+The detected tone appears beside **Use for RX**. Select it to use the result for receive squelch. On a memory
+channel use **Save channel** to keep it. **Back** leaves the current tone alone. The first press of PTT during
+search cancels it.
 
 ## Dual watch
 
@@ -98,6 +120,8 @@ then the zones. Pick a zone to see its channels, or **VFO** to watch a VFO frequ
 
 <img src="../ux/screens/160x120i5/dual_zones.png" width="200" alt="Zone for B: the VFO or a zone">
 
+The status bar shows **DUAL**, shortened to **DW** when space is tight.
+
 ### Read Home
 
 <img src="../ux/screens/240x320/home_dual_rx_b.png" width="200" alt="Dual watch Home, a call coming in on B">
@@ -112,7 +136,7 @@ its zone. The selected channel has an arrow under its letter.
 | **RX** (green) and "Receiving on B" | A call is coming in on B. The channel shows who is calling, with RX at the right of that line |
 | "B Joe Smith TG 91 10s ago" | The last calls, newest first, with their channel |
 | "Heard 7s ago" (on the channel) | When the last call on this channel ended, where it fits: amber for the newest call, dim for the other channel |
-| **Busy** (green, on the channel) | The radio is waiting for a reply on the other channel and found a signal here. It is not played yet: the radio goes to it when the wait ends |
+| **Busy** (green, on the channel) | The radio is waiting for a reply on the other channel and found a carrier here. If it starts playing a digital call here, it stays on that call. Otherwise it goes back for the rest of the reply wait |
 | "# 1 talk on B" | A call came in on B in the last 10 s. **#**, **1** talks back there |
 | "# 1 back to A" | Talk back is on and **PTT** is on B (see below) |
 
@@ -121,9 +145,10 @@ By default a call on the other channel never moves **PTT**. You choose.
 ### The wait after a call
 
 The radio has one receiver, so it switches between A and B. When a call ends, it stays on that channel for 1 s so it
-hears the reply. While it waits, it takes short looks at the other channel. A call there shows **Busy** but doesn't
-interrupt: when the wait ends, the radio goes to it. Change the wait with **Settings > Talk > Dual watch delay**
-(0.5 s to 5 s). Shorter finds the other channel sooner; longer keeps more of a reply that starts late.
+hears the reply. While it waits, it checks the other channel briefly. A signal found there shows **Busy**, including
+on digital channels where the radio detects activity by signal strength. The radio goes there when the wait ends.
+Change the wait with **Settings > Talk > Dual watch delay** (0.5 s to 5 s). A shorter wait finds the other channel
+sooner, and a longer one leaves more time for a reply.
 
 ### Talk back
 
@@ -200,5 +225,3 @@ Starting dual watch stops a zone scan. With **Large text** on (Settings > Displa
 marked with an arrow.
 
 [Design and layouts for every display](../ux/dual-watch.md)
-
-The radio core can also scan a VFO range set by two frequencies. There is no menu item for that yet.

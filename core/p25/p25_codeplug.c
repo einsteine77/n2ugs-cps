@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // P25 channels and systems in the codeplug (p25_codeplug.h, docs/spec/p25-codeplug.md)
 #include <string.h>
 #include "config.h"
@@ -42,6 +43,10 @@ void p25_conv_decode(const uint8_t *b, int len, p25_conv_t *out)
 	}
 	out->rx_nac = rx;
 	out->tx_nac = tx;
+	bool enc = len >= 6 && (b[5] & P25_CP_ENC_AES) != 0;
+	out->des = enc && (b[5] & P25_CP_ENC_DES) != 0;
+	out->aes = enc && !out->des;
+	out->kid = out->aes || out->des ? rd16(b, len, 6) : 0u;
 }
 
 void p25_conv_encode(const p25_conv_t *c, uint8_t out[P25_CP_CONV_LEN])
@@ -50,6 +55,8 @@ void p25_conv_encode(const p25_conv_t *c, uint8_t out[P25_CP_CONV_LEN])
 	uint16_t tx_dflt = c->rx_nac == P25_NAC_ANY ? P25_NAC_DEFAULT : c->rx_nac;
 	wr16(&out[1], c->rx_nac == P25_NAC_DEFAULT ? 0u : (uint16_t)(P25_CP_NAC_SET | (c->rx_nac & 0x0FFFu)));
 	wr16(&out[3], c->tx_nac == tx_dflt ? 0u : (uint16_t)(P25_CP_NAC_SET | (c->tx_nac & 0x0FFFu)));
+	out[5] = c->des ? P25_CP_ENC_AES | P25_CP_ENC_DES : c->aes ? P25_CP_ENC_AES : 0u;
+	wr16(&out[6], c->aes || c->des ? c->kid : 0u);
 }
 
 uint32_t p25_unit_id_decode(const uint8_t *b, int len, uint32_t dmr_id)

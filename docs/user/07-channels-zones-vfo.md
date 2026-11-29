@@ -143,7 +143,7 @@ Focus a row and press **OK**:
 | Power, RX CTCSS/DCS, TX CTCSS/DCS, color code, TX time-out | opens a picker: turn the knob (or Up / Down) to the value, **OK** keeps it, **Back** cancels. Color code and time-out also take digits |
 | RX CTCSS/DCS, TX CTCSS/DCS, typed | type a CTCSS tone with its tenths digit: **8 8 5** is 88.5, **1 3 1 8** is 131.8. Under 60 the digits are whole Hz: **6 7** is 67.0, **1 0 0** is 100.0. Start with **0** for a DCS code: **0 2 3** is D023N. **Back** takes the last digit back. For an inverted DCS code, turn the knob one step: each code's I follows its N (D023N, D023I, D025N) |
 | Zones | opens every zone, marked "In" where the channel is. **OK** puts the channel in a zone or takes it out, saved at once. A new channel shows the row once saved |
-| RX, TX, own ID | type the digits, **OK** keeps them, **Back** takes the last digit back. Digits outside the radio's bands are refused as you type. A new RX moves TX with it, so a repeater keeps its offset. If the new RX is in another band (UHF to VHF), or TX would land outside the band, TX is set to the new RX |
+| RX, TX, own ID | type the digits, **OK** keeps them, **Back** takes the last digit back. Digits outside the radio's bands are refused as you type; above 1 GHz that's nine digits, as in the VFO, with **Tools > RX past bands** On. A new RX moves TX with it, so a repeater keeps its offset. If the new RX is in another band (UHF to VHF), or TX would land outside the band, TX is set to the new RX. A frequency the radio only receives, GHz included, saves as an RX only channel in whatever mode you pick |
 | Name | opens text entry (below) |
 | TX contact, RX group list | opens the list of contacts or group lists; type letters to find one |
 
@@ -155,13 +155,19 @@ discard them; the answer starts on "No, keep editing". Saving any channel drops 
 channel you are on: the radio reloads it from the codeplug.
 
 The radio won't save a channel without a name, with RX outside its bands, with TX where it can't transmit (set RX only
-instead), a DMR channel in the broadcast band or in the air band (on a radio that receives AM there), or a DMR channel
-without a TX contact, unless it is RX only. It says which. A DMR channel where the radio receives but can't transmit
-saves when it is RX only.
+instead), a DMR channel in the broadcast band or in the air band (on a radio that receives AM there), or a transmitting
+DMR channel without a TX contact. It says which. An RX-only DMR channel saves without a contact. Other digital modes
+also save without a TX contact, including System Fusion (YSF), D-STAR, and M17.
 
 **Save as new channel** stores the edited copy at the lowest free number and leaves the original as it was.
 **Tune to this ch** tunes the channel and **Share channel to...** sends it to another radio ([Sharing a zone](#sharing-a-zone));
 save or discard your changes first.
+
+On a build with legacy DES-OFB, use the codeplug editor for a conventional P25 memory channel. In **Radio** →
+**Traffic keys**, add **P25 DES-OFB** with its hexadecimal key ID and 16 hexadecimal digits. In the channel
+editor select the algorithm and key ID in **Encryption**.
+The radio refuses PTT if the programmed DES key is unavailable. Use this mode for legacy interoperability.
+
 
 ### Text entry
 
@@ -190,8 +196,9 @@ zone's list ([Editing a zone](#editing-a-zone)), or use **Copy here** there to m
 ## Saving changes to a channel
 
 Change power, squelch, tone, bandwidth, timeslot, color code or mode with quick settings. Then hold **OK** on Home or
-in quick settings. The radio writes the channel in the background and shows "Saved to channel". The squelch is saved
-as the radio's default squelch, not in the channel.
+in quick settings. The radio writes the channel in the background and shows "Saved to channel". A quick-settings
+squelch change is saved as the radio's default squelch, not in the channel. To store a squelch level or always-open
+squelch on one channel, use the codeplug editor's channel **Squelch** field.
 
 A save that fails shows "Couldn't save: ..." and the change stays for now only.
 
@@ -201,8 +208,9 @@ The VFO is an FM VFO or, on a radio with DMR, a DMR VFO. It keeps its mode like 
 the VFO (mode, color code, timeslot, talk target) is kept, also when you go to a channel and come back, and after a
 restart.
 
-1. **OK**, **4** (Zones). The VFO is the first row.
-2. Press **OK**. Home shows the frequency large, and the radio says "VFO: type a frequency".
+1. **OK**, **4** (Zones). The list opens on the current zone.
+2. Move **Up** to the first row, **VFO**, and press **OK**. Home shows the frequency large, and the radio says
+   "VFO: type a frequency".
 
 On a radio with a **VFO/MR** key, press it instead: it goes between the channel and the VFO. **Settings > Keys** can
 give any side key the same job, "VFO/Channel", on a press or a hold.
@@ -246,8 +254,12 @@ what you typed as you go.
 - Type at least the three MHz digits, then press **OK** (or **#** where the radio has that key) to tune.
 - **Back** deletes the last digit.
 - A digit that can't lead to a frequency in the radio's bands is refused, and the radio shows the bands. The bands
-  depend on the radio ([Radio reference](23-radios.md)).
-- Up to eight digits (10 Hz). After 10 s without a key, the entry is dropped.
+  depend on the radio ([Radio reference](23-radios.md)). On a radio with extended receive, a digit past the rated
+  bands is refused while **Tools > RX past bands** is Off.
+- Up to eight digits (10 Hz) — nine on a radio with receive above 1 GHz, where a ninth digit switches the whole
+  entry to four MHz digits: **1 1 2 0 0 0 0 0 0** is 1120.00000 MHz (the first digits read as 112 MHz until the
+  ninth lands). Above 1 GHz needs **Tools > RX past bands** On and tunes receive only. After 10 s without a key,
+  the entry is dropped.
 
 <img src="../ux/screens/160x120i5/home_vfo_entry.png" width="200" alt="Typing a VFO frequency">
 
@@ -288,8 +300,8 @@ In the VFO, **\***, **5** (**\***, **6** in the DMR VFO) is **TX freq** (the spl
 
 ### DMR in the VFO
 
-**\***, **4** in the VFO switches it between FM and DMR on the same frequency ("VFO: DMR"), and to P25 and NXDN after DMR on a
-radio that runs them ([P25 in the VFO](#p25-in-the-vfo), [NXDN in the VFO](#nxdn-in-the-vfo)). In DMR the quick settings are the DMR ones:
+**\***, **4** in the VFO switches it between FM and DMR on the same frequency ("VFO: DMR"), and to P25, NXDN and YSF after DMR on a
+radio that runs them ([P25 in the VFO](#p25-in-the-vfo), [NXDN in the VFO](#nxdn-in-the-vfo), [YSF in the VFO](#ysf-in-the-vfo)). In DMR the quick settings are the DMR ones:
 
 | Key | Tile | What it does in the DMR VFO |
 |---|---|---|
@@ -311,14 +323,18 @@ radio that runs them ([P25 in the VFO](#p25-in-the-vfo), [NXDN in the VFO](#nxdn
 
 ### P25 in the VFO
 
-On a radio that runs P25 ([feature matrix](../feature-matrix.md)), P25 is one of the VFO's modes: **\***, **4** goes FM, DMR, P25, then FM again
-("VFO: P25"). The VFO keeps the mode when the radio is switched off.
+In the VFO, **\***, **4** cycles the supported modes ([feature matrix](../feature-matrix.md)):
+FM, DMR, P25, NXDN48, NXDN96 and YSF (plus any other modes enabled in the build). Each VFO keeps its mode and NXDN rate across a restart.
 
-- It hears clear P25 voice calls on network access code 293, to every talkgroup. Encrypted calls stay silent.
+Select **AES** in Quick settings to choose a key already loaded with the CPS. Use **Up/Down** to choose a key ID or **Off**,
+then press **OK**. It is on key **3** in P25 and NXDN, and key **5** in DMR. DMR also offers **Default** to use the radio-wide
+privacy setting. Selection is saved per VFO and protocol.
+
+- It hears P25 voice calls on network access code 293, to every talkgroup. Encrypted calls require a matching key.
 - PTT sends a P25 voice call to talkgroup 1 from your P25 unit ID, or your DMR ID when the codeplug has none.
 - Home shows "P25", what PTT calls ("TG 1") and the network access code ("NAC 293"). During a call it shows who calls
   and where ("ID 3101234 > TG 7"), or why the call isn't played ("Encrypted: not played", "Other TG: not played").
-  FM's tone and width tiles say "FM only: this is a P25 channel".
+  The width tile is available in FM.
 - The code, talkgroup and talkaround can be changed only from a computer for now (`rfoundry_debug.py radio p25`), and the
   change lasts until the radio is switched off.
 
@@ -337,7 +353,7 @@ silent.
 - **NAC** sets the network access code both ways. Type its hex digits; **Up** and **Down** step the last digit
   through 0-9 and A-F, so for 1A5 type 1, 9, **Up**, 5. F7E receives every NAC. The talk group is **TX contact**, your
   unit ID **Own ID**.
-- **OK** on Mode steps to FM, then DMR, then back to P25 with its settings as they were, so a slip costs nothing.
+- **OK** on Mode steps to NXDN, then YSF, then FM, then DMR, then back to P25 with its settings as they were, so a slip costs nothing.
   Saving the channel as FM or DMR removes its P25 settings: the radio asks first ("Save as FM?"), and "No, keep editing" is the
   default. **Save as new channel** leaves the P25 channel as it is.
 - Scan stops on P25 channels and holds on a call you would hear there. Dual watch takes one as A or B.
@@ -386,12 +402,38 @@ open **Channels**, **New channel from current settings** and save it. The channe
 squelch and the group (when a contact has that group; else group 1).
 
 - Home shows it as in the VFO. The channel's settings show "NXDN" as the mode.
-- **OK** on Mode steps to FM, then DMR, then back to NXDN with its settings as they were. Saving the channel as FM
+- **OK** on Mode steps to YSF, then FM, then DMR, then P25, then back to NXDN with its settings as they were. Saving the channel as FM
   or DMR removes its NXDN settings: the radio asks first ("Save as FM?").
 - **RAN** (0-63) and **Rate** (9600 or 4800 bit/s) are in the channel's settings, with the group (**TX contact**) and
   your unit ID (**Own ID**, up to 65519). RAN 0 receives every RAN. The squelch can be changed only from a computer.
 - Scan stops on NXDN channels and holds on a call you would hear there, at a rate the radio can receive. Dual watch
   takes one as A or B.
+
+### YSF in the VFO
+
+On a radio that runs YSF, YSF is one of the VFO's modes, after NXDN ("VFO: YSF"). It
+is YSF (C4FM) conventional voice and data, Wide or Narrow deviation, through the radio's DMR voice codec.
+Host tested only: it has not been tried on air against a real YSF radio yet.
+
+- It hears voice calls on every DG-ID, to every destination. Data calls are dropped for now.
+- Home shows the source call sign when it has been decoded during a YSF reception, including in Large Text.
+- By default, PTT sends DN voice to ALL with DG-ID 0 and Narrow deviation, using the configured source call sign.
+- Home and **Quick → 4 Mode** show a single **YSF** mode. Home also shows what PTT calls and the DG-ID and data type.
+  During a call it shows who calls and where, or why the call isn't played.
+- **Quick → 3 DT** cycles **V/D-1**, **DN** and **VW**. VW is offered when full-rate voice is built in.
+  V/D-1 and DN automatically use Narrow deviation; VW automatically uses Wide deviation. The channel remains 12.5 kHz.
+  The selection stays in RAM until the radio is switched off.
+- Some radios only transmit YSF or only receive it ([feature matrix](../feature-matrix.md)). One that only receives
+  says "This mode: receive only" on PTT.
+
+### YSF channels
+
+A YSF channel comes from the radio (the VFO: in YSF, open **Channels**, **New channel from current settings** and save it), a zone shared by another radio, or a codeplug written on a computer once the editor offers YSF. The channel keeps the data type, the deviation, the DG-IDs and the destination. The source, downlink and uplink call signs are the radio's own, not the channel's.
+
+- Home shows it as in the VFO. The channel's settings show "YSF Wide" or "YSF Narrow" as the mode.
+- **OK** on Mode steps to YSF Narrow, then FM, then DMR, then P25, then NXDN, then back to YSF Wide with its settings as they were. Saving the channel as FM or DMR removes its YSF settings: the radio asks first ("Save as FM?").
+- **DG-ID** (0-127), **Data type** (V/D-1, Data FR, DN, VW) and **Destination** (up to 10 characters) are in the channel's settings. DG-ID 0 receives every DG-ID. The call signs the radio sends (source, downlink, uplink) are set only from a computer for now (`rfoundry_debug.py radio ysf`).
+- Scan stops on YSF channels and holds on a call you would hear there, at a deviation the radio can receive. Dual watch takes one as A or B.
 
 ### Leaving the VFO
 
@@ -420,8 +462,9 @@ frequency, its TX frequency follows RX, and its mode shows as "AM (air band)" or
 isn't RX Only or is DMR.
 
 In the air band the squelch works as on any FM channel. A broadcast station plays whatever the squelch level, so a
-fading station isn't cut, and the screen shows it is receiving. The LED stays off: a station isn't a call. The squelch only stops a scan on a station:
-while a scan runs, the broadcast band is quiet between stations.
+fading station isn't cut, and the screen shows it is receiving. The green LED stays off. With the VFO tuned to the
+broadcast band, **Tools > Scan** searches for stations using the broadcast step. The receiver stays quiet between
+stations and uses the squelch threshold to stop at a station.
 
 In the broadcast band the knob and **Up** / **Down** step 200 kHz, landing on the odd tenths (88.1, 88.3 ... 107.9)
 where stations are in the Americas. For 100 kHz steps set **Settings > Talk & listen > FM broadcast step** to 100 kHz.
@@ -432,3 +475,11 @@ Either way you can type any frequency, 90.2 for example. In the air band **Auto*
 
 Channels outside the radio's bands don't transmit ("Outside ..."). Receive-only channels show "RX only" as the talk
 target.
+
+### Priority watch during a zone scan
+
+Open a zone, open the channel's actions, and select **Set priority**. Start a zone scan from any channel in that zone.
+The radio checks the saved channel first and again after every two ordinary stops. During another call it briefly
+retunes every two seconds. If the priority channel passes its usual receive filters, the scanner stays through the
+call and reply delay. A quiet check returns to the interrupted channel. A single receiver can briefly interrupt
+audio or miss a short transmission between checks. Select **Clear priority** on the same channel to disable it.

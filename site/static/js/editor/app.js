@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // The Codeplug Editor page: a codeplug from a file or a radio, edited in tables and forms, saved to a file or
 // written back to the radio. Everything runs in the page; the codeplug never leaves it unless the user puts it in a
 // bug report (report.js). The working codeplug is kept in this browser (IndexedDB) so a reload doesn't lose edits.
@@ -10,6 +11,7 @@ import { SerialStream, serialSupported, serialApi, RFOUNDRY_USB, browserErrorKey
 import { CodeplugImage, IDDB_HEADER, EDITOR_REGIONS } from "../codeplug/image.js";
 import { decode, encode, empty, remove, validate, newChannel, newContact, numberAll, assignNumbers } from "../codeplug/model.js";
 import { LIMITS, decodeGeneral } from "../codeplug/records.js";
+import { BOOT_IMAGE_EDGE, packBootImage, BOOT_COLOR_EDGE, packBootColor, bootColorForWrite } from "../codeplug/bootimage.js";
 import { CpsSerial, TransportError, estimate, keepIdentity, IDENTITY, iddbRanges } from "../codeplug/transport.js";
 import { FastError } from "../codeplug/fastlink.js";
 import { areaForWrite, KEYS } from "../codeplug/kv.js";
@@ -20,9 +22,9 @@ import { FakeCpsRadio } from "../codeplug/fakecps.js";
 import { Grid } from "./grid.js";
 import { History } from "./undo.js";
 import { bulkColumns, columns, channelForm, formDialog, membersDialog, refLabel, parseAreaKey } from "./views.js";
-import { systemsTab, systemsShown, modeSettingsPart } from "./modesview.js";
-import { syncModes, countSecrets, withoutSecrets } from "../codeplug/channelmodes.js";
-import { openFile, saveBytes, tftpBytes, datedName, FileError, imageFrom, saveDraft, loadDraft, clearDraft } from "./files.js";
+import { systemsTab, systemsShown, modeSettingsPart, keyringPart } from "./modesview.js";
+import { syncModes, withoutSecrets } from "../codeplug/channelmodes.js";
+import { openFile, saveBytes, secretFreeBytes, stockAesAreaForWrite, tftpBytes, datedName, FileError, imageFrom, saveDraft, loadDraft, clearDraft } from "./files.js";
 import { extensions } from "./extensions.js";
 import "./parts.js";
 import * as diag from "../diag.js";
@@ -38,7 +40,7 @@ const S = {
 	history: new History(),
 	fileName: "codeplug",
 	dirty: false,
-	tab: "channels",
+	tab: location.hash === "#startup-image" ? "radio" : "channels",
 	grid: null,
 	radios: [],
 	conn: null,		// {transport, radio, image: the radio's bytes as last read or written, cable}
@@ -57,8 +59,10 @@ const messages = h("div", { class: "ed-messages", "aria-live": "polite" });
 
 // --- Model changes ---
 
-function load(model, name, { fromRadio = false } = {}) {
+function load(model, name, { fromRadio = false, stockAes = false } = {}) {
 	S.model = model;
+	S.stockAes = stockAes;
+	S.fromRadio = fromRadio;
 	S.fileName = name;
 	S.history.reset();
 	S.dirty = false;
@@ -88,7 +92,7 @@ function draftSoon() {
 	clearTimeout(draftTimer);
 	draftTimer = setTimeout(() => {
 		try {
-			saveDraft({ bytes: saveBytes(encode(S.model)), name: S.fileName, dirty: S.dirty, at: new Date().toISOString() });
+			saveDraft({ bytes: secretFreeBytes(encode(S.model)), name: S.fileName, dirty: S.dirty, at: new Date().toISOString() });
 		} catch {
 			// an invalid model can't be encoded yet; the next change saves it
 		}
@@ -156,7 +160,7 @@ function renderToolbar(errors) {
 	save.addEventListener("click", (e) => {
 		if (e.target.closest(".ed-menu-list button")) save.open = false;
 	});
-	const input = h("input", { type: "file", accept: ".bin,.zip,.yaml,.yml,.csv,.txt", hidden: true, onchange: async () => {
+	const input = h("input", { type: "file", accept: ".bin,.data,.zip,.yaml,.yml,.csv,.txt", hidden: true, onchange: async () => {
 		const f = input.files?.[0];
 		input.value = "";
 		if (f) await openPicked(f.name, new Uint8Array(await f.arrayBuffer()));
@@ -320,10 +324,10 @@ function renumber(tab) {
 
 function bulkSet(tab, g) {
 	const rows = g.selection();
-	const cols = bulkColumns(tab, S.model, t, { features: features() });
+	const cols = bulkColumns(tab, S.model, t, { features: features(), rows });
 	if (!cols.length) return;
-	const pickCol = h("select", {}, ...cols.map((c, i) => h("option", { value: String(i) }, c.label)));
-	const slot = h("div");
+	const pickCol = h("select", { id: "bulk-field" }, ...cols.map((c, i) => h("option", { value: String(i) }, c.label)));
+	const slot = h("div", { class: "form-row" });
 	const errs = h("p", { class: "notice bad", hidden: true });
 	let input;
 	const fill = () => {
@@ -335,11 +339,14 @@ function bulkSet(tab, g) {
 		} else if (c.type === "bool") {
 			input = h("select", {}, h("option", { value: "1" }, t("editor.yes")), h("option", { value: "0" }, t("editor.no")));
 		} else input = h("input", { type: "text" });
-		slot.replaceChildren(h("label", {}, t("editor.value"), input));
+		input.id = "bulk-value";
+		slot.replaceChildren(h("label", { for: "bulk-value" }, t("editor.value")), input);
 	};
 	pickCol.addEventListener("change", fill);
 	fill();
-	dialog(t("editor.bulk_edit_n", { n: rows.length }), [h("label", {}, t("editor.field"), pickCol), slot, errs], t("editor.apply"), (close) => {
+	const fields = h("div", { class: "form-grid form-list" },
+		h("div", { class: "form-row" }, h("label", { for: "bulk-field" }, t("editor.field")), pickCol), slot);
+	dialog(t("editor.bulk_edit_n", { n: rows.length }), [fields, errs], t("editor.apply"), (close) => {
 		const c = cols[pickCol.selectedIndex];
 		const v = c.type === "select" ? input._opts[input.selectedIndex][0] : c.type === "bool" ? input.value === "1" : input.value;
 		let err = null;
@@ -375,6 +382,43 @@ function openRecord(tab, r) {
 }
 
 // --- Radio tab: the radio-wide settings ---
+
+function bootImageField(g) {
+	const current = S.model;
+	const err = h("span", { class: "small ed-err", "aria-live": "polite" });
+	const setImage = (bootImage, bootColor) => change(t("editor.undo.edit"), () => {
+		S.model.general = { ...S.model.general, bootImage, bootColor };
+	});
+	const input = h("input", { id: "g-boot-image", type: "file", accept: "image/png,image/jpeg,image/webp" });
+	input.addEventListener("change", async () => {
+		const file = input.files[0];
+		if (!file) return;
+		try {
+			const image = await createImageBitmap(file);
+			try {
+				const fit = (edge) => {
+					const canvas = h("canvas", { width: edge, height: edge });
+					const ctx = canvas.getContext("2d");
+					const scale = edge / Math.max(image.width, image.height);
+					const w = Math.max(1, Math.round(image.width * scale));
+					const hgt = Math.max(1, Math.round(image.height * scale));
+					ctx.drawImage(image, Math.floor((edge - w) / 2), Math.floor((edge - hgt) / 2), w, hgt);
+					return ctx.getImageData(0, 0, edge, edge).data;
+				};
+				if (S.model === current && input.files[0] === file)
+					setImage(packBootImage(fit(BOOT_IMAGE_EDGE)), packBootColor(fit(BOOT_COLOR_EDGE)));
+			} finally {
+				image.close();
+			}
+		} catch {
+			err.textContent = t("editor.general.boot_image_error");
+			input.value = "";
+		}
+	});
+	return h("div", { class: "form-row" }, h("label", { for: "g-boot-image" }, t("editor.general.boot_image")),
+		input, g.bootImage ? button(t("editor.general.boot_image_reset"), () => setImage(null, null), { quiet: true }) : null,
+		h("span", { class: "small muted" }, t("editor.general.boot_image_help")), err);
+}
 
 function radioTab() {
 	const g = S.model.general;
@@ -417,6 +461,7 @@ function radioTab() {
 			field("radioName", t("editor.general.radio_name"), LIMITS.radioName, t("editor.general.radio_name_help"), text(LIMITS.radioName)),
 			field("bootLine1", t("editor.general.boot1"), LIMITS.bootText, null, text(LIMITS.bootText)),
 			field("bootLine2", t("editor.general.boot2"), LIMITS.bootText, null, text(LIMITS.bootText)),
+			bootImageField(g),
 			field("groupHang", t("editor.general.group_hang"), 3, t("editor.general.hang_help"), num(0, 255)),
 			field("privateHang", t("editor.general.private_hang"), 3, t("editor.general.hang_help"), num(0, 255)),
 			field("arsServer", t("editor.general.ars_server"), 8, t("editor.general.ars_server_help"), areaKey("arsServer")),
@@ -425,7 +470,7 @@ function radioTab() {
 			onOff("totWarnTone", t("editor.general.tot_warn_tone")),
 			onOff("batteryTone", t("editor.general.battery_tone")),
 			onOff("txDenyTone", t("editor.general.tx_deny_tone")),
-			...modeSettingsPart(api(), features())),
+			...modeSettingsPart(api(), features()), ...keyringPart(api(), features())),
 	];
 	if (S.conn) {
 		const p = S.conn.probe;
@@ -454,6 +499,30 @@ function problemsTab(p) {
 
 // --- Files ---
 
+function chooseStockAes(plan) {
+	return new Promise((done) => {
+		let result = null;
+		const inputs = plan.rows.map(({ slot, name, channels }) => {
+			const id = `stock-aes-${slot}`;
+			const entry = h("input", { id, type: "text", inputmode: "numeric", maxlength: "3", autocomplete: "off",
+				"aria-label": t("editor.stock_aes.id", { slot }) });
+			const row = h("div", { class: "form-row" }, h("label", { for: id }, t("editor.stock_aes.row", { slot, name, channels })), entry);
+			return { slot, entry, row };
+		});
+		const error = h("p", { class: "ed-err", "aria-live": "polite" });
+		dialog(t("editor.stock_aes.title"), [h("p", {}, t("editor.stock_aes.help")), ...inputs.map((x) => x.row), error],
+			t("editor.stock_aes.apply"), (close) => {
+				const chosen = plan.apply(new Map(inputs.map(({ slot, entry }) => [slot, entry.value])));
+				if (chosen.error || !chosen.keys) {
+					error.textContent = t(`editor.stock_aes.${chosen.error || "none"}`);
+					return;
+				}
+				result = chosen;
+				close();
+			}, () => done(result), { cancel: t("editor.stock_aes.skip") });
+	});
+}
+
 async function openPicked(name, bytes) {
 	try {
 		const f = await openFile(name, bytes);
@@ -462,11 +531,18 @@ async function openPicked(name, bytes) {
 			say(t("editor.opened", { name }), "ok");
 		} else if (f.kind === "converted") {
 			// another firmware's codeplug (a stock radio's backup, say): converted, never shown as raw bytes
-			load(decode(f.image), name.replace(/\.[^.]+$/, ""));
+			const migrated = f.stockAes ? await chooseStockAes(f.stockAes) : null;
+			if (migrated) {
+				const locked = f.notes.find((x) => x.code === "stock_aes_rx_only");
+				if (locked) locked.n -= migrated.channels;
+				f.notes = f.notes.filter((x) => x.n > 0);
+			}
+			load(migrated ? f.model : decode(f.image), name.replace(/\.[^.]+$/, ""), { stockAes: migrated !== null });
 			const c = f.counts;
 			diag.note("codeplug converted", { from: f.from, ...c, notes: f.notes });
-			say(t("editor.converted", { name, format: t(`editor.format.${f.from}`), channels: c.channels, zones: c.zones, contacts: c.contacts, rxLists: c.rxLists }),
-				f.notes.length ? "warn" : "ok");
+			const summary = t("editor.converted", { name, format: t(`editor.format.${f.from}`), channels: c.channels, zones: c.zones,
+				contacts: c.contacts, rxLists: c.rxLists });
+			say(migrated ? `${summary} ${t("editor.stock_aes.imported", { n: migrated.keys })}` : summary, f.notes.length ? "warn" : "ok");
 			if (f.notes.length) {
 				dialog(t("editor.converted_left_out"), [h("ul", {}, ...f.notes.map((x) => h("li", {}, t(`editor.qdmr.note.${x.code}`, { n: x.n }))))],
 					null, null, () => {}, { cancel: t("editor.close") });
@@ -488,17 +564,8 @@ function saveFile(kind) {
 	const errors = problems().filter((p) => p.level === "error");
 	if (errors.length) return say(t("editor.err.fix_first", { n: errors.length }), "bad");
 	const img = encode(S.model);
-	// keys (channel-modes.md 8) go into a file only when the user turns them on for this export
-	const n = countSecrets(img.bytes);
-	if (!n) return saveImage(kind, img);
-	const box = h("input", { type: "checkbox", id: "keep-secrets" });
-	dialog(t("editor.secrets.title"), [h("p", {}, t("editor.secrets.text", { n })),
-		h("div", { class: "form-row form-check" }, h("label", { for: "keep-secrets" }, t("editor.secrets.include")), box)],
-	t("editor.save"), (close) => {
-		close();
-		if (!box.checked) withoutSecrets(img.bytes);
-		saveImage(kind, img);
-	});
+	withoutSecrets(img.bytes);
+	saveImage(kind, img);
 }
 
 function saveImage(kind, img) {
@@ -539,7 +606,7 @@ async function connect() {
 		const hash = location.hash;
 		S.fake = S.fake || new FakeCpsRadio({ board: "DM-1701", image: CodeplugImage.blank().bytes, foreign: hash === "#sim-foreign",
 			// #sim-modes: firmware that runs every channel mode the editor knows (modes.js)
-			features: hash.startsWith("#sim-compact") ? "FM,DMR,IDDB_COMPACT" : hash.startsWith("#sim-modes") ? "FM,DMR,DMR_TRUNK,P25,P25_TRUNK,NXDN" : "FM,DMR", release: hash.match(/[#&]release=([\w.]+)/)?.[1],
+			features: hash.startsWith("#sim-compact") ? "FM,DMR,SPLASH_COLOR,IDDB_COMPACT" : hash.startsWith("#sim-modes") ? "FM,DMR,SPLASH_COLOR,DMR_TRUNK,P25,P25_TRUNK,NXDN" : "FM,DMR,SPLASH_COLOR", release: hash.match(/[#&]release=([\w.]+)/)?.[1],
 			gitTime: Number(hash.match(/[#&]git_time=(\d+)/)?.[1]) || 0 });
 		stream = S.fake.stream();
 	} else {
@@ -889,7 +956,13 @@ async function planWrite() {
 		// the same codeplug with this radio's own name, ID and boot text kept, and what each would send
 		// (compared byte for byte: two plans can send the same number of bytes. The second is planned only when there
 		// is something to keep: each plan is a pass over every block's CRC)
-		areaForWrite(file.bytes, c.image.bytes, S.model.base?.bytes);
+		if (S.stockAes) {
+			const problem = stockAesAreaForWrite(file.bytes, c.image.bytes, S.model.base?.bytes);
+			if (problem) return say(t(`editor.stock_aes.${problem.code}`, { id: problem.id }), "bad");
+		} else {
+			areaForWrite(file.bytes, c.image.bytes, S.model.base?.bytes);
+		}
+		if (c.transport.colorSplash) bootColorForWrite(file.bytes, c.image.bytes, S.model.base?.bytes, S.model.general, !S.fromRadio);
 		const kept = keepIdentity(file, c.image);
 		const differs = IDENTITY.some(([a, b]) => kept.bytes.subarray(a, b).some((x, i) => x !== file.bytes[a + i]));
 		const plans = { file: await c.transport.plan(file, c.image, { iddb }) };
@@ -974,6 +1047,7 @@ function writeChosen(c, { want }, iddb, prepared) {
 			if (iddb) c.dbKnown = true;
 			S.iddbChanged = false;
 			S.model.base = want;
+			S.fromRadio = true;
 			S.model.iddb = dbHeader(want.bytes);	// format N when it went to a radio that reads only that
 			S.dirty = false;
 			refresh();
@@ -1090,9 +1164,9 @@ function reportContext() {
 // What the user may add to a report: the codeplug being edited and the one last read from the radio
 function reportFiles() {
 	const out = [];
-	if (S.model) out.push({ name: "codeplug-edited.bin", label: t("report.attach_codeplug"), data: () => saveBytes(encode(S.model)) });
+	if (S.model) out.push({ name: "codeplug-edited.bin", label: t("report.attach_codeplug"), data: () => secretFreeBytes(encode(S.model)) });
 	const radio = S.conn?.image || S.lastRadioImage;
-	if (radio) out.push({ name: "codeplug-radio.bin", label: t("report.attach_radio"), data: () => saveBytes(radio) });
+	if (radio) out.push({ name: "codeplug-radio.bin", label: t("report.attach_radio"), data: () => secretFreeBytes(radio) });
 	return out;
 }
 

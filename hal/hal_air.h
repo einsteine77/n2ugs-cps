@@ -22,6 +22,9 @@ typedef enum { AIR_TIMING_CONTINUOUS, AIR_TIMING_TDMA } air_timing_t;
 
 // air_sync_t.flags
 #define AIR_SYNC_START_ONLY	0x01	// on air only at the start of a transmission (a preamble's tail + the first sync)
+// Recurs exactly every sync_any_syms symbols while on air (a short pattern that payload imitates often): while a
+// receiver holds a lock it takes this pattern only there, or two spacings on (one missed)
+#define AIR_SYNC_PERIODIC	0x02
 
 // One fixed pattern a mode puts on air. A provider with a correlator of its own takes the first ones it can use (a
 // modem chip: 24 symbols, all outer, not START_ONLY), as many as it holds, so a mode lists its patterns most useful
@@ -128,6 +131,9 @@ typedef struct {
 	uint32_t halves;	// FM copy halves taken (a tap provider)
 	uint32_t overruns;	// ... dropped: the task was behind
 	uint32_t chunks;	// chunks handed to the framer (AIR_EV_RX)
+	uint32_t copy_restarts;	// the copy set up again after no half came for a while (a tap provider)
+	uint32_t lost_ms;	// ... the first since start-up: its uptime (0: none) and four words of the platform's interrupt
+	uint32_t lost_regs[4];	// controller just before the poll that found it, as the provider's source lists them
 } air_rx_counts_t;
 
 // A provider. One session at a time: open ... close. The core stops the board's DMR stack before open (the provider

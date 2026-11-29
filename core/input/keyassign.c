@@ -19,6 +19,9 @@ static const uint8_t fn_action[KEYFN_COUNT] = {
 	[KEYFN_COPY_VFO] = ACT_COPY_VFO, [KEYFN_DUAL_WATCH] = ACT_DUAL_WATCH, [KEYFN_AB] = ACT_AB,
 	[KEYFN_VFO_TOGGLE] = ACT_VFO_TOGGLE,
 	[KEYFN_TALK_LABEL] = ACT_TALK_LABEL,
+#if CONFIG_DMR_REPLAY
+	[KEYFN_DMR_REPLAY] = ACT_DMR_REPLAY,
+#endif
 };
 
 bool keyassign_allowed(uint8_t fn, bool hold)
@@ -33,6 +36,10 @@ bool keyassign_allowed(uint8_t fn, bool hold)
 	if (fn == KEYFN_TONE_BURST) {
 		return false;
 	}
+#endif
+#if !CONFIG_DMR_REPLAY
+	if (fn == KEYFN_DMR_REPLAY)
+		return false;
 #endif
 	return hold ? fn != KEYFN_MONITOR && fn != KEYFN_TONE_BURST : fn != KEYFN_EMERGENCY;
 }

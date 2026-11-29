@@ -10,7 +10,8 @@ int32_t mbe_cos_i(uint32_t ph)
 	uint32_t i = ph >> 22;
 	int32_t c0 = mbe_sin_idx(i + 256u), c1 = mbe_sin_idx(i + 257u);
 
-	return c0 + fxp_mulshr(c1 - c0, (int32_t)(ph & 0x3FFFFFu), 22);
+	// Adjacent Q15 table values differ by at most 202: the product fits int32_t.
+	return c0 + (((c1 - c0) * (int32_t)(ph & 0x3FFFFFu)) >> 22);
 }
 
 int32_t mbe_exp2_q11(int32_t x)
@@ -58,7 +59,7 @@ int32_t mbe_log2_q11_64(uint64_t x)
 	return mbe_log2_q11(l);
 }
 
-static inline __attribute__((always_inline)) int32_t mulq15(int32_t a, int32_t b) { return fxp_mulshr(a, b, 15); }
+static inline __attribute__((always_inline)) int32_t mulq15(int32_t a, int16_t b) { return fxp_mul_q15(a, b); }
 
 // Complex FFT of N points, radix 2, decimation in time, no scaling; the inverse (e^{+i}) when inv. The k = 0 and
 // k = half/2 butterflies of each stage need no multiply.

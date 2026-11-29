@@ -141,3 +141,8 @@ codeplug, so the [Codeplug Editor](04-programming.md) can set it too.
 
 LRRP answers location requests from a dispatcher. A radio without GPS ([Radio reference](23-radios.md)) answers "no
 fix". **Settings > Location > Answer GPS requests** turns the answers off.
+
+To ask a cooperating radio for one position, open a private contact's actions and choose **Position** on a
+conventional DMR channel that allows transmit. The result shows the coordinates reported by that radio, a response
+without a fix, or a timeout. Changing frequency, slot, or color code ends the request. Both radios need interoperable
+LRRP on UDP 4001. Replies are unauthenticated; use the action only with stations that agreed to share their location.

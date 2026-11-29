@@ -58,6 +58,27 @@ bool ui_svc_aprs_msg_delete(uint8_t i) { return aprs_msg_delete(i); }
 #endif
 
 #if CONFIG_APRS_RX
+size_t ui_svc_aprs_last_frame(uint8_t *out, size_t max)
+{
+	return aprs_last_frame(out, max);
+}
+
+bool ui_svc_aprs_scope(int16_t out[APRS_SCOPE_SAMPLES], uint32_t *seq, uint32_t *stamp, aprs_rx_stats_t *stats)
+{
+	aprs_rx_stats(stats);
+	return aprs_scope_snapshot(out, seq, stamp);
+}
+
+bool ui_svc_aprs_sonde(imet_view_t *out, uint32_t *hz, bool *active)
+{
+	return aprs_sonde_snapshot(out, hz, active);
+}
+
+uint32_t ui_svc_gps_distance(int32_t lat1, int32_t lon1, int32_t lat2, int32_t lon2)
+{
+	return aprs_distance_m(lat1, lon1, lat2, lon2);
+}
+
 uint8_t ui_svc_aprs_station_count(void)
 {
 	return aprs_station_count();

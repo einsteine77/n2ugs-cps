@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // NXDN conventional voice (docs/spec/nxdn.md): the frame and its channels, the framer's table for the mode, and a
 // voice call on top of them. Section numbers are NXDN TS 1-A's (Common Air Interface) unless another part is named.
 //
@@ -13,6 +14,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "../config.h"
 #include "../air/air_framer.h"
 #include "../fec/conv.h"
 
@@ -67,6 +69,9 @@
 
 // Message types (6.4.1)
 #define NXDN_MSG_VCALL		0x01
+#define NXDN_MSG_VCALL_ASSGN	0x04		// trunked (Type-C), outbound on the control channel's CAC
+#define NXDN_MSG_VCALL_ASSGN_DUP 0x05
+#define NXDN_MSG_SITE_INFO	0x18
 #define NXDN_MSG_VCALL_IV	0x03
 #define NXDN_MSG_TX_REL_EX	0x07
 #define NXDN_MSG_TX_REL		0x08
@@ -114,8 +119,8 @@ static inline uint8_t nxdn_msg_type(const uint8_t *msg) { return msg[0] & 0x3F; 
 // ── Frame fields. hard: the frame (NXDN_FRAME_BYTES), soft: one value per symbol (AIR_SOFT_OUTER at +3) or NULL ──
 // The decoders' memory, the caller's: the Viterbi decisions and the depunctured soft bits of a FACCH1, the longest
 typedef struct {
-	uint16_t dec[96];
-	int8_t soft[192];
+	uint16_t dec[176];
+	int8_t soft[352];
 } nxdn_fec_work_t;
 
 // FSW and LICH; the rest of the frame is left as it was
@@ -129,6 +134,23 @@ int nxdn_sacch_get(const uint8_t *hard, const int8_t *soft, nxdn_fec_work_t *w, 
 void nxdn_facch1_put(uint8_t *frame, uint8_t half, const uint8_t in[NXDN_FACCH1_BYTES]);
 int nxdn_facch1_get(const uint8_t *hard, const int8_t *soft, uint8_t half, nxdn_fec_work_t *w,
 		    uint8_t out[NXDN_FACCH1_BYTES]);
+// CAC, the outbound control channel (4.5, RCCH): SR (8) and a 144-bit message in 155 bits behind the LICH, CRC-16,
+// punctured to 300 bits. out/in: NXDN_CAC_BYTES, MSB first (SR in byte 0, the message from byte 1)
+#define NXDN_CAC_BITS		155
+#define NXDN_CAC_BYTES		20
+#define NXDN_CAC_MSG_BYTES	18
+#define NXDN_USC_CAC		0		// the functional channel of an outbound RCCH frame
+void nxdn_cac_put(uint8_t *frame, const uint8_t in[NXDN_CAC_BYTES]);
+int nxdn_cac_get(const uint8_t *hard, const int8_t *soft, nxdn_fec_work_t *w, uint8_t out[NXDN_CAC_BYTES]);
+// Long CAC, what a subscriber sends on the control channel (inbound RCCH): SR (8) and a 128-bit message in 136 bits,
+// CRC-16, punctured 5 of each 26 coded bits to 252, 21 x 12. A burst is FSW, LICH and the long CAC (144 symbols)
+#define NXDN_LCAC_BITS		136
+#define NXDN_LCAC_BYTES		17
+#define NXDN_LCAC_MSG_BYTES	16
+#define NXDN_USC_LCAC		1		// the functional channel of an inbound RCCH frame, long CAC
+#define NXDN_LCAC_SYMS		(NXDN_SACCH_SYM + 126)
+void nxdn_lcac_put(uint8_t *frame, const uint8_t in[NXDN_LCAC_BYTES]);
+int nxdn_lcac_get(const uint8_t *hard, const int8_t *soft, nxdn_fec_work_t *w, uint8_t out[NXDN_LCAC_BYTES]);
 // n = 0..3. The 72 bits as on air, descrambled: their FEC is the voice path's (docs/spec/nxdn.md 5)
 void nxdn_vch_put(uint8_t *frame, uint8_t n, const uint8_t in[NXDN_EHR_BYTES]);
 void nxdn_vch_get(const uint8_t *hard, uint8_t n, uint8_t out[NXDN_EHR_BYTES]);
@@ -165,6 +187,11 @@ typedef struct {
 	uint8_t coasted;	// frames in a row placed without a LICH
 	nxdn_fec_work_t work;	// the decoders' memory (the call layer's too)
 	uint32_t ran_rejects;	// frames of another RAN dropped
+	// Trunked: outbound control channel frames (RCCH, CAC) are taken too and their message (NXDN_CAC_MSG_BYTES,
+	// CRC held, of our RAN) handed here instead of to frame. NULL: a conventional receiver, RCCH dropped
+	void (*cac)(const uint8_t *msg, void *ctx);
+	void *cac_ctx;
+	uint32_t cac_ok, cac_fail;
 } nxdn_rx_t;
 
 extern const air_mode_t nxdn_air_mode;		// 4800 bit/s (2400 symbols/s, 6.25 kHz channel)
@@ -179,6 +206,9 @@ typedef struct {
 	bool late;		// joined after its first frame: the fields came from the SACCH superframe
 	bool have_vcall;	// the fields below are in
 	bool iv;		// a VCALL_IV was seen (DES or AES)
+	uint8_t iv_val[8];	// its IV (NXDN_IV_BYTES)
+	bool decrypt;		// encrypted with AES-256 and the key of this key id, with the IV from the header: the call
+				// layer hands its voice on decrypted (CONFIG_AIR_AES)
 	nxdn_vcall_t vcall;
 	int16_t rssi_dbm;
 } nxdn_call_t;
@@ -208,9 +238,26 @@ typedef struct {
 	uint8_t sf_parts;		// bit k: part k is in
 	int8_t sf_next;			// the part expected next, -1 none
 	nxdn_call_stats_t stats;
+#if CONFIG_NXDN_SCRAMBLER
+	uint16_t scramble_key;	// the seed of this call; 0 means unavailable
+#endif
+#if CONFIG_AIR_AES
+	const uint8_t *aes_key;		// the AES-256 key of calls with aes_kid (32 octets), NULL: none
+	uint8_t aes_kid;
+	uint32_t vch_n;			// the frame's first VCH position in the encryption session (nxdn_aes_vch's n)
+	uint8_t next_iv[8];		// the next session's IV, from a VCALL_IV after the header
+	bool next_iv_valid;
+	bool sync_next;			// a late entry: next_iv came in a SACCH, so the next frame starts its session
+	bool anchored;			// vch_n is the sender's: from the header's IV, or a late entry's first session
+#endif
 } nxdn_call_rx_t;
 
 void nxdn_call_rx_init(nxdn_call_rx_t *c, uint8_t ran, const nxdn_call_sink_t *sink, void *ctx);
+#if CONFIG_AIR_AES
+// The key calls encrypted with AES-256 and this key id are decrypted with (the caller's, valid while set); NULL: such
+// calls stay silent
+void nxdn_call_rx_set_key(nxdn_call_rx_t *c, const uint8_t *key, uint8_t kid);
+#endif
 
 // Transmit: a call's frames, built one at a time and released as they fill. ready: symbols from `first` that can
 // go now; sent: n of them went
@@ -219,20 +266,41 @@ typedef struct {
 	bool ending;
 	bool rate9600;		// 9600 bit/s, EHR: every second frame is FACCH1 (TS 1-B 4.1.2.1)
 	uint8_t ran, dir;
+	uint8_t rf;		// the LICH's RF channel type: RDCH (conventional), RTCH (a trunked traffic channel)
 	uint8_t sf_frame;	// frame of the superframe, 0..3
 	uint8_t nvoice;		// VCH filled in the frame in hand
 	uint16_t nsyms, ready, sent;
-	uint8_t msg[NXDN_FACCH1_BYTES];	// VCALL, as FACCH1 and SACCH carry it
+	bool burst;		// one control channel burst (nxdn_call_tx_burst), not a call
+	uint8_t msg[NXDN_LCAC_BYTES];	// VCALL, as FACCH1 and SACCH carry it; a burst's SR and long CAC message
 	uint8_t rel[NXDN_FACCH1_BYTES];	// TX_REL
 	uint8_t frame[NXDN_FRAME_BYTES];
+#if CONFIG_NXDN_SCRAMBLER
+	uint16_t scramble_key;	// the seed of this transmission; 0 means clear or AES
+#endif
+#if CONFIG_AIR_AES
+	const uint8_t *aes_key;		// the call is encrypted with this key (NULL: clear)
+	uint8_t iv[8];
+	uint8_t viv[NXDN_FACCH1_BYTES];	// VCALL_IV: the second FACCH1 of the header and of every frame that carries FACCH1
+	uint32_t vch_base;		// voice channels of the superframe frames before the one in hand
+#endif
 } nxdn_call_tx_t;
 
 void nxdn_call_tx_begin(nxdn_call_tx_t *t, const nxdn_vcall_t *v, uint8_t ran, uint8_t dir, bool rate9600);
+#if CONFIG_AIR_AES
+// An encrypted call: v->cipher is AES and v->key_id the key's, the voice channels are encrypted with key from the
+// keystream of iv (nxdn_aes.h), and the IV goes in a VCALL_IV beside every VCALL a FACCH1 carries
+void nxdn_call_tx_begin_enc(nxdn_call_tx_t *t, const nxdn_vcall_t *v, uint8_t ran, uint8_t dir, bool rate9600,
+			    const uint8_t *key, const uint8_t iv[8]);
+#endif
+// One inbound control channel burst (trunking): the preamble, then FSW, LICH and a long CAC with msg
+// (NXDN_LCAC_MSG_BYTES) under SR ran; then done
+void nxdn_call_tx_burst(nxdn_call_tx_t *t, const uint8_t *msg, uint8_t ran);
 uint16_t nxdn_call_tx_ready(const nxdn_call_tx_t *t, uint16_t *first);
 const uint8_t *nxdn_call_tx_syms(const nxdn_call_tx_t *t);
 void nxdn_call_tx_sent(nxdn_call_tx_t *t, uint16_t n);
 bool nxdn_call_tx_wants_voice(const nxdn_call_tx_t *t);
-void nxdn_call_tx_voice(nxdn_call_tx_t *t, const uint8_t ehr[NXDN_EHR_BYTES]);
+// False if the frame was not accepted. The caller may retry with silence.
+bool nxdn_call_tx_voice(nxdn_call_tx_t *t, const uint8_t ehr[NXDN_EHR_BYTES]);
 // The operator let go: the frame in hand is filled with silence (one without voice yet is not sent), then the
 // release frame
 void nxdn_call_tx_end(nxdn_call_tx_t *t, const uint8_t silence[NXDN_EHR_BYTES]);

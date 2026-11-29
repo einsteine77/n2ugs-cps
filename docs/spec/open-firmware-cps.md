@@ -422,7 +422,7 @@ assuming 500 ms steps (`codeplug.c` `GEN_HANG_UNIT_MS`, `dmr-voice.md` 7); that 
 | Offset | Size | Field |
 | --- | --- | --- |
 | 0x00 | 16 | Name, 0xFF padded. A record is empty when its in-use bit is clear |
-| 0x10 | 4 | RX frequency: BCD of the frequency in 10 Hz units, stored as a LE 32-bit word (438.500 MHz = 43850000 -> 0x43850000 -> bytes 00 00 85 43) |
+| 0x10 | 4 | RX frequency: BCD of the frequency in 10 Hz units, stored as a LE 32-bit word (438.500 MHz = 43850000 -> 0x43850000 -> bytes 00 00 85 43). At 1 GHz or more the low seven digits keep the 10 Hz units and the top nibble is 0xA or 0xB — never a BCD digit — adding 1000 or 1100 MHz (1120.00000 MHz = 12000000 + 1100 MHz -> 0xB2000000 -> bytes 00 00 00 B2), up to 1199.99999 MHz. A reader without it sees malformed BCD and skips the record: a GHz channel never wraps into another frequency there |
 | 0x14 | 4 | TX frequency, same encoding |
 | 0x18 | 1 | Mode: 0 FM, 1 DMR |
 | 0x19 | 1 | Power: 0 = use the radio's master power; n = power level n-1. qdmr maps 1 min, 3 low, 6 mid, 9 high, 10 max; the levels themselves are per radio. Radios with 9 or more levels read n as level n-1; radios with fewer spread the scale over their levels (2 levels: 1-5 low, 6-10 high) |
@@ -447,7 +447,7 @@ assuming 500 ms steps (`codeplug.c` `GEN_HANG_UNIT_MS`, `dmr-voice.md` 7); that 
 | 0x33 | 1 | flag4: bit 7 power (vendor; superseded by 0x19), bit 6 VOX, bit 5 zone scan skip, bit 4 all-channel scan skip, bit 3 talkaround (unused), bit 2 RX only, bit 1 bandwidth 25 kHz (clear = 12.5 kHz), bit 0 squelch (vendor) |
 | 0x34 | 2 | VFO offset frequency (vendor; qdmr uses it as the VFO TX offset) |
 | 0x36 | 1 | VFO flags: bits 4-7 step index (2.5, 5, 6.25, 10, 12.5, 25, 30, 50 kHz); bits 2-3 offset mode (qdmr) |
-| 0x37 | 1 | Squelch: 0 = the radio's default, 1-21 = level. Values above 21 are read as 10 |
+| 0x37 | 1 | FM squelch: 0 = the radio's default, 1-21 = level (qdmr's 1-10 doubled; the radio maps this to its 1-9 control), 22 = always open (RadioFoundry; the radio's level 0). Other values above 21 are read as 10 |
 
 Location: each coordinate is 24 bits, assembled from its high, middle and low bytes. Bit 23 is the sign (1 = south or
 west). Bits 22-15 are whole degrees. Bits 14-0 are the fraction in 1/10000 degree (0..9999). The location is used for
@@ -484,6 +484,25 @@ Channel banks in the flash image: banks 1-7 (channels 129-1024) start at flash i
 in-use bitmap followed by 128 channels of 56 bytes (0x1C10 bytes per bank), so channel n (n >= 129) is at
 0x7B1C0 + 16 x ((n-129) / 128) + 56 x (n-129). Bitmaps: bit (k % 8) of byte k / 8 marks the bank's channel k (0-based)
 in use. The flash image from 0x7B000 to 0x7B1AF is unused by the firmware; keep it as read.
+
+#### 7.3.3.2 FM signaling ID (multi-mode derivative)
+
+An FM channel has no use for the per-channel DMR ID. With flag 1 bit 7 set and bit 7 of 0x27 set, those three bytes
+are the ID the channel identifies itself with on air (`radio-features.md` 3.8):
+
+| Offset | Bits | Field |
+| --- | --- | --- |
+| 0x27 | 7 | 1: a signaling ID (no DMR ID reaches 0x800000) |
+| 0x27 | 6 | Decode the IDs received on the channel and show the caller's |
+| 0x27 | 5 | Send the ID when PTT is released |
+| 0x27 | 4 | Send the ID when the transmission starts |
+| 0x27 | 3-0 | ID type: 0 none, 1 MDC-1200. A type the firmware doesn't know reads as none |
+| 0x28 | | The ID, high byte (MDC-1200: the unit ID, 0x0001-0xFFFF; 0 = none, nothing is sent) |
+| 0x29 | | The ID, low byte |
+
+There is no radio-wide ID for these: a channel without one sends none. With bit 7 of 0x27 clear the bytes are a DMR
+ID left from another mode, which FM ignores and keeps. A CPS that doesn't know this shows a per-channel DMR ID
+above 8388607 on an FM channel.
 
 #### 7.3.4 Zone (EEPROM 0x8030 + 0xB0 x slot)
 

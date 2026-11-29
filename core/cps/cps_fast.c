@@ -15,6 +15,7 @@
 // open-firmware CPS's do.
 #include <string.h>
 #include "config.h"
+#include "settings/settings_pin.h"
 #include "board.h"
 #include "cps/cps_fast.h"
 #include "cps/cps_lz4.h"
@@ -601,6 +602,19 @@ static size_t op_status(uint8_t *out)
 
 size_t cps_fast_cmd(const uint8_t *req, uint16_t len, uint8_t *out, size_t cap, uint32_t now_ms)
 {
+#if CONFIG_STARTUP_PIN
+	// An authenticated read never grants a general programming session. Every block is
+	// checked on the radio, including when another client takes over a programming cable.
+	if (len && req[0] == CPSF_OP_PIN_READ) {
+		if (len < 8 || (req[7] != CPSF_OP_INFO && req[7] != CPSF_OP_SUMS && req[7] != CPSF_OP_READ) ||
+		    !settings_read_pin_authorize(req + 1, now_ms))
+			return status_only(out, DL_ST_REFUSED);
+		req += 7;
+		len -= 7;
+	} else if (!settings_programming_allowed()) {
+		return status_only(out, DL_ST_REFUSED);
+	}
+#endif
 	if (len < 1) {
 		return status_only(out, DL_ST_BAD_ARG);
 	}

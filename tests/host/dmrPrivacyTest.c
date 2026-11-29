@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT AND ISC
 // Copyright (c) 2026 The RadioFoundry Authors
-// SPDX-FileCopyrightText: 2010 DSD Author (BPK_1_TO_4, from DSD-FME include/bp.h, ISC license, see LICENSES/ISC.txt)
+// SPDX-FileCopyrightText: 2010 DSD Author (BP test seeds, from DSD-FME include/bp.h, ISC license, see LICENSES/ISC.txt)
 /*
  * Host tests for the DMR voice privacy module
  *
@@ -24,12 +24,11 @@ static const uint64_t SILENCE_BITS = 0xF801A99F8CE080ULL; // 56 bits, the first 
 // --- Reference keystreams, as DSD-FME applies them on receive (the behavior, written independently here) ---
 
 // Motorola BP table values for keys 0-4 (third-party data: DSD-FME include/bp.h, ISC, see LICENSES/ISC.txt)
-static const uint16_t BPK_1_TO_4[] = { 0x0000, 0x1F00, 0xE300, 0xFC00, 0x2503 };
 
 // Motorola BP: the table value three times over bits 0-47, the first copy with its bits 4-7 cleared; bit 48 stays
-static void refMotorolaBP(uint16_t key, uint8_t *bits)
+static void refMotorolaBP(uint16_t seed, uint8_t *bits)
 {
-	const uint16_t words[3] = { (uint16_t)(BPK_1_TO_4[key] & 0xFF0F), BPK_1_TO_4[key], BPK_1_TO_4[key] };
+	const uint16_t words[3] = { (uint16_t)(seed & 0xFF0F), seed, seed };
 
 	for (int w = 0; w < 3; w++)
 	{
@@ -111,8 +110,12 @@ static void testFec(void)
 
 static void testMotorolaBP(void)
 {
-	for (uint16_t key = 1; key <= 4; key++)
+	static const struct { uint16_t id, seed; } cases[] = {
+		{ 1, 0x1F00 }, { 2, 0xE300 }, { 3, 0xFC00 }, { 4, 0x2503 }, { 179, 0xDCB9 }, { 255, 0x98F6 },
+	};
+	for (unsigned n = 0; n < sizeof cases / sizeof cases[0]; n++)
 	{
+		uint16_t key = cases[n].id;
 		uint8_t plain[3][49], burst[27], orig[27], got[3][49];
 
 		for (int f = 0; f < 3; f++)
@@ -128,7 +131,7 @@ static void testMotorolaBP(void)
 		{
 			uint8_t expect[49];
 			memcpy(expect, plain[f], 49);
-			refMotorolaBP(key, expect);
+			refMotorolaBP(cases[n].seed, expect);
 			CHECK(memcmp(got[f], expect, 49) == 0, "Motorola BP key %d frame %d matches DSD-FME", key, f);
 		}
 

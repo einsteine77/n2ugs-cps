@@ -34,7 +34,7 @@
 
 typedef enum {
 	APRS_REGION_NA, APRS_REGION_EU, APRS_REGION_AU, APRS_REGION_NZ, APRS_REGION_JP, APRS_REGION_CN,
-	APRS_REGION_CUSTOM, APRS_REGION_COUNT,
+	APRS_REGION_CUSTOM, APRS_REGION_BR, APRS_REGION_COUNT,
 } aprs_region_t;
 
 typedef enum {
@@ -149,6 +149,7 @@ typedef struct {
 	bool can_rf;		// an FM APRS transmission could start now (nothing else on the air, no PTT, no scan ...)
 	bool fm_rx;		// receiving FM (the receive path's audio is worth demodulating)
 	uint32_t rx_hz;		// on this frequency: APRS receive runs only on the APRS frequency
+	bool sonde_rx;		// receive-only FM memory in the meteorological band
 	bool on_dmr;		// the channel is DMR with the call stack running (digital positions can go out)
 	uint32_t own_dmr_id;
 } aprs_radio_t;
@@ -173,6 +174,20 @@ typedef struct {
 } aprs_rf_job_t;
 // The radio core starts it: fills job (tones stay valid until aprs_rf_done). False: nothing after all
 bool aprs_rf_take(aprs_rf_job_t *job, uint32_t now_ms);
+#if CONFIG_MDC1200
+// The tone buffer of an RF job, lent while no job has it (the radio is not on an APRS transmission: aprs_rf_take
+// fills it, and the job's end frees it): a few bytes of tones for another signaling burst, without their own RAM
+uint8_t *aprs_rf_scratch(void);
+#if CONFIG_APRS_RX
+// The same for receive, for a decoder of another signaling on an FM channel APRS doesn't listen on: the board has one
+// receive audio path (hal_afsk_t rx) and APRS comes first.
+// APRS receive is set to listen on this RX frequency (listening now or about to): the audio path is its own
+bool aprs_rx_claims(uint32_t rx_hz);
+// The demodulator's memory (*size bytes) and its sample buffer (*n samples), lent while APRS doesn't listen
+void *aprs_rx_scratch(size_t *size);
+int16_t *aprs_rx_samples(uint16_t *n);
+#endif
+#endif
 // It went out, or not: a busy channel, or a failure (aprs_rf_result_t)
 void aprs_rf_done(aprs_rf_result_t r, uint32_t now_ms);
 // Seconds a pending job may wait for a clear channel before it is dropped
@@ -188,6 +203,12 @@ typedef struct {
 	uint32_t bits, frames, fcs_errors, aborts, start_fails;
 } aprs_rx_stats_t;
 void aprs_rx_stats(aprs_rx_stats_t *out);
+#define APRS_SCOPE_SAMPLES 64u
+#include "aprs/imet.h"
+// Last iMet telemetry and the frequency on which it was received.
+bool aprs_sonde_snapshot(imet_view_t *out, uint32_t *hz, bool *active);
+// Latest consecutive 8 kHz demodulator input samples, copied atomically.
+bool aprs_scope_snapshot(int16_t out[APRS_SCOPE_SAMPLES], uint32_t *seq, uint32_t *stamp);
 // Received audio (the radio task reads it from the board's receive path or the PCM stream while receiving FM)
 void aprs_rx_audio(const int16_t *s, size_t n, uint32_t now_ms);
 // A decoded AX.25 frame (without the FCS): from the demodulator, or the tests
@@ -210,6 +231,8 @@ bool aprs_send_now(void);
 #define APRS_MSG_ACK		0x01u
 #define APRS_MSG_POSITION	0x02u
 #if CONFIG_APRS_RX
+// Most recent received AX.25 frame, excluding FCS. Zero when absent or buffer too small.
+size_t aprs_last_frame(uint8_t *out, size_t max);
 uint8_t aprs_station_count(void);
 bool aprs_station(uint8_t i, aprs_station_t *out);	// 0 = most recent
 bool aprs_station_find(const char *call, aprs_station_t *out);	// exact callsign, one locked copy
@@ -241,6 +264,19 @@ bool aprs_rf_pending(void);
 bool aprs_can_receive(void);
 // The receive path is running (the receiver must stay awake: no battery saving)
 bool aprs_rx_listening(void);
+#if CONFIG_APRS_RX
+// The configured APRS receive frequency, or zero when APRS receive is off (radio task only).
+uint32_t aprs_rx_freq(void);
+#if CONFIG_DUAL_WATCH
+typedef enum {
+	APRS_RX_PACKET_NONE, APRS_RX_PACKET_ACTIVE, APRS_RX_PACKET_EXPIRED,
+} aprs_rx_packet_t;
+// Recent Bell 202 HDLC packet activity, with a bounded dual-watch hold (radio task only).
+aprs_rx_packet_t aprs_rx_packet(uint32_t now_ms);
+#endif
+// Release the FM audio path before another mode takes the receiver (radio task only).
+void aprs_rx_stop(void);
+#endif
 // A status packet (">text")
 bool aprs_send_status(const char *text);
 // A message with acks and retries; false when one is still waiting or the text is unusable

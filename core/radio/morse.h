@@ -42,4 +42,9 @@ void morse_start(morse_t *m, const char *text, uint8_t len, uint8_t wpm, uint32_
 // Run with the time (every few ms): true while the key is down. m->done once the last element has ended
 bool morse_poll(morse_t *m, uint32_t now_ms);
 
+#if CONFIG_CW
+// For an audio-rate consumer to render the next segment sample-exactly.
+bool morse_preview_next(morse_t *m, bool *key, uint8_t *units);
+#endif
+
 #endif

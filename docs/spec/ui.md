@@ -78,12 +78,20 @@ Text is shortened with a middle ellipsis only as a last resort (P5 allows it for
 - While a VFO frequency is being typed in dual watch, its selected pane shows the digits and blanks for the remaining
   places in place of the old frequency, including on Large text Home. The other pane keeps its frequency. Back removes
   a digit; OK or # tunes the selected pane.
-- The RX and TX screens put the number in the title ("TG 91") and the talkgroup's or contact's name on a line of its
-  own; a talker alias takes two lines when it needs them. A private call's title says "Private" where a group call's
-  says "TG": "Private 9991234" while transmitting (just "Private" where that doesn't fit), "Private to you" or
-  "Private to Joe Smith" while receiving. The TX screen's target line follows the short form rule above, and its
-  detail line ends in "Private" or "Group". The word is the cue, not a color: the privacy (encryption) marker is
-  "Priv" in blue, and a private call is not encrypted.
+- The DMR RX screen shows the destination in its title (for example, "TG 91", "Private to you" or "Private to Joe
+  Smith"). A talker alias takes two lines when it needs them.
+- During voice PTT on single-channel Home, FM, DMR, P25, NXDN and YSF share the same screen. It shows the TX state,
+  elapsed time and any timeout, the destination, the mode's details and the transmit power. A private DMR call
+  keeps its contact name on the destination line and identifies the private call in the details. "ENC" indicates
+  DMR privacy. The transmit frequency appears for FM and in the VFO.
+
+On builds with the Pink artwork, Settings > Display > Visual style also offers RadioFoundry and Centered Home.
+Centered Home uses the standard boot artwork and themes. On large color panels, it centers the zone, channel and
+talk target where they fit, gives the status strip more height, and draws a thicker highlight divider. Its larger
+battery and signal icons give way when unread or lock indicators need space. The Zone name on Home setting applies
+independently of Large text. Pink Home can give the stored channel name priority over the frequency.
+When Scan channel number is off, the standard, Centered and Pink Home layouts omit the channel number prefix
+throughout a zone scan, including while held on a channel. The channel name can use the space the prefix occupied.
 
 `uiSim --ellipsis` (section 7) lists what is still shortened; `uiSim --layout` fails the build on a middle ellipsis
 with ordinary content.
@@ -138,7 +146,8 @@ without its label, for the cursor's steps. With 1024 channels a key took 0.34 s 
 | Unsaved Changes | `discard` | BACK in the channel editor with unsaved changes (2.1), or in the contact editor (2.4); titled "Save as FM?" or "Save as DMR?" before a save that would remove a channel's own mode (2.1) |
 | New Contact | `contactedit` | New contact in Contacts, Find's "Create contact 3100", or Save as contact in a station's or talkgroup's actions (`CONFIG_CONTACT_EDIT`): the contact editor (2.4) |
 | List picker | `chpick` | OK on a channel's TX contact or RX group list row: "None", then every stored contact or list, T9 filtered |
-| Talk target picker | `picker` | long CONTEXT on a DMR channel (else "Talk target: DMR channels only"), TALK_TARGET (a side key set to it), Quick 8. Its last rows: "Type a number..." (Find) and "Select contact..." (Contacts, whose keys are the picker's) |
+| Talk target picker | `picker` | long CONTEXT on a DMR channel (else "Talk target: DMR channels only"), TALK_TARGET (a side key set to it), Quick 8. Digits go straight to the DMR dial. Its last rows are "Dial a number..." and "Select contact..." (Contacts, whose keys are the picker's) |
+| DMR dial | `dmr-dial` | a digit or "Dial a number..." in the Talk target picker. The digits (1–16777214) give two rows, the group first and the private call second, with exact contact names if stored. PTT uses the focused destination once. OK uses it temporarily on a memory channel, even on a hold. In the VFO the target remains the VFO's own. The dial never saves a contact or changes the channel's default |
 | Diagnostics | `diag` | Tools 7, Settings > Advanced |
 | Share | `zone_share` | without `CONFIG_ZONE_EDIT`: CONTEXT in a zone's channels (`zone`): Share zone to..., Share channel to... ([zone-share.md](zone-share.md) 7). With the zone editor these are rows of Zone options and Channel actions (2.2) |
 | Share To | `zone_share_to` | a pick in Share, Channel actions, Zone options or the channel editor: the contacts, T9 filtered. Digits that make an ID add "Private ID 9991234" and "TG 9991234" after the contacts ("Not saved"), so a station that isn't a contact can be sent to. OK sends and returns to the zone's list (to the channel editor from there) |
@@ -148,7 +157,7 @@ without its label, for the cursor's steps. With 1024 channels a key took 0.34 s 
 | Roaming | `roaming` | Tools 8 (7 without diagnostics): roaming on for this zone, roam now, lock to this site ([dmr-roaming.md](dmr-roaming.md) 6.2) |
 | Freq Trim | `freq-trim` | Settings > Advanced > Freq trim (radio-features.md 6.1): the trim in ppm (-10.0..+10.0) in large type, a slider under it from -10 to +10 (filled from 0 to the value; the -10 / 0 / +10 scale where there's room), then what it moves a carrier by at 440 MHz and at 144 MHz, in Hz ("At 440 MHz" where it fits beside -4400 Hz, else "@ 440 MHz"), and "+ to increase frequency" ("+ to increase freq" where the full line doesn't fit) above the hint where there's room. Up / Right / Down / Left (or the knob, one step a detent) step 0.1 ppm, 0.5 ppm a repeat while held, and are saved at once. A board that applies the trim when it tunes retunes once the value has held still for 400 ms
 (radio-features.md 6.1), so a counter or a hotspot shows each step without a reception dropped at every press. # flips the sign; on 0 it starts a negative entry (a radio without CONTEXT gets a minus by stepping below 0, and typed digits keep it). Digits type the size in tenths as a calculator does (4 5 = 4.5 ppm), keeping the sign; a digit past 10.0 is refused ("Up to 10.0 ppm"); BACK takes the last digit back and with none left drops the entry; OK sets it. OK with nothing typed leaves the page |
-| My Radio | `dmr-id` | Settings > My radio > DMR ID and name: the radio model above the rows DMR ID (`CONFIG_DMR`), Radio name, Boot 1 and Boot 2, from the codeplug. On DMR ID, digits type an ID as the channel editor's Own ID (2.1): the first digit replaces the shown one, a digit that would take it past `CODEPLUG_DMR_ID_MAX` (16776415) is refused, BACK takes the last digit back and with none typed leaves the ID as it was, OK writes it into the codeplug (with nothing typed, leaves it; 0 is refused: "IDs start at 1"). OK on a name row opens Text entry (2.1, `CONFIG_CHANNEL_EDIT`; without it "Typing: not in this build"); OK there writes the radio name (`codeplug_set_radio_name`) or the boot line (`codeplug_set_boot_text`) as a storage job (`ui_svc_name_set`), "Saved" |
+| My Radio | `dmr-id` | Settings > My radio > DMR ID, name, splash: the radio model above the rows DMR ID (`CONFIG_DMR`), Radio name, Boot 1 and Boot 2, from the codeplug. Each boot line holds up to 16 characters. Preview splash shows the saved boot screen. BACK returns to My Radio. On DMR ID, digits type an ID as the channel editor's Own ID (2.1): the first digit replaces the shown one, a digit that would take it past `CODEPLUG_DMR_ID_MAX` (16776415) is refused, BACK takes the last digit back and with none typed leaves the ID as it was, OK writes it into the codeplug (with nothing typed, leaves it; 0 is refused: "IDs start at 1"). OK on a name row opens Text entry (2.1, `CONFIG_CHANNEL_EDIT`; without it "Typing: not in this build"); OK there writes the radio name (`codeplug_set_radio_name`) or the boot line (`codeplug_set_boot_text`) as a storage job (`ui_svc_name_set`), "Saved" |
 | Data Services | `data-services` | Settings > Connections > Data services (`CONFIG_DMR_ARS` or `CONFIG_DMR_IP_GATEWAY`): the rows ARS server and IP gateway, each a DMR ID or Off, and above them "Saved in the codeplug" and the ARS state (Off, Registering, Registered, Refused, No answer). Digits type an ID as My Radio's DMR ID; 0 is Off. OK sets it as a storage job, "Saved": the key goes into the codeplug's settings area when the area can be written, and the setting is saved as the radio's own ([codeplug-settings.md](codeplug-settings.md) 5.2). It isn't a codeplug write that asks about another firmware's codeplug. Only a key that is present and can't be updated refuses it: "Couldn't write the codeplug: not saved" |
 | Language | `language` | Settings > Display > Language (the last row; its value is the language in use): every language the firmware has a catalog for, each in its own name ("English", "Español"), the one in use marked "In use". OK switches at once and goes back; a language this image was built without is dimmed and OK says "Not in this build" (2.5) |
 | About | `about` | Settings > My radio > About, and Settings > Advanced > About: a text page (`ui_draw_text_page`) in the smallest font, word-wrapped and never shortened, Up / Down / the knob scroll a line. `SF_NO_STRIP`: no status strip while the radio is idle (the owner's request); RX or TX draws it again, so the TX / RX pill still shows (P2) |
@@ -156,6 +165,18 @@ without its label, for the cursor's steps. With 1024 channels a key took 0.34 s 
 | Hardware | `hwopt` | Settings > Advanced > Hardware, only on a radio with hardware options (`hal/hal_hwopt.h`, such as a board revision) the board didn't detect (`HWOPT_ST_HIDDEN` rows are left out, and with none left the row is too): each option with the stored choice, "Not set" in the warning color while the board asks for it (`HWOPT_ST_ASK`). OK shows the next choice (marked `*` until stored), long OK stores it; the toast says "Stored: restart to apply" when a restart is still due (a board without a state hook: whenever the option applies from the next start-up). The simulator has no options, so the gallery has no picture of it |
 
 The gallery (section 7) shows every screen at every display class.
+
+Tools > Zone scan speed (`CONFIG_SCAN && CONFIG_UI_SETTINGS`) opens a one-row settings group for the empty-channel
+dwell: 25, 50, 75, 100, 150, 250 or 500 ms. The Tools row shows the current value. OK applies and saves it at once,
+including during a zone scan; VFO scan and dual watch keep their own dwell ([radio-features.md](radio-features.md) 2).
+This group is appended after the Settings groups but is not duplicated in Settings or Find, so every existing
+Settings and Tools position keeps its number.
+
+**Tools > RSSI graph** (`CONFIG_RSSI_GRAPH`) displays the raw RSSI of the tuned channel in dBm, even with the
+squelch closed. The radio publishes its latest receive sample with the tuned frequency and timestamp. The UI stores
+one point per 100 ms while the graph is visible and leaves gaps during TX, receiver sleep, scanning or stale readings.
+A retune to another frequency clears the trace. The graph uses a fixed −150 to −30 dBm range or an automatic range
+based on the visible history. The backlight uses its active brightness while the graph is visible.
 
 ### 2.1 Channel editor
 
@@ -181,7 +202,8 @@ instead of OK pressed once per step. The rows shown follow the copy's mode, so a
   discard". Long BACK still goes Home (P3) and drops the copy without asking.
 - Save checks the copy first and names the first problem in a toast: an empty name, RX out of every band, TX out of
   the transmit bands on a channel that isn't RX only, a DMR channel whose RX takes no DMR ("Receive only band: set
-  FM"), a DMR channel without a TX contact unless it is RX only (the contact is whom PTT calls).
+  FM"), a transmitting DMR channel without a TX contact. Other digital modes use their own destination or a default
+  and save without a TX contact.
 - DMR goes wherever FM goes: any band of the table, receive-only ones included, but never a listen band (the air band
   on a radio with AM receive, the broadcast receiver's range). `radio_listen_band()` (`core/radio/radio_bands.h`) is
   the rule, the same one the VFO's mode change follows. A typed RX in a receive-only band makes the copy RX only, and FM
@@ -210,6 +232,10 @@ instead of OK pressed once per step. The rows shown follow the copy's mode, so a
   P25 writes a stored P25 channel from the radio's P25 settings ([p25-codeplug.md](p25-codeplug.md) 2.3).
 - An NXDN channel the same way: Mode "NXDN", then RAN and Rate in place of NAC, no Talkaround. Own ID over 65519 is
   refused ("NXDN IDs go up to 65519").
+- A D-STAR channel shows URCALL, RPT1 and RPT2 below Mode. OK edits each callsign and holding OK saves the channel.
+  A blank URCALL sends CQCQCQ. Enter E for hotspot echo. Leave both repeater fields blank for direct operation or
+  enter the node callsign and module in RPT1 and the gateway callsign in RPT2. The two repeater fields save together.
+  Copy here takes the source channel's route.
 - NAC shows the received NAC in hex, then the sent one where they differ ("F7E/293"); RAN the same in decimal. OK opens
   it. NAC: digits type hex digits (up to 3; a fourth starts over), Up and Down step the last one through 0-F (so A-F
   are reached), with none typed they step the whole NAC; BACK takes a digit back. RAN: a spinner 0-63 that also takes
@@ -303,15 +329,16 @@ they show the change within a fraction of a second.
 
 ### 2.3 GPS screen
 
-With `CONFIG_GPS_SKY`, Tools > Position (`gps`, `ui_gps.c`) has four pages, three on a panel at least `UI_TALL_PX` tall
+With `CONFIG_GPS_SKY`, Tools > Position (`gps`, `ui_gps.c`) has five pages, four on a panel at least `UI_TALL_PX` tall
 (Status takes in Grid there). Up and Down (the knob) turn them and wrap; the digits go to one. It opens on Status. Every draw reads `ui_svc_position` and the satellites one at a time
-(`ui_svc_gps_sat`), so the screen keeps one byte, its page.
+(`ui_svc_gps_sat`), so the screen keeps only its page and the last UTM projection, where built.
 
 | Page | Shows |
 |---|---|
-| Status | the fix in large type (3D Fix, 2D Fix, or Fix when no GSA gave the mode, in the RX color; Searching, No signal in the warning color), then as many rows as fit: satellites used and seen, latitude and longitude (6 decimals, `sb_coord`), altitude, speed with a compass point, HDOP with good / fair / poor, UTC (with a fix only: it is the fix's time). On a tall panel, with a fix, also the locator right of the fix and each coordinate in degrees, minutes, seconds under it, dim |
+| Status | fix type, speed in km/h with course when known, and the coordinates in the format selected under Settings > Location > Position format (decimal degrees, DMS, Maidenhead, or WGS 84 UTM). Additional rows show satellites, altitude, HDOP and UTC when they fit. Tall panels also show the locator beside the fix type. UTM shows the zone, hemisphere, easting and northing in meters for 80°S through 84°N |
 | Sky | a polar plot, north up: the horizon and 45 degree rings, each satellite with a known position as a dot, filled when the fix uses it, hollow when not, gray when it has no signal. Labeled (G12, C23) where the plot is 80 px or wider: right of the dot, else left, and left out where it would touch another dot or label. A legend names each system heard with used / seen: full names where they fit, else GPS, GLO, GAL, BDS, QZS. Beside the plot, or under it in two columns on a tall panel |
 | Signal | satellites in the fix of those seen, then one bar per satellite with a signal (SNR above 0), its height the SNR (50 dB-Hz full), filled when used. The satellite numbers under the bars: one row where two digits fit a bar, else two rows taking turns |
+| Clock | UTC time and the UTC calendar date of the current GPS fix. |
 | Grid | the Maidenhead locator (6 characters) large, then the position in degrees, minutes, seconds and in decimal degrees (6 decimals). "No fix yet" without a fix. Not on a tall panel |
 
 Colors name the system (GPS blue, GLONASS red, Galileo yellow, BeiDou green, QZSS purple; darker on the light theme),
@@ -386,7 +413,7 @@ The same on every screen (information-architecture.md, key maps 7.1 to 7.5):
 | QUICK | Quick settings (closes them again) | lock / unlock the keys |
 | CONTEXT | the focused item's actions; a banner's target while one is up | Recent |
 | TALK_TARGET | the talk target picker | |
-| digits | Find on Home, numbered rows in lists, T9 letters in filters; nothing while PTT keys the radio; on FM the input task gives them, \* and # to the radio core as DTMF and the UI never sees them (`radio-features.md` 3.7) | speed dial (a toast for now); nothing while PTT keys the radio |
+| digits | Find on Home, numbered rows in lists, T9 letters in filters; nothing while PTT keys the radio; on FM the input task gives them, \* and # to the radio core as DTMF and the UI never sees them (`radio-features.md` 3.7) | speed dial (unavailable); nothing while PTT keys the radio |
 | PTT | talk to the focused person or talkgroup once (one-shot), else the channel's target | |
 
 Radios without some keys fall back as the key maps say (few-key map F in the tests). Up / Down on Home change the

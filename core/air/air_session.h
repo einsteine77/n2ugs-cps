@@ -31,6 +31,8 @@ typedef struct {
 	void (*tx_fill)(void *ctx);
 	// The transmission has left the air (provider's task). May be NULL: the owner polls air_session_tx_state
 	void (*tx_done)(void *ctx);
+	// Optional packet deframer for variable-length binary streams. Runs in the provider task.
+	void (*rx_chunk)(const air_chunk_t *chunk, void *ctx);
 } air_session_ops_t;
 
 typedef struct {
@@ -50,6 +52,8 @@ typedef struct {
 	volatile uint8_t tx;		// air_tx_state_t
 	volatile bool finish;		// air_session_tx_finish was called ...
 	volatile bool finished;		// ... and the last chunk is in the provider's queue (it may have had to wait for room)
+	uint16_t preamble_left;		// optional repeated pattern before the first protocol frame
+	uint8_t preamble_byte;
 	air_session_stats_t stats;
 } air_session_t;
 
@@ -68,6 +72,7 @@ void air_session_retuned(air_session_t *s);
 // Transmit, owner's task: prime (calls tx_fill; true once a chunk is queued), switch the transmitter on
 // (hal_radio_t.tx), go. False from go: the provider refused; the owner switches off again
 bool air_session_tx_prime(air_session_t *s);
+void air_session_tx_preamble(air_session_t *s, uint8_t dibits, uint16_t ms);
 bool air_session_tx_go(air_session_t *s);
 // Stop at once, whatever is queued (owner's task). AIR_TX_DONE follows
 void air_session_tx_abort(air_session_t *s);

@@ -47,19 +47,19 @@ Home shows the result after "PTT→".
 ## Choosing a talk target
 
 Hold **#** on a DMR channel to open the talk target picker: the channel's default, the reply target, the RX group
-list's talkgroups, recent talkgroups, and "Type a number..." to dial an ID or talkgroup by hand. The **Talk target**
+list's talkgroups, recent talkgroups, and "Dial a number..." to enter an ID or talkgroup. The **Talk target**
 side key opens the same picker.
 
 A talk target has three lifetimes.
 
 | Lifetime | How | Lasts |
 |---|---|---|
-| Once | Focus a talkgroup or person in any list (Contacts, Recent, Find, the picker, actions) and press **PTT** | This call and its reply window |
+| Once | Focus a talkgroup or person in any list (Contacts, Recent, Find, DMR dial, the picker, actions) and press **PTT** | This call and its reply window |
 | For now | Focus it and press **OK**. The radio shows "Talking to ..." | Until you change the channel or press **Back** on Home |
 | Permanent | Focus it and hold **OK**. The radio shows "... is the default now" | Written to the channel |
 
-A permanent talk target must be a contact in the codeplug. A typed number is used for now only. The radio shows
-"Not a stored contact: for now only".
+A permanent talk target must be a contact in the codeplug. The [DMR dial](#typing-a-talkgroup-or-id) sets temporary
+targets, including when you hold **OK** on a saved contact.
 
 ### The talk target picker
 
@@ -71,7 +71,7 @@ Press **Talk target** on a DMR channel (or **\***, **8**). The picker lists, in 
 | The last call heard: its talkgroup, or the caller for a private call | reply |
 | The talkgroups of the channel's listen list | listen |
 | Talkgroups from Recent | recent |
-| Type a number... | |
+| Dial a number... | |
 | Select contact... | |
 
 The focus starts on the reply row when there is one.
@@ -83,7 +83,8 @@ The focus starts on the reply row when there is one.
 | Hold **OK** | Makes it the channel's default |
 | **#** | Opens its actions |
 
-"Type a number..." opens Find. Type the talkgroup or ID, focus the line you want and press **PTT** or **OK**.
+Type directly in the picker or select **Dial a number...** first. The dial shows the group call on the first row and
+the private call on the second. A saved contact appears with its name.
 
 "Select contact..." opens [Contacts](#contacts), every contact and talkgroup in the codeplug. Turn the knob, or press
 **Up** and **Down**, to go through them, or type letters of the name or digits of the ID to find one. The keys are the
@@ -95,9 +96,20 @@ On an FM channel **Talk target** shows "Talk target: DMR channels only".
 
 ### Typing a talkgroup or ID
 
-On Home, type the number. Find lists "Talk to TG 3100" and "Private call 3100" (with a name when the ID is a contact).
-Focus one and press **PTT** for one call, or **OK** for now.
+From DMR Home, hold **#** (or press **\***, **8**), then type the number. The group call starts focused.
+Press **Down** to select the private call. Press **PTT** to send one call or **OK** to use the destination for now.
+On a memory channel, **Back** on Home or a channel change restores the programmed target. On the DMR VFO, **OK**
+sets the VFO target. Both rows accept numbers absent from Contacts.
 
+<img src="../ux/screens/160x120i5/dmr_dial.png" width="200" alt="The DMR dial">
+
+On a hotspot or repeater with reflector control by private call, dial the reflector ID and use **PTT** from the
+private row. Use the talkgroup and timeslot documented by your network to speak after linking. For example,
+[openSPOT documents](https://manuals.sharkrf.com/openspot4/en/dmr-usage-notes.html) private calls for linking
+on supporting networks and group calls to TG9 after linking. [BrandMeister](https://news.brandmeister.network/brandmeister-dmr-reflectors-support-ending-by-end-of-2020/)
+retired this reflector function. Dial an ordinary talkgroup there.
+
+Digits typed directly on memory Home still open Find, which includes typed DMR destinations along with other results.
 On a trunked channel, Find also lists "Phone call 5551234" last: **PTT** on it calls that number through the system's
 telephone gateway (the system refuses it when it has none). A call from the telephone network shows the caller's
 number, or "Phone line" when the system didn't send one.
@@ -114,6 +126,16 @@ The window lasts as long as **Settings > Talk & listen > Reply window** says (0 
 setting is left at its start value, the codeplug's hang time applies. Without a hang time in the codeplug, the window
 lasts 10 s. **Back** on Home ends the
 window ("Reply ended").
+
+## Replay the last clear group call
+
+Where call replay is available, turn on **Settings > Talk & listen > Record calls** for this session. In
+**Settings > Keys**, assign **Replay call** to a programmable key. Press it on an idle DMR or NXDN channel to
+listen through the speaker. Press it again to stop. A live signal or transmission takes priority over replay.
+
+The recorder keeps up to the first 30 seconds of the latest clear DMR or NXDN group call whose opening header was
+heard. Private, scrambled and encrypted calls are excluded. The recording is held in RAM and erased when recording
+is turned off or the radio powers down. Recording starts off at every power-up. A working AMBE voice codec is required.
 
 ## Calling back later
 
@@ -238,8 +260,9 @@ enough: let go of **PTT** and the radio keeps trying, up to the usual number of 
 The talk permit tone tells you the radio has the channel and you can talk. Turn it off for every channel in
 **Settings > Sound > Talk permit tone**, or for one channel with the channel's **Talk permit beeps** field.
 
-Most radios play two short beeps as your voice goes on air. A radio whose beeps would be transmitted plays one short
-beep just before it transmits instead ([the radio's notes](23-radios.md)):
+The tone is the MOTOTRBO-style chirp, four quick notes, as your voice goes on air. A radio whose beeps would be
+transmitted plays it just before it transmits instead ([the radio's notes](23-radios.md)). P25 and NXDN channels play
+three short 910 Hz beeps (ASTRO 25 style) before they transmit; the same setting turns them off:
 
 | Screen | What happens |
 |---|---|
@@ -261,6 +284,8 @@ when it differs from the channel's ("TS2 CC7"). To talk to them, set the channel
 - Press **Monitor** on a DMR channel (a short press; it acts when you let go). The radio shows "Digital monitor on" and
   the chips show "DMon". Press it again to turn it off. On an FM channel the same key opens the squelch while you hold it.
 - Or **\***, **5**.
+- On a P25 or NXDN channel the same key does it: every NAC (P25) or RAN (NXDN), every talk group and every call to
+  another radio plays. The chips show "DMon" ahead of the NAC or RAN. **PTT** still sends the channel's NAC or RAN and talk target.
 
 Digital monitor stays on until you turn it off, change the channel or the mode, or press **Back** on Home. A
 [scan](12-scan.md) started with it on keeps it on at every channel. While it
@@ -274,20 +299,29 @@ RadioFoundry has two kinds of basic privacy: Motorola basic privacy (keys 1 to 2
 privacy is a fixed scrambling of the voice. It keeps casual listeners out but isn't encryption. The scrambling hasn't
 been checked against another radio yet ([Radio reference](23-radios.md)).
 
+In the Codeplug Editor, open **Radio → Traffic keys**. Choose **DMR AES-128** for a 32-character hexadecimal key,
+**DMR AES-256** for a 64-character key, or **DMR Enhanced Privacy** for a 10-character key. Use the encryption ID
+from the other radio's codeplug. In the channel editor, pick the matching **Privacy** type and **Key ID**. On the DMR
+VFO, open **Quick → AES key**. When the tile reads **AES-128** or **128**, its value is the AES-128 key ID.
+
 - The radio plays an encrypted call only when it has the matching key. Without the key the call shows as
   "Encrypted: not played".
-- Calls with stronger encryption (they send a PI header) are never played.
-- **\***, **6** turns privacy on for your calls ("Privacy on for now"). Home shows "Priv". **Back** on Home turns it
-  off again.
+- The radio checks the algorithm and key ID in the PI header or the late-entry signaling. A channel with a missing
+  traffic key refuses **PTT**.
+- **\***, **6** turns privacy on for your calls ("Privacy on for now"). **Back** on Home turns it off again.
+- Home and the transmit screen show a shield for Basic Privacy, Enhanced Privacy or either AES type with a usable transmit key.
+  The Home strip shows a hollow circle on a voice-capable DMR channel with privacy off. If privacy is selected and its
+  key is unavailable, no privacy symbol appears.
+  The caller's name gets a shield when the radio starts decoding protected voice. When the cipher withholds audio, the
+  call says **Encrypted: not played**.
 
-To set the key on the radio, open **Settings > Privacy** (**OK**, **7**, **4**).
+To set the radio-wide Basic Privacy key, open **Settings > Privacy** (**OK**, **7**, **4**).
 
 1. On **Key type**, press **OK** until it shows Motorola or Anytone.
 2. On **Key**, press **OK**. Type the key in decimal with the number keys (Motorola 1 to 255, Anytone 0 to 65535).
    Press **OK** again.
 
-The radio keeps the key across restarts. Setting the type back to Off removes the key and turns privacy off. The codeplug
-can't hold privacy keys yet. Developers can also load a key over USB with the debug tool:
+The radio keeps the key across restarts. Developers can also set Basic Privacy over USB with the debug tool:
 
 ```
 tools/rfoundry_debug.py radio privacy moto 5          # Motorola basic privacy, key 5

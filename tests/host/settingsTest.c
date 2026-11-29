@@ -9,6 +9,7 @@
 #include <stddef.h>
 #include "storage/storage.h"
 #include "settings/settings.h"
+#include "settings/settings_pin.h"
 #include "sim/sim_flash.h"
 
 static int failures;
@@ -28,7 +29,9 @@ static const hal_flash_map_t map = {
 	.calibration_addr = 0x10000u, .calibration_size = 0x200u,
 };
 
-const board_t board = { .name = "test", .flash = &sim_flash, .power_count = 5 };
+static bool extended_rx_on;
+const board_t board = { .name = "test", .flash = &sim_flash, .power_count = 5,
+			.rx_ext_count = 1, .rx_ext_on = &extended_rx_on };
 
 static void boot(void)
 {
@@ -135,6 +138,7 @@ static void test_settings_basic(void)
 	CHECK(st.load == SETTINGS_DEFAULTS && st.seq == 0);
 	settings_read(&s);
 	CHECK(s.brightness == 100 && s.squelch == SETTINGS_UNSET8 && s.beeps == 1);
+	CHECK(s.classic_style == 0);
 	CHECK((s.accent & SETTINGS_AUDIO_MASK) == 0);	// noise reduction on, AGC off (a record from before them: also 0)
 	// Zone shares accepted by default, and by a record that stored the old Off (0) or Ask (1); only 2 turns them off
 	CHECK(s.zs_offers == 0 && settings_zs_accept(&s));
@@ -146,6 +150,7 @@ static void test_settings_basic(void)
 	settings_t *w = settings_begin();
 	w->vfo_rx_hz = 146520000;
 	w->squelch = 3;
+	w->classic_style = 1;
 	strcpy(w->radio_name, "Q0TEST");
 	w->accent = SETTINGS_AUDIO_NO_NOISE_REDUCTION | SETTINGS_AUDIO_AGC | 3u;	// beside a highlight color
 	settings_end(1000);
@@ -174,6 +179,7 @@ static void test_settings_basic(void)
 	CHECK(st.load == SETTINGS_LOADED && st.seq == 2);
 	CHECK(s.vfo_rx_hz == 146520000 && s.squelch == 4 && strcmp(s.radio_name, "Q0TEST") == 0);
 	CHECK(s.accent == (SETTINGS_AUDIO_NO_NOISE_REDUCTION | SETTINGS_AUDIO_AGC | 3u));
+	CHECK(s.classic_style == 1);
 
 	// A change undone before the save: nothing written
 	w = settings_begin();
@@ -746,6 +752,7 @@ static void test_settings_pages(void)
 	w->dual_state = SETTINGS_DUAL_ON | SETTINGS_DUAL_B_SEL;
 	w->vfo2_rx_hz = 446006250u;
 	w->vfo2_talk = 0x80000000u | 9996543u;
+	w->home_name_first = 1;
 	settings_end(1);
 	CHECK(settings_flush());
 	boot();
@@ -753,7 +760,7 @@ static void test_settings_pages(void)
 	settings_get_stats(&st);
 	CHECK(st.load == SETTINGS_LOADED && s.squelch == 6 && s.dual_b == 1026 &&
 	      s.dual_state == (SETTINGS_DUAL_ON | SETTINGS_DUAL_B_SEL) && s.vfo2_rx_hz == 446006250u &&
-	      s.vfo2_talk == (0x80000000u | 9996543u));
+	      s.vfo2_talk == (0x80000000u | 9996543u) && s.home_name_first == 1);
 
 	// An older firmware saves page 0 only (seq 3, after this firmware's 1 and 2)
 	pl = s;
@@ -771,6 +778,18 @@ static void test_settings_pages(void)
 	settings_read(&s);
 	settings_get_stats(&st);
 	CHECK(st.load == SETTINGS_LOADED && st.seq == 5 && s.squelch == 2 && s.vfo2_rx_hz == 147000000u);
+
+	// A page 1 ending at the old size keeps the default Home layout.
+	settings_defaults(&pl);
+	sim_flash_create(FLASH_SIZE, &map);
+	pl.home_name_first = 1;
+	put_record(&map, 1, 0, 10, SETTINGS_LAYOUT | (1u << SETTINGS_PAGE_SHIFT),
+		   offsetof(settings_t, home_name_first) - SETTINGS_PAGE_BYTES, (const uint8_t *)&pl + SETTINGS_PAGE_BYTES,
+		   true, true);
+	put_record(&map, 1, 1, 11, SETTINGS_LAYOUT, SETTINGS_PAGE_BYTES, &pl, true, true);
+	boot();
+	settings_read(&s);
+	CHECK(s.home_name_first == 0);
 
 	// A page 1 newer than page 0 is not the set's
 	settings_defaults(&pl);
@@ -1179,11 +1198,102 @@ static void test_write_across_sectors(void)
 	CHECK(sim_flash_violations() == 0);
 }
 
+#if CONFIG_RX_EXT && CONFIG_RX_EXT_ON
+static void test_rx_default_upgrade(void)
+{
+	sim_flash_create(FLASH_SIZE, &map);
+	boot();
+	settings_t s;
+	settings_read(&s);
+	CHECK((s.cp_flags & (SETTINGS_CP_RX_EXT | SETTINGS_CP_RX_EXT_SET)) ==
+	      (SETTINGS_CP_RX_EXT | SETTINGS_CP_RX_EXT_SET));
+	// A pre-upgrade record where the default was off. Keep other flags.
+	settings_begin()->cp_flags = SETTINGS_CP_ACCEPTED;
+	settings_end(0);
+	CHECK(settings_flush());
+	boot();
+	settings_read(&s);
+	CHECK(s.cp_flags == (SETTINGS_CP_ACCEPTED | SETTINGS_CP_RX_EXT | SETTINGS_CP_RX_EXT_SET));
+	CHECK(settings_flush());
+	// A deliberate Off on this version survives all later boots.
+	settings_begin()->cp_flags &= (uint8_t)~SETTINGS_CP_RX_EXT;
+	settings_end(0);
+	CHECK(settings_flush());
+	boot();
+	settings_read(&s);
+	CHECK(s.cp_flags == (SETTINGS_CP_ACCEPTED | SETTINGS_CP_RX_EXT_SET));
+}
+#endif
+
+#if CONFIG_STARTUP_PIN
+uint32_t hal_millis(void) { return 100; }
+
+static void test_startup_pin(void)
+{
+	sim_flash_create(FLASH_SIZE, &map);
+	boot();
+	CHECK(settings_pin_can_store() && !settings_pin_enabled() && !settings_pin_matches(12345));
+	// Legacy flash records with a length ending inside a credential cannot enable it.
+	settings_t old;
+	settings_pin_set(12345, 0x12345678, 6);
+	settings_read_pin_set(987654, 12345);
+	settings_read(&old);
+	const uint16_t pin_end = (uint16_t)(offsetof(settings_t, pin_verifier) + sizeof old.pin_verifier - SETTINGS_PAGE_BYTES);
+	const uint16_t read_end = (uint16_t)(offsetof(settings_t, cps_read_verifier) + sizeof old.cps_read_verifier - SETTINGS_PAGE_BYTES);
+	for (unsigned i = 0; i < 3; ++i) {
+		const uint16_t lengths[] = { (uint16_t)(pin_end - 1), pin_end, (uint16_t)(read_end - 1) };
+		sim_flash_create(FLASH_SIZE, &map);
+		put_record(&map, 0, 0, 1, SETTINGS_LAYOUT | (1u << SETTINGS_PAGE_SHIFT),
+			   lengths[i], (const uint8_t *)&old + SETTINGS_PAGE_BYTES, true, true);
+		put_record(&map, 0, 1, 2, SETTINGS_LAYOUT, SETTINGS_PAGE_BYTES, &old, true, true);
+		boot();
+		settings_pin_boot();
+		CHECK(settings_pin_enabled() == (i != 0));
+		CHECK(settings_pin_matches(12345) == (i != 0));
+		CHECK(!settings_read_pin_enabled());
+		CHECK(!settings_read_pin_matches(987654));
+	}
+	sim_flash_create(FLASH_SIZE, &map);
+	boot();
+	settings_pin_boot();
+	CHECK(settings_startup_digits() == 6 && !settings_read_pin_enabled());
+	settings_read_pin_set(987654, 12345);
+	CHECK(settings_read_pin_enabled() && !settings_pin_enabled() && !settings_programming_allowed());
+	settings_pin_set(42, 777, 4); // 0042
+	CHECK(settings_startup_digits() == 4 && settings_pin_matches(42));
+	settings_pin_clear();
+	CHECK(!settings_pin_enabled() && settings_read_pin_enabled());
+	settings_read_pin_clear();
+	CHECK(settings_programming_allowed());
+	settings_pin_set(12345, 0x12345678, 6);
+	CHECK(settings_pin_enabled() && settings_pin_matches(12345));  // entered as 012345
+	CHECK(!settings_pin_matches(123456) && !settings_pin_matches(SETTINGS_PIN_LIMIT));
+	CHECK(settings_flush());
+	boot();
+	CHECK(settings_pin_enabled() && settings_pin_matches(12345));
+	settings_pin_set(876543, 0x23456789, 6);
+	CHECK(!settings_pin_matches(12345) && settings_pin_matches(876543));
+	CHECK(settings_flush());
+	boot();
+	CHECK(!settings_pin_matches(12345) && settings_pin_matches(876543));
+	settings_pin_clear();
+	CHECK(settings_flush());
+	boot();
+	CHECK(!settings_pin_enabled() && !settings_pin_matches(876543));
+}
+#endif
+
 int main(void)
 {
+#if CONFIG_STARTUP_PIN
+	test_startup_pin();
+#endif
 	test_journal_basic();
 	test_journal_cuts();
 	test_settings_basic();
+#if CONFIG_RX_EXT && CONFIG_RX_EXT_ON
+	test_rx_default_upgrade();
+#endif
 	test_settings_wear();
 	test_settings_cuts();
 	test_settings_versions();

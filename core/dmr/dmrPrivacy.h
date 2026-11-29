@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 /*
  * DMR voice privacy (static keystream "basic privacy" schemes)
  */
@@ -23,6 +24,10 @@ typedef enum
 	DMR_PRIVACY_OFF = 0,
 	DMR_PRIVACY_MOTOROLA_BP,  // Motorola Basic Privacy, key 1-255
 	DMR_PRIVACY_ANYTONE_BP,   // Anytone 16-bit Basic Privacy, key 0x0000-0xFFFF
+	DMR_PRIVACY_AES256,       // AES-256, Motorola layout: key = key ID 1-255 of the keyring (CONFIG_AIR_AES, dmrAes.h); not
+	                          // a static keystream, so the call stack's AES path runs it, never the privacy hook
+	DMR_PRIVACY_MOTOROLA_EP,  // ARC4-40, key = key ID 1-255 of the keyring
+	DMR_PRIVACY_AES128,       // AES-128, key = key ID 1-255 of the keyring
 	DMR_PRIVACY_NUM_TYPES
 } dmrPrivacyType_t;
 

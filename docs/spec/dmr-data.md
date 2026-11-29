@@ -137,9 +137,10 @@ All three are read whatever the setting.
 
 - Format: IPv4 / UDP port 4007 to 4007, user data SAP 4. Ours is confirmed data where 5.1.1 needs it (below),
   otherwise unconfirmed. TMS header 0xE0 (ACK requested) or 0xA0,
-  sequence number in 5 bits (with bit 7 set), encoding 4, the text as UTF-16LE (Latin-1 characters only on the
-  radio side). Header bits as seen on air: 0x80 a sequence octet follows, 0x40 ACK requested, 0x20 set in every
-  TMS packet, the low 5 bits the type (0 text, 0x1F ACK).
+  sequence number in 5 bits (with bit 7 set), encoding 4, then CR LF and the text as UTF-16LE (Latin-1 characters
+  only on the radio side). Receivers that skip the two leading code units keep the full message. The receive side
+  also accepts TMS text without the prefix. Header bits as seen on air: 0x80 a sequence octet follows, 0x40 ACK
+  requested, 0x20 set in every TMS packet, the low 5 bits the type (0 text, 0x1F ACK).
 - The TMS ACK: header 0xBF, no address, the sequence number (00 03 BF 00 0A for s/n 10; past 31 a second octet with
   bits 5-6, 00 04 BF 00 9E 60 for s/n 126), as a MOTOTRBO radio and BrandMeister send it. An ACK with header 0x9F
   (0x20 clear, seen from other MOTOTRBO gear) is still taken. Radio IDs map to 12.x.x.x, groups to 225.x.x.x (the CAI addresses; a packet from the host may carry
@@ -194,8 +195,8 @@ left it, not what BrandMeister got. A single unanswered packet may be a lost one
 our sends with 2 preambles all unanswered and the identical pair above; the TMS ACK findings below on two samples each.
 
 BrandMeister takes ETSI IP text on 5016 from a radio, confirmed and unconfirmed, and answers in TMS (cases 4 and 5
-below). Not known yet: whether it takes unconfirmed rate 1/2 TMS. A MOTOTRBO radio's text starts with CR LF
-(`0d 00 0a 00`); ours doesn't, and BrandMeister took ours without it on 5016.
+below). Not known yet: whether it takes unconfirmed rate 1/2 TMS. A MOTOTRBO radio's TMS text starts with CR LF
+(`0d 00 0a 00`). BrandMeister also took ETSI IP text without a prefix on 5016.
 
 That check is run by hand, once, to settle the formats, and its results are recorded here. It is never part of
 `tests/hil` or any automated or repeated test: no test reaches the real BrandMeister network. Host tests use the
@@ -364,6 +365,10 @@ that form, and it confirms delivery. Motorola TMS ("Motorola") is the format for
 
 ## 7. LRRP
 
+- A local user may ask an individual unit for one position from the contact actions. The request uses LRRP UDP 4001,
+  a four-byte transaction ID, and waits 12 seconds after transmit. An immediate report must match that ID, the station
+  ID and the channel key. A retune, unavailable TX, no fix and a missing reply are handled without keeping the remote
+  coordinates in the codeplug. Incoming reply settings are independent of the outgoing request.
 - Immediate location requests to us are answered; triggered requests (periodic, distance) start a trigger (2 at
   most, reports at most every 5 s) with a start response, then reports.
 - The position is the position service's ([position.md](position.md)), through the `ownPosition` hook the radio
@@ -522,7 +527,7 @@ and checks these.
 | Packet | UDP payload | SAP 4 bursts | SAP 3 bursts | Saved | Confirmed SAP 4 / SAP 3 |
 |---|---|---|---|---|---|
 | ARS registration (7 digit ID; 4005) | 14 | 7 (420 ms) | 6 (360 ms) | 1 burst | 8 / 6 |
-| TMS, 16 characters (4007, IDs 98: 5 octet header) | 38 | 9 (540 ms) | 7 (420 ms) | 2 | 10 / 8 |
+| TMS, 16 characters (4007, IDs 98: 5 octet header) | 42 | 10 (600 ms) | 8 (480 ms) | 2 | 11 / 9 |
 | TMS ACK | 5 | 7 | 5 | 2 | 7 / 5 |
 | LRRP immediate answer with a position (4001) | 26 | 8 | 7 | 1 | 9 / 7 |
 | SNMP GET (UDP 161 from an ephemeral port: 9 octet header) | 60 | 11 (660 ms) | 10 (600 ms) | 1 | 13 / 11 |

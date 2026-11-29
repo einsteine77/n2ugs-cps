@@ -39,6 +39,10 @@ use it too. Both are plain ES modules that also run in Node. The user's view is 
 | `editor/extensions.js`, `parts.js` | Optional parts register their Save items, table actions, text file openers and DMR ID Database views. `parts.js` lists them, so a part is added without touching `app.js` |
 | `editor/csvpart.js`, `qdmrpart.js`, `contactspart.js` | The CSV, qdmr YAML and RadioID parts |
 
+A channel CSV can edit an existing Tier III channel and preserves its system link. To transfer the system and its
+control-channel and band-plan entries, use an Open Firmware codeplug image. A Tier III CSV row without a matching
+channel and system is reported as skipped.
+
 Add `#sim` to the page's address to read and write a simulated radio (`fakecps.js`), `#sim-compact` for one that
 reads format C ID databases, `#sim-modes` for one whose features report every channel mode in the registry. Append `&release=vYY.M` for a radio that runs that release, or `&git_time=N` for a build
 of a commit from that time, which brings up the update notice when `releases.json` lists a newer one.

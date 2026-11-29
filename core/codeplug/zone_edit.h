@@ -57,7 +57,7 @@ zone_edit_result_t zone_edit_delete(uint16_t zone);
 // One of the calls above as data, for a caller that hands the work to another task (the storage job)
 typedef enum {
 	ZONE_OP_INSERT, ZONE_OP_REMOVE, ZONE_OP_MOVE, ZONE_OP_ADD_NEW, ZONE_OP_COPY, ZONE_OP_RENAME, ZONE_OP_DELETE,
-	ZONE_OP_NEW,
+	ZONE_OP_NEW, ZONE_OP_PRIORITY,
 } zone_op_kind_t;
 
 typedef struct {

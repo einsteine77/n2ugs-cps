@@ -467,6 +467,27 @@ static void test_records(void)
 	CHECK(codeplug_traffic_key(4, 0x84, 1, key, sizeof key) == -1);
 }
 
+static void test_aes_selector(void)
+{
+	fresh();
+	const uint8_t p25[CODEPLUG_TRAFFIC_HDR + 32] = { CODEPLUG_SYSTEM_NONE, 0x84, 0xFF, 0xFF };
+	const uint8_t nxdn[CODEPLUG_TRAFFIC_HDR + 32] = { CODEPLUG_SYSTEM_NONE, 3, 0 };
+	const uint8_t invalid[CODEPLUG_TRAFFIC_HDR + 1] = { CODEPLUG_SYSTEM_NONE, 0x84, 2 };
+	const uint8_t system[CODEPLUG_TRAFFIC_HDR + 32] = { 4, 0x84, 1 };
+	const uint8_t dmr[CODEPLUG_TRAFFIC_HDR + 32] = { CODEPLUG_SYSTEM_NONE, 0x25, 7 };
+	CHECK(codeplug_kv_set(CODEPLUG_KEY_TRAFFIC, p25, sizeof p25));
+	CHECK(codeplug_kv_set(CODEPLUG_KEY_TRAFFIC + 1, nxdn, sizeof nxdn));
+	CHECK(codeplug_kv_set(CODEPLUG_KEY_TRAFFIC + 2, invalid, sizeof invalid));
+	CHECK(codeplug_kv_set(CODEPLUG_KEY_TRAFFIC + 3, system, sizeof system));
+	CHECK(codeplug_kv_set(CODEPLUG_KEY_TRAFFIC + 4, dmr, sizeof dmr));
+	CHECK(codeplug_aes_key_step(0x84, -1, 1, 0, UINT16_MAX) == UINT16_MAX);
+	CHECK(codeplug_aes_key_step(0x84, -1, -1, 0, UINT16_MAX) == UINT16_MAX);
+	CHECK(codeplug_aes_key_step(0x84, UINT16_MAX, 1, 0, UINT16_MAX) == -1);
+	CHECK(codeplug_aes_key_step(3, -1, 1, 0, 63) == 0);
+	CHECK(codeplug_aes_key_step(3, 0, -1, 0, 63) == -1);
+	CHECK(codeplug_aes_key_step(0x25, -1, 1, 1, UINT8_MAX) == 7);
+}
+
 static void put_entry(uint8_t n, uint8_t sys, uint8_t cls, uint8_t group, uint8_t flags, const uint8_t *body, uint16_t len)
 {
 	uint8_t v[CODEPLUG_SYS_ENTRY_HDR + 32];
@@ -588,6 +609,7 @@ int main(void)
 	test_unknown_kind();
 	test_full_area();
 	test_records();
+	test_aes_selector();
 	test_systems();
 	sim_flash_free();
 	if (failures) {
