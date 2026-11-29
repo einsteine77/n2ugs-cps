@@ -1323,6 +1323,17 @@ int codeplug_kv_get(uint16_t key, void *buf, uint16_t max)
 	return n;
 }
 
+int codeplug_kv_get_at(uint16_t key, uint16_t off, void *buf, uint16_t max)
+{
+	static uint8_t all[512];
+	int n = codeplug_kv_get(key, all, sizeof all);
+	if (n < 0)
+		return n;
+	for (int i = 0; i < max && off + i < n && off + i < (int)sizeof all; i++)
+		((uint8_t *)buf)[i] = all[off + i];
+	return n;
+}
+
 uint8_t codeplug_kv_serial(void)
 {
 	return 0;

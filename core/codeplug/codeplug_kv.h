@@ -66,6 +66,8 @@ typedef enum {
 // The value's length (at most max bytes are copied to buf), or -1 when the key is absent or the area isn't valid. Each
 // call checks the whole area: to read several keys, walk them with codeplug_kv_next
 int codeplug_kv_get(uint16_t key, void *buf, uint16_t max);
+// Up to max bytes of a value from byte off (fewer at its end, none past it): its whole length, or -1 when absent
+int codeplug_kv_get_at(uint16_t key, uint16_t off, void *buf, uint16_t max);
 // A value that is a DMR ID: false when absent, empty, not a scalar or above CODEPLUG_DMR_ID_MAX (as if absent)
 bool codeplug_kv_get_id(uint16_t key, uint32_t *id);
 

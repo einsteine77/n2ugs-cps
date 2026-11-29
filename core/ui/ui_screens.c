@@ -3170,19 +3170,28 @@ static bool zone_color(const radio_view_t *v, color_t *c)
 	uint32_t h = radio_mdc_zone_hash(v->zone_name, sizeof(v->zone_name));
 	uint8_t kv = codeplug_kv_serial();
 	if (!known || h != seen_hash || kv != seen_kv) {
-		static uint8_t t[68 * RADIO_ZONE_COLOR_ENTRY];
-		int len = codeplug_kv_get(CODEPLUG_KEY_ZONE_COLORS, t, sizeof(t));
-		if (len > (int)sizeof(t))
-			len = (int)sizeof(t);
+		// a few entries at a time: the UI has no RAM to spare for the whole table
+		uint8_t e[4 * RADIO_ZONE_COLOR_ENTRY];
 		have = false;
-		for (int i = 0; i + (int)RADIO_ZONE_COLOR_ENTRY <= len; i += (int)RADIO_ZONE_COLOR_ENTRY) {
-			uint32_t eh = (uint32_t)t[i] | ((uint32_t)t[i + 1] << 8) | ((uint32_t)t[i + 2] << 16) |
-				      ((uint32_t)t[i + 3] << 24);
-			if (eh == h) {
-				col = (color_t)(t[i + 4] | (t[i + 5] << 8));
-				have = true;
-				break;
+		int len = 0;
+		for (int i = 0; !have && i < 68 * (int)RADIO_ZONE_COLOR_ENTRY; i += (int)sizeof(e)) {
+			int n = codeplug_kv_get_at(CODEPLUG_KEY_ZONE_COLORS, (uint16_t)i, e, sizeof(e));
+			if (n < 0 || (i != 0 && n != len))
+				break;		// none, or the table changed under the read
+			len = n;
+			for (int j = 0; j < (int)sizeof(e) && i + j + (int)RADIO_ZONE_COLOR_ENTRY <= len;
+			     j += (int)RADIO_ZONE_COLOR_ENTRY) {
+				const uint8_t *x = &e[j];
+				uint32_t eh = (uint32_t)x[0] | ((uint32_t)x[1] << 8) | ((uint32_t)x[2] << 16) |
+					      ((uint32_t)x[3] << 24);
+				if (eh == h) {
+					col = (color_t)(x[4] | (x[5] << 8));
+					have = true;
+					break;
+				}
 			}
+			if (i + (int)sizeof(e) >= len)
+				break;
 		}
 		known = true;
 		seen_hash = h;

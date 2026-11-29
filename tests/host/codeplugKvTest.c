@@ -108,6 +108,14 @@ static void test_edits(void)
 	CHECK(codeplug_kv_set(CODEPLUG_KEY_ARS_SERVER, big, sizeof(big)));
 	CHECK(codeplug_kv_get(CODEPLUG_KEY_ARS_SERVER, back, sizeof(back)) == 10 && memcmp(back, big, 10) == 0);
 	CHECK(codeplug_kv_get(CODEPLUG_KEY_ARS_SERVER, back, 3) == 10);	// the length, only max bytes copied
+	// Part of a value (GPL fork): from an offset, cut at its end, nothing past it; the whole length either way
+	memset(back, 0, sizeof(back));
+	CHECK(codeplug_kv_get_at(CODEPLUG_KEY_ARS_SERVER, 4, back, 3) == 10 && back[0] == 5 && back[2] == 7 && back[3] == 0);
+	memset(back, 0, sizeof(back));
+	CHECK(codeplug_kv_get_at(CODEPLUG_KEY_ARS_SERVER, 8, back, 6) == 10 && back[0] == 9 && back[1] == 10 && back[2] == 0);
+	memset(back, 0xEE, sizeof(back));
+	CHECK(codeplug_kv_get_at(CODEPLUG_KEY_ARS_SERVER, 12, back, 4) == 10 && back[0] == 0xEE);
+	CHECK(codeplug_kv_get_at(0x7E01, 0, back, 4) == -1);
 	CHECK(sim_flash_data[AREA + 16] == 0x01 && sim_flash_data[AREA + 16 + 14] == 0x02);
 	CHECK(codeplug_kv_get_id(CODEPLUG_KEY_IP_GATEWAY, &id) && id == 3100500);
 	CHECK(codeplug_kv_set(CODEPLUG_KEY_ARS_SERVER, big, 1));

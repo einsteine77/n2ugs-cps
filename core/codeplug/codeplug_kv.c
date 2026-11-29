@@ -162,7 +162,24 @@ static bool seen_flash(uint32_t data, uint32_t from, uint32_t end, uint16_t k)
 	return false;
 }
 
+static int kv_next_at(codeplug_kv_cursor_t *c, uint16_t *key, uint16_t off, void *buf, uint16_t max);
+
 int codeplug_kv_next(codeplug_kv_cursor_t *c, uint16_t *key, void *buf, uint16_t max)
+{
+	return kv_next_at(c, key, 0, buf, max);
+}
+
+// Part of a value: up to max bytes from byte off (GPL fork, N2UGS: a table read an entry at a time, no buffer for all
+// of it). The value's whole length, or -1 when the key is absent
+int codeplug_kv_get_at(uint16_t key, uint16_t off, void *buf, uint16_t max)
+{
+	codeplug_kv_cursor_t c;
+	uint16_t k;
+	codeplug_kv_begin(&c, key, key);
+	return kv_next_at(&c, &k, off, buf, max);
+}
+
+static int kv_next_at(codeplug_kv_cursor_t *c, uint16_t *key, uint16_t off, void *buf, uint16_t max)
 {
 	uint32_t data;
 	int found = -1;
@@ -181,7 +198,8 @@ int codeplug_kv_next(codeplug_kv_cursor_t *c, uint16_t *key, void *buf, uint16_t
 			} else if (seen_flash(data, c->first, at, k)) {
 				continue;	// a later entry of a key: no reader takes it (docs/spec/codeplug-settings.md 4)
 			}
-			if (max != 0 && !board.flash->read(data + at + ENTRY_HDR, buf, n < max ? n : max)) {
+			uint16_t take = off >= n ? 0u : (uint16_t)(n - off < max ? n - off : max);
+			if (take != 0 && !board.flash->read(data + at + ENTRY_HDR + off, buf, take)) {
 				break;
 			}
 			*key = k;
