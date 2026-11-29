@@ -1036,7 +1036,17 @@ Tests: `tests/host/t3CpTest.c`.
 
 <!-- Copyright (c) 2026 Jeremy Medinac N2UGS, GPL-3.0-or-later -->
 
-A decoded MDC-1200 ID shows with a name when one is stored for it: the private contact with ID
-`RADIO_MDC_NAME_BASE` (0xFF0000) + the 16-bit MDC ID, else that entry of the DMR ID database. The range lies above every
-DMR ID handed out, so it never names a real radio. Receiving: `ID 1A01 CLARENCE E 1`; idle: `Last ID CLARENCE E 1 2s
-ago` (the hex ID when there is no name). Built where contacts are (CONFIG_DMR); an FM-only build shows the hex ID.
+A decoded MDC-1200 ID shows with a name when one is stored for it. MDC IDs are only unique on their own system and
+share their numbers with DMR and P25 unit IDs, so the analog names are kept apart from the digital ones and per zone:
+a name is the private contact, else the DMR ID database entry, at `block << 16 | ID`, tried in the zone's block and then
+the shared block.
+
+The blocks come from the zone list table, settings area key `0x7E00` (`CODEPLUG_KEY_MDC_ZONES`): 5-byte entries, the
+FNV-1a hash (u32 LE) of a zone's name (up to 16 bytes, to the first NUL, trailing spaces dropped) and its block (u8,
+1-255); hash 0 is the shared block's entry. Keyed by name, so a zone keeps its names when the zones are reordered. The
+VFO and zones not in the table use the shared block alone. The CPS side picks blocks no digital ID in the codeplug
+uses (N2UGS's: shared 0xA0, zones 0xA1-0xAA, between the DMR IDs and the NYSP P25 IDs at 0xD7 and up). With no table
+the shared block is 0xFF (`RADIO_MDC_NAME_BASE`).
+
+Receiving: `ID 1A01 CLARENCE E 1`; idle: `Last ID CLARENCE E 1 2s ago` (the hex ID when there is no name). Built where
+contacts are (CONFIG_DMR); an FM-only build shows the hex ID.

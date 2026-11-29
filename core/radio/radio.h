@@ -408,9 +408,53 @@ typedef struct {
 	char last_name[CODEPLUG_NAME_LEN + 1];	// last_source's
 } radio_mdc_view_t;
 
-// MDC-1200 unit names (GPL fork, N2UGS): an ID's name is the private contact or DMR ID database entry at this base
-// plus the 16-bit ID. The range sits above every DMR ID handed out, so it never names a real radio
-#define RADIO_MDC_NAME_BASE	0xFF0000u
+// MDC-1200 unit names (GPL fork, N2UGS), kept apart from the digital IDs (DMR, P25) and per zone, since an MDC ID is
+// only unique on its own system: a name is the private contact or DMR ID database entry at
+//   block << 16 | the 16-bit ID
+// in the zone's block, then the shared block. Blocks come from the codeplug's zone list table
+// (CODEPLUG_KEY_MDC_ZONES), so the CPS puts the analog names in 64K ranges no digital ID of the codeplug uses. Without
+// a table the shared block is RADIO_MDC_SHARED_DEF and no zone has its own
+#define RADIO_MDC_SHARED_DEF	0xFFu
+#define RADIO_MDC_NAME_BASE	((uint32_t)RADIO_MDC_SHARED_DEF << 16)	// 0xFF0000: the shared list by default
+#define RADIO_MDC_ZONES_MAX	68u	// entries in the table: one per zone, and the shared block
+
+// The zone list table (settings area key CODEPLUG_KEY_MDC_ZONES): up to RADIO_MDC_ZONES_MAX entries, each the FNV-1a
+// hash of a zone's name (u32 LE; the name's bytes up to its first NUL, trailing spaces dropped) and its block (u8,
+// 1-255). Hash 0 is the shared block's entry. Keyed by name, so it follows the zone through reordering
+#define CODEPLUG_KEY_MDC_ZONES	0x7E00u
+#define RADIO_MDC_ZONE_ENTRY	5u
+static inline uint32_t radio_mdc_zone_hash(const char *name, size_t max)
+{
+	size_t n = 0;
+	while (n < max && name[n] != '\0') {
+		n++;
+	}
+	while (n > 0 && name[n - 1] == ' ') {
+		n--;
+	}
+	uint32_t h = 2166136261u;
+	for (size_t i = 0; i < n; i++) {
+		h = (h ^ (uint8_t)name[i]) * 16777619u;
+	}
+	return h;
+}
+// The blocks to look a unit up in, from the table t (len bytes, -1 = no table): the zone's (0 = none; zone NULL for
+// the VFO) and the shared one (0 = none)
+static inline void radio_mdc_blocks(const uint8_t *t, int len, const char *zone, size_t max, uint8_t *zone_blk,
+	uint8_t *shared)
+{
+	uint32_t h = zone != NULL && zone[0] != '\0' ? radio_mdc_zone_hash(zone, max) : 0u;
+	*zone_blk = 0;
+	*shared = len >= 0 ? 0u : RADIO_MDC_SHARED_DEF;
+	for (int i = 0; i + (int)RADIO_MDC_ZONE_ENTRY <= len; i += (int)RADIO_MDC_ZONE_ENTRY) {
+		uint32_t eh = (uint32_t)t[i] | ((uint32_t)t[i + 1] << 8) | ((uint32_t)t[i + 2] << 16) | ((uint32_t)t[i + 3] << 24);
+		if (eh == 0u) {
+			*shared = t[i + 4];
+		} else if (h != 0u && eh == h && *zone_blk == 0u) {
+			*zone_blk = t[i + 4];
+		}
+	}
+}
 #endif
 
 #define RADIO_LED_GREEN		0x01u	// radio_view_t.leds
