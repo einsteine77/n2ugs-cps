@@ -3640,6 +3640,10 @@ static bool t3_tap(const dmr_burst_t *b, uint32_t now_ms, void *ctx)
 		if (b->kind == DMR_BURST_VOICE || b->kind == DMR_BURST_VOICE_LC_HEADER || b->kind == DMR_BURST_TERMINATOR_LC) {
 			t3_ms_call_burst(&t3m, now_ms, slot, b->cc);
 		}
+		// Connect Plus: only voice holds a followed call, and an idle control channel's bursts hold the camp
+		t3_ms_cp_burst(&t3m, now_ms, slot, b->cc,
+			       b->kind == DMR_BURST_VOICE || b->kind == DMR_BURST_VOICE_LC_HEADER ? T3_CPB_VOICE :
+			       b->kind == DMR_BURST_TERMINATOR_LC ? T3_CPB_END : T3_CPB_OTHER);
 		if (sm->t3_tx_end_ms != 0) {
 			uint32_t gap = now_ms - sm->t3_tx_end_ms;
 			sm->t3_tx_end_ms = 0;

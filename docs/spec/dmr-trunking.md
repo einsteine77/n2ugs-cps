@@ -1006,3 +1006,28 @@ system until the next load. Built with `CONFIG_DMR_TRUNK_SUPL`; a build without 
 | `radio_t3_usable(n)` | Whether system n is usable |
 
 The debug link's LOAD (section 11) stages system n with no channel's talkgroups, without starting it.
+
+## 13. Connect Plus (DM-32UV fork, GPL)
+
+<!-- Connect Plus support: Copyright (c) 2026 Jeremy Medinac N2UGS, GPL-3.0-or-later (core/dmr/trunk/cp_pdu.{h,c}).
+     Not part of the MIT RadioFoundry core. -->
+
+A Motorola Connect Plus site is followed **listen only** by the same engine. System option `0x4000`
+(`T3_OPT_CONNECT_PLUS`) marks it; the radio core forces listen only and drops learning the system code. The PDU
+layouts come from SDRTrunk's public decoder (GPL); Connect Plus has no public specification.
+
+| Item | Connect Plus |
+|---|---|
+| Control PDUs | CSBK with FID 0x06, the standard CSBK CRC (mask 0xA5A5). FID 0 PDUs are ignored |
+| Hunt | The programmed control channels in entry order, `T3_DWELL_MS` each. A candidate is confirmed after `T3_CP_CONFIRM_N` (2) Connect Plus CSBKs in its color code, any opcode but terminate (12). There is no Aloha and no system code check; on modems that report the CACH short LC, SLCO 10 with another network (the system's NET) twice moves the hunt on |
+| Camped | Connect Plus control CSBKs and **idle or data bursts in the control channel's color code** restart T_Nosig: an idle Connect Plus control channel sends few CSBKs. Voice bursts don't (the control channel moved and this carrier is a traffic channel now) |
+| Grants | Voice Channel User (opcode 3): source (bits 16-39), talkgroup (40-63), logical slot field (64-68). LSN = field - 1; LCN = (LSN - 1) / 2 + 1, slot = (LSN - 1) % 2 + 1. It is taken as a TV grant with Late_Entry set and goes through the same talkgroup filter (RX group list, monitor) and the plan's table. Data grants (6) aren't followed |
+| Follow | Only voice bursts (and voice LC headers) on the call's slot in its color code keep the call. A terminator with LC starts `T3_CP_HANG_MS` (2 s) for the reply; voice inside it continues the call. No voice for `T3_CP_VOICE_GAP_MS` (1.2 s, counted from the tune) without a terminator also returns |
+| Re-grant | The call just left is not followed again for `T3_CP_REGRANT_MS` (1 s): the control channel repeats its Voice Channel User a moment after the call |
+| Access | None: no registration, affiliation or transmission; PTT is refused |
+
+**One system per site.** Connect Plus numbers LCNs per site, so each site is a system of its own: its
+control-capable frequencies as control channels, every frequency as a channel entry with its LCN, the site's color
+code on each entry.
+
+Tests: `tests/host/t3CpTest.c`.

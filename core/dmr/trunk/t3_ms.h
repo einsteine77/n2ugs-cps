@@ -59,6 +59,7 @@
 #define T3_OPT_KILL		0x0100	// accept an authenticated kill (6.4.10); the radio core keeps it in the settings (t3_kill)
 #define T3_OPT_NO_ROAM		0x0200	// stay on a TSCC whatever its signal: no Vote Now sampling, no leaving a weak one
 #define T3_OPT_STUN		0x0400	// accept a stun or revive (6.4.9): authenticated first with K, else as sent
+#define T3_OPT_CONNECT_PLUS	0x4000	// a Motorola Connect Plus site, followed listen only (cp_pdu.h; GPL)
 
 // Timers and limits (TS 102 361-4 Annex A ranges in the comments). Fixed, but for the few t3_cfg_t overrides
 // (T_Awake, T_ALS, T_ALS_E, the Vote Now sample)
@@ -69,6 +70,10 @@
 #define T3_INACTIVE_MS		2500	// TV_Inactive, 0-20 s: nothing on the followed slot this long, return
 #define T3_CALL_MAX_MS		300000	// a followed call ends by this at the latest
 #define T3_REGRANT_MS		2000	// a call just left isn't followed again this soon
+#define T3_CP_VOICE_GAP_MS	1200	// Connect Plus: no voice this long on the followed slot (no terminator heard), return
+#define T3_CP_HANG_MS		2000	// Connect Plus: after a terminator, wait this long for the reply before returning
+#define T3_CP_REGRANT_MS	1000	// Connect Plus: a call just left isn't followed again this soon
+#define T3_CP_CONFIRM_N		2	// Connect Plus: control-channel CSBKs heard before the hunt camps
 #define T3_DATA_LINGER_MS	3000	// the radio's data item went through: a reply may come this long before it leaves
 #define T3_PROTECT_ONE_MS	1000	// EN_PTT_ONE_MS for another radio holds PTT off this long after the last one
 #define T3_TRAND_TC_MS		10000	// TRand_TC, 2-60 s: the longest a random access may take
@@ -270,6 +275,9 @@ typedef struct {
 		uint8_t rx_slot;
 		uint8_t op;		// the answer's opcode
 	} ra_log[T3_RA_LOG];	// burst n (ra_tries counts from 1) at (n - 1) % T3_RA_LOG
+	uint32_t cp_csbk;	// Connect Plus CSBKs (FID 0x06) with a good CRC
+	uint32_t cp_grants;	// Connect Plus voice channel user grants heard while camped
+	uint32_t cp_other_fid;	// CSBKs with neither FID 0 nor 0x06 on a Connect Plus site
 } t3_stats_t;
 
 typedef struct {
@@ -493,6 +501,10 @@ typedef struct {
 	uint32_t rnd;
 
 	t3_stats_t st;
+	// Connect Plus (T3_OPT_CONNECT_PLUS)
+	uint8_t cp_seen;	// control-channel CSBKs heard on the candidate being hunted
+	uint32_t cp_voice_ms;	// last voice burst on the followed slot
+	uint32_t cp_end_ms;	// terminator heard on the followed slot (0 none since the last voice)
 } t3_ms_t;
 
 void t3_ms_start(t3_ms_t *ms, const t3_cfg_t *cfg, uint32_t now);
@@ -501,6 +513,13 @@ void t3_ms_rx(t3_ms_t *ms, uint32_t now, uint8_t slot, uint8_t dt, uint8_t cc, c
 void t3_ms_slc(t3_ms_t *ms, uint32_t now, uint32_t slc);
 void t3_ms_activity(t3_ms_t *ms, uint32_t now, uint8_t slot);
 void t3_ms_call_burst(t3_ms_t *ms, uint32_t now, uint8_t slot, uint8_t cc);
+
+// Connect Plus: every burst heard, by class, with its slot and color code. An idle Connect Plus control channel sends
+// few CSBKs, so its bursts in the site's color code keep the camp; on the followed slot only voice keeps the call
+#define T3_CPB_OTHER	0	// idle, data, anything not below
+#define T3_CPB_VOICE	1	// a voice burst or voice LC header
+#define T3_CPB_END	2	// a terminator with LC
+void t3_ms_cp_burst(t3_ms_t *ms, uint32_t now, uint8_t slot, uint8_t cc, uint8_t cls);
 // The radio's report on the last burst list the engine handed it (T3_ACT_SEND): sent (ok), or dropped. Optional; a
 // random access burst's answer window (NRand_Wait) then runs from the burst on air, not from the hand-over
 void t3_ms_sent(t3_ms_t *ms, uint32_t now, bool ok);
