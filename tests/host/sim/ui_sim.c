@@ -174,7 +174,8 @@ int sim_text_height(const char *text)
 
 void gfx_draw_trace(gfx_trace_kind_t kind, int x, int y, int w, int h, const int clip[4], const char *s)
 {
-	int vw = gfx_width(), vh = gfx_height();
+	int vw, vh;
+	gfx_visible_size(&vw, &vh);	// trace coordinates are the visible area's, inside a frame too (gfx_frame)
 	if (kind == GFX_TRACE_CLEAR) {
 		layout_reset();
 		return;

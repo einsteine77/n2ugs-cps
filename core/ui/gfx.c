@@ -157,6 +157,48 @@ bool gfx_init(const hal_display_t *disp)
 	return true;
 }
 
+// A frame inside the visible area (GPL fork, N2UGS: Home drawn inside the zone's border): drawing, the clip and
+// gfx_width / gfx_height are those of the area l, t, r, b pixels in from each edge until gfx_frame_off. Frames don't
+// nest: each is taken from the whole visible area
+static int base_ox, base_oy, base_vw, base_vh;
+static bool framed;
+
+void gfx_frame(int l, int t, int r, int b)
+{
+	if (!framed) {
+		base_ox = ox;
+		base_oy = oy;
+		base_vw = vw;
+		base_vh = vh;
+	}
+	if (base_vw - l - r < 32 || base_vh - t - b < 32)
+		return;
+	framed = true;
+	ox = base_ox + l;
+	oy = base_oy + t;
+	vw = base_vw - l - r;
+	vh = base_vh - t - b;
+	gfx_clip_off();
+}
+
+void gfx_visible_size(int *w, int *h)
+{
+	*w = framed ? base_vw : vw;
+	*h = framed ? base_vh : vh;
+}
+
+void gfx_frame_off(void)
+{
+	if (!framed)
+		return;
+	framed = false;
+	ox = base_ox;
+	oy = base_oy;
+	vw = base_vw;
+	vh = base_vh;
+	gfx_clip_off();
+}
+
 int gfx_width(void) { return vw; }
 int gfx_height(void) { return vh; }
 int gfx_bpp(void) { return bpp; }
@@ -239,8 +281,10 @@ static void edge_pixel(int x, int y, color_t fg, unsigned a)
 #ifdef GFX_FIT_TRACE
 static void trace(gfx_trace_kind_t kind, int x, int y, int w, int h, const char *s)
 {
-	const int clip[4] = { clip_x0 - ox, clip_y0 - oy, clip_x1 - ox, clip_y1 - oy };
-	gfx_draw_trace(kind, x, y, w, h, clip, s);
+	// in the visible area's coordinates, a frame's (gfx_frame) too: what a frame draws is where it shows
+	int fx = framed ? ox - base_ox : 0, fy = framed ? oy - base_oy : 0;
+	const int clip[4] = { clip_x0 - ox + fx, clip_y0 - oy + fy, clip_x1 - ox + fx, clip_y1 - oy + fy };
+	gfx_draw_trace(kind, x + fx, y + fy, w, h, clip, s);
 }
 #endif
 

@@ -42,6 +42,12 @@ const void *gfx_framebuffer(void);
 // Drawing is clipped to this rectangle (and always to the screen)
 void gfx_clip(int x, int y, int w, int h);
 void gfx_clip_off(void);
+// Draw inside a frame l, t, r, b pixels in from the visible area's edges (gfx_width / gfx_height its size) until
+// gfx_frame_off (GPL fork)
+void gfx_frame(int l, int t, int r, int b);
+void gfx_frame_off(void);
+// The visible area's size, a frame or not (the layout checks, whose coordinates are the visible area's)
+void gfx_visible_size(int *w, int *h);
 
 void gfx_pixel(int x, int y, color_t c);
 color_t gfx_get_pixel(int x, int y);	// RGB565, or 0 / 1 on a 1 bpp panel

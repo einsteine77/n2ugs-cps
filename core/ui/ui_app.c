@@ -3097,6 +3097,7 @@ void ui_app_draw(void)
 #if CONFIG_VOLUME_BAR
 	uint32_t hints = ui_hint_draws;
 #endif
+	ui_home_frame_clear();
 	draw_screen();
 #if CONFIG_VOLUME_BAR
 	volbar_top = ui_hint_draws == hints;

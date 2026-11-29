@@ -1062,8 +1062,10 @@ contacts are (CONFIG_DMR); an FM-only build shows the hex ID.
 
 <!-- Copyright (c) 2026 Jeremy Medinac N2UGS, GPL-3.0-or-later -->
 
-Home has a 1-pixel frame around the screen, from just below the status strip to the bottom edge, in the current
-zone's color. The colors are the zone color table, settings area key `0x7E01` (`CODEPLUG_KEY_ZONE_COLORS`): 6-byte
+Home has a 3-pixel frame around the screen, from just below the status strip to the bottom edge, in the current
+zone's color, with a pixel of background inside it; Home is drawn in the area inside (`gfx_frame`: 4 pixels in from
+each side and the foot, and below the strip), the strip again over the whole width, and the volume bar inside the frame
+too. Only on 240 px class screens: a smaller one has no room to give up. The colors are the zone color table, settings area key `0x7E01` (`CODEPLUG_KEY_ZONE_COLORS`): 6-byte
 entries, the zone name's hash (`radio_mdc_zone_hash`, u32 LE) and an RGB565 color (u16 LE). Keyed by name, so a zone
 keeps its color through reordering; a renamed zone, a zone not in the table and the VFO have no frame. The UI reads the
 table again only when the zone or the settings area changes. On a 16-color panel the frame takes one palette entry.

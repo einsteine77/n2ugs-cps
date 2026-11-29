@@ -3201,22 +3201,57 @@ static bool zone_color(const radio_view_t *v, color_t *c)
 	return have;
 }
 
-// A 1-pixel frame around the screen below the status strip, in the zone's color
-static void zone_border(const radio_view_t *v)
-{
-	color_t c;
-	if (!CONFIG_UI_COLOR || gfx_bpp() == 1 || !zone_color(v, &c))
-		return;
-	int top = ui_layout.strip_h;
-	gfx_rect(0, top, gfx_width(), gfx_height() - top, c);
-}
+// The zone's border (GPL fork, N2UGS): ZONE_BORDER pixels of its color around the screen below the status strip, a
+// pixel of background inside it, and Home drawn in the frame that leaves (gfx_frame). The status strip is drawn again
+// over the whole width after: it stays outside the border
+#define ZONE_BORDER	3
+#define ZONE_INSET	(ZONE_BORDER + 1)
 
 static void draw_home_colored(const radio_view_t *v, const ui_state_t *s);
+static bool home_framed;	// the screen drawn last is Home inside the zone's border (ui_home_framed)
+
+void ui_home_frame_clear(void)
+{
+	home_framed = false;
+}
+
+// Draw inside the border's frame, the bottom rows of the layout moved up with its foot; zone_frame_off undoes it
+static ui_layout_t zone_frame_keep;
+static void zone_frame_on(void)
+{
+	zone_frame_keep = ui_layout;
+	gfx_frame(ZONE_INSET, ZONE_INSET, ZONE_INSET, ZONE_INSET);
+	ui_layout.hint_y -= 2 * ZONE_INSET;	// the layout's rows are from the top
+	ui_layout.activity_h -= 2 * ZONE_INSET;
+}
+
+static void zone_frame_off(void)
+{
+	ui_layout = zone_frame_keep;
+	gfx_frame_off();
+}
 
 void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 {
+	color_t c;
+	// the 240 px class only: a smaller screen has no 8 px to give up
+	if (!CONFIG_UI_COLOR || gfx_bpp() == 1 || gfx_width() < 200 || !zone_color(v, &c)) {
+		draw_home_colored(v, s);
+		return;
+	}
+	const int in = ZONE_INSET;
+	zone_frame_on();
 	draw_home_colored(v, s);
-	zone_border(v);
+	zone_frame_off();
+	home_framed = true;
+	int w = gfx_width(), h = gfx_height(), top = ui_layout.strip_h;
+	gfx_fill(0, 0, w, top + in, ui_col.bg);		// the frame's own strip, under the real one
+	ui_draw_top(v, s, NULL, NULL);
+	gfx_fill(0, top, w, ZONE_BORDER, c);
+	gfx_fill(0, h - ZONE_BORDER, w, ZONE_BORDER, c);
+	gfx_fill(0, top, ZONE_BORDER, h - top, c);
+	gfx_fill(w - ZONE_BORDER, top, ZONE_BORDER, h - top, c);
+	gfx_rect(ZONE_BORDER, top + ZONE_BORDER, w - 2 * ZONE_BORDER, h - top - 2 * ZONE_BORDER, ui_col.bg);
 }
 
 static void draw_home_colored(const radio_view_t *v, const ui_state_t *s)
@@ -4461,7 +4496,20 @@ static void volume_segments(int x, int y, int w, int h, int step)
 #if CONFIG_VOLUME_BAR
 // noinline: inlined into the frame code, its locals land in ui_task's deepest path, which has 8 bytes to spare on
 // the boards with the tightest UI stack (make stack-check)
+static void draw_volume_bar(const ui_state_t *s, bool top);
+
+// Over Home's hint row: inside the zone's border when Home has one (GPL fork)
 __attribute__((noinline)) void ui_draw_volume_bar(const ui_state_t *s, bool top)
+{
+	bool framed = home_framed && !top;
+	if (framed)
+		zone_frame_on();
+	draw_volume_bar(s, top);
+	if (framed)
+		zone_frame_off();
+}
+
+static void draw_volume_bar(const ui_state_t *s, bool top)
 {
 	const ui_layout_t *L = &ui_layout;
 	const font_t *f = L->small;

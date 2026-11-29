@@ -277,6 +277,8 @@ bool ui_list_body_fits(const ui_state_t *s, const ui_list_t *l);
 void ui_draw_splash(const char *board_name, const char *version, const char *line1, const char *line2);
 void ui_draw_user_splash(const char *board_name, const char *version, const char *line1, const char *line2);
 void ui_draw_home(const radio_view_t *v, const ui_state_t *s);
+// Before a screen is drawn: it isn't Home in a zone border until ui_draw_home says so (GPL fork)
+void ui_home_frame_clear(void);
 #if CONFIG_DUAL_WATCH
 // Home while dual watch runs: both channels, each with its frequency, which one PTT uses (PTT) and which one a call is
 // coming in on (RX) or came in on last (Heard)
