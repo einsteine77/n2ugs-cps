@@ -404,7 +404,13 @@ typedef struct {
 	uint16_t source;		// the ID heard in this reception (0 = none)
 	uint16_t last_source;	// the last one heard on the channel
 	uint32_t last_ms;	// hal_millis() when it was heard, 0 = none yet
+	char name[CODEPLUG_NAME_LEN + 1];	// source's name ("" none): RADIO_MDC_NAME_BASE + ID in contacts / ID database
+	char last_name[CODEPLUG_NAME_LEN + 1];	// last_source's
 } radio_mdc_view_t;
+
+// MDC-1200 unit names (GPL fork, N2UGS): an ID's name is the private contact or DMR ID database entry at this base
+// plus the 16-bit ID. The range sits above every DMR ID handed out, so it never names a real radio
+#define RADIO_MDC_NAME_BASE	0xFF0000u
 #endif
 
 #define RADIO_LED_GREEN		0x01u	// radio_view_t.leds

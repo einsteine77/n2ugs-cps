@@ -893,6 +893,7 @@ static void end_reception(radio_sm_t *sm, uint32_t now_ms)
 #if RADIO_MDC_RX
 		if (sm->view.ch.mode == RADIO_MODE_FM) {
 			sm->view.mdc.source = 0;	// the MDC-1200 ID was this reception's; last_source keeps it
+			sm->view.mdc.name[0] = '\0';
 		}
 #endif
 	}
@@ -1193,6 +1194,7 @@ static void set_channel(radio_sm_t *sm, uint16_t pos, const channel_t *ch)
 	// Another channel: the MDC-1200 IDs heard were the last one's
 	sm->view.mdc.source = sm->view.mdc.last_source = 0;
 	sm->view.mdc.last_ms = 0;
+	sm->view.mdc.name[0] = sm->view.mdc.last_name[0] = '\0';
 #endif
 	load_channel(sm, ch);
 #if CONFIG_DMR_TRUNK
@@ -1272,6 +1274,7 @@ static void load_vfo(radio_sm_t *sm)
 #if RADIO_MDC_RX
 	sm->view.mdc.source = sm->view.mdc.last_source = 0;	// as set_channel
 	sm->view.mdc.last_ms = 0;
+	sm->view.mdc.name[0] = sm->view.mdc.last_name[0] = '\0';
 #endif
 	sm->view.channel_number = 0;
 	clear_temporary(sm);
@@ -6594,6 +6597,29 @@ static void mdc_rx_stop(radio_sm_t *sm)
 }
 
 // Every poll, before APRS: it starts and stops with the channel, and what the board heard goes through the decoder
+// An MDC-1200 unit's name (GPL fork, N2UGS): the private contact at RADIO_MDC_NAME_BASE + ID, else that entry of the
+// DMR ID database; "" when neither has one. Once per burst, so the flash reads need no cache
+static void mdc_name(uint16_t unit, char out[CODEPLUG_NAME_LEN + 1])
+{
+	out[0] = '\0';
+#if CONFIG_DMR	// contacts and the ID database are the DMR side's; an FM-only build shows the hex ID alone
+	uint32_t id = RADIO_MDC_NAME_BASE + unit;
+	contact_t c;
+	if (codeplug_contact_find(id, false, &c)) {
+		memcpy(out, c.name, CODEPLUG_NAME_LEN + 1);
+		out[CODEPLUG_NAME_LEN] = '\0';
+		return;
+	}
+	char text[DMR_IDDB_TEXT_MAX + 1];
+	if (dmr_iddb_lookup(id, text, sizeof(text))) {
+		memcpy(out, text, CODEPLUG_NAME_LEN);
+		out[CODEPLUG_NAME_LEN] = '\0';
+	}
+#else
+	(void)unit;
+#endif
+}
+
 static void mdc_rx_service(radio_sm_t *sm, uint32_t now_ms)
 {
 	if (!mdc_rx_wanted(sm)) {
@@ -6617,6 +6643,8 @@ static void mdc_rx_service(radio_sm_t *sm, uint32_t now_ms)
 			// Any burst names its sender: a PTT ID at either end of a transmission, or another message
 			sm->view.mdc.source = sm->view.mdc.last_source = p.unit;
 			sm->view.mdc.last_ms = now_ms != 0 ? now_ms : 1;
+			mdc_name(p.unit, sm->view.mdc.name);
+			memcpy(sm->view.mdc.last_name, sm->view.mdc.name, sizeof(sm->view.mdc.last_name));
 			changed(sm);
 		}
 	}

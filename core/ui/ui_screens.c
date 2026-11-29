@@ -2715,7 +2715,12 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
 			sb_init(&b, buf, sizeof buf);
 			sb_str(&b, "ID ");
 			sb_mdc_id(&b, v->mdc.source);
-			gfx_text(sm, 0, y2, buf, ui_col.rx);
+			if (v->mdc.name[0] != '\0') {
+				sb_chr(&b, ' ');
+				sb_str(&b, v->mdc.name);	// "ID 1A01 CLARENCE E-1"
+			}
+			gfx_text_fit(sm, buf, gfx_width(), fit, sizeof fit);
+			gfx_text(sm, 0, y2, fit, ui_col.rx);
 			break;
 		}
 #endif
@@ -2789,7 +2794,11 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
 #if CONFIG_MDC1200
 		if (mdc_channel(v) && v->mdc.last_ms != 0) {
 			sb_str(&b, TR(ACTIVITY_BODY_LAST_ID, "Last ID "));
-			sb_mdc_id(&b, v->mdc.last_source);	// "Last ID 0644 2s ago"
+			if (v->mdc.last_name[0] != '\0') {
+				sb_str(&b, v->mdc.last_name);	// "Last ID CLARENCE E-1 2s ago"
+			} else {
+				sb_mdc_id(&b, v->mdc.last_source);	// "Last ID 0644 2s ago"
+			}
 			sb_chr(&b, ' ');
 			sb_age(&b, s->now_ms - v->mdc.last_ms);
 			y += (L->activity_h - sm->h) / 2;

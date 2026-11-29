@@ -1031,3 +1031,12 @@ control-capable frequencies as control channels, every frequency as a channel en
 code on each entry.
 
 Tests: `tests/host/t3CpTest.c`.
+
+## 14. MDC-1200 unit names (DM-32UV fork, GPL)
+
+<!-- Copyright (c) 2026 Jeremy Medinac N2UGS, GPL-3.0-or-later -->
+
+A decoded MDC-1200 ID shows with a name when one is stored for it: the private contact with ID
+`RADIO_MDC_NAME_BASE` (0xFF0000) + the 16-bit MDC ID, else that entry of the DMR ID database. The range lies above every
+DMR ID handed out, so it never names a real radio. Receiving: `ID 1A01 CLARENCE E 1`; idle: `Last ID CLARENCE E 1 2s
+ago` (the hex ID when there is no name). Built where contacts are (CONFIG_DMR); an FM-only build shows the hex ID.

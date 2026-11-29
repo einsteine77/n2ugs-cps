@@ -2422,6 +2422,16 @@ static void test_mdc_decode(void)
 	run(200);
 	CHECK(brx.starts == 0 && !sm.mdc_rx);
 
+#if CONFIG_DMR
+	// A unit's name: the private contact at RADIO_MDC_NAME_BASE + its ID (an ID without one shows as hex)
+	contact_t named;
+	memset(&named, 0, sizeof(named));
+	named.id = RADIO_MDC_NAME_BASE + 0xBEEFu;
+	named.type = CONTACT_PRIVATE;
+	strcpy(named.name, "CLARENCE E-1");
+	CHECK(codeplug_set_contact(900, &named));
+#endif
+
 	// Set to decode: the path runs while the channel is received, the squelch closed. A burst heard is the last ID
 	mdc_channel(CODEPLUG_ANI_DECODE, 0);
 	run(100);
@@ -2429,6 +2439,9 @@ static void test_mdc_decode(void)
 	mdc_hear(MDC1200_ARG_PTT_POST, 0x0644);
 	run(400);
 	CHECK(sm.view.mdc.last_source == 0x0644 && sm.view.mdc.last_ms != 0 && sm.view.state == RS_IDLE);
+#if CONFIG_DMR
+	CHECK(sm.view.mdc.last_name[0] == '\0');	// no name for 0644
+#endif
 	uint32_t heard = sm.view.mdc.last_ms;
 	run(3000);
 	CHECK(sm.view.mdc.last_source == 0x0644 && sm.view.mdc.last_ms == heard);	// it stays, with its time
@@ -2440,9 +2453,15 @@ static void test_mdc_decode(void)
 	mdc_hear(MDC1200_ARG_PTT_PRE, 0xBEEF);
 	run(400);
 	CHECK(sm.view.state == RS_RX && sm.view.mdc.source == 0xBEEF && sm.view.mdc.last_source == 0xBEEF);
+#if CONFIG_DMR
+	CHECK(strcmp(sm.view.mdc.name, "CLARENCE E-1") == 0 && strcmp(sm.view.mdc.last_name, "CLARENCE E-1") == 0);
+#endif
 	hw.noise_on_ch = 0;
 	run(1000);
 	CHECK(sm.view.state == RS_IDLE && sm.view.mdc.source == 0 && sm.view.mdc.last_source == 0xBEEF);
+#if CONFIG_DMR
+	CHECK(sm.view.mdc.name[0] == '\0' && strcmp(sm.view.mdc.last_name, "CLARENCE E-1") == 0);	// the last one keeps it
+#endif
 	// A burst just before the squelch opens (a slow tone squelch) still names the reception
 	mdc_hear(MDC1200_ARG_PTT_PRE, 0x0001);
 	run(300);
