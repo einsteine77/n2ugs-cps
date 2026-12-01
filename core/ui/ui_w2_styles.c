@@ -289,7 +289,9 @@ static void tac_home(const radio_view_t *v, const ui_state_t *s, const w2_pal_t 
 	// Status row: PT (CT once encryption is in), the power in a box, SQ, the battery
 	int y = 2;
 	int x = block(ft, 0, y, "PT", p->ink, p->bg) + 8;
-	boxed(ft, x, y, f.power, p->ink);
+	x = boxed(ft, x, y, f.power, p->ink) + 8;
+	if (ui_cc_shown(f.cc, s->now_ms))	// N2UGS: the trunked system's control channel, steady when locked
+		gfx_text(ft, x, y + 1, "SITE", p->ink);
 	gfx_text(ft, (w - gfx_text_width(ft, "SQ")) / 2 + 12, y + 1, "SQ", p->ink);
 	if (!s->no_battery) {
 		sb_init(&b, buf, sizeof buf);
@@ -384,11 +386,15 @@ static void fut_icons(const ui_state_t *s, const ui_w2_facts_t *f, const w2_pal_
 	int pr_w = gfx_text_width(ft, proto);
 	int n = 0, total = 0;
 	bool scan = f->scan, lock = s->locked, gps = f->gps_fix;
+	// N2UGS: SITE for a trunked system's control channel; its place is kept while it blinks, so nothing moves
+	int cc_w = f->cc != UI_CC_NONE ? gfx_text_width(ft, "SITE") : 0;
+	total += cc_w;
+	n += cc_w ? 1 : 0;
 	total += scan ? 16 : 0;
 	total += lock ? 16 : 0;
 	total += pw_w + pr_w;
 	total += gps ? 16 : 0;
-	n = (scan ? 1 : 0) + (lock ? 1 : 0) + 1 + (pr_w ? 1 : 0) + (gps ? 1 : 0);
+	n += (scan ? 1 : 0) + (lock ? 1 : 0) + 1 + (pr_w ? 1 : 0) + (gps ? 1 : 0);
 	int gap = 10;
 	int x = (gfx_width() - total - (n - 1) * gap) / 2;
 	if (scan) {
@@ -405,6 +411,11 @@ static void fut_icons(const ui_state_t *s, const ui_w2_facts_t *f, const w2_pal_
 	if (pr_w) {
 		gfx_text(ft, x, y, proto, p->ink);
 		x += pr_w + gap;
+	}
+	if (cc_w) {
+		if (ui_cc_shown(f->cc, s->now_ms))
+			gfx_text(ft, x, y, "SITE", p->ink);
+		x += cc_w + gap;
 	}
 	if (gps)
 		icon_gps(x, y, p->ink, p->bg);
@@ -564,7 +575,9 @@ int ui_w2_style_top(const radio_view_t *v, const ui_state_t *s, radio_state_t st
 		int pw = gfx_text_width(f, fa.power) + 6;
 		gfx_rect(x, 0, pw, h, p->ink);
 		gfx_text(f, x + 3, ty, fa.power, p->ink);
-		gfx_text(f, x + pw + 6, ty, fa.proto, p->ink);
+		int px = gfx_text(f, x + pw + 6, ty, fa.proto, p->ink);
+		if (ui_cc_shown(fa.cc, s->now_ms))
+			gfx_text(f, px + 6, ty, "SITE", p->ink);
 		if (!s->no_battery) {
 			sb_init(&b, buf, sizeof buf);
 			sb_str(&b, TR(W2_STYLE_BAT, "BAT "));

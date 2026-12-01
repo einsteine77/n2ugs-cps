@@ -235,6 +235,13 @@ extern uint32_t ui_strip_draws;
 // Hint rows drawn (keys or a toast): a frame that drew one left the row free of the screen's own content
 extern uint32_t ui_hint_draws;
 int ui_draw_top(const radio_view_t *v, const ui_state_t *s, const char *prefix, const char *name);
+
+// A trunked channel's hold on its system's control channel (N2UGS): P25 trunking and DMR Tier III / Connect Plus.
+// The strips show "SITE" (not CC, which is DMR's color code), steady when locked, blinking while the radio looks for it, nothing on a conventional channel
+enum { UI_CC_NONE, UI_CC_HUNT, UI_CC_LOCKED };
+uint8_t ui_cc_lock(const radio_view_t *v);
+// Whether "SITE" shows now: always when locked, every other second while hunting, as the GPS mark blinks while it searches
+bool ui_cc_shown(uint8_t cc, uint32_t now_ms);
 void ui_draw_title(const font_t *f, int x, int y, int max_w, const char *prefix, const char *name, color_t c);
 void ui_draw_hint(const char *text, bool toast);
 // The bottom row: the toast if there is one, else the hint (unless hints are off)
@@ -319,6 +326,7 @@ typedef struct {
 	char target[24];		// what the call is to ("TG 101"); empty when hidden or none
 	char last[24];			// the last caller heard: a name or "ID n", empty when none
 	bool last_mdc;			// last is an MDC-1200 ID: the styles show it idle without the extras switch
+	uint8_t cc;			// UI_CC_*: the trunked system's control channel
 	bool scan;
 	const char *scan_name;		// the scan list's name, or NULL (the zone's own channels)
 	bool clock;			// hh, mm valid (GPS time and the offset)

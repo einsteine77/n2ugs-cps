@@ -846,6 +846,15 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 		}
 	}
 #endif
+	// The trunked system's control channel (N2UGS): SITE steady in the receive color once locked, blinking while hunting
+	{
+		uint8_t cc = ui_cc_lock(v);
+		if (cc != UI_CC_NONE && strip_fits(f, lx, rx, "SITE")) {
+			if (ui_cc_shown(cc, s->now_ms))
+				gfx_text(f, lx + f->w, ty, "SITE", cc == UI_CC_LOCKED && !filled ? ui_col.rx : sfg);
+			lx += f->w + gfx_text_width(f, "SITE");
+		}
+	}
 #if CONFIG_GPS
 	int gps_width = f->h >= 16 ? 16 : 8;
 	if (!titled && s->gps_status != UI_GPS_OFF && lx + f->w + gps_width <= rx &&
@@ -867,6 +876,29 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 	ui_draw_title(f, 0, y + 1, w, prefix, name, ui_col.fg);
 	gfx_hline(0, y + f->h + 1, w, ui_col.line);
 	return y + f->h + 2;
+}
+
+uint8_t ui_cc_lock(const radio_view_t *v)
+{
+#if CONFIG_P25_TRUNK
+	if (v->ch.mode == RADIO_MODE_P25 && v->ch.kind == CODEPLUG_KIND_P25_TRUNK && v->p25.trunk != RADIO_P25_TRUNK_OFF)
+		return v->p25.trunk == RADIO_P25_TRUNK_HUNT ? UI_CC_HUNT : UI_CC_LOCKED;
+#endif
+#if CONFIG_DMR_TRUNK
+	if (v->t3.sys != 0 && !v->t3.unavail) {
+		// On the fallback channel the radio is off the system, so not locked to it
+		if (v->t3.on && v->t3.fallback == 0 && (v->t3.state == T3_CAMPED || v->t3.state == T3_FOLLOW))
+			return UI_CC_LOCKED;
+		return UI_CC_HUNT;
+	}
+#endif
+	(void)v;
+	return UI_CC_NONE;
+}
+
+bool ui_cc_shown(uint8_t cc, uint32_t now_ms)
+{
+	return cc == UI_CC_LOCKED || (cc == UI_CC_HUNT && (now_ms / 1000u) % 2u == 0);
 }
 
 int ui_draw_top(const radio_view_t *v, const ui_state_t *s, const char *prefix, const char *name)
@@ -5226,7 +5258,7 @@ void ui_draw_hotspot(const radio_view_t *v, const hotspot_view_t *h, const ui_st
 	}
 	y = call_line(L->medium, y, buf, ui_col.fg);
 	sb_init(&b, buf, sizeof buf);
-	sb_str(&b, "CC");
+	sb_str(&b, "SITE");
 	sb_u32(&b, h->cc, 1);
 	sb_str(&b, " ");
 	sb_str(&b, ui_power_name(v->power, v->ch.tx_hz));
@@ -5568,7 +5600,7 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
 		sb_u32(&b, v->dmr.ts ? v->dmr.ts : v->ch.timeslot, 1);
 		return feat(UI_FEAT_TIMESLOT);
 	case QT_CC:
-		sb_str(&b, "CC");
+		sb_str(&b, "SITE");
 		sb_u32(&b, editing ? s->cc_edit : v->dmr.active ? v->dmr.cc : v->ch.color_code, 1);
 		return feat(UI_FEAT_COLOR_CODE);
 	case QT_HEAR_ALL:
@@ -5988,6 +6020,8 @@ void ui_w2_facts(const radio_view_t *v, const ui_state_t *s, ui_w2_facts_t *f)
 		}
 	}
 #endif
+
+	f->cc = ui_cc_lock(v);
 
 	f->scan = s->scanning || v->scan != 0;
 	if (f->scan && v->scan_list != 0) {
