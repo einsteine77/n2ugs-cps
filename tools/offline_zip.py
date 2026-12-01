@@ -143,7 +143,7 @@ def bundle():
 
 
 def page(lang):
-    html = (ROOT / ("codeplug" if lang == "es" else f"{lang}/codeplug") / "index.html").read_text(encoding="utf-8")
+    html = (ROOT / ("codeplug" if lang == "en" else f"{lang}/codeplug") / "index.html").read_text(encoding="utf-8")
     css = "\n".join((ROOT / "static/css" / f).read_text(encoding="utf-8") for f in ("tokens.css", "site.css", "station.css"))
     # the fonts go inline too: the offline copy is one file
     css = re.sub(r'url\("\.\./fonts/([^"]+)"\)', lambda m: 'url("data:font/woff2;base64,' + base64.b64encode((ROOT / "static/fonts" / m.group(1)).read_bytes()).decode("ascii") + '")', css)

@@ -22,7 +22,7 @@ firmware from your backup whenever you want.
 - An importer for RadioReference talkgroups and the RadioID.net DMR ID database
 - The radio's keys, display styles (Standard, Tactical, Modern), night mode, audio, boot text and startup image
 - Open and save `.bin` codeplugs, CSV and qdmr YAML. There is a problems checker before you write.
-- Dark and light themes, in English and Spanish
+- Dark and light themes, in English (default) and Spanish (at `/es/`)
 
 **The N2UGS firmware** builds on Open25-DM32 and lyra XE1POC's P25 and NXDN work, with:
 
@@ -43,9 +43,9 @@ firmware from your backup whenever you want.
 
 1. Use **Chrome or Edge** on Windows, macOS, Linux or ChromeOS. Firefox and Safari have no Web Serial.
 2. Plug in the DM-32UV's USB programming cable and turn the radio on.
-3. Open the **[Flasher](https://einsteine77.github.io/n2ugs-cps/en/flash/)**, keep the backup it offers, and
+3. Open the **[Flasher](https://einsteine77.github.io/n2ugs-cps/flash/)**, keep the backup it offers, and
    install the firmware.
-4. Open the **[Codeplug editor](https://einsteine77.github.io/n2ugs-cps/en/codeplug/)** and choose **Read from
+4. Open the **[Codeplug editor](https://einsteine77.github.io/n2ugs-cps/codeplug/)** and choose **Read from
    Radio**, or open a saved codeplug.
 
 The site also installs as an app (the install icon in Chrome's address bar) and then works offline. A single-file

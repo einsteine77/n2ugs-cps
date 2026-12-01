@@ -21,7 +21,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIR = os.path.join(ROOT, "firmware", "dm32")
 PAGES = ("index.html", "404.html", "flash/index.html", "codeplug/index.html",
-	 "en/index.html", "en/404.html", "en/flash/index.html", "en/codeplug/index.html")
+	 "es/index.html", "es/404.html", "es/flash/index.html", "es/codeplug/index.html")
 
 
 def read_release(man_path):
@@ -121,8 +121,8 @@ def stamp_pages(entry):
 		stamped, n = STAMP.subn(lambda m: m[1] + stamp, text)
 		if n != 1:
 			sys.exit("%s: no build stamp to update" % page)
-		if page in ("index.html", "en/index.html"):
-			stamped = stamp_home(stamped, "../" if page.startswith("en/") else "", entry)
+		if page in ("index.html", "es/index.html"):
+			stamped = stamp_home(stamped, "../" if page.startswith("es/") else "", entry)
 		if stamped != text:
 			with open(path, "w", encoding="utf-8", newline="\n") as f:
 				f.write(stamped)

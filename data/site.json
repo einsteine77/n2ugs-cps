@@ -10,19 +10,19 @@
  "community": "https://github.com/einsteine77/n2ugs-cps/issues",
  "languages": [
   {
-   "code": "es",
-   "name": "Español",
-   "dir": "ltr",
-   "locale": "es-ES"
-  },
-  {
    "code": "en",
    "name": "English",
    "dir": "ltr",
    "locale": "en-US"
+  },
+  {
+   "code": "es",
+   "name": "Español",
+   "dir": "ltr",
+   "locale": "es-ES"
   }
  ],
- "default_language": "es",
+ "default_language": "en",
  "reports": {
   "sentry_dsn": ""
  },

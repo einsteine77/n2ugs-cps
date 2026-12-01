@@ -19,7 +19,7 @@ STATIC = ROOT / "static"
 
 PAGES = [
     "index.html", "flash/index.html", "codeplug/index.html",
-    "en/index.html", "en/flash/index.html", "en/codeplug/index.html",
+    "es/index.html", "es/flash/index.html", "es/codeplug/index.html",
 ]
 RUNTIME_ONLY = ("downloads/", "firmware/")  # cached on fetch, never precached
 
