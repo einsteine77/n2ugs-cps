@@ -125,6 +125,7 @@ static void ui_task(void *arg)
 		ui_layout_init();
 		char line1[17], line2[17];
 		ui_svc_boot_text(line1, line2);
+		ui_w2_splash = ui_svc_w2_splash();	// W2WFP: the owner's start screen (w2wfp.md 5)
 		// the release name when this is one (v26.11), else the commit
 		gfx_frame_begin();
 		ui_draw_user_splash(board.name, RFOUNDRY_RELEASE[0] != '\0' ? RFOUNDRY_RELEASE : RFOUNDRY_GIT, line1, line2);
@@ -136,6 +137,7 @@ static void ui_task(void *arg)
 	while (input_next(&ev, 0))
 		;	// keys pressed during the splash are dropped
 	radio_get_view(&view);
+	ui_app_scan_view(&view);
 	ui_app_status(&status);
 
 	uint32_t serial = radio_view_serial() - 1u;
@@ -162,6 +164,7 @@ static void ui_task(void *arg)
 		if (s != serial) {
 			serial = s;
 			radio_get_view(&view);
+			ui_app_scan_view(&view);
 		}
 		if (got) {
 			bool was_off = backlight_now == 0;
@@ -179,6 +182,7 @@ static void ui_task(void *arg)
 		if (s != serial || ui_app_rssi_graph_open()) {
 			serial = s;
 			radio_get_view(&view);
+			ui_app_scan_view(&view);
 		}
 		if (radio_view_wakes(&view))
 			radio_active_ms = now;

@@ -240,6 +240,25 @@
 #ifndef CONFIG_VOLUME_BAR
 #define CONFIG_VOLUME_BAR		1
 #endif
+// W2WFP (docs/spec/w2wfp.md 34): the firmware's name on the radio (About, the start screen), and where to support the
+// project (About; empty: no line). The license notice keeps RadioFoundry's copyright, as MIT asks
+#ifndef W2_PRODUCT
+#define W2_PRODUCT		"N2UGS Firmware"
+#endif
+#ifndef W2_PRODUCT_SHORT
+#define W2_PRODUCT_SHORT	"N2UGS"
+#endif
+#ifndef W2_SUPPORT_URL
+#define W2_SUPPORT_URL		""
+#endif
+// W2WFP display styles Tactical and Modern (docs/spec/w2wfp.md 30): off unless a board's config.mk turns it on
+#ifndef CONFIG_W2_STYLES
+#define CONFIG_W2_STYLES		0
+#endif
+// W2WFP audio: EQ styles and the receive sensitivity gate (docs/spec/w2wfp.md 36): off unless a board turns it on
+#ifndef CONFIG_W2_AUDIO
+#define CONFIG_W2_AUDIO		0
+#endif
 #ifndef CONFIG_ZONE_EDIT
 #define CONFIG_ZONE_EDIT		CONFIG_CHANNEL_EDIT
 #endif

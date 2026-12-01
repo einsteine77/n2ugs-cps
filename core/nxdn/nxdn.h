@@ -76,6 +76,16 @@
 #define NXDN_MSG_TX_REL_EX	0x07
 #define NXDN_MSG_TX_REL		0x08
 #define NXDN_MSG_IDLE		0x10
+#define NXDN_MSG_PROP		0x3F		// a manufacturer's own message (PROP_FORM): its MFID follows
+
+// W2WFP (w2wfp.md 23): the Kenwood over-the-air alias, a PROP_FORM of MFID 0x68: 3F 68 82 04 SN a b c d, SN the
+// segment (1-based) in the high nibble and the count in the low one. The four segments join to 14 characters (NUL
+// padded) and their 16-bit big-endian sum
+#define NXDN_MFID_KENWOOD	0x68
+#define NXDN_ALIAS_CHARS	14
+#define NXDN_ALIAS_SEGS		4
+#define NXDN_ALIAS_BYTES	(NXDN_ALIAS_CHARS + 2)
+#define NXDN_ALIAS_MSG_BYTES	9		// a superframe's SACCH message: one segment
 // Call type (6.5.x)
 #define NXDN_CALL_BROADCAST	0
 #define NXDN_CALL_GROUP		1		// conference group call
@@ -192,6 +202,11 @@ typedef struct {
 	void (*cac)(const uint8_t *msg, void *ctx);
 	void *cac_ctx;
 	uint32_t cac_ok, cac_fail;
+	uint8_t rej_ran;	// W2WFP: the RAN of the last frame dropped for its RAN
+	uint32_t odd_lich;	// W2WFP: frames with a clean LICH that isn't a conventional voice channel's (not taken)
+	int16_t odd_val;	// ... the last one's LICH
+	uint8_t rtch_mask;	// W2WFP: the functional channels (bit n: USC n) heard as RTCH frames (taken as conventional)
+	uint8_t rdch_mask;	// ... and as RDCH frames
 } nxdn_rx_t;
 
 extern const air_mode_t nxdn_air_mode;		// 4800 bit/s (2400 symbols/s, 6.25 kHz channel)
@@ -237,6 +252,13 @@ typedef struct {
 	uint8_t sf[NXDN_SACCH_MSG_BYTES];
 	uint8_t sf_parts;		// bit k: part k is in
 	int8_t sf_next;			// the part expected next, -1 none
+	// W2WFP (w2wfp.md 22): a late entry plays its voice before its VCALL is in, taken as clear voice of the channel's
+	// rate: the engine sets it when every call of the RAN is played (no group squelch), so nothing waits on the fields
+	bool fast;
+	// W2WFP (w2wfp.md 24): the last TX_REL heard and how many (wrapping), whether or not a call was open: a
+	// repeater's release carries the talker's unit ID, which is how a radio knows the repeater took its call
+	uint16_t rel_src;
+	uint16_t rel_count;
 	nxdn_call_stats_t stats;
 #if CONFIG_NXDN_SCRAMBLER
 	uint16_t scramble_key;	// the seed of this call; 0 means unavailable
@@ -266,13 +288,20 @@ typedef struct {
 	bool ending;
 	bool rate9600;		// 9600 bit/s, EHR: every second frame is FACCH1 (TS 1-B 4.1.2.1)
 	uint8_t ran, dir;
-	uint8_t rf;		// the LICH's RF channel type: RDCH (conventional), RTCH (a trunked traffic channel)
+	uint8_t rf_ns, rf_sf;	// W2WFP: the LICH's RF channel type of the header and release frames, and of the rest
+	uint8_t extra_heads;	// W2WFP: header frames sent again after the first (a repeater's receiver settling)
 	uint8_t sf_frame;	// frame of the superframe, 0..3
 	uint8_t nvoice;		// VCH filled in the frame in hand
 	uint16_t nsyms, ready, sent;
 	bool burst;		// one control channel burst (nxdn_call_tx_burst), not a call
 	uint8_t msg[NXDN_LCAC_BYTES];	// VCALL, as FACCH1 and SACCH carry it; a burst's SR and long CAC message
 	uint8_t rel[NXDN_FACCH1_BYTES];	// TX_REL
+	// W2WFP (w2wfp.md 23): the alias, when alias_on: its segments in the first superframe's FACCH1 and then in every
+	// second superframe's SACCH, the VCALL in the others
+	bool alias_on;
+	uint8_t alias[NXDN_ALIAS_BYTES];
+	uint8_t sf_count;		// superframes started (wrapping)
+	uint8_t sfmsg[NXDN_FACCH1_BYTES];	// the message the superframe in hand carries in its SACCH
 	uint8_t frame[NXDN_FRAME_BYTES];
 #if CONFIG_NXDN_SCRAMBLER
 	uint16_t scramble_key;	// the seed of this transmission; 0 means clear or AES
@@ -305,5 +334,11 @@ bool nxdn_call_tx_voice(nxdn_call_tx_t *t, const uint8_t ehr[NXDN_EHR_BYTES]);
 // release frame
 void nxdn_call_tx_end(nxdn_call_tx_t *t, const uint8_t silence[NXDN_EHR_BYTES]);
 bool nxdn_call_tx_done(const nxdn_call_tx_t *t);
+// W2WFP (w2wfp.md 23): send the alias text (printable ASCII, up to NXDN_ALIAS_CHARS; others become spaces) with the
+// call. After nxdn_call_tx_begin; len 0 sends none
+void nxdn_call_tx_alias(nxdn_call_tx_t *t, const char *text, uint8_t len);
+// The alias block (text, NUL padding, sum) and segment seg (0..3) as a message
+void nxdn_alias_block(const char *text, uint8_t len, uint8_t out[NXDN_ALIAS_BYTES]);
+void nxdn_alias_segment(const uint8_t block[NXDN_ALIAS_BYTES], uint8_t seg, uint8_t out[NXDN_FACCH1_BYTES]);
 
 #endif

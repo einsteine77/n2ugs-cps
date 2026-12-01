@@ -65,6 +65,12 @@ color_t gfx_palette(uint8_t i);
 // each frame's start, gfx_flush its end. gfx_frame_idle gives the frame count and whether no frame is being drawn; the
 // same count, idle, before and after a read says the read was whole
 void gfx_frame_begin(void);
+// W2WFP night mode (w2wfp.md 15): every color shown as its brightness in one hue, 0 off, 1 red, 2 green. A 16-color
+// panel tints its palette as it is sent; the frame buffer and screen captures keep the true colors
+void gfx_night(uint8_t mode);
+uint8_t gfx_night_mode(void);
+color_t gfx_shown(color_t c);
+void gfx_text_upper(bool on);	// W2WFP: draw a-z as A-Z from now on (Tactical's menus); widths are unchanged	// a color as the panel shows it: tinted in night mode (screen captures of what is seen)
 bool gfx_frame_idle(uint32_t *frames);
 #if CONFIG_NET_WEBCTL
 // A copy of the screen kept elsewhere (the web control page, core/net/webctl.c), sent the rows that change: gfx_flush

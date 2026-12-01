@@ -7,6 +7,7 @@
 // No RTOS here: radio_task.c serializes the calls, and the host tests drive it directly.
 #include <string.h>
 #include "board.h"
+#include "radio/voice_audio.h"
 #include "radio/radio_sm.h"
 #include "radio/digital_rx_trim.h"
 #include "radio/tones.h"
@@ -103,6 +104,90 @@ static void cw_cancel(radio_sm_t *sm);
 #include "position/position.h"		// our position for DMR GPS Info and LRRP (docs/spec/position.md)
 #endif
 
+static void ptt_release(radio_sm_t *sm, bool roger, uint32_t now_ms);
+
+#if CONFIG_DMR
+// W2WFP mode-aware contacts (docs/spec/w2wfp.md 20): a contact may be marked DMR, NXDN or P25 (key 0x8025, two bits
+// each), so one ID can name different stations in different modes. The contacts with this ID, collected first (the
+// settings area is read outside the contact walk's lock), then the one of the call's mode, else one marked any
+#define W2_CONTACT_ANY	0u
+#define W2_CONTACT_DMR	1u
+#define W2_CONTACT_NXDN	2u
+#define W2_CONTACT_P25	3u
+#define W2_CONTACT_SAME	4u	// contacts of one ID looked at, at most
+typedef struct {
+	uint32_t id;
+	bool group;
+	uint8_t n;
+	uint16_t idx[W2_CONTACT_SAME];
+} w2_same_t;
+
+static bool w2_same_id(uint16_t index, const contact_t *c, void *ctx)
+{
+	w2_same_t *f = ctx;
+	if (c != NULL && c->id == f->id && (c->type == CONTACT_PRIVATE) != f->group) {
+		f->idx[f->n++] = index;
+	}
+	return f->n < W2_CONTACT_SAME;
+}
+
+static uint8_t w2_contact_mode(uint16_t index)
+{
+	uint8_t b = 0;
+	if (codeplug_kv_get_at(CODEPLUG_KEY_W2_CONTACT_MODE, (uint16_t)((index - 1u) / 4u), &b, 1) <= 0) {
+		return W2_CONTACT_ANY;
+	}
+	return (uint8_t)((b >> (2u * ((index - 1u) % 4u))) & 3u);
+}
+
+// W2WFP (w2wfp.md 28): the trunked system a contact belongs to (the system's number, 1-255), 0 none
+static uint8_t w2_contact_sys(uint16_t index)
+{
+	uint8_t b = 0;
+	return codeplug_kv_get_at(CODEPLUG_KEY_W2_CONTACT_SYS, (uint16_t)(index - 1u), &b, 1) > 0 ? b : 0u;
+}
+
+// The trunked system the channel in use follows, as contacts name it (its number), 0 on any other channel
+static uint8_t w2_call_sys;
+static uint8_t w2_sys_of(const channel_t *ch)
+{
+	return codeplug_kind_trunked(ch->kind) && ch->system < 0xFFu ? (uint8_t)(ch->system + 1u) : 0u;
+}
+
+// A contact for the call: of the call's mode, else of any mode (w2wfp.md 20). A contact of a trunked system names only
+// that system's calls; on the system's own channels its contacts come first (w2wfp.md 28)
+static bool w2_contact_find(uint32_t id, bool group, uint8_t mode, contact_t *out)
+{
+	if (id == 0 || id > 0xFFFFFFu) {
+		return false;
+	}
+	uint8_t probe;
+	if (codeplug_kv_get_at(CODEPLUG_KEY_W2_CONTACT_MODE, 0, &probe, 1) < 0 &&
+	    codeplug_kv_get_at(CODEPLUG_KEY_W2_CONTACT_SYS, 0, &probe, 1) < 0) {
+		return codeplug_contact_find(id, group, out);	// no contact has a mode or a system: as before
+	}
+	w2_same_t f = { .id = id, .group = group };
+	codeplug_contacts_each(w2_same_id, &f);
+	uint16_t best = 0;
+	uint8_t best_score = 0;
+	for (uint8_t i = 0; i < f.n; i++) {
+		uint8_t m = w2_contact_mode(f.idx[i]), s = w2_contact_sys(f.idx[i]);
+		if (s != 0 && s != w2_call_sys) {
+			continue;	// another system's, or a trunked system's on a conventional channel
+		}
+		if (m != mode && m != W2_CONTACT_ANY) {
+			continue;
+		}
+		uint8_t score = (uint8_t)((s != 0 ? 4u : 0u) + (m == mode ? 2u : 1u));
+		if (score > best_score) {
+			best_score = score;
+			best = f.idx[i];
+		}
+	}
+	return best != 0 && codeplug_contact(best, out);
+}
+#endif
+
 // The radio's own DMR ID when the codeplug's general settings hold none (build value; 0 = refuse DMR transmit)
 #ifndef RADIO_DMR_ID_DEFAULT
 #define RADIO_DMR_ID_DEFAULT	0
@@ -182,6 +267,9 @@ static const uint32_t vfo_start_hz[] = { 146520000, 145500000, 446000000, 433500
 
 // Used ahead of their definitions by the emergency and trunking code
 static void ptt_down(radio_sm_t *sm, uint32_t now_ms);
+#if CONFIG_FM_TX_TONES
+static void channel_burst(radio_sm_t *sm, uint32_t now_ms);
+#endif
 static void ptt_release(radio_sm_t *sm, bool roger, uint32_t now_ms);
 
 #if CONFIG_DMR_TRUNK
@@ -317,6 +405,7 @@ static bool beep_shared_now(void)
 #endif
 
 // A beep at the settings' level: mixed into the voice stream when one runs, else on its own stream
+
 static void beep(radio_sm_t *sm, uint8_t b)
 {
 #if CONFIG_BEEP
@@ -337,7 +426,8 @@ static void beep(radio_sm_t *sm, uint8_t b)
 static uint8_t sig_out(const radio_sm_t *sm, sig_event_t ev)
 {
 #if CONFIG_SIG_TONES
-	return sm->view.ch.mode == RADIO_MODE_DMR ? sm->signaling[ev].dmr : sm->signaling[ev].fm;
+	// W2WFP: P25 and NXDN take the digital (DMR) column too, not FM's (docs/spec/w2wfp.md 2)
+	return sm->view.ch.mode == RADIO_MODE_FM ? sm->signaling[ev].fm : sm->signaling[ev].dmr;
 #else
 	(void)sm;
 	(void)ev;
@@ -364,6 +454,7 @@ static void sig_local(radio_sm_t *sm, sig_event_t ev)
 	(void)ev;
 #endif
 }
+
 
 #if CONFIG_DMR_DATA_CORE
 static void data_kv_load(void);
@@ -417,6 +508,25 @@ static void kv_load(radio_sm_t *sm, uint32_t now_ms)
 #if CONFIG_SIG_TONES
 	sig_apply(sm);
 #endif
+	{	// W2WFP: the PTT hold delay (a value out of its row's range reads as absent)
+		radio_w2_t w = { 0 };
+		w.scan_resume_s = 0xFFu;	// absent: the default
+		w.talk_confirm = 0xFFu;
+		codeplug_keys_apply(radio_w2_rows, RADIO_W2_ROWS_N, &w);
+		sm->ptt_delay_ms = w.ptt_delay_ms;
+		// The NXDN FM path test is retired (w2wfp.md 14): a radio that still holds its key from the test transmits
+		// NXDN through the modem as before, whatever the key says, so no codeplug write is needed to undo it
+		(void)w.nxdn_fm;
+		sm->w2_fm_mode = 0;
+		sm->w2_fm_amp = w.nxdn_fm_amp;
+		// W2WFP scan resume after transmit (w2wfp.md 19): absent is 5 s, as a Kenwood's
+		sm->w2_resume_ms = (uint16_t)((w.scan_resume_s == 0xFFu ? 5u : w.scan_resume_s) * 1000u);
+		// W2WFP NXDN talk confirmation (w2wfp.md 24, 31): on unless set off; never a tone. Simple mode: the LED only
+		sm->w2_conf_mode = w.talk_confirm == 0u ? 0u : 1u;
+		// (Home's layout is the UI's key, ui_svc_storage.c's row: read here as it is stored, one byte)
+		uint8_t home = 0;
+		sm->w2_conf_led_only = codeplug_kv_get(CODEPLUG_KEY_W2_HOME, &home, 1) == 1 && home == 1u;
+	}
 	if (tones_apply(&sm->set)) {
 		changed(sm);	// published with the settings (radio_get_settings): the menu shows it
 		radio_to_settings(&sm->set, now_ms);	// the radio's own copy follows the key
@@ -695,6 +805,19 @@ static void led_signals(radio_sm_t *sm, bool *red, bool *green)
 		}
 		sm->deny_led = false;
 	}
+#if CONFIG_NXDN
+	if (sm->w2_conf_led) {
+		// W2WFP (w2wfp.md 31): the talk confirmation: green, dark, green, RADIO_LED_CONF_STEP_MS each
+		uint32_t step = (now - sm->w2_conf_led_ms) / RADIO_LED_CONF_STEP_MS;
+		if (step < RADIO_LED_CONF_STEPS && sm->view.state != RS_TX) {
+			*green = (step & 1u) == 0;
+			*red = false;
+			sm->led_timed = true;
+			return;
+		}
+		sm->w2_conf_led = false;
+	}
+#endif
 #if CONFIG_DMR
 	bool waking = sm->view.state == RS_TX && sm->view.ch.mode != RADIO_MODE_FM && !sm->hotspot &&
 		(sm->view.dmr.state == RDMR_TX_WAIT || sm->view.dmr.state == RDMR_TX_PERMIT);
@@ -788,6 +911,77 @@ static aprs_rx_packet_t aprs_dual_packet(const radio_sm_t *sm, uint32_t now_ms)
 	return APRS_RX_PACKET_NONE;
 }
 #endif
+// W2WFP (w2wfp.md 36): receive sensitivity on DMR, P25 and NXDN. A call is judged by its level when it starts to play:
+// under the setting's level, the voice paths play it as silence to its end (the screen still shows it)
+static bool digital_call_plays(const radio_sm_t *sm)
+{
+	if (sm->view.state != RS_RX) {
+		return false;
+	}
+#if CONFIG_DMR
+	if (sm->view.ch.mode == RADIO_MODE_DMR && sm->view.dmr.state == RDMR_RX) {
+		return true;
+	}
+#endif
+#if CONFIG_P25
+	if (sm->view.ch.mode == RADIO_MODE_P25 && (sm->view.p25.flags & RADIO_P25_PLAYED) != 0) {
+		return true;
+	}
+#endif
+#if CONFIG_NXDN
+	if (sm->view.ch.mode == RADIO_MODE_NXDN && (sm->view.nxdn.flags & RADIO_NXDN_PLAYED) != 0) {
+		return true;
+	}
+#endif
+	return false;
+}
+
+// The call's level: the modem's for a DMR call (the view's, which follows the call's bursts), else the receiver's
+static int16_t rx_sens_level(const radio_sm_t *sm)
+{
+#if CONFIG_DMR
+	if (sm->view.ch.mode == RADIO_MODE_DMR && sm->view.dmr.rssi_dbm != 0) {
+		return sm->view.dmr.rssi_dbm;
+	}
+#endif
+	return sm->view.rssi_dbm;
+}
+
+static void rx_sens_gate(radio_sm_t *sm, uint32_t now_ms)
+{
+	bool call = digital_call_plays(sm);
+	if (call && !sm->rxs_call) {
+		sm->rxs_call = true;
+		sm->rxs_decided = false;
+		sm->rxs_ms = now_ms;
+		sm->rxs_level = rx_sens_level(sm);
+	} else if (!call && sm->rxs_call) {
+		sm->rxs_call = false;
+		sm->rxs_open = true;
+		voice_audio_gate(true);
+		return;
+	}
+	if (!call || sm->rxs_decided) {
+		return;
+	}
+	int16_t floor_dbm = rx_sens_floor_dbm(sm->set.rx_sens);
+	int16_t level = rx_sens_level(sm);
+	// A DMR call's level at its start is still the last call's, held: the voice waits as silence until the level
+	// moves (the call's own is in) or RADIO_RX_SENS_WAIT_MS passes (the same level). The receiver's level for P25 and
+	// NXDN is the signal's now. Normal never waits
+	bool held = false;
+#if CONFIG_DMR
+	held = sm->view.ch.mode == RADIO_MODE_DMR && level == sm->rxs_level && now_ms - sm->rxs_ms < RADIO_RX_SENS_WAIT_MS;
+#endif
+	if (floor_dbm != INT16_MIN && held) {
+		sm->rxs_open = false;
+		voice_audio_gate(false);
+		return;
+	}
+	sm->rxs_decided = true;
+	sm->rxs_open = floor_dbm == INT16_MIN || level >= floor_dbm;
+	voice_audio_gate(sm->rxs_open);
+}
 
 // Speaker and LEDs follow the state; only changes go to the board
 // FM: the board's speaker path follows the squelch (or the monitor). DMR voice goes out as PCM from the vocoder
@@ -1813,7 +2007,8 @@ static void find_name_in(radio_sm_t *sm, uint32_t id, bool group, bool no_db, ch
 	n->no_db = no_db;
 	n->name[0] = '\0';
 	contact_t c;
-	if (codeplug_contact_find(id, group, &c)) {
+	w2_call_sys = w2_sys_of(&sm->view.ch);	// W2WFP (w2wfp.md 28): a trunked system's contacts name its calls only
+	if (w2_contact_find(id, group, 1u, &c)) {	// W2WFP: a DMR call names a DMR contact or one of any mode (1: DMR)
 		memcpy(n->name, c.name, sizeof(n->name));
 	} else if (!group && !no_db) {
 		char text[DMR_IDDB_TEXT_MAX + 1];
@@ -4626,12 +4821,148 @@ static bool scan_listens(const channel_t *ch, uint16_t number)
 	return true;
 }
 
+// --- W2WFP scan lists (docs/spec/w2wfp.md 18): a named set of channels from any zone, kept in the settings area ---
+#define SCAN_LIST_HDR		CODEPLUG_SCANLIST_HDR	// entries, priority kinds and channels, revert, timing, name length; the name follows
+#define SCAN_LIST_MAX		CODEPLUG_ZONE_MAX	// entries a list takes (the nuisance bitmap's width)
+#define SCAN_LISTS_MAX		16u	// lists the area holds, key 0x8012 + n
+
+// A scan list's header as the editor writes it (w2wfp.md 18.2). Its channels follow the name, u16 each
+typedef struct {
+	uint8_t nch;		// entries
+	uint8_t p1kind;		// 0 none, 1 a channel, 2 the selected channel
+	uint8_t p2kind;
+	uint8_t revert;		// scan_revert_t
+	uint16_t p1, p2;	// the channels a fixed priority names
+	uint16_t dwell_ms;	// 0: the radio's own
+	uint16_t dropout_ms;	// 0: the radio's own
+	uint16_t lookback_ms;	// how often the priority channels are checked, 0: the radio's
+	uint16_t lookback2_ms;	// ... and how often while it holds a signal, 0: never while holding
+	uint8_t name_len;	// the name's bytes as stored: the channels start after them
+	char name[CODEPLUG_NAME_LEN + 1];
+} scan_list_t;
+
+// The scan list zone zi names (key 0x8022), 0 for its own channels
+static uint8_t scan_list_of_zone(uint16_t zi)
+{
+	uint8_t v = 0;
+	return codeplug_kv_get_at(CODEPLUG_KEY_W2_ZONE_SCAN, zi, &v, 1) < 0 ? 0 : v;
+}
+
+// A list's header from the settings area (key 0x8012 + n). False when it isn't there or holds less than a header
+static bool scan_list_read(uint8_t n, scan_list_t *l)
+{
+	uint8_t b[SCAN_LIST_HDR + CODEPLUG_NAME_LEN];
+	int len = codeplug_kv_get((uint16_t)(CODEPLUG_KEY_W2_SCANLIST + n), b, sizeof b);
+	if (len < (int)SCAN_LIST_HDR) {
+		return false;
+	}
+	l->nch = b[0];
+	l->p1kind = b[1];
+	l->p1 = (uint16_t)(b[2] | (b[3] << 8));
+	l->p2kind = b[4];
+	l->p2 = (uint16_t)(b[5] | (b[6] << 8));
+	l->revert = b[7];
+	l->dwell_ms = (uint16_t)(b[8] | (b[9] << 8));
+	l->dropout_ms = (uint16_t)(b[10] | (b[11] << 8));
+	l->lookback_ms = (uint16_t)(b[12] | (b[13] << 8));
+	l->lookback2_ms = (uint16_t)(b[14] | (b[15] << 8));
+	l->name_len = b[16];
+	// A name the value doesn't hold (a damaged entry) stops at its end, so the channels are still where it says
+	uint16_t room = len > (int)SCAN_LIST_HDR ? (uint16_t)(len - SCAN_LIST_HDR) : 0;
+	if (l->name_len > room) {
+		l->name_len = (uint8_t)room;
+	}
+	uint8_t show = l->name_len > CODEPLUG_NAME_LEN ? CODEPLUG_NAME_LEN : l->name_len;
+	memcpy(l->name, &b[SCAN_LIST_HDR], show);
+	l->name[show] = '\0';
+	return true;
+}
+
+// Entry i's channel number of the list the scan follows, 0 when it has none. Entries come a chunk at a time: one check
+// of the settings area per SCAN_LIST_CHUNK stops, never the list whole in RAM
+static uint16_t scan_list_entry(radio_sm_t *sm, uint16_t i)
+{
+	const scan_t *sc = &sm->scan;
+	if (sc->list == 0 || i >= sc->list_n) {
+		return 0;
+	}
+	uint8_t chunk = (uint8_t)(i / SCAN_LIST_CHUNK);
+	if (sm->scan_chunk.list != sc->list || sm->scan_chunk.chunk != chunk) {
+		uint16_t off = (uint16_t)(SCAN_LIST_HDR + sc->name_len + 2u * chunk * SCAN_LIST_CHUNK);
+		int len = codeplug_kv_get_at((uint16_t)(CODEPLUG_KEY_W2_SCANLIST + sc->list - 1u), off,
+					     sm->scan_chunk.buf, sizeof sm->scan_chunk.buf);
+		sm->scan_chunk.list = sc->list;
+		sm->scan_chunk.chunk = chunk;
+		sm->scan_chunk.n = len > 0 ? (uint8_t)(len / 2) : 0;
+	}
+	uint8_t k = (uint8_t)(i % SCAN_LIST_CHUNK);
+	return k < sm->scan_chunk.n ?
+		(uint16_t)(sm->scan_chunk.buf[2 * k] | (sm->scan_chunk.buf[2 * k + 1] << 8)) : 0;
+}
+
+// The channel number of the stop at pos: a zone position, or a scan list's entry
+static uint16_t scan_stop_number(const radio_sm_t *sm, uint16_t pos)
+{
+	if (sm->scan.list != 0) {
+		return scan_list_entry((radio_sm_t *)sm, pos);
+	}
+	return pos < sm->zone.count ? sm->zone.channels[pos] : 0;
+}
+
+// The stops a scan visits: the zone's positions, or the list's entries
+static uint16_t scan_count(const radio_sm_t *sm)
+{
+	return sm->scan.list != 0 ? sm->scan.list_n : sm->zone.count;
+}
+
 static bool scan_usable(uint16_t pos, void *ctx)
 {
-	const radio_sm_t *sm = ctx;
+	radio_sm_t *sm = ctx;
 	channel_t ch;
-	return pos < sm->zone.count && channel_read(sm->zone.channels[pos], &ch) && !ch.scan_skip &&
-	       scan_listens(&ch, sm->zone.channels[pos]);
+	uint16_t num = scan_stop_number(sm, pos);
+	return num != 0 && channel_read(num, &ch) && !ch.scan_skip && scan_listens(&ch, num);
+}
+
+// Tune a channel by its number, in whichever zone holds it: a scan list takes channels from any zone. False when no
+// zone holds it or it isn't readable
+static bool scan_tune_number(radio_sm_t *sm, uint16_t number, uint32_t now_ms)
+{
+	channel_t ch;
+	if (number == 0 || !channel_read(number, &ch)) {
+		return false;
+	}
+	uint16_t pos = 0;
+	bool found = false;
+	for (uint16_t i = 0; i < sm->zone.count; i++) {	// the zone in use first: most stops are in it
+		if (sm->zone.channels[i] == number) {
+			pos = i;
+			found = true;
+			break;
+		}
+	}
+	if (!found) {
+		zone_t z;
+		uint16_t n = codeplug_zone_count();
+		for (uint16_t zi = 0; zi < n && !found; zi++) {
+			if (!read_zone(zi, &z)) {
+				continue;
+			}
+			for (uint16_t i = 0; i < z.count; i++) {
+				if (z.channels[i] == number) {
+					set_zone(sm, zi, &z);
+					pos = i;
+					found = true;
+					break;
+				}
+			}
+		}
+	}
+	if (!found) {
+		return false;
+	}
+	set_channel(sm, pos, &ch);
+	tune(sm, now_ms);
+	return true;
 }
 
 // Dual watch (SCAN_DUAL): the receiver alternates between two channels, dual[0] and dual[1], skip flags ignored. With
@@ -4997,10 +5328,28 @@ static void rx2_release(radio_sm_t *sm) { (void)sm; }
 static void scan_publish(radio_sm_t *sm)
 {
 	const scan_t *sc = &sm->scan;
-	if (sm->view.scan != sc->kind || sm->view.scan_phase != sc->phase || sm->view.scan_skipped != sc->skipped) {
+#if CONFIG_P25_TRUNK && CONFIG_SCAN
+	if (sm->tscan) {
+		// W2WFP (w2wfp.md 26): a trunked talk group scan shows as a zone scan holding the channel
+		if (sm->view.scan != SCAN_ZONE || sm->view.scan_phase != SCAN_PH_HOLD) {
+			sm->view.scan = SCAN_ZONE;
+			sm->view.scan_phase = SCAN_PH_HOLD;
+			sm->view.scan_pri = 0;
+			changed(sm);
+		}
+		return;
+	}
+#endif
+	// W2WFP: the priority marker, on a priority channel and on the look-back check that visits one (w2wfp.md 18.6)
+	uint8_t pri = scan_on(sc) && sc->list != 0 &&
+		(scan_priority_stop(sc) || sm->view.channel_number == sc->pri[0] ||
+		 (sc->pri[1] != 0 && sm->view.channel_number == sc->pri[1]));
+	if (sm->view.scan != sc->kind || sm->view.scan_phase != sc->phase || sm->view.scan_skipped != sc->skipped ||
+	    sm->view.scan_pri != pri) {
 		sm->view.scan = sc->kind;
 		sm->view.scan_phase = sc->phase;
 		sm->view.scan_skipped = sc->skipped;
+		sm->view.scan_pri = pri;
 		sm->view.scan_probes = (uint16_t)sc->probes;	// with the phase changes, not a change of their own
 		sm->view.scan_synced = (uint16_t)sc->stats_synced;
 		changed(sm);
@@ -5023,6 +5372,9 @@ static void scan_stop(radio_sm_t *sm, bool cancel, uint32_t now_ms)
 	bool hear_all = hear_all_on(sm);	// never in dual watch (hear_all_on)
 #endif
 	scan_end(sc);
+	// W2WFP: the list and the priority marker go with the scan (w2wfp.md 18.6); the screen drops the name it read
+	sm->view.scan_list = 0;
+	sm->scan_chunk.list = 0;
 	if (cancel) {
 		if (kind == SCAN_DUAL) {
 			if (!dual_here(sm, sm->dual_sel)) {
@@ -5032,6 +5384,11 @@ static void scan_stop(radio_sm_t *sm, bool cancel, uint32_t now_ms)
 			if (sm->view.ch.rx_hz != sc->origin_hz) {
 				vfo_set_hz(sm, sc->origin_hz);
 				tune(sm, now_ms);
+			}
+		} else if (sc->list != 0) {
+			// W2WFP: a scan list's start is a channel number, not a zone position (w2wfp.md 18.6)
+			if (sc->origin_ch != 0 && sm->view.channel_number != sc->origin_ch) {
+				scan_tune_number(sm, sc->origin_ch, now_ms);
 			}
 		} else if (sm->view.zone_pos != sc->origin_pos) {
 			channel_t ch;
@@ -5051,6 +5408,33 @@ static void scan_stop(radio_sm_t *sm, bool cancel, uint32_t now_ms)
 	scan_publish(sm);
 }
 
+#define SCAN_NO_POS	0xFFFFu
+
+// Tune zone position pos as a scan stop, outside the sweep's order (the sweep goes on from where it was)
+static bool scan_tune_pos(radio_sm_t *sm, uint16_t pos, uint32_t now_ms)
+{
+	uint16_t num = scan_stop_number(sm, pos);
+	channel_t ch;
+	bool ok;
+	if (num == 0) {
+		return false;
+	}
+	if (sm->scan.list != 0) {
+		ok = scan_tune_number(sm, num, now_ms);	// the list's entry may be in another zone
+	} else {
+		ok = pos < sm->zone.count && channel_read(num, &ch);
+		if (ok) {
+			set_channel(sm, pos, &ch);
+			tune(sm, now_ms);
+		}
+	}
+	if (ok) {
+		sm->scan_pos = pos;
+		scan_tuned(&sm->scan, now_ms);
+	}
+	return ok;
+}
+
 // Move to the next stop. False (and the scan ends) when there is none
 static bool scan_step(radio_sm_t *sm, uint32_t now_ms)
 {
@@ -5060,6 +5444,22 @@ static bool scan_step(radio_sm_t *sm, uint32_t now_ms)
 	}
 #endif
 	scan_t *sc = &sm->scan;
+	// W2WFP: a look-back check on a priority channel heard nothing: back to the stop it came from, the sweep where it
+	// was (w2wfp.md 18.4)
+	uint16_t back_pos = sc->back_pos;
+	uint16_t back = scan_priority_end(sc);
+	if (back != 0 && scan_tune_number(sm, back, now_ms)) {
+		// The stop gets back the time the check took, so it goes on with its dwell where it left off; the next
+		// interval runs from the return, a check not being time the scan spends searching. Without both a look-back
+		// no longer than the dwell would take the same stop again and again, and the sweep would stop moving
+		uint32_t away = now_ms - sc->lookback_at;
+		sm->scan_pos = back_pos;
+		scan_tuned(sc, now_ms);
+		sc->tuned_ms = now_ms > away ? now_ms - away : 0;
+		sc->lookback_at = now_ms;
+		scan_publish(sm);
+		return true;
+	}
 	if (sc->kind == SCAN_DUAL) {
 		if (!dual_tune(sm, (uint8_t)!sm->dual_at, now_ms)) {
 			scan_stop(sm, false, now_ms);
@@ -5086,19 +5486,28 @@ static bool scan_step(radio_sm_t *sm, uint32_t now_ms)
 		vfo_set_hz(sm, hz);
 		tune(sm, now_ms);
 	} else {
-		int pos;
-		if (sc->peeking && !scan_pos_skipped(sc, sc->sweep_pos) && scan_usable(sc->sweep_pos, sm))
-			pos = sc->sweep_pos;
-		else
-			pos = scan_next_pos(sc, sm->zone.count, scan_usable, sm);
+		// The zone's priority channel peeked at during a hold (GPL fork), else the sweep's next stop. W2WFP (w2wfp.md
+		// 18.3): a stop that won't tune (a scan list's entry that no zone holds) is passed over for the rest of the scan
+		int peek = -1;
+		if (sc->peeking && sc->list == 0 && !scan_pos_skipped(sc, sc->sweep_pos) && scan_usable(sc->sweep_pos, sm))
+			peek = sc->sweep_pos;
 		sc->peeking = false;
-		channel_t ch;
-		if (pos < 0 || !channel_read(sm->zone.channels[pos], &ch)) {
-			scan_stop(sm, false, now_ms);
-			return false;
+		if (peek < 0 || !scan_tune_pos(sm, (uint16_t)peek, now_ms)) for (;;) {
+			int pos = scan_next_pos(sc, scan_count(sm), scan_usable, sm);
+			if (pos < 0) {
+				scan_stop(sm, false, now_ms);
+				return false;
+			}
+			if (scan_tune_pos(sm, (uint16_t)pos, now_ms)) {
+				break;
+			}
+			if (!scan_drop_pos(sc, (uint16_t)pos)) {
+				scan_stop(sm, false, now_ms);
+				return false;
+			}
 		}
-		set_channel(sm, (uint16_t)pos, &ch);
-		tune(sm, now_ms);
+		scan_publish(sm);
+		return true;
 	}
 	scan_tuned(sc, now_ms);
 	scan_publish(sm);
@@ -5123,6 +5532,189 @@ static void scan_config(const radio_sm_t *sm, uint8_t kind, scan_cfg_t *cfg)
 			cfg->dwell_ms = RADIO_SCAN_DUAL_MIN_DWELL_MS;
 		cfg->delay_ms = sm->set.dual_delay_ms;
 	}
+}
+
+// The scan list the zone names, read when the scan starts: its header, and the timing that holds over the radio's own
+// settings (w2wfp.md 18.5). False when the zone scans its own channels: no list, or one that isn't there or is empty
+static bool scan_list_head(radio_sm_t *sm, scan_list_t *l, uint8_t *list)
+{
+	uint8_t sel = sm->w2_zone_only ? 0 : scan_list_of_zone(sm->view.zone_index);	// the user's zone-only scan
+	if (sel == 0 || sel > SCAN_LISTS_MAX || !scan_list_read((uint8_t)(sel - 1), l) || l->nch == 0) {
+		return false;
+	}
+	*list = sel;
+	return true;
+}
+
+#if CONFIG_P25_TRUNK && CONFIG_SCAN
+// W2WFP (w2wfp.md 26): a scan started on a P25 trunked channel. The radio can't leave the control channel to visit
+// stops, so the scan is of talk groups: those of the zone's channels (or its scan list's) that are channels of the same
+// trunked system, followed with the channel's own while the radio holds the control channel, as a Harris or Kenwood
+// trunked radio scans
+// A channel of the scan: a P25 trunked channel of this system, not skipped, whose talk contact is a group. Its talk
+// group and that contact's index; false for any other
+static bool tscan_chan(uint16_t num, uint8_t system, channel_t *ch, uint16_t *tg, uint16_t *contact)
+{
+	contact_t c;
+	if (num == 0 || !channel_read(num, ch) || ch->scan_skip || ch->kind != CODEPLUG_KIND_P25_TRUNK ||
+	    ch->system != system) {
+		return false;
+	}
+	uint16_t talk = codeplug_channel_talk_contact(ch);
+	if (talk == 0 || !codeplug_contact(talk, &c) || c.type == CONTACT_PRIVATE || c.id == 0 || c.id > 0xFFFFu) {
+		return false;
+	}
+	*tg = (uint16_t)c.id;
+	*contact = talk;
+	return true;
+}
+
+// The scan's channels, in order: the zone's scan list's, else the zone's. fn false stops the walk
+static void tscan_walk(radio_sm_t *sm, bool (*fn)(void *ctx, uint16_t num), void *ctx)
+{
+	scan_list_t sl;
+	uint8_t list = 0;
+	if (scan_list_head(sm, &sl, &list)) {
+		uint8_t buf[32];
+		for (uint16_t i = 0; i < sl.nch; i += sizeof buf / 2) {
+			int len = codeplug_kv_get_at((uint16_t)(CODEPLUG_KEY_W2_SCANLIST + list - 1u),
+						     (uint16_t)(SCAN_LIST_HDR + sl.name_len + 2u * i), buf, sizeof buf);
+			for (int k = 0; k + 1 < len && i + (uint16_t)(k / 2) < sl.nch; k += 2) {
+				if (!fn(ctx, (uint16_t)(buf[k] | (buf[k + 1] << 8)))) {
+					return;
+				}
+			}
+			if (len < (int)sizeof buf) {
+				break;
+			}
+		}
+	} else {
+		for (uint16_t i = 0; i < sm->zone.count; i++) {
+			if (!fn(ctx, sm->zone.channels[i])) {
+				return;
+			}
+		}
+	}
+}
+
+typedef struct {
+	uint8_t system, n;
+	uint16_t *ids;
+} tscan_ids_t;
+
+static bool tscan_add(void *ctx, uint16_t num)
+{
+	tscan_ids_t *t = ctx;
+	channel_t ch;
+	uint16_t tg, contact;
+	if (tscan_chan(num, t->system, &ch, &tg, &contact)) {
+		t->ids[t->n++] = tg;
+	}
+	return t->n < RADIO_P25_TRUNK_GROUPS;
+}
+
+static bool tscan_start(radio_sm_t *sm)
+{
+	if (sm->view.vfo || sm->view.ch.kind != CODEPLUG_KIND_P25_TRUNK || !radio_p25_trunked()) {
+		return false;
+	}
+	static uint16_t ids[RADIO_P25_TRUNK_GROUPS];	// the radio task's
+	tscan_ids_t t = { .system = sm->view.ch.system, .ids = ids };
+	tscan_walk(sm, tscan_add, &t);
+	radio_p25_trunk_scan(ids, t.n);
+	sm->view.air_dst_id = 0xFFFFFFFFu;	// the group heard is named from the scan's channels now
+	sm->tscan = true;
+	sm->tscan_ch = sm->view.channel_number;
+	scan_publish(sm);
+	return true;
+}
+
+// W2WFP (w2wfp.md 32): the channel of the scan whose talk group a call is on, so the screen names what is heard (the
+// channel the scan runs on is another's): its name into chan, its talk contact's into name. False when none
+typedef struct {
+	uint8_t system;
+	uint16_t tg;
+	char *chan, *name;
+	bool found;
+} tscan_find_t;
+
+static bool tscan_match(void *ctx, uint16_t num)
+{
+	tscan_find_t *t = ctx;
+	channel_t ch;
+	contact_t c;
+	uint16_t tg, contact;
+	if (!tscan_chan(num, t->system, &ch, &tg, &contact) || tg != t->tg || !codeplug_contact(contact, &c)) {
+		return true;
+	}
+	memcpy(t->chan, ch.name, CODEPLUG_NAME_LEN);
+	t->chan[CODEPLUG_NAME_LEN] = '\0';
+	memcpy(t->name, c.name, CODEPLUG_NAME_LEN);
+	t->name[CODEPLUG_NAME_LEN] = '\0';
+	t->found = true;
+	return false;
+}
+
+static bool tscan_name(radio_sm_t *sm, uint32_t tg, char *chan, char *name)
+{
+	tscan_find_t t = { .system = sm->view.ch.system, .tg = (uint16_t)tg, .chan = chan, .name = name };
+	if (!sm->tscan || tg == 0 || tg > 0xFFFFu) {
+		return false;
+	}
+	tscan_walk(sm, tscan_match, &t);
+	return t.found;
+}
+
+static void tscan_stop(radio_sm_t *sm)
+{
+	if (!sm->tscan) {
+		return;
+	}
+	sm->tscan = false;
+	sm->view.air_dst_id = 0xFFFFFFFFu;
+	sm->view.air_dst_chan[0] = '\0';
+	radio_p25_trunk_scan(NULL, 0);
+	scan_publish(sm);
+}
+#endif
+
+// The list's place in the scan: its entries take the place of the zone's positions, its priority channels are checked
+// at the look-back interval, and PTT goes to its revert channel (w2wfp.md 18.3-18.5). After scan_begin
+static void scan_list_apply(radio_sm_t *sm, const scan_list_t *l, uint8_t list)
+{
+	scan_t *sc = &sm->scan;
+	uint16_t origin = sm->view.channel_number;
+	uint16_t pri[2] = { 0, 0 };
+	if (l->p1kind == 1) {
+		pri[0] = l->p1;
+	} else if (l->p1kind == 2) {
+		pri[0] = origin;
+	}
+	if (l->p2kind == 1) {
+		pri[1] = l->p2;
+	} else if (l->p2kind == 2) {
+		pri[1] = origin;
+	}
+	if (pri[1] == pri[0]) {
+		pri[1] = 0;	// one channel named twice is checked once
+	}
+	sc->list_n = l->nch > SCAN_LIST_MAX ? SCAN_LIST_MAX : l->nch;
+	sc->name_len = l->name_len;
+	sm->scan_chunk.list = 0;	// nothing read of this list yet
+	scan_list_set(sc, list, sc->list_n, pri, l->revert, l->lookback_ms, l->lookback2_ms, origin);
+	// The sweep starts at the current channel's place in the list, else at its first entry (the stop before it, which
+	// the sweep goes on from)
+	sc->origin_pos = 0;
+	bool found = false;
+	for (uint16_t i = 0; i < sc->list_n; i++) {
+		if (scan_list_entry(sm, i) == origin) {
+			sc->origin_pos = i;
+			found = true;
+			break;
+		}
+	}
+	sc->sweep_pos = found ? sc->origin_pos : (uint16_t)(sc->list_n - 1u);
+	sm->view.scan_list = list;	// its name the screen reads from the codeplug when it draws the strip (ui_svc_scan_list_name)
 }
 
 static void scan_start(radio_sm_t *sm, uint8_t kind, uint32_t lo_hz, uint32_t hi_hz, uint32_t now_ms)
@@ -5192,6 +5784,22 @@ static void scan_start(radio_sm_t *sm, uint8_t kind, uint32_t lo_hz, uint32_t hi
 	}
 	scan_cfg_t cfg;
 	scan_config(sm, kind, &cfg);
+	// W2WFP: the zone's scan list, when it names one (w2wfp.md 18.3)
+	scan_list_t sl;
+	uint8_t list = 0;
+	bool listed = kind == SCAN_ZONE && scan_list_head(sm, &sl, &list);
+	sm->scan_list_dwell_ms = listed ? sl.dwell_ms : 0;
+	sm->scan_list_drop_ms = listed ? sl.dropout_ms : 0;
+	if (listed) {
+		// the list's timing holds over the radio's own; its own priority is the look-back's, not the sweep's
+		if (sl.dwell_ms != 0) {
+			cfg.dwell_ms = sl.dwell_ms < SCAN_SETTLE_MS ? SCAN_SETTLE_MS : sl.dwell_ms;
+		}
+		if (sl.dropout_ms != 0) {
+			cfg.delay_ms = sl.dropout_ms;
+		}
+		cfg.priority = false;
+	}
 #if CONFIG_DMR
 	// Digital monitor on here (latched on this channel, not one left behind): on at every stop (#595)
 	sm->scan_hear_all = sm->hear_all_latch && sm->latch_ch == sm->view.channel_number &&
@@ -5202,13 +5810,17 @@ static void scan_start(radio_sm_t *sm, uint8_t kind, uint32_t lo_hz, uint32_t hi
 		settings_end(now_ms);
 	}
 #endif
+	sm->scan_pos = sm->view.zone_pos;
 	sc->origin_vfo = sm->view.vfo;
 	sc->origin_pos = sm->view.zone_pos;
 	sc->origin_hz = sm->view.ch.rx_hz;
 	sc->lo_hz = lo_hz;
 	sc->hi_hz = hi_hz;
 	scan_begin(sc, kind, &cfg, now_ms);
-	if (kind == SCAN_ZONE && sm->zone.count > 1 && sm->zone.priority) {
+	if (listed) {
+		scan_list_apply(sm, &sl, list);	// W2WFP: the list's priority channels and look-back (w2wfp.md 18.4)
+	} else if (kind == SCAN_ZONE && sm->zone.count > 1 && sm->zone.priority) {
+		// The zone's own priority channel (GPL fork): checked first, then peeked at during holds
 		for (uint16_t i = 0; i < sm->zone.count; i++) {
 			if (sm->zone.channels[i] == sm->zone.priority && scan_usable(i, sm)) {
 				sc->priority_pos = i;
@@ -5223,8 +5835,10 @@ static void scan_start(radio_sm_t *sm, uint8_t kind, uint32_t lo_hz, uint32_t hi
 		scan_t probe = *sc;
 		if (sc->watch && sc->priority_pos == sm->view.zone_pos)
 			probe.since_priority = 0;
-		int next = scan_next_pos(&probe, sm->zone.count, scan_usable, sm);
-		if (next < 0 || next == sm->view.zone_pos) {
+		int next = scan_next_pos(&probe, scan_count(sm), scan_usable, sm);
+		// A list's stops are its entries: one entry alone is nothing to scan, whatever the sweep's start
+		bool alone = sc->list != 0 ? sc->list_n < 2 : next == (int)sm->view.zone_pos;
+		if (next < 0 || alone) {
 			scan_end(sc);
 			return;
 		}
@@ -5519,6 +6133,18 @@ static void scan_service(radio_sm_t *sm, const radio_status_t *st, uint32_t now_
 	}
 #endif
 	scan_pause(sc, sm->view.monitor, now_ms);
+	// W2WFP: the look-back check on a priority channel (w2wfp.md 18.4). The receiver goes there even from a call, and
+	// the scan runs its usual stop there; when nothing is heard, scan_step takes it back to the stop it came from
+	uint16_t pch = scan_priority_due(sc, sm->view.channel_number, now_ms);
+	if (pch != 0) {
+		uint16_t back = sm->view.channel_number, back_pos = sm->scan_pos;
+		if (scan_tune_number(sm, pch, now_ms)) {
+			scan_priority_mark(sc, pch, back, back_pos, now_ms);
+			scan_tuned(sc, now_ms);
+			scan_publish(sm);
+			return;
+		}
+	}
 	bool dmr = sm->view.ch.mode == RADIO_MODE_DMR;
 	bool air = air_mode(sm->view.ch.mode);
 	bool carrier = scan_carrier_heard(sm, st, now_ms);
@@ -5574,6 +6200,9 @@ static void scan_service(radio_sm_t *sm, const radio_status_t *st, uint32_t now_
 		if (rejected)
 			sc->heard = false;
 		uint16_t dwell = sc->kind == SCAN_ZONE ? sm->set.zone_scan_dwell_ms : sm->set.scan_dwell_ms;
+		if (sc->list != 0 && sm->scan_list_dwell_ms != 0) {
+			dwell = sm->scan_list_dwell_ms;	// W2WFP: a scan list's own dwell holds over the radio's (w2wfp.md 18.3)
+		}
 		if (dmr && dwell < RADIO_SCAN_DMR_FALLBACK_MS) {
 			uint32_t age = now_ms - sc->tuned_ms;
 			if (sc->quiet_samples == 1 && age >= RADIO_POLL_MS && age <= 30 && !carrier)
@@ -5590,11 +6219,11 @@ static void scan_service(radio_sm_t *sm, const radio_status_t *st, uint32_t now_
 	}
 	// A no-tone FM carrier still needs a poll for the squelch, which runs after this scan step.
 	sc->cfg.probe_ms = dmr ? RADIO_SCAN_DMR_PROBE_MS : air ? RADIO_SCAN_AIR_PROBE_MS :
-			   tone_needed(sm) ? RADIO_SCAN_FM_PROBE_MS : RADIO_POLL_MS;
+			   tone_needed(sm) ? RADIO_SCAN_FM_PROBE_MS : RADIO_SCAN_FM_CARRIER_MS;
 	sc->cfg.sync_ms = dmr ? RADIO_SCAN_DMR_SYNC_MS : air ? RADIO_SCAN_AIR_SYNC_MS : 0;
 	sc->cfg.carrier_hold_ms = dmr || air ? RADIO_SCAN_DMR_CARRIER_MS : 0;
 	if (sc->kind != SCAN_DUAL)
-		sc->cfg.delay_ms = sm->set.scan_delay_ms;
+		sc->cfg.delay_ms = sc->list != 0 && sm->scan_list_drop_ms != 0 ? sm->scan_list_drop_ms : sm->set.scan_delay_ms;
 	if (sc->watch) {
 		// The priority call lasts through carrier drop and the normal reply delay.
 		sc->cfg.resume = SCAN_RESUME_CARRIER;
@@ -5618,8 +6247,11 @@ static void scan_service(radio_sm_t *sm, const radio_status_t *st, uint32_t now_
 	default:
 		break;
 	}
-	if (sc->phase == SCAN_PH_HOLD && was != SCAN_PH_HOLD && was != SCAN_PH_RESUME && sm->set.scan_beep) {
-		beep(sm, BEEP_SCAN_HOLD);
+	if (sc->phase == SCAN_PH_HOLD && was != SCAN_PH_HOLD && was != SCAN_PH_RESUME) {
+		scan_called(sc, sm->view.channel_number);	// W2WFP: the Last called / Last used revert channel
+		if (sm->set.scan_beep) {
+			beep(sm, BEEP_SCAN_HOLD);
+		}
 	}
 	scan_publish(sm);
 }
@@ -5646,12 +6278,24 @@ static void scan_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms
 	}
 	switch (req->arg) {
 	case RSCAN_STOP:
+#if CONFIG_P25_TRUNK && CONFIG_SCAN
+		tscan_stop(sm);
+#endif
 		scan_stop_asked(sm, false, now_ms);
 		break;
 	case RSCAN_CANCEL:
+#if CONFIG_P25_TRUNK && CONFIG_SCAN
+		tscan_stop(sm);
+#endif
 		scan_stop_asked(sm, true, now_ms);
 		break;
 	case RSCAN_ZONE:
+		sm->w2_zone_only = req->arg2 != 0;	// W2WFP: the zone's own channels, not its list (w2wfp.md 19)
+#if CONFIG_P25_TRUNK && CONFIG_SCAN
+		if (tscan_start(sm)) {
+			break;
+		}
+#endif
 		scan_start(sm, SCAN_ZONE, 0, 0, now_ms);
 		break;
 	case RSCAN_VFO:
@@ -5667,16 +6311,29 @@ static void scan_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms
 		break;
 	}
 	case RSCAN_TOGGLE:
+#if CONFIG_P25_TRUNK && CONFIG_SCAN
+		if (sm->tscan) {
+			tscan_stop(sm);
+			break;
+		}
+#endif
 		if (scan_on(&sm->scan)) {
 			scan_stop_asked(sm, false, now_ms);
 		} else {
+			sm->w2_zone_only = req->arg2 != 0;	// W2WFP (w2wfp.md 19)
+#if CONFIG_P25_TRUNK && CONFIG_SCAN
+			if (!sm->view.vfo && tscan_start(sm)) {
+				break;
+			}
+#endif
 			scan_start(sm, sm->view.vfo ? SCAN_VFO : SCAN_ZONE, 0, 0, now_ms);
 		}
 		break;
 	case RSCAN_NUISANCE:
 		if (scan_on(&sm->scan) && !dual_running(sm)) {	// dual watch: both channels were picked
+			// W2WFP: a scan list's stops are its entries (scan_pos), not zone positions
 			bool ok = sm->scan.kind == SCAN_VFO ? scan_nuisance_hz(&sm->scan, sm->view.ch.rx_hz)
-				: scan_nuisance_pos(&sm->scan, sm->view.zone_pos);
+				: scan_nuisance_pos(&sm->scan, sm->scan.list != 0 ? sm->scan_pos : sm->view.zone_pos);
 			if (ok) {
 				scan_step(sm, now_ms);
 			}
@@ -6996,6 +7653,112 @@ static uint16_t air_number(const radio_sm_t *sm)
 }
 #endif
 
+#if CONFIG_NXDN && CONFIG_APRS_AFSK
+// --- W2WFP (docs/spec/w2wfp.md 14): NXDN 4800 through the FM path. The radio leaves its digital mode, keys FM on the
+// channel's TX frequency and sends the call as shaped PCM (nxdn_fm.c) through the AFSK path's generator; PTT let go,
+// the release frame goes out, then the channel is tuned again. Voice is silence for now: this checks the waveform ---
+#include "nxdn/nxdn_fm.h"
+#include "nxdn/nxdn_codeplug.h"
+#define W2_FM_AMP_DEFAULT	200	// a first guess: the AFSK path gave about 7 Hz of deviation per count at 25 kHz (dm32)
+
+static nxdn_fm_t w2_fm;
+
+static uint16_t w2_fm_gen(int16_t *out, uint16_t n, void *ctx)
+{
+	return nxdn_fm_samples((nxdn_fm_t *)ctx, out, n);
+}
+
+// PTT on an NXDN channel at 4800 with the FM path on: true when it took the press (keyed, or denied)
+static bool w2_fm_ptt(radio_sm_t *sm, uint32_t now_ms)
+{
+	static const subtone_t none = { TONE_NONE, 0 };
+	nxdn_conv_cfg_t cc;
+	radio_nxdn_settings_t s;
+	uint16_t number = sm->view.vfo ? 0u : sm->view.channel_number;
+
+	if ((sm->w2_fm_mode & 1u) == 0 || sm->view.ch.mode != RADIO_MODE_NXDN || board.afsk == NULL ||
+	    board.afsk->tx_gen_start == NULL || number == 0 || !nxdn_conv_load(number, &sm->view.ch, &cc) ||
+	    cc.conv.rate9600 || !radio_nxdn_in_force(&s)) {
+		return false;	// the 4FSK path, as upstream
+	}
+	nxdn_vcall_t v = {
+		.msg = NXDN_MSG_VCALL, .cc_opt = 0, .call_type = s.unit_call ? NXDN_CALL_INDIVIDUAL : NXDN_CALL_GROUP,
+		.voice_opt = NXDN_VOICE_4800_EHR, .src = s.unit_id, .dst = s.tx_dst, .cipher = NXDN_CIPHER_NONE, .key_id = 0,
+	};
+	bool split = sm->view.ch.tx_hz != sm->view.ch.rx_hz;
+	if (sm->board_mode == RADIO_MODE_DMR) {
+		dmr_end(sm);		// the engine stops and the chip leaves DMR
+	}
+	if (sm->board_mode != RADIO_MODE_FM) {
+		sm->board_mode = RADIO_MODE_FM;
+		board.radio->set_mode(RADIO_MODE_FM);
+	}
+	sm->view.state = RS_TX;
+	sm->view.tx_auto = false;
+	sm->view.last_tx_ms = now_ms != 0 ? now_ms : 1;
+	sm->view.tx_deny = TXDENY_NONE;
+	sm->view.tx_elapsed_ms = 0;
+	sm->tx_start_ms = now_ms;
+	outputs(sm);
+	if (!key_tx(sm, sm->view.ch.tx_hz, RADIO_BW_12K5, sm->view.power, &none)) {
+		deny(sm, board_refusal());
+		tune(sm, now_ms);
+		return true;
+	}
+	nxdn_fm_begin(&w2_fm, &v, s.tx_ran, cc.conv.rtch ? NXDN_RF_RTCH : NXDN_RF_RDCH, split ? 2u : 0u, dmr_ambe_silence,
+		      (int16_t)(sm->w2_fm_amp ? sm->w2_fm_amp : W2_FM_AMP_DEFAULT), (sm->w2_fm_mode & 2u) != 0);
+	if (!board.afsk->tx_gen_start(w2_fm_gen, &w2_fm, (sm->w2_fm_mode & 4u) != 0)) {
+		board.radio->tx_off();
+		deny(sm, TXDENY_REFUSED);
+		tune(sm, now_ms);
+		return true;
+	}
+	sm->w2_fm_tx = true;
+	sm->w2_fm_end = false;
+	changed(sm);
+	return true;
+}
+
+// PTT let go: the call ends (the release frame and the filter's tail still go out)
+static bool w2_fm_release(radio_sm_t *sm)
+{
+	if (!sm->w2_fm_tx) {
+		return false;
+	}
+	nxdn_fm_end(&w2_fm);
+	sm->w2_fm_end = true;
+	sm->ptt = false;
+	return true;
+}
+
+// Every tick: the timer and the time-out; once the generator is done, unkey and tune the channel again
+static void w2_fm_tick(radio_sm_t *sm, uint32_t now_ms)
+{
+	if (!sm->w2_fm_tx) {
+		return;
+	}
+	tx_timer(sm, now_ms);
+	if (!sm->w2_fm_end && sm->view.tot_s != 0 && sm->view.tx_elapsed_ms >= (uint32_t)sm->view.tot_s * 1000u) {
+		nxdn_fm_end(&w2_fm);
+		sm->w2_fm_end = true;
+	}
+	if (board.afsk->tx_busy()) {
+		return;
+	}
+	board.afsk->tx_stop();
+	board.radio->tx_off();
+	sm->w2_fm_tx = sm->w2_fm_end = false;
+	sm->tx_end_ms = now_ms;
+	sm->view.state = RS_IDLE;
+	tune(sm, now_ms);	// the channel again: its digital mode and the NXDN engine
+	changed(sm);
+}
+#else
+static inline bool w2_fm_ptt(radio_sm_t *sm, uint32_t now_ms) { (void)sm; (void)now_ms; return false; }
+static inline bool w2_fm_release(radio_sm_t *sm) { (void)sm; return false; }
+static inline void w2_fm_tick(radio_sm_t *sm, uint32_t now_ms) { (void)sm; (void)now_ms; }
+#endif
+
 #if CONFIG_AIR
 // --- Air-framed modes (P25, NXDN, YSF): their modules (radio_p25.c, radio_nxdn.c, radio_ysf.c) run the engine and the
 // voice; here, when it runs and the transmitter, the same for each (radio_air.h). One runs at a time ---
@@ -7541,6 +8304,131 @@ static void __attribute__((noinline)) p25t_tick(radio_sm_t *sm, const trunk_ops_
 
 #if CONFIG_AIR
 // Every tick while an air mode's engine runs: its view, the end of a transmission, the receive state
+// W2WFP (docs/spec/w2wfp.md 4): the P25 or NXDN caller's name, looked up once per new caller ID: a private contact with
+// the unit's ID, as a Kenwood shows a unit from its ID list. Not the DMR ID database: its IDs aren't these
+// One lookup per new ID: the contact's name (group or private) into name, "" if none. True if the ID changed
+static bool w2_lookup(uint32_t id, bool group, uint8_t mode, uint32_t *have, char *name)
+{
+	if (id == *have) {
+		return false;
+	}
+	*have = id;
+	name[0] = '\0';
+	contact_t c;
+	if (id != 0 && w2_contact_find(id, group, mode, &c)) {
+		memcpy(name, c.name, CODEPLUG_NAME_LEN);
+		name[CODEPLUG_NAME_LEN] = '\0';
+	}
+	return true;
+}
+
+// W2WFP (w2wfp.md 32): a group call's names from the channels, before the contacts. Its group is the channel's own
+// talk group: that contact's name (contacts with the same ID name it otherwise by their order). In a trunked talk group
+// scan, the scan's channel on that group: its name (air_dst_chan, the screen's title while it is heard) and its contact's
+static void w2_dst_names(radio_sm_t *sm, uint32_t dst, bool group)
+{
+	sm->view.air_dst_chan[0] = '\0';
+	if (!group || dst == 0 || sm->view.vfo) {
+		return;
+	}
+#if CONFIG_P25_TRUNK && CONFIG_SCAN
+	if (sm->tscan && sm->view.ch.kind == CODEPLUG_KIND_P25_TRUNK) {
+		char name[CODEPLUG_NAME_LEN + 1];
+		if (tscan_name(sm, dst, sm->view.air_dst_chan, name)) {
+			if (strcmp(sm->view.air_dst_chan, sm->view.ch.name) == 0) {
+				sm->view.air_dst_chan[0] = '\0';	// the channel the scan runs on: its title already
+			}
+			memcpy(sm->view.air_dst_name, name, sizeof name);
+			return;
+		}
+	}
+#endif
+	contact_t c;
+	uint16_t talk = codeplug_channel_talk_contact(&sm->view.ch);
+	if (talk != 0 && codeplug_contact(talk, &c) && c.type != CONTACT_PRIVATE && c.id == dst) {
+		memcpy(sm->view.air_dst_name, c.name, CODEPLUG_NAME_LEN);
+		sm->view.air_dst_name[CODEPLUG_NAME_LEN] = '\0';
+	}
+}
+
+static void w2_air_name(radio_sm_t *sm)
+{
+	uint32_t src = 0, dst = 0, talk = 0;
+	bool dst_group = true, talk_group = true;
+#if CONFIG_P25
+	if (sm->view.ch.mode == RADIO_MODE_P25) {
+		src = sm->view.p25.src;
+		dst = sm->view.p25.dst;
+		dst_group = (sm->view.p25.flags & RADIO_P25_UNIT) == 0;
+		talk = sm->view.p25.talk;
+		talk_group = (sm->view.p25.flags & RADIO_P25_TALK_UNIT) == 0;
+	}
+#endif
+#if CONFIG_NXDN
+	if (sm->view.ch.mode == RADIO_MODE_NXDN) {
+		src = sm->view.nxdn.src;
+		dst = sm->view.nxdn.dst;
+		dst_group = (sm->view.nxdn.flags & RADIO_NXDN_UNIT) == 0;
+		talk = sm->view.nxdn.talk;
+		talk_group = (sm->view.nxdn.flags & RADIO_NXDN_TALK_UNIT) == 0;
+	}
+#endif
+	uint8_t mode = sm->view.ch.mode == RADIO_MODE_NXDN ? W2_CONTACT_NXDN : W2_CONTACT_P25;
+	// W2WFP (w2wfp.md 28): another system (or none) names the same IDs differently: look them up again
+	uint8_t sys = w2_sys_of(&sm->view.ch);
+	if (sys != w2_call_sys) {
+		w2_call_sys = sys;
+		sm->view.air_src_id = sm->view.air_dst_id = sm->view.air_talk_id = 0xFFFFFFFFu;
+	}
+	// The caller's name is find_name's (air_poll: the fork's cache, the Connect Plus rule, the ID database); W2WFP's
+	// screens only need to know which ID it is for
+	bool c = false;
+	if (sm->view.air_src_id != src) {
+		sm->view.air_src_id = src;
+		c = true;
+	}
+	if (w2_lookup(dst, dst_group, mode, &sm->view.air_dst_id, sm->view.air_dst_name)) {
+		c = true;
+		w2_dst_names(sm, dst, dst_group);
+	}
+	c |= w2_lookup(talk, talk_group, mode, &sm->view.air_talk_id, sm->view.air_talk_name);
+	if (c) {
+		changed(sm);
+	}
+}
+
+// W2WFP (w2wfp.md 24): the talk confirmation. After our NXDN call the repeater sends TX_REL frames with the talker's
+// unit ID; ours, heard within W2_CONF_WAIT_MS of letting go, confirms the repeater took the call (as a Kenwood shows)
+#define W2_CONF_WAIT_MS	3000u
+static void w2_talk_confirm(radio_sm_t *sm, uint32_t now_ms)
+{
+#if CONFIG_NXDN
+	if (!sm->w2_conf_wait)
+		return;
+	if (!nxdn_now(sm) || (int32_t)(now_ms - sm->w2_conf_until) >= 0) {
+		sm->w2_conf_wait = false;
+		return;
+	}
+	const radio_nxdn_view_t *n = &sm->view.nxdn;
+	if (n->rel_seq == sm->w2_conf_seq)
+		return;
+	sm->w2_conf_seq = n->rel_seq;
+	if (n->rel_src == 0 || n->rel_src != n->unit_id)
+		return;		// another talker's release: keep waiting for ours
+	sm->w2_conf_wait = false;
+	// W2WFP (w2wfp.md 31): the green LED flashes, as a Kenwood's confirmation light; outside simple mode the screen
+	// also says so, with the RANs. No tone
+	sm->w2_conf_led = true;
+	sm->w2_conf_led_ms = now_ms;
+	if (!sm->w2_conf_led_only)
+		sm->view.talk_confirm++;
+	changed(sm);
+#else
+	(void)sm;
+	(void)now_ms;
+#endif
+}
+
 static void air_tick(radio_sm_t *sm, uint32_t now_ms)
 {
 	const radio_air_ops_t *o = air_ops(sm);
@@ -7548,13 +8436,27 @@ static void air_tick(radio_sm_t *sm, uint32_t now_ms)
 	if (air_poll(sm)) {
 		changed(sm);
 	}
+	w2_air_name(sm);
+	w2_talk_confirm(sm, now_ms);
 	if (sm->air_tx && o->tx_state() == AIR_TX_DONE) {
 		if (sm->air_keyed) {
 			sm->air_keyed = false;
 			board.radio->tx_off();
 		}
+		if (sm->air_end_tone) {
+			sm->air_end_tone = false;
+			sig_local(sm, SIG_EV_END);	// W2WFP: the release tone
+		}
 		o->tx_clear();
 		sm->air_tx = false;
+#if CONFIG_NXDN
+		// W2WFP (w2wfp.md 24): a repeater that took our call releases it with our unit ID: wait for it a while
+		if (nxdn_now(sm) && sm->w2_conf_mode != 0) {
+			sm->w2_conf_wait = true;
+			sm->w2_conf_until = now_ms + W2_CONF_WAIT_MS;
+			sm->w2_conf_seq = sm->view.nxdn.rel_seq;
+		}
+#endif
 #if AIR_TRUNK
 		if (sm->p25_talk) {
 			sm->p25_talk = false;
@@ -7763,9 +8665,19 @@ static void ptt_down(radio_sm_t *sm, uint32_t now_ms)
 	} else
 #endif
 	if (scan_on(&sm->scan)) {
-		// On a signal: talk back on it. Still searching: back to the start channel
+		// On a signal: talk back on it. Still searching: back to the start channel. W2WFP: a scan list's revert channel
+		// decides instead, and the receiver goes there first (w2wfp.md 18.5)
 		bool on_signal = sm->scan.phase == SCAN_PH_HOLD || sm->scan.phase == SCAN_PH_RESUME;
-		scan_stop(sm, !on_signal, now_ms);
+		uint16_t rev = scan_revert_channel(&sm->scan, sm->view.channel_number, on_signal);
+		// W2WFP: a zone scan pauses for the conversation and resumes after it (w2wfp.md 19)
+		if (sm->scan.kind == SCAN_ZONE && sm->w2_resume_ms != 0) {
+			sm->w2_resume = 1;
+			sm->view.scan_resume = 1;
+		}
+		scan_stop(sm, rev == 0 && !on_signal, now_ms);
+		if (rev != 0 && rev != sm->view.channel_number) {
+			scan_tune_number(sm, rev, now_ms);
+		}
 	}
 #endif
 	sm->ptt = true;
@@ -7811,6 +8723,9 @@ static void ptt_down(radio_sm_t *sm, uint32_t now_ms)
 	}
 #endif
 #if CONFIG_NXDN
+	if (w2_fm_ptt(sm, now_ms)) {
+		return;		// W2WFP: NXDN 4800 through the FM path (w2wfp.md 14)
+	}
 	if (sm->view.ch.mode == RADIO_MODE_NXDN && !sm->codec) {
 		deny(sm, TXDENY_NO_CODEC);	// its voice is the DMR vocoder's
 		return;
@@ -7900,6 +8815,8 @@ static void ptt_release(radio_sm_t *sm, bool roger, uint32_t now_ms)
 	}
 	if (sm->air_tx && sm->view.state == RS_TX) {
 		const radio_air_ops_t *o = air_ops(sm);
+		// W2WFP: the release tone once the transmission is off the air (air_tick), so the switch back doesn't cut it
+		sm->air_end_tone = roger && sig_out(sm, SIG_EV_END) != SIG_OUT_DEFAULT && sig_local_on(sm, SIG_EV_END);
 		o->tx_stop();	// the frame on air is finished and the end sent; air_tick ends it at done
 		return;
 	}
@@ -7956,10 +8873,70 @@ static void ptt_release(radio_sm_t *sm, bool roger, uint32_t now_ms)
 
 static void ptt_up(radio_sm_t *sm, uint32_t now_ms)
 {
+	if (w2_fm_release(sm)) {
+		return;		// W2WFP: the FM path's call ends on its own (w2_fm_tick)
+	}
 #if CONFIG_DMR_TRUNK
 	t3_ptt_up(sm, now_ms);
 #endif
 	ptt_release(sm, true, now_ms);
+#if CONFIG_SCAN
+	if (sm->w2_resume == 1) {	// W2WFP: the resume's wait starts when PTT is let go (w2wfp.md 19)
+		sm->w2_resume = 2;
+		sm->w2_resume_at = now_ms;
+	}
+#endif
+}
+
+// --- W2WFP: the PTT hold delay and the press tone before keying (docs/spec/w2wfp.md 2) ---
+
+// The press tone before the radio keys (W2WFP), 0 ms: none. This fork already sounds the talk permit, or the channel
+// mode's start tone set to the speaker, as the radio keys (permit_before_key, sig_local at the key), P25 and NXDN
+// included, so a tone here would play twice; after a hold delay that tone is the "talk now" cue
+static uint16_t press_tone(radio_sm_t *sm, bool delayed)
+{
+	(void)sm;
+	(void)delayed;
+	return 0;
+}
+
+// The rest of a PTT press, once any hold delay and press tone are over
+static void ptt_go(radio_sm_t *sm, uint8_t arg, uint32_t now_ms)
+{
+	if (!sm->ptt) {
+		sm->host_audio = arg == 2;	// a transmission keeps the source it started with
+#if CONFIG_NET_USRP
+		sm->host_pushes = audio_mux_host_pushes();
+		sm->host_push_ms = now_ms;
+#endif
+	}
+#if CONFIG_FM_TX_TONES
+	bool was_tx = sm->view.state == RS_TX && !sm->view.tx_auto;	// the radio's own transmission is not the user's key-up
+#endif
+	ptt_down(sm, now_ms);
+#if CONFIG_FM_TX_TONES
+	if (!was_tx) {
+		channel_burst(sm, now_ms);
+	}
+#endif
+}
+
+// The gate's tick: the hold delay over, the press tone; the tone over, the radio keys
+static void ptt_gate_tick(radio_sm_t *sm, uint32_t now_ms)
+{
+	if (sm->ptt_gate == 0 || (int32_t)(now_ms - sm->ptt_gate_ms) < 0) {
+		return;
+	}
+	if (sm->ptt_gate == 1) {
+		uint16_t t = tx_check(sm) == TXDENY_NONE ? press_tone(sm, true) : 0;
+		if (t != 0) {
+			sm->ptt_gate = 2;
+			sm->ptt_gate_ms = now_ms + t;
+			return;
+		}
+	}
+	sm->ptt_gate = 0;
+	ptt_go(sm, 1, now_ms);
 }
 
 // --- Hotspot mode (core/hotspot drives the modem; hotspot_radio_ops_t in radio_task.c posts these) ---
@@ -8705,6 +9682,9 @@ static void clamp_settings(radio_settings_t *s)
 	}
 	if (s->bcast_step > RADIO_BCAST_STEP_100) {
 		s->bcast_step = RADIO_BCAST_STEP_200_ODD;
+	}
+	if (s->rx_sens >= RX_SENS_LEVELS) {
+		s->rx_sens = RX_SENS_NORMAL;
 	}
 	if (s->roam_rssi_dbm < -125) {
 		s->roam_rssi_dbm = -125;
@@ -10327,6 +11307,16 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 		aprs_rf_abort(sm, now_ms);	// the user does something: an APRS transmission gives way
 	}
 	bool busy = sm->view.state == RS_TX || sm->hotspot;	// no retuning while transmitting or a hotspot
+#if CONFIG_SCAN
+	// W2WFP: the user moving the radio, or asking anything of the scan, ends a paused scan's wait (w2wfp.md 19)
+	if (sm->w2_resume != 0 && (req->type == RREQ_CH_STEP || req->type == RREQ_ZONE_POS || req->type == RREQ_ZONE ||
+	    req->type == RREQ_VFO || req->type == RREQ_VFO_STEP || req->type == RREQ_VFO_SET || req->type == RREQ_SCAN ||
+	    req->type == RREQ_SCAN_VFO || req->type == RREQ_HS_ENTER || req->type == RREQ_DUAL)) {
+		sm->w2_resume = 0;
+		sm->view.scan_resume = 0;
+		changed(sm);
+	}
+#endif
 #if CONFIG_FM && CONFIG_BEEP
 	busy = busy || sm->fm_permit_ms != 0;
 #endif
@@ -10494,26 +11484,34 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 			break;
 		}
 #endif
-		if (req->arg != 0) {
-			if (!sm->ptt) {
-				sm->host_audio = req->arg == 2;	// a transmission keeps the source it started with
-#if CONFIG_NET_USRP
-				sm->host_pushes = audio_mux_host_pushes();
-				sm->host_push_ms = now_ms;
-#endif
+		// W2WFP (docs/spec/w2wfp.md 2): the PTT hold delay and the press tone go before the radio keys
+		if (req->arg == 0) {
+			if (sm->ptt_gate != 0) {
+				sm->ptt_gate = 0;	// let go during the hold delay or the press tone: nothing is sent
+				changed(sm);
+				break;
 			}
-#if CONFIG_FM_TX_TONES
-			bool was_tx = sm->view.state == RS_TX && !sm->view.tx_auto;	// the radio's own transmission is not the user's key-up
-#endif
-			ptt_down(sm, now_ms);
-#if CONFIG_FM_TX_TONES
-			if (!was_tx) {
-				channel_burst(sm, now_ms);
-			}
-#endif
-		} else {
 			ptt_up(sm, now_ms);
+			break;
 		}
+		if (sm->ptt_gate != 0) {
+			break;		// held already: the gate keys when it ends
+		}
+		if (req->arg == 1 && !sm->ptt && sm->view.state != RS_TX && tx_check(sm) == TXDENY_NONE) {
+			if (sm->ptt_delay_ms != 0) {
+				sm->ptt_gate = 1;
+				sm->ptt_gate_ms = now_ms + sm->ptt_delay_ms;
+				changed(sm);
+				break;
+			}
+			uint16_t t = press_tone(sm, false);
+			if (t != 0) {
+				sm->ptt_gate = 2;
+				sm->ptt_gate_ms = now_ms + t;
+				break;
+			}
+		}
+		ptt_go(sm, (uint8_t)req->arg, now_ms);
 		break;
 	case RREQ_MONITOR:
 		if (sm->standby)
@@ -11526,6 +12524,7 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 		}
 	}
 #endif
+	rx_sens_gate(sm, now_ms);
 	int drift = sm->view.rssi_dbm - sm->rssi_published;
 	if (drift >= RADIO_RSSI_DEADBAND_DB || drift <= -RADIO_RSSI_DEADBAND_DB) {
 		sm->rssi_published = sm->view.rssi_dbm;
@@ -11539,6 +12538,24 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 	}
 #endif
 #if CONFIG_SCAN
+#if CONFIG_P25_TRUNK && CONFIG_SCAN
+	// W2WFP (w2wfp.md 26): the trunked talk group scan belongs to the channel it started on
+	if (sm->tscan && (sm->view.vfo || sm->view.channel_number != sm->tscan_ch || !radio_p25_trunked())) {
+		tscan_stop(sm);
+	}
+#endif
+	// W2WFP: the paused scan resumes once the conversation is over: no PTT and no signal for w2_resume_ms; a reply
+	// restarts the wait (w2wfp.md 19)
+	if (sm->w2_resume == 2 && !scan_on(&sm->scan) && !sm->ptt && !sm->hotspot) {
+		if (sm->view.state == RS_TX || sm->view.state == RS_RX) {
+			sm->w2_resume_at = now_ms;
+		} else if (now_ms - sm->w2_resume_at >= sm->w2_resume_ms) {
+			sm->w2_resume = 0;
+			sm->view.scan_resume = 0;
+			scan_start(sm, SCAN_ZONE, 0, 0, now_ms);
+			changed(sm);
+		}
+	}
 	if (scan_on(&sm->scan) && !sm->ptt && sm->view.state != RS_TX && sm->view.state != RS_TX_DENIED && !sm->hotspot) {
 		uint32_t steps = sm->scan.steps;
 		scan_service(sm, &st, now_ms);
@@ -11666,8 +12683,10 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 	unsigned open_below = threshold + fm_squelch_open_margin(sm, sq);
 	unsigned close_below = threshold + RADIO_SQL_HYST_DB;
 	bool listening = bcast_listening(sm);
-	bool opens = (listening || (sm->view.tone_ok && (sq == 0 || st.noise < open_below))) && !dual_peeking(sm) &&
-		     !parked(&sm->view.ch);
+	// W2WFP (w2wfp.md 36): with the squelch set, a carrier under the receive sensitivity's level doesn't open it
+	bool sens_ok = sq == 0 || st.rssi_dbm >= rx_sens_floor_dbm(sm->set.rx_sens);
+	bool opens = (listening || (sm->view.tone_ok && sens_ok && (sq == 0 || st.noise < open_below))) &&
+		     !dual_peeking(sm) && !parked(&sm->view.ch);
 	bool holds = listening || (sm->view.tone_ok && (sq == 0 || st.noise < close_below));
 
 	if (sm->view.state == RS_IDLE) {
@@ -11757,6 +12776,8 @@ void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
 	}
 #endif
 	sm->led_now = now_ms;
+	ptt_gate_tick(sm, now_ms);
+	w2_fm_tick(sm, now_ms);
 	if (codeplug_kv_serial() != kv_seen) {
 		kv_load(sm, now_ms);	// a key written (menu, debug link): its value only, without a codeplug reload
 	}

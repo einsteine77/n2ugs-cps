@@ -7,7 +7,8 @@
 //
 // Script tokens (separated by spaces):
 //   up down left right ok back quick ctx 0..9 tt mon user1..user4 emerg enc+ enc-   a short press (counted);
-//   powerkey zone+ zone- scankey lockkey cbkey homekey dualkey abkey: what a reassigned side key sends
+//   powerkey zone+ zone- scankey lockkey cbkey homekey dualkey abkey nightkey scanmodekey brightdarkkey: what a
+//                       reassigned side key sends
 //   long:<key>          a long press (counted)
 //   ptt / ptt:<ms>      PTT pressed for 1 s / ms (counted); pttdown ... pttup holds it
 //   mondown ... monup   the monitor key held (FM: the squelch held open)
@@ -56,6 +57,11 @@
 //   channels:full       every channel number past the 40 holds one ("Far 41" ...), but every third: a list past 128
 //   color:<name>        the highlight color (sim_color_find); strip:on|off  the filled status bar (Settings > Display)
 //   theme:<name>        the color theme (sim_theme_find: dark, light, high_contrast)
+//   night:red|green|off W2WFP night mode's tint as the panel shows it (the PNG too)
+//   style:<name>        W2WFP display style: standard, tactical, modern; utcoff:<h> the clock's hours from UTC;
+//                       w2opt:<bits> the style extras; w2toast:bright|dark the Bright / Dark mode toast
+//   zonename:<name>     the zone on view is named this (_ = space); p25ch:<nac hex>,<tg> / nxdnch:<ran>,<grp> the
+//                       P25 / NXDN channel's NAC and talk group, RAN and group
 //   splash              draw the boot screen (put it last: nothing redraws over it)
 //   splash:loader       the same splash as the stub entry draws it, while the flashing tools have the radio
 //   shot:<name>         save the screen (sim_set_shot_dir)
@@ -1379,6 +1385,14 @@ static const char *contact_name(uint32_t id, bool group)
 
 static radio_view_t view;
 static uint32_t serial;
+// W2WFP: the scan list the strip names (w2wfp.md 18.6). The screen reads it through ui_svc_scan_list_name, which the
+// radio view carries the number of only: the sim answers with what its scanlist: fixture last set, strong over the stub
+static char sim_scan_name[CODEPLUG_NAME_LEN + 1];
+
+const char *ui_svc_scan_list_name(uint8_t list)
+{
+	return list != 0 ? sim_scan_name : "";
+}
 static channel_t ch_saved;	// the channel as stored (temporary changes are on view.ch)
 static uint32_t temp_target;	// temporary talk target (0 = channel default)
 static bool temp_private;
@@ -2859,8 +2873,20 @@ static void advance(uint32_t ms)
 		step();
 }
 
+#if CONFIG_W2_STYLES
+static uint8_t sim_w2_extras;	// w2opt: the W2WFP style extras, until the next reset
+#endif
+
 void sim_reset(const sim_geom_t *g, sim_map_t map)
 {
+	gfx_night(0);		// night mode is RAM only: off at power up, so off at each reset
+	// The W2WFP keys live in RAM, from the codeplug (w2_ui_keys): absent at each reset
+	(void)ui_svc_setting_set(UI_SET_W2_HOME, 0);
+#if CONFIG_W2_STYLES
+	(void)ui_svc_setting_set(UI_SET_W2_STYLE, 0);
+	(void)ui_svc_setting_set(UI_SET_W2_UTC_OFF, 0);
+	sim_w2_extras = 0;
+#endif
 	emergency_on = false;
 	sim_foreign = sim_held = false;
 	disp.width = g->w;
@@ -3066,6 +3092,9 @@ static const struct { const char *name; uint8_t action; } keys[] = {
 	{ "dualkey", ACT_DUAL_WATCH }, { "abkey", ACT_AB },	// dual watch's side key functions
 	{ "vfokey", ACT_VFO_TOGGLE },		// a VFO/MR key in the board's key map, or a side key set to VFO/Channel
 	{ "labelkey", ACT_TALK_LABEL },
+	{ "nightkey", ACT_NIGHT },		// W2WFP: a side key set to Night mode
+	{ "scanmodekey", ACT_SCAN_MODE },	// W2WFP: a side key set to Scan: list / zone
+	{ "brightdarkkey", ACT_BRIGHT_DARK },	// W2WFP: a side key set to Bright / Dark mode
 	{ "volkey", ACT_VOLUME },
 	{ "0", ACT_DIGIT_0 }, { "1", ACT_DIGIT_1 }, { "2", ACT_DIGIT_2 }, { "3", ACT_DIGIT_3 }, { "4", ACT_DIGIT_4 },
 	{ "5", ACT_DIGIT_5 }, { "6", ACT_DIGIT_6 }, { "7", ACT_DIGIT_7 }, { "8", ACT_DIGIT_8 }, { "9", ACT_DIGIT_9 },
@@ -3074,7 +3103,8 @@ static const struct { const char *name; uint8_t action; } keys[] = {
 static bool on_map(uint8_t action, bool lng)
 {
 	if ((action >= ACT_POWER && action <= ACT_VOLUME) || action == ACT_VFO_TOGGLE || action == ACT_DUAL_WATCH ||
-	    action == ACT_AB || action == ACT_TALK_TARGET || action == ACT_TALK_LABEL || action == ACT_DMR_REPLAY)
+	    action == ACT_AB || action == ACT_TALK_TARGET || action == ACT_TALK_LABEL || action == ACT_DMR_REPLAY ||
+	    action == ACT_NIGHT || action == ACT_SCAN_MODE || action == ACT_BRIGHT_DARK)
 		// any side key can be set to send these; the few-key map has none, but a radio with side keys and no QUICK key
 		// is the case the key lock needs on it
 		return board.side_key_count != 0 || cur_map == SIM_MAP_F;
@@ -3249,6 +3279,12 @@ static bool check(const char *kv, char *err, size_t len)
 	else if (strcmp(key, "aprs_to") == 0) snprintf(got, sizeof got, "%s", sim_rec.last_aprs_to);
 	else if (strcmp(key, "aprs_flags") == 0) snprintf(got, sizeof got, "%u", sim_rec.last_aprs_flags);
 	else if (strcmp(key, "scanning") == 0) snprintf(got, sizeof got, "%u", view.scan != 0 && view.scan != 3);
+	// W2WFP: the scan list the strip names, and the priority stop's marker (w2wfp.md 18.6)
+	else if (strcmp(key, "scanlist") == 0) {
+		const char *sn = ui_svc_scan_list_name(view.scan_list);
+		snprintf(got, sizeof got, "%s", sn[0] != '\0' ? sn : "-");
+	}
+	else if (strcmp(key, "scanpri") == 0) snprintf(got, sizeof got, "%u", view.scan_pri);
 #if CONFIG_DUAL_WATCH
 	else if (strcmp(key, "dual") == 0) snprintf(got, sizeof got, "%u", ui_st.dual.on && view.scan == 3);
 	else if (strcmp(key, "dualtxlock") == 0) snprintf(got, sizeof got, "%u%u",
@@ -3388,6 +3424,13 @@ static bool check(const char *kv, char *err, size_t len)
 		snprintf(err, len, "expected %s=%s, got %s (screen %s)", key, want, got, s.screen);
 	return ok;
 }
+
+// W2WFP: the channels' "hide talkgroup" bit (the w2hidetg token: all of them)
+static bool sim_w2_hide_tg;
+bool ui_svc_w2_hide_tg(uint16_t channel) { (void)channel; return sim_w2_hide_tg; }
+#if CONFIG_W2_STYLES
+uint8_t ui_svc_w2_style_extras(void) { return sim_w2_extras; }
+#endif
 
 static bool run_token(char *t, char *err, size_t len)
 {
@@ -3769,14 +3812,123 @@ static bool run_token(char *t, char *err, size_t len)
 		return true;
 	}
 #endif
+	if (strcmp(t, "w2name") == 0 && arg != NULL) {	// W2WFP: the P25 / NXDN caller's contact name: id,Name_with_underscores
+		unsigned id = 0;
+		int end = 0;
+		if (sscanf(arg, "%u,%n", &id, &end) != 1 || end == 0) {
+			snprintf(err, len, "bad %s", t);
+			return false;
+		}
+		view.air_src_id = id;
+		snprintf(view.air_src_name, sizeof view.air_src_name, "%s", arg + end);
+		for (char *c = view.air_src_name; *c; c++)
+			if (*c == '_')
+				*c = ' ';
+		changed();
+		return true;
+	}
+	if (strcmp(t, "w2hidetg") == 0) {	// W2WFP: every channel hides its talkgroup (CODEPLUG_KEY_W2_HIDE_TG)
+		sim_w2_hide_tg = true;
+		changed();
+		return true;
+	}
+	if (strcmp(t, "w2splash") == 0) {	// W2WFP: the owner's start screen (CODEPLUG_KEY_W2_SPLASH)
+		ui_w2_splash = 1;
+		return true;
+	}
+	if (strcmp(t, "w2home") == 0) {	// W2WFP: the simple Home (the codeplug's CODEPLUG_KEY_W2_HOME)
+		ui_svc_setting_set(UI_SET_W2_HOME, 1);
+		ui_apply_setting(UI_SET_W2_HOME, 1);
+		return true;
+	}
+#if CONFIG_W2_STYLES
+	if (strcmp(t, "style") == 0 && arg != NULL) {	// W2WFP: the display style (w2wfp.md 30): standard, tactical, modern
+		int v = strcmp(arg, "tactical") == 0 ? UI_W2_STYLE_TACTICAL : strcmp(arg, "modern") == 0 ?
+			UI_W2_STYLE_MODERN : UI_W2_STYLE_STANDARD;
+		(void)ui_svc_setting_set(UI_SET_W2_STYLE, v);
+		ui_apply_setting(UI_SET_W2_STYLE, v);
+		return true;
+	}
+	if (strcmp(t, "utcoff") == 0 && arg != NULL) {	// W2WFP: the clock's hours from UTC (key 0x802B)
+		(void)ui_svc_setting_set(UI_SET_W2_UTC_OFF, atoi(arg));
+		ui_apply_setting(UI_SET_W2_UTC_OFF, atoi(arg));
+		return true;
+	}
+	if (strcmp(t, "w2opt") == 0 && arg != NULL) {	// W2WFP: the style extras (CODEPLUG_KEY_W2_STYLE_EXTRA)
+		sim_w2_extras = (uint8_t)atoi(arg);
+		changed();
+		return true;
+	}
+	if (strcmp(t, "w2toast") == 0 && arg != NULL) {	// W2WFP: the Bright / Dark mode toast as the key shows it
+		ui_toast(strcmp(arg, "bright") == 0 ? "Bright mode" : "Dark mode");
+		return true;
+	}
+#endif
+#if CONFIG_P25
+	if (strcmp(t, "p25ch") == 0 && arg != NULL) {	// the P25 channel's NAC (hex) and talk group: p25ch:293,101
+		unsigned nac = 0, tg = 0;
+		if (sscanf(arg, "%x,%u", &nac, &tg) != 2) {
+			snprintf(err, len, "bad %s", t);
+			return false;
+		}
+		view.p25.nac = view.p25.rx_nac = (uint16_t)nac;
+		view.p25.talk = tg;
+		changed();
+		return true;
+	}
+#endif
+#if CONFIG_NXDN
+	if (strcmp(t, "nxdnch") == 0 && arg != NULL) {	// the NXDN channel's RAN and group: nxdnch:1,101
+		unsigned ran = 0, grp = 0;
+		if (sscanf(arg, "%u,%u", &ran, &grp) != 2) {
+			snprintf(err, len, "bad %s", t);
+			return false;
+		}
+		view.nxdn.tx_ran = view.nxdn.rx_ran = (uint8_t)ran;
+		view.nxdn.talk = (uint16_t)grp;
+		changed();
+		return true;
+	}
+#endif
+	if (strcmp(t, "night") == 0 && arg != NULL) {	// W2WFP: night mode's tint, red / green / off, as the panel shows it
+		gfx_night(strcmp(arg, "red") == 0 ? 1 : strcmp(arg, "green") == 0 ? 2 : 0);
+		return true;
+	}
+	if (strcmp(t, "zonename") == 0 && arg != NULL) {	// the zone on view is named this (_ = space)
+		snprintf(view.zone_name, sizeof view.zone_name, "%s", arg);
+		for (char *c = view.zone_name; *c; c++)
+			if (*c == '_')
+				*c = ' ';
+		changed();
+		return true;
+	}
+	if (strcmp(t, "scanlist") == 0) {	// W2WFP: the scan follows a list with this name (w2wfp.md 18), ",P" on a priority stop
+		view.scan_list = 1;
+		snprintf(sim_scan_name, sizeof sim_scan_name, "%s", arg != NULL ? arg : "");
+		view.scan_pri = 0;
+		char *comma = strchr(sim_scan_name, ',');
+		if (comma != NULL) {
+			*comma = '\0';
+			view.scan_pri = 1;
+		}
+		changed();
+		return true;
+	}
 #if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF || CONFIG_M17 || CONFIG_DSTAR
 	if (strcmp(t, "chkind") == 0) {		// the kind of a stored channel, over a DMR stand-in record
 		unsigned n = 0;
 		char k[8] = "";
+		int end = 0;
 		channel_t c;
-		if (arg == NULL || sscanf(arg, "%u,%7s", &n, k) != 2 || !codeplug_channel((uint16_t)n, &c)) {
+		if (arg == NULL || sscanf(arg, "%u,%7[^,]%n", &n, k, &end) != 2 || !codeplug_channel((uint16_t)n, &c)) {
 			snprintf(err, len, "bad %s", t);
 			return false;
+		}
+		if (arg[end] == ',') {	// W2WFP's tests: a name for the channel too (_ = space)
+			snprintf(c.name, sizeof c.name, "%s", arg + end + 1);
+			for (char *ch = c.name; *ch; ch++)
+				if (*ch == '_')
+					*ch = ' ';
 		}
 		c.kind = strcmp(k, "nxdn") == 0 ? CODEPLUG_KIND_NXDN :
 #if CONFIG_YSF
@@ -4196,6 +4348,14 @@ static bool run_token(char *t, char *err, size_t len)
 	}
 	if (strcmp(t, "power") == 0 && arg != NULL) {	// power:<level>, the board's level index
 		view.power = (uint8_t)atoi(arg);
+		changed();
+		advance(200);
+		return true;
+	}
+	if (strcmp(t, "cpspower") == 0 && arg != NULL) {	// cpspower:<level>: the channel's record gives that level
+		view.ch.power = (uint8_t)atoi(arg);	// as the codeplug sets it (0 or CODEPLUG_POWER_DEFAULT: the radio's own)
+		view.temp = 0;
+		view.power = view.ch.power >= board.power_count ? board.power_default : view.ch.power;
 		changed();
 		advance(200);
 		return true;

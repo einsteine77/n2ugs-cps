@@ -48,3 +48,10 @@ BOARD_UNSUPPORTED += NAND_STORAGE	# the data flash is SPI NOR, GD25Q128 class (d
 # written, unconfirmed"): off by default, and off in ci's maximal configuration too
 BOARD_NOT_WRITTEN += VOX	# no hal_power_t.mic_level hook yet
 BOARD_NOT_WRITTEN += AUDIO_PROBE	# no board.audio_tap yet
+# W2WFP display styles (docs/spec/w2wfp.md 30): Home as Tactical or Future, in Bright or Dark mode
+CONFIG_W2_STYLES ?= y
+# W2WFP (Will, 2026-11-29): no MMDVM hotspot mode or split duplex repeater: unused here, and they cost about 34 KB of
+# flash and 12 KB of RAM that new features need
+CONFIG_HOTSPOT ?= n
+# W2WFP audio (docs/spec/w2wfp.md 36): EQ styles and receive sensitivity
+CONFIG_W2_AUDIO ?= y

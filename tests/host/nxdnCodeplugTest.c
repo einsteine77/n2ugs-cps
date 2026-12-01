@@ -196,6 +196,23 @@ static void test_conv_load(void)
 		c.contact = want[i].contact;
 		CHECK(nxdn_conv_load(10, &c, &cfg) && cfg.target == want[i].target && cfg.target_unit == want[i].unit);
 	}
+	// W2WFP: no group calls: group 0 whatever the contact, through a write and a read
+	{
+		nxdn_conv_t ng = nc;
+		ng.no_group = true;
+		nxdn_conv_encode(&ng, blk);
+		CHECK((blk[0] & NXDN_CP_NO_GROUP) != 0);
+		CHECK(codeplug_tag_write(10, "NXDN Ops", &t, blk, sizeof blk) && codeplug_channel(10, &c));
+		c.contact = 1;
+		CHECK(nxdn_conv_load(10, &c, &cfg) && cfg.conv.no_group && cfg.target == 0 && !cfg.target_unit);
+		ng.rtch = true;
+		nxdn_conv_encode(&ng, blk);
+		CHECK((blk[0] & NXDN_CP_RTCH) != 0);
+		CHECK(codeplug_tag_write(10, "NXDN Ops", &t, blk, sizeof blk) && codeplug_channel(10, &c));
+		CHECK(nxdn_conv_load(10, &c, &cfg) && cfg.conv.rtch && cfg.conv.no_group);
+		nxdn_conv_encode(&nc, blk);
+		CHECK(codeplug_tag_write(10, "NXDN Ops", &t, blk, sizeof blk) && codeplug_channel(10, &c));
+	}
 
 	// A tag without a block: the defaults, receive only
 	c = make("Zeroed", 453200000, 453200000);

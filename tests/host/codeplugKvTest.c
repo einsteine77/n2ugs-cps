@@ -108,13 +108,14 @@ static void test_edits(void)
 	CHECK(codeplug_kv_set(CODEPLUG_KEY_ARS_SERVER, big, sizeof(big)));
 	CHECK(codeplug_kv_get(CODEPLUG_KEY_ARS_SERVER, back, sizeof(back)) == 10 && memcmp(back, big, 10) == 0);
 	CHECK(codeplug_kv_get(CODEPLUG_KEY_ARS_SERVER, back, 3) == 10);	// the length, only max bytes copied
-	// Part of a value (GPL fork): from an offset, cut at its end, nothing past it; the whole length either way
+	// Part of a value: from an offset, cut at its end, nothing past it; the length from the offset on (W2WFP's
+	// codeplug_kv_get_at, which the fork's readers use too)
 	memset(back, 0, sizeof(back));
-	CHECK(codeplug_kv_get_at(CODEPLUG_KEY_ARS_SERVER, 4, back, 3) == 10 && back[0] == 5 && back[2] == 7 && back[3] == 0);
+	CHECK(codeplug_kv_get_at(CODEPLUG_KEY_ARS_SERVER, 4, back, 3) == 6 && back[0] == 5 && back[2] == 7 && back[3] == 0);
 	memset(back, 0, sizeof(back));
-	CHECK(codeplug_kv_get_at(CODEPLUG_KEY_ARS_SERVER, 8, back, 6) == 10 && back[0] == 9 && back[1] == 10 && back[2] == 0);
+	CHECK(codeplug_kv_get_at(CODEPLUG_KEY_ARS_SERVER, 8, back, 6) == 2 && back[0] == 9 && back[1] == 10 && back[2] == 0);
 	memset(back, 0xEE, sizeof(back));
-	CHECK(codeplug_kv_get_at(CODEPLUG_KEY_ARS_SERVER, 12, back, 4) == 10 && back[0] == 0xEE);
+	CHECK(codeplug_kv_get_at(CODEPLUG_KEY_ARS_SERVER, 12, back, 4) == 0 && back[0] == 0xEE);
 	CHECK(codeplug_kv_get_at(0x7E01, 0, back, 4) == -1);
 	CHECK(sim_flash_data[AREA + 16] == 0x01 && sim_flash_data[AREA + 16 + 14] == 0x02);
 	CHECK(codeplug_kv_get_id(CODEPLUG_KEY_IP_GATEWAY, &id) && id == 3100500);
@@ -594,6 +595,35 @@ static void test_power_cut(void)
 	CHECK(o > 0 && nw > 0);
 }
 
+
+// W2WFP scan lists (docs/spec/w2wfp.md 18.2): a long value read from an offset (codeplug_kv_get_at), among other keys
+// as the editor writes them, the zone map's byte for a zone, and a byte past the value's end
+static void test_get_at(void)
+{
+	fresh();
+	uint8_t d[256], v[40];
+	uint16_t n = 0;
+	uint8_t delay[2] = { 100, 0 }, zmap[3] = { 0, 2, 0 }, list[17 + 2 + 6] = { 3 };
+	list[16] = 2;
+	list[17] = 'L';
+	list[18] = '1';
+	list[19] = 5;
+	list[21] = 2;
+	list[23] = 7;
+	n = (uint16_t)(n + entry(&d[n], 0x8001, delay, sizeof delay));
+	n = (uint16_t)(n + entry(&d[n], 0x8012, list, sizeof list));
+	n = (uint16_t)(n + entry(&d[n], 0x8022, zmap, sizeof zmap));
+	raw_area(d, n, CODEPLUG_KV_VERSION, CODEPLUG_KV_HDR, false);
+	codeplug_init();
+	CHECK(codeplug_kv_get_at(0x8022, 1, v, 1) == 2 && v[0] == 2);	// zone 1's list: 2 bytes from there
+	v[0] = 0xEE;
+	CHECK(codeplug_kv_get_at(0x8022, 0, v, 1) == 3 && v[0] == 0);
+	CHECK(codeplug_kv_get_at(0x8022, 5, v, 1) == 0);		// past the end: nothing, not absent
+	CHECK(codeplug_kv_get_at(0x8012, 19, v, sizeof v) == 6 && v[0] == 5 && v[2] == 2 && v[4] == 7);
+	CHECK(codeplug_kv_get(0x8012, v, sizeof v) == (int)sizeof list && v[16] == 2);
+	CHECK(codeplug_kv_get_at(0x8013, 0, v, 1) == -1);
+}
+
 int main(void)
 {
 	test_blank();
@@ -606,6 +636,7 @@ int main(void)
 	test_batch();
 	test_remove();
 	test_walk();
+	test_get_at();
 	test_keep();
 	test_scalar();
 	test_head();

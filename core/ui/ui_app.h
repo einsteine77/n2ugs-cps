@@ -17,6 +17,8 @@ void ui_app_init(void);
 void ui_app_key(const input_event_t *ev);
 // Time passes and the radio view may have changed: timeouts, banners, Recent. True if the screen should be redrawn
 bool ui_app_tick(const radio_view_t *v, uint32_t now_ms);
+// W2WFP (docs/spec/w2wfp.md 19): the static scan screen, applied to the UI's copy of the view each time it is read
+void ui_app_scan_view(radio_view_t *v);
 // Draw the current screen into the frame buffer (no flush)
 void ui_app_draw(void);
 // Backlight percent the user chose (Quick settings / Settings > Display); the dim and off times are the radio's

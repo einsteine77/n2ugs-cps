@@ -12,7 +12,10 @@
 // 1 KB from 34, the talk permit before keying 0.5 KB from 33). The debug link's tasks view reports the least free since
 // start (tasks.heap_min_free)
 #if CONFIG_P25 && CONFIG_NXDN && CONFIG_YSF
-#define configTOTAL_HEAP_SIZE	(32 * 1024 + 512)
+// W2WFP's display styles draw their own status strip under Home's (dual watch's deepest: make stack-check): the UI
+// task gets 256 bytes more, and the heap with it
+#define configTOTAL_HEAP_SIZE	(32 * 1024 + 512 + 256)
+#define UI_TASK_STACK_WORDS	568
 #else
 // Smaller digital-mode sets can use larger task frames after LTO.
 // Add space for those stacks while keeping the same heap headroom.

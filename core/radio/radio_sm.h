@@ -48,10 +48,16 @@
 #define RADIO_LED_STUCK_STEP_MS	125	// a stuck PTT line: red and green in turn, to ask for a power cycle
 #define RADIO_LED_DENY_STEP_MS	100
 #define RADIO_LED_DENY_STEPS	6
+// W2WFP (w2wfp.md 31): the NXDN talk confirmation flashes green, dark, green, RADIO_LED_CONF_STEP_MS each
+#define RADIO_LED_CONF_STEP_MS	150
+#define RADIO_LED_CONF_STEPS	3
 #define RADIO_TOT_DEFAULT_S	180	// TX time-out
 #define RADIO_SQUELCH_DEFAULT	5
 #define RADIO_SQUELCH_MAX	9
 #define RADIO_VFO_STEP_HZ	12500
+// W2WFP (docs/spec/w2wfp.md 18.2): a scan list's entries read at once, one check of the settings area per chunk rather
+// than one per stop. 16 entries are 32 bytes, and a sweep of 80 entries costs 5 checks
+#define SCAN_LIST_CHUNK		16u
 
 // Software squelch on the chip's noise reading (1 dB units, larger = more noise). Level 0 is always open.
 // Level 1..9 opens when noise < RADIO_SQL_OPEN_L1 - (level - 1) * RADIO_SQL_DB_PER_STEP, so 1 = 64 (loose) .. 9 = 40 (tight),
@@ -99,6 +105,8 @@
 #define RADIO_SCAN_DMR_FALLBACK_MS (3 * RADIO_POLL_MS)	// use the third regular poll if sampling was inconclusive
 #define RADIO_SCAN_DUAL_MIN_DWELL_MS 150	// dual watch takes several status samples on each channel
 #define RADIO_SCAN_FM_PROBE_MS	350	// FM: a carrier without the RX tone yet (CTCSS detection takes 100-250 ms)
+#define RADIO_SCAN_FM_CARRIER_MS 250	// W2WFP: FM without a tone, a carrier the squelch hasn't opened on yet: a weak or
+					// just-keyed signal gets this long to open it rather than being passed at once
 #define RADIO_SCAN_DMR_PROBE_MS	450	// DMR: an unsynchronized carrier. The initial dwell and this probe cover
 					// lock and a superframe with poll margin. Once sync is heard,
 					// RADIO_SCAN_DMR_SYNC_MS still gives late entry its full time
@@ -355,6 +363,18 @@ typedef struct {
 #if CONFIG_FM && CONFIG_BEEP
 	uint32_t fm_permit_ms;	// PTT is held while the local FM talk-permit tone plays
 #endif
+	// W2WFP: PTT held but not keyed yet (docs/spec/w2wfp.md 2): 1 the hold delay runs, 2 the press tone plays; keys at
+	// ptt_gate_ms. Let go before then: nothing is sent
+	uint8_t ptt_gate;
+	uint32_t ptt_gate_ms;
+	uint16_t ptt_delay_ms;		// the codeplug's PTT hold delay (CODEPLUG_KEY_W2_PTT_DELAY), 0 = none
+	uint8_t w2_fm_mode;		// NXDN 4800 transmit through the FM path (CODEPLUG_KEY_W2_NXDN_FM)
+	uint16_t w2_fm_amp;		// its outer symbol's PCM (CODEPLUG_KEY_W2_NXDN_FM_AMP), 0 = default
+	bool w2_fm_tx;			// such a transmission runs
+	bool w2_fm_end;			// ... and PTT has let go of it
+	bool air_end_tone;		// the release tone plays once the P25 or NXDN transmission has ended
+	uint16_t scan_list_dwell_ms;	// W2WFP: the scan list in use's dwell and dropout, 0 = the radio's
+	uint16_t scan_list_drop_ms;
 	bool host_audio;		// this PTT is a host audio session's (USRP): its audio, not the microphone
 	uint32_t host_pushes;		// the host's audio pushes last seen, and when they last moved (the watchdog)
 	uint32_t host_push_ms;
@@ -414,11 +434,48 @@ typedef struct {
 #endif		// the settings in effect
 	uint32_t activity_ms;		// last request, reception or transmission (battery save)
 	bool tot_warned;		// the time-out warning sounded for this transmission
+	// W2WFP (w2wfp.md 19): a zone scan PTT paused, resumed once neither PTT nor a signal has been heard for
+	// w2_resume_ms (1: PTT held, 2: waiting since w2_resume_at); the user scanning the zone alone (no list)
+	uint32_t w2_resume_at;
+	uint16_t w2_resume_ms;
+	uint8_t w2_resume;
+	bool w2_zone_only;
+	// W2WFP (w2wfp.md 24): after our NXDN call, waiting until w2_conf_until for the repeater's release with our unit
+	// ID (w2_conf_seq: the release count when we let go); w2_conf_mode: 0 off, 1 on. Shown on the screen with the
+	// RANs, or in simple mode (w2_conf_led_only) on the green LED alone, flashing from w2_conf_led_ms (w2wfp.md 31)
+	uint32_t w2_conf_until;
+	uint32_t w2_conf_led_ms;
+	uint8_t w2_conf_seq;
+	bool w2_conf_wait;
+	uint8_t w2_conf_mode;
+	bool w2_conf_led;
+	bool w2_conf_led_only;
+	// W2WFP (w2wfp.md 26): a scan on a P25 trunked channel: the radio stays on its control channel and follows the
+	// talk groups of the zone's (or its scan list's) channels of the same system; tscan_ch is the channel it runs on
+	bool tscan;
+	uint16_t tscan_ch;
+	// W2WFP (w2wfp.md 36): a DMR, P25 or NXDN call is playing (rxs_call), and whether its level at the start passed
+	// the receive sensitivity (rxs_open: the voice paths' gate)
+#define RADIO_RX_SENS_WAIT_MS	400u	// a DMR call whose level didn't move from the last call's: judged by it then
+	bool rxs_call;
+	bool rxs_open;
+	bool rxs_decided;		// the call's level was judged (rx_sens_gate)
+	uint32_t rxs_ms;		// the call started playing here
+	int16_t rxs_level;		// ... at this level (a DMR call's: the last call's, held)
 #if CONFIG_SCAN
 	scan_t scan;
 	radio_dual_ref_t dual[2];	// SCAN_DUAL: the two channels
 	uint8_t dual_sel;		// ... the selected one (PTT)
 	uint8_t dual_at;		// ... the one the receiver is on
+	// W2WFP (docs/spec/w2wfp.md 18): the stop the receiver is on, a zone position or a scan list entry (scan.list), and
+	// the scan list's entries read from the codeplug a chunk at a time (scan_list_entry): the list is never held whole
+	uint16_t scan_pos;
+	struct {
+		uint8_t list;	// the list the entries are from (0: nothing read)
+		uint8_t chunk;	// the first entry in buf
+		uint8_t n;	// entries in buf
+		uint8_t buf[SCAN_LIST_CHUNK * 2];
+	} scan_chunk;
 #if CONFIG_DUAL_WATCH
 	bool rx2_on;			// the second receiver (board.rx2) holds the other channel; the main one stays on dual_sel
 	// Each channel's changes for now (P7), kept while the receiver is on the other one: a hop reloads the channel

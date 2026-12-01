@@ -62,7 +62,7 @@ typedef struct {
 	  "screen=message focus=Full_message", 1, false }, \
 	{ "7 PTT in Full message calls the sender", "msg:9991234," LONG_TEXT " wait:9000 ok 2 ok ok", "ptt", \
 	  "txid=9991234 txpriv=1", 1, false },
-#define TALK_BACK	"ok 7 3 down down down down down down down down down ok long:back quick 7 ctx 3 5 ok "	// on, and A 3 / B 5
+#define TALK_BACK	"ok 7 3 down down down down down down ok long:back quick 7 ctx 3 5 ok "	// on, and A 3 / B 5
 #define BCAST_881	"bcast ok 4 up ok 0 8 8 1 ok"
 
 static const flow_t flows[] = {
@@ -321,6 +321,9 @@ static const flow_t flows[] = {
 #endif
 	{ "11 nuisance skip", "ok 6 1", "ctx 1", "pos=4 scanning=1", 2, false },
 	{ "11 scan stop", "ok 6 1", "back", "scanning=0", 1, false },
+	// W2WFP (docs/spec/w2wfp.md 18.6): a zone set to a scan list scans it, and the strip names it, P on a priority stop
+	{ "W scan of a zone set to a list", "scanlist:County", "ok 6 1", "scanning=1 scanlist=County scanpri=0", 3, false },
+	{ "W scan: a priority stop", "scanlist:County,P", "ok 6 1", "scanning=1 scanlist=County scanpri=1", 3, false },
 	// Dual watch (docs/ux/dual-watch.md): on in a few presses, PTT on the selected channel, the other one press away
 #if CONFIG_DSTAR
 	{ "D-STAR receive and activity history in Dual Watch", "dstar chkind:3,dstar quick 7 dlmode:dstar",
@@ -432,7 +435,7 @@ static const flow_t flows[] = {
 	  "writes=1 saved_rxonly_hz=88100000 toast=Saved_as_channel_41", 4, true },
 #endif
 #endif
-	{ "11 dual watch talk back on", "", "ok 7 3 down down down down down down down down down ok", "shows=Dual_watch_talk_back", 13,
+	{ "11 dual watch talk back on", "", "ok 7 3 down down down down down down ok", "shows=Dual_watch_talk_back", 13,
 	  false },
 	{ "11 dual watch: anonymous DMR sync does not become a call", TALK_BACK, "tune:b rx:0,0,g rxend wait:300",
 	  "dual=1 sel=A calls=0 hides=DMR_call", 0, false },
@@ -884,12 +887,18 @@ static const flow_t flows[] = {
 	{ "S Up/Down on Home: talk target", "ok 7 8 down down ok ok long:back", "up", "talk=91 toast=Talking_to", 1,
 	  false },
 	{ "S Up/Down: back to the default", "ok 7 8 down down ok ok long:back up", "down", "talk=3100", 1, false },
-	{ "S hear all by default", "ok 7 3 down down down down down down down ok long:back", "up up", "hearall=1 pos=5", 2, false },
-	{ "S hear all by default: BACK", "ok 7 3 down down down down down down down ok long:back up up", "back", "hearall=0", 1, false },
-	{ "S mic noise reduction off", "", "ok 7 3 down down down down down down ok", "set70=0", 10, false },
+	{ "S hear all by default", "ok 7 3 down down down down ok long:back", "up up", "hearall=1 pos=5", 2, false },
+	{ "S hear all by default: BACK", "ok 7 3 down down down down ok long:back up up", "back", "hearall=0", 1, false },
+	{ "S mic noise reduction off", "", "ok 7 up up ok down down down ok", "set70=0", 9, false },
 	// Mic AGC on: Mic gain (the row above) shows "AGC", is dimmed and says why
-	{ "S mic AGC on", "", "ok 7 3 down down down down down ok", "set71=1 shows=AGC", 9, false },
-	{ "S mic gain while AGC is on", "ok 7 3 down down down down down ok", "up ok", "toast=Mic_AGC_sets set13=5", 2, false },
+	{ "S mic AGC on", "", "ok 7 up up ok down down ok", "set71=1 shows=AGC", 8, false },
+	{ "S mic gain while AGC is on", "ok 7 up up ok down down ok", "up ok", "toast=Mic_AGC_sets set13=5", 2, false },
+	// W2WFP (w2wfp.md 36): Settings > Audio, the group before Advanced: the microphone rows, then EQ and sensitivity
+	{ "S audio group opens", "", "ok 7 up up ok", "screen=group shows=Mic_sensitivity shows=Medium", 5, false },
+#if CONFIG_W2_AUDIO
+	{ "S audio: EQ and receive sensitivity rows", "", "ok 7 up up ok down down down down down down",
+	  "screen=group focus=Receive_sensitivity", 11, false },
+#endif
 	{ "S message tone", "", "msg:9991234,Hi", "beep=2", 0, false },
 	// The own DMR ID (Settings > My radio, set76, the codeplug's): digits type it, OK saves, BACK takes the last digit
 	// back and with none typed leaves it; 0 is refused
@@ -1002,7 +1011,7 @@ static const flow_t flows[] = {
 	{ "S VFO DMR: the mode stays across a channel", "ok 4 up ok quick 4 back ok 4 ok", "ok 4 up ok", "mode=dmr vfo=1", 4,
 	  false },
 	{ "S scan in the VFO: the band", "ok 4 up ok", "ok 6 1", "toast=Scanning_the_band scanning=1", 3, false },
-	{ "S scan on a channel: the zone", "", "ok 6 1", "toast=Scanning_this_zone scanning=1", 3, false },
+	{ "S scan on a channel: the zone", "", "ok 6 1", "toast=Scanning_Local_repeaters scanning=1", 3, false },
 	{ "S message failed text", "", "", "screen=home", 0, false },
 	// APRS (docs/spec/aprs.md 10): Tools 9, one row each
 	{ "A APRS page", "", "ok 6 8", "screen=aprs", 3, false },
@@ -1365,10 +1374,16 @@ static const flow_t flows_k[] = {
 #if CONFIG_DMR_REPLAY
 	  " ok"
 #endif
+	  " ok ok"	/* W2WFP's night mode and scan list / zone, then Bright / Dark mode with the styles */
+#if CONFIG_W2_STYLES
+	  " ok"
+#endif
 	  , "ok", "set47=0", 1,
 	  false },
 	{ "K top key hold: TG name / number after call back", "ok 7 8 up ok ok ok ok ok ok ok ok ok ok ok ok", "ok",
 	  "set47=19 shows=TG_name", 1, false },
+	{ "K W2WFP night mode key", "", "nightkey", "shows=Night_mode_on", 1, false },
+	{ "K W2WFP night mode works locked", "long:quick", "nightkey", "shows=Night_mode_on", 1, false },
 	{ "K a key set to power", "", "powerkey", "power=5", 1, false },
 	{ "K a key set to power, long", "", "long:powerkey", "power=5", 1, false },
 	{ "K a key set to the next zone", "", "zone+", "zone=1", 1, false },
@@ -1543,7 +1558,7 @@ static const flow_t flows_f[] = {
 	  "writes=1 toast=Saved_channel_3", 1, true },
 #endif
 	// No programmable keys: the Keys group ends at its three general rows (ui.md 3.1)
-	{ "F no key rows without keys", "ok up ok up up up up ok", "down down down", "focus=Long hides=Key_1", 3, false },
+	{ "F no key rows without keys", "ok up ok up up up up up ok", "down down down", "focus=Long hides=Key_1", 3, false },
 #if CONFIG_ZONE_EDIT
 	// No CONTEXT: long OK opens a zone's list in Zones and Channel actions in the list (information-architecture 7.5)
 	{ "F 23 move the channel in use down", "", "ok down down down down ok long:ok long:ok down ok",
@@ -1571,6 +1586,76 @@ static const flow_t flows_s[] = {
 	{ "S a side key set to key lock", "autolock:30", "lockkey", "locked=1", 1, false },
 	{ "S the side key unlocks", "lockkey", "lockkey", "locked=0", 1, false },
 };
+
+#if CONFIG_W2_STYLES
+// W2WFP display styles (w2wfp.md 30), on the 16-color 240x320 panel: each style's Home, its call states, the received
+// emergency, the fallback to the standard Home in the themes a style doesn't take, and the Bright / Dark mode key
+#define W2_P25	"p25 chkind:3,p25,OPS_1 dlpos:3 dlmode:p25 wait:300 "
+#define W2_DARK	"theme:dark "
+static const flow_t flows_w2[] = {
+	{ "W2 Tactical Home: preset, protocol, NAC and TG", W2_DARK "style:tactical " W2_P25, "",
+	  "screen=home shows=PRESET_03 shows=P25 shows=NAC_293 shows=TG_1", 0, false },
+	{ "W2 Tactical Home: a call", W2_DARK "style:tactical " W2_P25, "p25rx:3101234,101",
+	  "screen=home shows=RX shows=ID_3101234 shows=TG_101", 0, false },
+	{ "W2 Tactical simple: no preset, protocol or TG", W2_DARK "w2home style:tactical " W2_P25, "p25rx:3101234,101",
+	  "screen=home shows=ID_3101234 hides=PRESET hides=TG_101 hides=NAC", 0, false },
+	{ "W2 Tactical Home: transmitting", W2_DARK "style:tactical " W2_P25, "pttdown", "screen=home shows=TX", 1, false },
+	{ "W2 Tactical simple: the last caller", W2_DARK "w2home style:tactical w2opt:4 " W2_P25 "w2name:3101234,Engine_4 p25rx:3101234,101 wait:500 p25rxend",
+	  "wait:300", "screen=home shows=LAST:_ENGINE_4", 0, false },
+	{ "W2 Modern Home: channel and zone centered", W2_DARK "style:modern " W2_P25, "",
+	  "screen=home centered=OPS_1 hides=PRESET", 0, false },
+	{ "W2 Tactical menus: the main menu in the style", W2_DARK "style:tactical " W2_P25, "ok",
+	  "screen=hub shows=Contacts", 1, false },
+	{ "W2 Tactical menus: Settings in the style", W2_DARK "style:tactical " W2_P25, "ok 7",
+	  "screen=*", 2, false },
+	{ "W2 Modern menus: the main menu in the style", W2_DARK "style:modern " W2_P25, "ok",
+	  "screen=hub shows=Contacts", 1, false },
+	{ "W2 Modern menus: Bright mode's contacts", "theme:light style:modern " W2_P25, "ok 1",
+	  "screen=*", 2, false },
+	// W2WFP (w2wfp.md 33): the menus' status strip and soft keys in the style, and the style set from the radio
+	{ "W2 Tactical menus: the style's status strip", W2_DARK "style:tactical " W2_P25, "ok",
+	  "screen=hub shows=PT shows=BAT_84% hides=IDLE", 1, false },
+	{ "W2 Modern menus: a call's chip in the strip", "theme:light style:modern " W2_P25, "p25rx:3101234,101 ok",
+	  "screen=hub shows=RX hides=IDLE", 1, false },
+	{ "W2 menus: Display style set on the radio", "theme:light style:modern " W2_P25, "ok 7 2 up up ok",
+	  "shows=Display_style shows=Standard shows=IDLE", 6, false },
+	{ "W2 Modern Home: the mode beside the power", W2_DARK "style:modern " W2_P25, "",
+	  "screen=home shows=P25", 0, false },
+	{ "W2 Modern Home: a long name scaled whole", W2_DARK "style:modern p25 chkind:3,p25,NC_LE_Dispatch_2 dlpos:3 dlmode:p25 wait:300 ", "",
+	  "screen=home shows=NC_LE_Dispatch_2", 0, false },
+	{ "W2 Tactical Home: a long name whole", W2_DARK "style:tactical p25 chkind:3,p25,NC_LE_Dispatch_2 dlpos:3 dlmode:p25 wait:300 ", "",
+	  "screen=home shows=H", 0, false },	// (drawn a letter at a time: the 14th, past where it was cut)
+	{ "W2 Modern Home: a call's banner and caller", W2_DARK "style:modern " W2_P25, "p25rx:3101234,101",
+	  "screen=home shows=RX centered=ID_3101234 shows=TG_101", 0, false },
+	{ "W2 Modern simple: no TG under the caller", W2_DARK "w2home style:modern " W2_P25, "p25rx:3101234,101",
+	  "screen=home centered=ID_3101234 hides=TG_101", 0, false },
+	{ "W2 Modern Home: transmitting", W2_DARK "style:modern " W2_P25, "pttdown", "screen=home shows=TX", 1, false },
+	{ "W2 Modern Home: scanning names the list", W2_DARK "style:modern scanlist:County " W2_P25, "ok 6 1",
+	  "scanning=1 shows=County", 3, false },
+	{ "W2 Modern Home: the protocol line", W2_DARK "style:modern w2opt:2 " W2_P25, "wait:300",
+	  "shows=P25__TG_1__NAC_293", 0, false },
+#if 0	// this fork's simulator has no gps: state yet (upstream's came after its base): the clock is checked on the radio
+	{ "W2 Modern Home: the clock from GPS time and the offset", W2_DARK "style:modern gps:fix utcoff:-5 " W2_P25, "wait:300",
+	  "shows=07:35", 0, false },
+#endif
+	{ "W2 Modern Home: no GPS time, no clock", W2_DARK "style:modern utcoff:-5 " W2_P25, "wait:300", "hides=07:35 hides=12:35",
+	  0, false },
+	{ "W2 Modern received emergency", W2_DARK "style:modern " W2_P25, "emergency:3101234,ENGINE_4",
+	  "screen=emergency shows=EMERGENCY centered=ENGINE_4", 0, false },
+	{ "W2 Tactical received emergency", W2_DARK "style:tactical " W2_P25, "emergency:3101234,ENGINE_4",
+	  "screen=emergency shows=EMER shows=ENGINE_4", 0, false },
+	{ "W2 a style in high contrast: the standard Home", "style:modern theme:high_contrast " W2_P25, "wait:300",
+	  "screen=home shows=Local_repeaters shows=NAC_293", 0, false },
+	{ "W2 Bright / Dark mode key: to Bright mode", W2_DARK "style:modern " W2_P25, "brightdarkkey",
+	  "toast=Bright_mode set7=1", 1, false },
+	{ "W2 Bright / Dark mode key: back to Dark mode", W2_DARK "style:modern " W2_P25 "brightdarkkey wait:3000", "brightdarkkey",
+	  "toast=Dark_mode set7=0", 1, false },
+	{ "W2 Bright / Dark mode key works locked", W2_DARK "long:quick " W2_P25, "brightdarkkey", "toast=Bright_mode set7=1", 1,
+	  false },
+	{ "W2 Bright / Dark mode from high contrast goes dark", "theme:high_contrast " W2_P25, "brightdarkkey",
+	  "toast=Dark_mode set7=0", 1, false },
+};
+#endif
 
 static void run_flow(const flow_t *f, const sim_geom_t *g, sim_map_t map, const char *mapname)
 {
@@ -2262,7 +2347,11 @@ static void scan_channel_number_checks(void)
 			continue;
 		}
 		int name_height = sim_text_height(name);
-		if (!sim_run("back ok 7 2 up up expect:focus=Scan_channel_number ok long:back wait:2000",
+		if (!sim_run("back ok 7 2 up up "
+#if CONFIG_W2_STYLES
+			     "up "	/* past W2WFP's Display style row */
+#endif
+			     "expect:focus=Scan_channel_number ok long:back wait:2000",
 			     error, sizeof error) || ui_svc_setting_get(UI_SET_SCAN_CHANNEL_NUMBER) != 0 ||
 		    !sim_run("reboot expect:scanning=0", error, sizeof error) || !sim_text_height(number) ||
 		    !sim_run("scankey expect:scanning=1 expect:shows=SCAN", error, sizeof error) ||
@@ -2418,6 +2507,10 @@ int main(void)
 		run_flow(&flows_f[i], gf, SIM_MAP_F, "F few keys");
 	for (size_t i = 0; i < sizeof flows_s / sizeof flows_s[0]; i++)
 		run_flow(&flows_s[i], sim_geom_find("128x64"), SIM_MAP_S, "S side keys");
+#if CONFIG_W2_STYLES
+	for (size_t i = 0; i < sizeof flows_w2 / sizeof flows_w2[0]; i++)
+		run_flow(&flows_w2[i], sim_geom_find("240x320i10x5"), SIM_MAP_K, "K DM-32 styles");
+#endif
 	printf("# %d flows run\n", flows_run);
 	about_checks();
 	call_screen_checks();

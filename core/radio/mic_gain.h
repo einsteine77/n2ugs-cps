@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
-// Microphone gain (Settings > Talk & listen > Mic gain; docs/spec/radio-features.md 3.6): a step 0..10, 2 dB a step,
+// Microphone gain (Settings > Audio > Mic gain; docs/spec/radio-features.md 3.6): a step 0..10, 2 dB a step,
 // 5 = the board's own levels. A board with hal_radio_t.mic_gain gets the step as a dB offset for FM and DMR (the
 // modem's microphone gain); otherwise DMR scales the mic samples before the vocoder (ambeVoiceSetMicGain) and FM
 // isn't changed.
@@ -45,5 +45,9 @@ uint8_t radio_mic_gain(void);
 #if CONFIG_DSTAR
 uint8_t radio_dstar_mic_gain(void);
 #endif
+// W2WFP (w2wfp.md 36): Mic sensitivity, MIC_SENS_* (radio/voice_audio.h): Low -6 dB, Medium 0, High +6 dB, added to the
+// step's offset. Applied as radio_set_mic_gain applies the step
+void radio_set_mic_sens(uint8_t sens);
+uint8_t radio_mic_sens(void);
 
 #endif

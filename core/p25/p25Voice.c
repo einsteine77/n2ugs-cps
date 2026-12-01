@@ -5,6 +5,7 @@
 #include "radio/digital_rx_trim.h"
 #if CONFIG_P25 && CONFIG_IMBE	// the whole file
 #include "p25Voice.h"
+#include "radio/voice_audio.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -242,6 +243,7 @@ static void tx_block(uint8_t g, const int16_t *mic)
 	if (peak > stats.tx_mic_peak) {
 		stats.tx_mic_peak = peak;
 	}
+	voice_audio_tx(scaled, AUDIO_BLOCK_SAMPLES);	// W2WFP: the microphone's EQ style (w2wfp.md 36)
 	uint8_t h = tx_head;
 	if ((uint8_t)(h - LOAD(tx_tail)) >= P25_VOICE_TX_QUEUE) {
 		// The engine is not taking frames (not started yet, or ending): the encoder still runs, to keep its history
@@ -287,6 +289,7 @@ void p25VoiceAudioBlock(const int16_t *mic, int16_t *spk, void *ctx)
 		}
 		rx_block(spk);
 		digital_rx_trim_apply(spk);
+		voice_audio_rx(spk, AUDIO_BLOCK_SAMPLES);	// W2WFP: the gate and the speaker's EQ (w2wfp.md 36)
 	}
 	p25_voice_mixer_t mix = LOAD(mixer);
 	if (mix != NULL && mix(spk)) {
@@ -355,6 +358,11 @@ void p25VoiceSetMicGain(uint8_t step)
 	static const uint16_t q8[11] = { 81, 102, 128, 161, 203, 256, 322, 406, 511, 643, 810 };
 
 	STORE(mic_gain_q8, q8[step > 10 ? 10 : step]);
+}
+
+void p25VoiceSetMicGainDb(int8_t db)
+{
+	STORE(mic_gain_q8, voice_gain_q8(db));
 }
 
 void p25VoicePause(void)

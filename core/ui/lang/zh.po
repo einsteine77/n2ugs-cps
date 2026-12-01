@@ -334,6 +334,21 @@ msgctxt "VFO_TOAST_BACK_TO_CHANNELS"
 msgid "Back to channels"
 msgstr "返回信道"
 
+#: core/ui/ui_app.c
+msgctxt "NXDN_TOAST_TALK_CONFIRMED"
+msgid "Repeater confirmed"
+msgstr "中继已确认"
+
+#: core/ui/ui_app.c
+msgctxt "NXDN_TOAST_CONF_TX_RAN"
+msgid ": TX RAN "
+msgstr "：发射 RAN "
+
+#: core/ui/ui_app.c
+msgctxt "NXDN_TOAST_CONF_RX_RAN"
+msgid ", RX RAN "
+msgstr "，接收 RAN "
+
 #: core/ui/ui_app.c core/ui/ui_menus.c
 msgctxt "WHY_SCAN_NOT_IN_BUILD"
 msgid "Scan: not in this build"
@@ -353,6 +368,21 @@ msgstr "正在扫描频段"
 msgctxt "SCAN_TOAST_SCANNING_ZONE"
 msgid "Scanning this zone"
 msgstr "正在扫描区域"
+
+#: core/ui/ui_app.c
+msgctxt "W2_SCAN_TOAST_SCANNING"
+msgid "Scanning "
+msgstr "正在扫描 "
+
+#: core/ui/ui_app.c
+msgctxt "W2_SCAN_TOAST_ZONE_ONLY"
+msgid "Scan: the zone's channels"
+msgstr "扫描：本区信道"
+
+#: core/ui/ui_app.c
+msgctxt "W2_SCAN_TOAST_LIST"
+msgid "Scan: the zone's scan list"
+msgstr "扫描：本区扫描列表"
 
 #: core/ui/ui_app.c
 msgctxt "TALK_TOAST_DEFAULT"
@@ -643,6 +673,26 @@ msgstr "锁定时 PTT 关：长按 * 解锁"
 msgctxt "LOCK_TOAST_PTT_OFF_HOLD_BACK"
 msgid "PTT is off while locked: hold Back to unlock"
 msgstr "锁定时 PTT 关：长按返回解锁"
+
+#: core/ui/ui_app.c
+msgctxt "W2_TOAST_BRIGHT_MODE"
+msgid "Bright mode"
+msgstr "明亮模式"
+
+#: core/ui/ui_app.c
+msgctxt "W2_TOAST_DARK_MODE"
+msgid "Dark mode"
+msgstr "深色模式"
+
+#: core/ui/ui_app.c
+msgctxt "W2_TOAST_NIGHT_ON"
+msgid "Night mode on"
+msgstr "晚间模式开"
+
+#: core/ui/ui_app.c
+msgctxt "W2_TOAST_NIGHT_OFF"
+msgid "Night mode off"
+msgstr "晚间模式关"
 
 #: core/ui/ui_app.c
 msgctxt "LOCK_TOAST_UNLOCKED"
@@ -3235,6 +3285,16 @@ msgid "Firmware: "
 msgstr "固件： "
 
 #: core/ui/ui_menus.c
+msgctxt "ABOUT_BODY_BASED_ON"
+msgid "Based on: "
+msgstr "基于： "
+
+#: core/ui/ui_menus.c
+msgctxt "ABOUT_BODY_SUPPORT"
+msgid "Support the project: "
+msgstr "支持本项目： "
+
+#: core/ui/ui_menus.c
 msgctxt "ABOUT_BODY_RELEASE"
 msgid "Release: "
 msgstr "版本： "
@@ -4323,21 +4383,6 @@ msgid "FM broadcast step"
 msgstr "调频广播步进"
 
 #: core/ui/ui_menus.c
-msgctxt "SET_LABEL_MIC_GAIN"
-msgid "Mic gain"
-msgstr "麦克风增益"
-
-#: core/ui/ui_menus.c
-msgctxt "SET_LABEL_MIC_AGC"
-msgid "Mic AGC"
-msgstr "麦克风 AGC"
-
-#: core/ui/ui_menus.c
-msgctxt "SET_LABEL_MIC_NOISE_REDUCTION"
-msgid "Mic noise reduction"
-msgstr "麦克风降噪"
-
-#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_MONITOR_BY_DEFAULT"
 msgid "Monitor by default"
 msgstr "默认监听"
@@ -4977,7 +5022,7 @@ msgctxt "TOP_STATE_IDLE"
 msgid "IDLE"
 msgstr "空闲"
 
-#: core/ui/ui_screens.c
+#: core/ui/ui_screens.c core/ui/ui_w2_styles.c
 msgctxt "TOP_STATE_NO_TX"
 msgid "NO TX"
 msgstr "禁发"
@@ -4987,7 +5032,7 @@ msgctxt "TOP_CHIP_DUAL"
 msgid "DUAL"
 msgstr "双守"
 
-#: core/ui/ui_screens.c
+#: core/ui/ui_screens.c core/ui/ui_w2_styles.c
 msgctxt "TOP_CHIP_SCAN"
 msgid "SCAN"
 msgstr "扫描"
@@ -5597,12 +5642,12 @@ msgctxt "PAGE_HINT_MORE"
 msgid "Up/Dn more  Back"
 msgstr "上下 更多  返回"
 
-#: core/ui/ui_screens.c
+#: core/ui/ui_screens.c core/ui/ui_w2_styles.c
 msgctxt "EMERG_STATE_EMERGENCY"
 msgid "EMERGENCY"
 msgstr "紧急呼叫"
 
-#: core/ui/ui_screens.c
+#: core/ui/ui_screens.c core/ui/ui_w2_styles.c
 msgctxt "EMERG_HINT"
 msgid "OK acknowledge  Back hide"
 msgstr "OK 确认  返回 隐藏"
@@ -5871,6 +5916,11 @@ msgstr "重置：原厂区无法擦除"
 msgctxt "STORE_ERR_KEYS_NOT_SAVED"
 msgid "Couldn't save the keys: for now only"
 msgstr "按键保存失败：仅临时"
+
+#: core/ui/ui_svc_storage.c
+msgctxt "STORE_ERR_STYLE_NOT_SAVED"
+msgid "Couldn't save the style: for now only"
+msgstr "风格未保存：仅本次有效"
 
 #: core/ui/ui_svc_zone.c
 msgctxt "SHARE_ERR_ZONE_FULL"

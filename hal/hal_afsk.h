@@ -29,6 +29,10 @@ typedef struct {
 	bool (*tx_busy)(void);
 	// Stop (early or after the end) and give the transmitter its microphone back; the core unkeys after this
 	void (*tx_stop)(void);
+	// W2WFP (docs/spec/w2wfp.md 14), optional (NULL when the board has none): send what gen makes, 8 kHz signed PCM,
+	// until it returns 0 (gen runs in the board's timer interrupt: fixed work, no blocking). flat: the modem's own FM
+	// transmit filters (band-pass, pre-emphasis) off for it. Same rules as tx_start otherwise
+	bool (*tx_gen_start)(uint16_t (*gen)(int16_t *out, uint16_t n, void *ctx), void *ctx, bool flat);
 
 	// Optional receive path (NULL / 0 when there is none)
 	uint32_t rx_rate_hz;

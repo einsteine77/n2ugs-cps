@@ -265,7 +265,9 @@ typedef struct {
 	uint8_t pin_verifier[8];	// salted verifier, never the digits
 	uint8_t pin_protect_programming;	// explicitly lock CPS and backup interfaces at restart
 	uint8_t startup_digits;	// zero in old records means six
-	uint8_t reserved_pin[2];
+	// W2WFP audio (w2wfp.md 36; was reserved_pin, so an older record reads Medium, Normal and Flat): w2_audio[0] bits
+	// 0-1 Mic sensitivity, 2-3 Receive sensitivity, 4-6 the speaker's EQ style; w2_audio[1] bits 0-2 the microphone's
+	uint8_t w2_audio[2];
 	uint32_t cps_read_salt;	// zero disables the independent CPS read password
 	uint8_t cps_read_verifier[8];
 	uint16_t rs_fm_roger_mdc_id;	// fallback MDC-1200 unit ID, zero when unset

@@ -29,6 +29,9 @@
 #define P25_FOLLOW_BACKOFF_MS	2000	// after a pass with no control channel, the wait on the first, doubled each pass
 #define P25_FOLLOW_BACKOFF_MAX	30000
 #define P25_FOLLOW_REJOIN_MS	1500	// after a call's terminator, its updates are not followed again for this long
+#define P25_FOLLOW_REPLY_HANG_MS 1500	// W2WFP: a group call's simple terminator: stay this long for the reply on the same channel
+#define P25_FOLLOW_PROBE_MS	400	// W2WFP: an update of a call just left: a look at its channel this long for voice
+#define P25_FOLLOW_PROBE_GAP_MS	300	// ... and after a look that found none, the next no sooner than this
 #define P25_FOLLOW_VOICE_LOST_MS 1000	// defaults for the cfg's 0
 #define P25_FOLLOW_CALL_MAX_MS	120000
 
@@ -203,7 +206,7 @@ typedef struct {
 	uint32_t t_nocc;	// no control channel since
 	uint32_t t_call;	// on the voice channel since
 	uint32_t t_hold;	// the talk group hold began
-	uint32_t t_left;	// left a call on its terminator
+	uint32_t t_left;	// left a call on its terminator; W2WFP: while tdu_wait, when its simple terminator came
 	uint32_t backoff;	// ms
 	uint16_t hold_tg, left_tg, left_ch;
 	uint16_t learn[P25_FOLLOW_LEARN];
@@ -212,6 +215,10 @@ typedef struct {
 	uint8_t tried;		// candidates tried in this pass
 	uint8_t phase;		// in a hunt: dwell, identity wait, backoff
 	bool left_enc;		// left_ch / left_tg is an encrypted call skipped
+	// W2WFP, one byte (the follower's size is budgeted):
+	bool tdu_wait : 1;	// a group call's simple terminator heard: waiting there for the reply or the release
+	bool probe : 1;		// on left_ch for a look (an update of the call just left), no voice yet
+	bool probed : 1;	// the last look found none (t_left: when it came back)
 	bool tuning;		// a tune was asked: units are of the old channel until p25_follow_retuned
 	bool have_id;		// the candidate's system identity matched
 	volatile uint8_t seq;	// odd while view is written

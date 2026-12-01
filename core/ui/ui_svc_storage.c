@@ -17,6 +17,7 @@
 #include "board.h"
 #include "ui_svc.h"
 #include "i18n.h"
+#include "radio/voice_audio.h"
 #include "radio/radio.h"
 #include "settings/settings.h"
 #include "radio/ref_trim.h"
@@ -24,6 +25,7 @@
 #include "storage/storage.h"
 #include "codeplug/codeplug.h"
 #include "codeplug/codeplug_kv.h"
+#include "codeplug/codeplug_keys.h"
 #include "radio/radio_keys.h"
 #include "dmr/dmr_emergency.h"	// the emergency tone (Settings > Sound); stubs without CONFIG_DMR_EMERGENCY
 #include "hal_time.h"
@@ -156,10 +158,33 @@ static uint16_t data_row_key(uint8_t id)
 static bool data_id_post(uint16_t key, uint32_t id);	// a job too: the key's write is the housekeeping task's
 #endif
 
+static uint8_t w2_home;		// W2WFP: UI_SET_W2_HOME, RAM only, the codeplug is its store (w2_ui_keys)
+static uint8_t w2_tg;		// W2WFP: UI_SET_W2_TG, the same
+#if CONFIG_W2_STYLES
+static uint8_t w2_style;	// W2WFP: UI_SET_W2_STYLE and UI_SET_W2_UTC_OFF, the same (w2wfp.md 30)
+static bool w2_style_dirty;	// set on the radio, not yet in the codeplug (style_write_job)
+static int8_t w2_utc_off;
+#endif
+
 int32_t ui_svc_setting_get(uint8_t id)
 {
 	radio_settings_t rs;
 	settings_t st;
+	// W2WFP: the codeplug's UI keys, kept in RAM (w2_ui_keys)
+	if (id == UI_SET_W2_HOME) {
+		return w2_home;
+	}
+	if (id == UI_SET_W2_TG) {
+		return w2_tg;
+	}
+#if CONFIG_W2_STYLES
+	if (id == UI_SET_W2_STYLE) {
+		return w2_style;
+	}
+	if (id == UI_SET_W2_UTC_OFF) {
+		return w2_utc_off;
+	}
+#endif
 #if CONFIG_KEY_ASSIGN
 	if (id >= UI_SET_KEY_FIRST && id <= UI_SET_KEY_LAST) {
 		return key_get(id);
@@ -383,6 +408,21 @@ int32_t ui_svc_setting_get(uint8_t id)
 	case UI_SET_DMR_ID:
 		return (int32_t)codeplug_dmr_id();
 #endif
+	// W2WFP audio (w2wfp.md 36)
+	case UI_SET_W2_MIC_SENS: {
+		settings_read(&st);
+		uint8_t v = st.w2_audio[0] & 3u;
+		return v <= MIC_SENS_HIGH ? v : MIC_SENS_MEDIUM;
+	}
+	case UI_SET_W2_RX_SENS:
+		settings_read(&st);
+		return (st.w2_audio[0] >> 2) & 3u;
+	case UI_SET_W2_EQ_RX:
+	case UI_SET_W2_EQ_TX: {
+		settings_read(&st);
+		uint8_t v = id == UI_SET_W2_EQ_RX ? (st.w2_audio[0] >> 4) & 7u : st.w2_audio[1] & 7u;
+		return v < VOICE_EQ_STYLES ? v : VOICE_EQ_FLAT;
+	}
 	case UI_SET_NOISE_REDUCTION:
 		settings_read(&st);
 		return (st.accent & SETTINGS_AUDIO_NO_NOISE_REDUCTION) == 0;
@@ -467,9 +507,34 @@ int32_t ui_svc_setting_get(uint8_t id)
 	}
 }
 
+
 bool ui_svc_setting_set(uint8_t id, int32_t value)
 {
 	settings_t *st;
+	if (id == UI_SET_W2_HOME) {
+		w2_home = value != 0;
+		return true;
+	}
+	if (id == UI_SET_W2_TG) {
+		w2_tg = (uint8_t)(value >= 0 && value <= 2 ? value : 0);
+		return true;
+	}
+#if CONFIG_W2_STYLES
+	if (id == UI_SET_W2_STYLE) {
+		w2_style = (uint8_t)(value >= 0 && value <= 2 ? value : 0);
+		// Chosen on the radio (Settings > Display): written back to the codeplug's key, so the CPS reads it and a
+		// power cycle keeps it. A codeplug landing sets the value it holds, which needs no write
+		uint8_t stored = 0;
+		if (codeplug_kv_get(CODEPLUG_KEY_W2_STYLE, &stored, 1) < 1 || stored > 2)
+			stored = 0;	// absent or out of range: Standard, as w2_ui_keys reads it
+		w2_style_dirty = stored != w2_style;
+		return true;
+	}
+	if (id == UI_SET_W2_UTC_OFF) {
+		w2_utc_off = (int8_t)(value >= -12 && value <= 14 ? value : 0);
+		return true;
+	}
+#endif
 #if CONFIG_KEY_ASSIGN
 	if (id >= UI_SET_KEY_FIRST && id <= UI_SET_KEY_LAST) {
 		return key_set(id, value);
@@ -731,6 +796,26 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 	case UI_SET_DMR_ID:
 		return dmr_id_post((uint32_t)value);
 #endif
+	case UI_SET_W2_MIC_SENS:	// W2WFP audio (w2wfp.md 36); ui_svc_apply hands them on
+	case UI_SET_W2_RX_SENS:
+	case UI_SET_W2_EQ_RX:
+	case UI_SET_W2_EQ_TX: {
+		st = settings_begin();
+		uint8_t a = st->w2_audio[0], b = st->w2_audio[1];
+		if (id == UI_SET_W2_MIC_SENS) {
+			a = (uint8_t)((a & ~3u) | (uint8_t)clamp16(value, 0, MIC_SENS_HIGH));
+		} else if (id == UI_SET_W2_RX_SENS) {
+			a = (uint8_t)((a & ~0x0Cu) | (uint8_t)(clamp16(value, 0, RX_SENS_LEVELS - 1) << 2));
+		} else if (id == UI_SET_W2_EQ_RX) {
+			a = (uint8_t)((a & ~0x70u) | (uint8_t)(clamp16(value, 0, VOICE_EQ_STYLES - 1) << 4));
+		} else {
+			b = (uint8_t)((b & ~7u) | (uint8_t)clamp16(value, 0, VOICE_EQ_STYLES - 1));
+		}
+		st->w2_audio[0] = a;
+		st->w2_audio[1] = b;
+		settings_end(hal_millis());
+		return true;
+	}
 	case UI_SET_NOISE_REDUCTION:	// ui_svc_apply hands them to the vocoder
 	case UI_SET_MIC_AGC: {
 		// The stored bit is set for "on" with AGC, for "off" with noise reduction (0 = the defaults)
@@ -917,6 +1002,9 @@ static void zone_edit_job(void *ctx);
 #if CONFIG_KEY_ASSIGN
 static void key_write_job(void *ctx);
 #endif
+#if CONFIG_W2_STYLES && CONFIG_KEY_ASSIGN
+static void style_write_job(void *ctx);
+#endif
 static void (*const cp_jobs[])(void *ctx) = {
 	save_channel_job, write_channel_job, name_job,
 #if CONFIG_DMR
@@ -930,6 +1018,9 @@ static void (*const cp_jobs[])(void *ctx) = {
 #endif
 #if CONFIG_KEY_ASSIGN
 	key_write_job,
+#endif
+#if CONFIG_W2_STYLES && CONFIG_KEY_ASSIGN
+	style_write_job,
 #endif
 };
 
@@ -1821,12 +1912,175 @@ static void key_apply(void)
 	input_set_keymap(map);
 }
 
+// W2WFP (docs/spec/w2wfp.md 3): Up / Down on Home and the auto lock from the codeplug's settings area, taken when a
+// codeplug lands (as the key slots are). Absent keys leave the radio's own setting; the menu still changes it after
+typedef struct {
+	uint8_t updown;		// 0xFF: absent
+	uint16_t auto_lock_s;	// 0xFFFF: absent
+	uint8_t home;		// Home's layout; absent: 0, standard
+	uint8_t tg;		// simple mode's talkgroups; absent: 0, number and name
+	uint8_t ptt_locked;	// PTT while locked; 0xFF: absent
+	uint8_t night_color;	// night mode: 0 red, 1 green
+	uint8_t night_level;	// night mode's backlight percent; 0: absent
+	uint8_t scan_show;	// the scan display (w2wfp.md 19): 0 static, 1 each channel
+#if CONFIG_W2_STYLES
+	uint8_t style;		// the display style (w2wfp.md 30); absent: 0, Standard
+	uint8_t mode;		// Bright mode / Dark mode; 0xFF: absent
+	int8_t utc_off;		// the clock's hours from UTC; absent: 0
+	uint8_t extra;		// the style extras' bits; absent: 0
+#endif
+	uint8_t audio[5];	// W2WFP audio: mic sensitivity, mic gain, receive sensitivity, EQ speaker, EQ mic; 0xFF absent
+} w2_ui_keys_t;
+static const codeplug_key_row_t w2_ui_rows[] = {
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_UPDOWN, CODEPLUG_T_ENUM, 1, w2_ui_keys_t, updown, 0, 2),
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_AUTO_LOCK, CODEPLUG_T_UINT, 1, w2_ui_keys_t, auto_lock_s, 0, 3600),
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_HOME, CODEPLUG_T_ENUM, 1, w2_ui_keys_t, home, 0, 1),
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_TG_SHOW, CODEPLUG_T_ENUM, 1, w2_ui_keys_t, tg, 0, 2),
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_PTT_LOCKED, CODEPLUG_T_ENUM, 1, w2_ui_keys_t, ptt_locked, 0, 1),
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_NIGHT_COLOR, CODEPLUG_T_ENUM, 1, w2_ui_keys_t, night_color, 0, 1),
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_NIGHT_LEVEL, CODEPLUG_T_UINT, 1, w2_ui_keys_t, night_level, 1, 100),
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_SCAN_SHOW, CODEPLUG_T_ENUM, 1, w2_ui_keys_t, scan_show, 0, 1),
+#if CONFIG_W2_STYLES
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_STYLE, CODEPLUG_T_ENUM, 1, w2_ui_keys_t, style, 0, 2),
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_MODE, CODEPLUG_T_ENUM, 1, w2_ui_keys_t, mode, 0, 1),
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_UTC_OFF, CODEPLUG_T_INT, 1, w2_ui_keys_t, utc_off, -12, 14),
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_STYLE_EXTRA, CODEPLUG_T_ENUM, 1, w2_ui_keys_t, extra, 0, 7),
+#endif
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_MIC_SENS, CODEPLUG_T_ENUM, 1, w2_ui_keys_t, audio[0], 0, 2),
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_MIC_GAIN, CODEPLUG_T_UINT, 1, w2_ui_keys_t, audio[1], 0, 10),
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_RX_SENS, CODEPLUG_T_ENUM, 1, w2_ui_keys_t, audio[2], 0, 3),
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_EQ_RX, CODEPLUG_T_ENUM, 1, w2_ui_keys_t, audio[3], 0, 5),
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_EQ_TX, CODEPLUG_T_ENUM, 1, w2_ui_keys_t, audio[4], 0, 5),
+};
+static uint8_t w2_night_color, w2_night_level = 20;	// night mode (w2wfp.md 15), from the codeplug
+
+uint8_t ui_svc_w2_night_color(void)
+{
+	return (uint8_t)(w2_night_color + 1u);	// gfx_night's: 1 red, 2 green
+}
+
+uint8_t ui_svc_w2_night_level(void)
+{
+	return w2_night_level;
+}
+
+static uint8_t w2_scan_show;	// w2wfp.md 19: 0 static, 1 each channel
+
+uint8_t ui_svc_w2_scan_show(void)
+{
+	return w2_scan_show;
+}
+
+#if CONFIG_W2_STYLES
+static uint8_t w2_style_extra;	// w2wfp.md 30: the style extras' bits
+
+uint8_t ui_svc_w2_style_extras(void)
+{
+	return w2_style_extra;
+}
+#endif
+
+static bool w2_changed;		// a key set one of them: the UI applies it at its next poll (ui_svc_w2_take)
+
+static void w2_put(uint8_t id, int32_t v)
+{
+	if (ui_svc_setting_get(id) != v) {
+		(void)ui_svc_setting_set(id, v);
+		w2_changed = true;
+	}
+}
+
+typedef struct {
+	uint8_t splash;
+} w2_splash_t;
+static const codeplug_key_row_t w2_splash_rows[] = {
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_SPLASH, CODEPLUG_T_ENUM, 1, w2_splash_t, splash, 0, 2),
+};
+
+uint8_t ui_svc_w2_splash(void)
+{
+	w2_splash_t s = { 0 };
+	codeplug_keys_apply(w2_splash_rows, 1, &s);
+	return s.splash;
+}
+
+bool ui_svc_w2_take(void)
+{
+	bool c = w2_changed;
+	w2_changed = false;
+	return c;
+}
+
+// The channels that hide the talkgroup (CODEPLUG_KEY_W2_HIDE_TG): taken with the other keys when a codeplug lands
+static uint8_t w2_hide_tg[CODEPLUG_CHANNELS_MAX / 8];
+
+bool ui_svc_w2_hide_tg(uint16_t channel)
+{
+	return channel >= 1 && channel <= CODEPLUG_CHANNELS_MAX && (w2_hide_tg[(channel - 1u) / 8u] >> ((channel - 1u) % 8u) & 1u) != 0;
+}
+
+static void w2_ui_keys(void)
+{
+	memset(w2_hide_tg, 0, sizeof w2_hide_tg);
+	(void)codeplug_kv_get(CODEPLUG_KEY_W2_HIDE_TG, w2_hide_tg, sizeof w2_hide_tg);	// shorter: the rest show it
+	w2_ui_keys_t k = { 0xFFu, 0xFFFFu, 0, 0, 0xFFu, 0, 0, 0,
+#if CONFIG_W2_STYLES
+		0, 0xFFu, 0, 0,
+#endif
+		{ 0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu }
+	};
+	codeplug_keys_apply(w2_ui_rows, (uint8_t)(sizeof w2_ui_rows / sizeof w2_ui_rows[0]), &k);
+	if (k.updown != 0xFFu) {
+		w2_put(UI_SET_UPDOWN_HOME, k.updown);
+	}
+	if (k.auto_lock_s != 0xFFFFu) {
+		w2_put(UI_SET_AUTO_LOCK_S, k.auto_lock_s);
+	}
+	w2_put(UI_SET_W2_HOME, k.home);
+	w2_put(UI_SET_W2_TG, k.tg);
+	if (k.ptt_locked != 0xFFu) {
+		w2_put(UI_SET_PTT_LOCKED, k.ptt_locked);
+	}
+	// W2WFP audio (w2wfp.md 36): set on the radio too, so the codeplug's value is taken only when it changes from the
+	// one last seen; the load at power up only notes it, so a change made on the radio outlives a power cycle
+	static const uint8_t audio_ids[5] = { UI_SET_W2_MIC_SENS, UI_SET_MIC_GAIN, UI_SET_W2_RX_SENS, UI_SET_W2_EQ_RX,
+					      UI_SET_W2_EQ_TX };
+	static uint8_t audio_seen[5] = { 0xFEu, 0xFEu, 0xFEu, 0xFEu, 0xFEu };	// 0xFE: none seen yet (power up)
+	for (uint8_t i = 0; i < 5; i++) {
+		if (k.audio[i] != audio_seen[i]) {
+			if (k.audio[i] != 0xFFu && audio_seen[i] != 0xFEu) {
+				w2_put(audio_ids[i], k.audio[i]);
+				ui_svc_apply(audio_ids[i], k.audio[i]);
+			}
+			audio_seen[i] = k.audio[i];
+		}
+	}
+	w2_night_color = k.night_color;
+	w2_night_level = k.night_level != 0 ? k.night_level : 20u;
+	w2_scan_show = k.scan_show;
+#if CONFIG_W2_STYLES
+	// Display styles (w2wfp.md 30). The mode is the theme, kept in the settings record, and a key toggles it. The
+	// codeplug's mode is taken only when it changes from the one last seen: the load at power up only notes it, so
+	// the key's choice outlives a power cycle and a reload of the same codeplug
+	static uint8_t w2_mode_seen = 0xFEu;	// 0xFE: none seen yet (power up), 0xFF: absent
+	w2_put(UI_SET_W2_STYLE, k.style);
+	w2_put(UI_SET_W2_UTC_OFF, k.utc_off);
+	w2_style_extra = k.extra;
+	if (k.mode != w2_mode_seen) {
+		if (k.mode != 0xFFu && w2_mode_seen != 0xFEu)
+			w2_put(UI_SET_THEME, k.mode ? 0 : 1);	// the setting's values: UI_THEME_DARK 0, UI_THEME_LIGHT 1
+		w2_mode_seen = k.mode;
+	}
+#endif
+}
+
 static void key_load(void)
 {
 	key_serial = codeplug_serial();
 	(void)codeplug_quick_keys(key_slots);	// none stored: all 0, no marker, the board's key map
 	key_loaded = true;
 	key_apply();
+	w2_ui_keys();
 }
 
 // The slots read again at the next poll (the UI task's): a held write of them was dropped
@@ -1843,11 +2097,29 @@ static void key_write_job(void *ctx)
 	}
 }
 
+#if CONFIG_W2_STYLES
+static void style_write_job(void *ctx)
+{
+	(void)ctx;
+	uint8_t v = w2_style;	// the latest choice, also when the job waited for the foreign codeplug question
+	if (!codeplug_kv_set(CODEPLUG_KEY_W2_STYLE, &v, 1)) {
+		save_failed(TRN(STORE_ERR_STYLE_NOT_SAVED, "Couldn't save the style: for now only"));
+	}
+}
+#endif
+
 void ui_svc_keys_poll(void)
 {
 	if (!key_loaded) {
 		key_load();
 	}
+#if CONFIG_W2_STYLES
+	if (w2_style_dirty && !job_busy()) {
+		if (cp_post(style_write_job))
+			w2_style_dirty = false;
+		return;
+	}
+#endif
 	if (key_dirty) {
 		if (job_busy()) {
 			return;

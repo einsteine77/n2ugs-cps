@@ -39,6 +39,16 @@ static uint32_t stored(uint16_t key)
 	return x;
 }
 
+// W2WFP: the scan lists live in the settings area (w2wfp.md 18), which this test's fake codeplug has none of
+int codeplug_kv_get_at(uint16_t key, uint16_t offset, void *buf, uint16_t max)
+{
+	(void)key;
+	(void)offset;
+	(void)buf;
+	(void)max;
+	return -1;
+}
+
 int codeplug_kv_get(uint16_t key, void *buf, uint16_t max)
 {
 	if (key >= SLOTS || !kv[key].present) {

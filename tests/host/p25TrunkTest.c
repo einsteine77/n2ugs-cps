@@ -559,14 +559,26 @@ static void testFollowHand(void)
 	v = view(&f);
 	CHECK(v.state == P25_FOLLOW_CONTROL && ntunes == n + 2 && tunes[n + 1].hz == HZ_CC1 && v.follows == 1, "back on the terminator");
 	retune(&f);
-	// The call's updates go on a moment: not joined again; a new grant after that is
+	// W2WFP (w2wfp.md 29): the call's updates go on a moment, and may be the reply's: a short look at the channel; no
+	// voice there brings it back, and the next update is skipped for a little while
 	mk_grant(b, P25_OP_GRP_V_UPDT, 0, 0x100A, 100, 0);
 	p25_follow_tsbk(&f, b, NAC, now_ms);
-	CHECK(view(&f).state == P25_FOLLOW_CONTROL && ntunes == n + 2, "trailing update skipped");
-	run_ms(&f, P25_FOLLOW_REJOIN_MS);
-	p25_follow_tsbk(&f, b, NAC, now_ms);
-	CHECK(view(&f).state == P25_FOLLOW_VOICE && ntunes == n + 3, "a later update is followed");
+	CHECK(view(&f).state == P25_FOLLOW_VOICE && ntunes == n + 3 && tunes[n + 2].hz == HZ_VA, "trailing update: a look");
 	retune(&f);
+	run_ms(&f, P25_FOLLOW_PROBE_MS + 100);
+	CHECK(view(&f).state == P25_FOLLOW_CONTROL && ntunes == n + 4 && view(&f).voice_lost == 0, "the look found nothing: back");
+	retune(&f);
+	p25_follow_tsbk(&f, b, NAC, now_ms);
+	CHECK(view(&f).state == P25_FOLLOW_CONTROL && ntunes == n + 4, "the next update right after: skipped");
+	run_ms(&f, P25_FOLLOW_PROBE_GAP_MS);
+	p25_follow_tsbk(&f, b, NAC, now_ms);
+	CHECK(view(&f).state == P25_FOLLOW_VOICE && ntunes == n + 5, "a little later: another look");
+	retune(&f);
+	unit_duid(&f, P25_DUID_LDU1);	// the reply, its grant missed
+	run_ms(&f, P25_FOLLOW_PROBE_MS + 100);
+	unit_duid(&f, P25_DUID_LDU2);
+	CHECK(view(&f).state == P25_FOLLOW_VOICE, "the reply found: stays");
+	n += 2;
 	// The voice channel carries another group's call: back
 	{
 		p25_call_t c = { .nac = NAC, .have_lc = true, .lc = { .lcf = P25_LCF_GROUP, .tgid = 999, .src = 1 } };
@@ -1190,7 +1202,7 @@ static void testFollowOptions(void)
 	p25_follow_tsbk(&f, b, 0x5A5, now_ms);
 	CHECK(view(&f).state == P25_FOLLOW_VOICE && tunes[ntunes - 1].hz == HZ_VA, "programmed plan used");
 	retune(&f);
-	unit_duid(&f, P25_DUID_TDU);
+	unit_duid(&f, P25_DUID_TDULC);	// the site's release
 	retune(&f);
 	// Hold: only group 100 for 3 s
 	mk_grant(b, P25_OP_GRP_V_GRANT, 0, 0x100B, 200, 1);
@@ -1203,7 +1215,7 @@ static void testFollowOptions(void)
 	p25_follow_tsbk(&f, b, 0x5A5, now_ms);
 	CHECK(view(&f).state == P25_FOLLOW_VOICE, "hold: the held group is followed");
 	retune(&f);
-	unit_duid(&f, P25_DUID_TDU);
+	unit_duid(&f, P25_DUID_TDULC);	// the site's release
 	retune(&f);
 	run_ms(&f, 3100);
 	// (the control channel was lost meanwhile: nothing came; feed it again)
@@ -1826,6 +1838,56 @@ static void testAirLoss(void)
 	rig_end();
 }
 
+// W2WFP (w2wfp.md 27): a group call's simple terminator keeps the radio on the channel for the reply; the reply there
+// (no new grant) is heard; the site's release (TDULC), or nothing for the wait, brings it back
+static void testReplyWait(void)
+{
+	static p25_follow_iden_t idens[P25_FOLLOW_IDENS];
+	static const p25_follow_cc_t cc[] = { { .chan = 0x1004 } };
+	static p25_follow_t f;
+	p25_follow_cfg_t cfg = { .wacn = P25_FOLLOW_WACN_ANY, .sysid = P25_FOLLOW_SYSID_ANY, .nac = P25_NAC_ANY,
+				 .flags = P25_FOLLOW_PLAN_ONLY, .talk_group = 100, .ncc = 1, .cc = cc, .iden_set = 0x0002,
+				 .iden = idens };
+	uint8_t b[P25_TSBK_BYTES];
+
+	idens[1] = (p25_follow_iden_t){ .base_hz = 851006250, .spacing_hz = 6250 };
+	ntunes = 0;
+	now_ms = 0;
+	p25_follow_begin(&f, &cfg, &fhooks, NULL, now_ms);
+	retune(&f);
+	mk_net(b, 1, 1);
+	p25_follow_tsbk(&f, b, 0x5A5, now_ms);
+	mk_grant(b, P25_OP_GRP_V_GRANT, 0, 0x100A, 100, 1);
+	p25_follow_tsbk(&f, b, 0x5A5, now_ms);
+	CHECK(view(&f).state == P25_FOLLOW_VOICE, "reply wait: the call followed");
+	retune(&f);
+	unit_duid(&f, P25_DUID_LDU1);
+	unit_duid(&f, P25_DUID_TDU);
+	run_ms(&f, 1000);
+	CHECK(view(&f).state == P25_FOLLOW_VOICE && view(&f).voice_lost == 0, "reply wait: on the channel after the talker's terminator");
+	unit_duid(&f, P25_DUID_LDU1);		// the reply
+	run_ms(&f, 600);
+	unit_duid(&f, P25_DUID_LDU1);
+	CHECK(view(&f).state == P25_FOLLOW_VOICE, "reply wait: the reply heard there");
+	unit_duid(&f, P25_DUID_TDU);
+	run_ms(&f, P25_FOLLOW_REPLY_HANG_MS + 100);
+	CHECK(view(&f).state == P25_FOLLOW_CONTROL, "reply wait: none came, back");
+	retune(&f);
+	// The site's release ends it at once
+	mk_net(b, 1, 1);
+	p25_follow_tsbk(&f, b, 0x5A5, now_ms);
+	run_ms(&f, P25_FOLLOW_REJOIN_MS + 100);
+	p25_follow_tsbk(&f, b, 0x5A5, now_ms);
+	mk_grant(b, P25_OP_GRP_V_GRANT, 0, 0x100A, 100, 1);
+	p25_follow_tsbk(&f, b, 0x5A5, now_ms);
+	CHECK(view(&f).state == P25_FOLLOW_VOICE, "reply wait: followed again");
+	retune(&f);
+	unit_duid(&f, P25_DUID_TDU);
+	unit_duid(&f, P25_DUID_TDULC);
+	CHECK(view(&f).state == P25_FOLLOW_CONTROL, "reply wait: the release ends it");
+	p25_follow_end(&f);
+}
+
 int main(void)
 {
 	pulse_init();
@@ -1836,6 +1898,7 @@ int main(void)
 	testFollowHand();
 	testFollowZeroAny();
 	testFollowOptions();
+	testReplyWait();
 	testAccess();
 	testAccessEarlyAnswers();
 	testFuzz();

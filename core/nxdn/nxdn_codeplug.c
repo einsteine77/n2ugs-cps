@@ -22,6 +22,8 @@ void nxdn_conv_decode(const uint8_t *b, int len, nxdn_conv_t *out)
 
 	out->squelch = (f & 0x03u) == NXDN_SQUELCH_SELECTIVE ? NXDN_SQUELCH_SELECTIVE : NXDN_SQUELCH_RAN;
 	out->rate9600 = (f & NXDN_CP_4800) == 0;
+	out->no_group = (f & NXDN_CP_NO_GROUP) != 0;
+	out->rtch = (f & NXDN_CP_RTCH) != 0;
 	if (rx > NXDN_CP_RAN_MAX)
 		rx = 0;			// every RAN
 	out->rx_ran = rx;
@@ -49,7 +51,8 @@ void nxdn_conv_encode(const nxdn_conv_t *c, uint8_t out[NXDN_CP_CONV_LEN])
 	uint8_t tx_dflt = rx != 0 ? rx : (uint8_t)NXDN_CP_TX_RAN_DEFAULT;
 
 	out[0] = (uint8_t)((c->squelch == NXDN_SQUELCH_SELECTIVE ? NXDN_SQUELCH_SELECTIVE : NXDN_SQUELCH_RAN) |
-			   (c->rate9600 ? 0u : NXDN_CP_4800));
+			   (c->rate9600 ? 0u : NXDN_CP_4800) | (c->no_group ? NXDN_CP_NO_GROUP : 0u) |
+			   (c->rtch ? NXDN_CP_RTCH : 0u));
 	out[1] = rx;
 	out[2] = c->tx_ran == tx_dflt ? 0u : (uint8_t)(NXDN_CP_TX_RAN_SET | (c->tx_ran & NXDN_CP_RAN_MAX));
 	out[3] = c->aes ? NXDN_CP_ENC_AES : 0u;
@@ -125,6 +128,10 @@ bool nxdn_conv_load(uint16_t number, const channel_t *ch, nxdn_conv_cfg_t *out)
 	}
 	out->unit_id = unit_ok(ch->dmr_id) ? (uint16_t)ch->dmr_id : nxdn_radio_unit_id();
 	talk_target(ch, &out->target, &out->target_unit);
+	if (out->conv.no_group) {
+		out->target = 0;	// W2WFP: no group calls (a Kenwood without Group IDs calls group 0)
+		out->target_unit = false;
+	}
 	return true;
 }
 

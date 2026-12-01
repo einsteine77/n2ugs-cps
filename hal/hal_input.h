@@ -26,6 +26,9 @@ typedef enum {
 	ACT_AB,			// dual watch: the other channel (A / B); starts dual watch when it is off
 	ACT_TONE_BURST,		// FM repeater access: raw down / up edges
 	ACT_TALK_LABEL,		// Home's talk line: the talkgroup's name or its number first (a side key function)
+	ACT_NIGHT,		// W2WFP night mode on / off: the screen dim in red or green (a side key function)
+	ACT_SCAN_MODE,		// W2WFP: the next scan, the zone's scan list or its own channels (a side key function)
+	ACT_BRIGHT_DARK,	// W2WFP: Bright mode / Dark mode, the light and dark themes (a side key function)
 	// A home key with a function set (board.home_keys, keyassign.h): the UI turns it into that function on Home and
 	// back into the key's own action elsewhere. The gesture says press or long press
 	ACT_HOME_KEY_1, ACT_HOME_KEY_2, ACT_HOME_KEY_3, ACT_HOME_KEY_4,

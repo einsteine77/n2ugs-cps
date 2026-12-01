@@ -49,6 +49,11 @@ typedef struct {
 	bool emergency;
 	bool trunk;		// a trunked traffic channel: what we send is RTCH, not RDCH
 	const uint8_t *silence;	// a voice frame of silence (NXDN_EHR_BYTES), from the vocoder
+	bool repeater;		// W2WFP: what we send is RTCH (as a Kenwood in repeat mode), else RDCH: the channel's setting
+	bool split;		// W2WFP: TX and RX frequencies differ (a repeater channel): the header goes three times
+	// W2WFP (w2wfp.md 23): the alias sent with our calls (Kenwood format), alias_len 0: none
+	char alias[NXDN_ALIAS_CHARS];
+	uint8_t alias_len;
 #if CONFIG_NXDN_SCRAMBLER
 	uint8_t scramble_kid;	// the key ID advertised in a scrambled transmission
 	bool scramble_tx;	// refuse PTT if the key is missing or the channel is trunked

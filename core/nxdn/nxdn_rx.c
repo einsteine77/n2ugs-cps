@@ -27,15 +27,23 @@ static bool cac_lich(int lich)
 	       NXDN_LICH_DIR(lich) == NXDN_DIR_OUTBOUND;
 }
 
-// A conventional or trunked voice channel's frame: RDCH/RTCH, SACCH (not UDCH); with a CAC hook, RCCH's CAC too
+// A LICH's symbols are all outer ones (figure 4.5-7)
+static bool lich_clean(const air_frame_t *f);
+
+// A conventional or trunked voice channel's frame (RTCH too: Kenwood radios and repeaters send it in repeat mode): RDCH/RTCH, SACCH (not UDCH); with a CAC hook, RCCH's CAC too
 static bool lich_ok(const nxdn_rx_t *rx, const air_frame_t *f, int lich)
 {
-	uint8_t inner = 0;
-
 	if (!(rx->cac && cac_lich(lich)) &&
 	    (lich < 0 || (NXDN_LICH_RF(lich) != NXDN_RF_RDCH && NXDN_LICH_RF(lich) != NXDN_RF_RTCH) ||
 	     NXDN_LICH_USC(lich) == NXDN_USC_UDCH))
 		return false;
+	return lich_clean(f);
+}
+
+static bool lich_clean(const air_frame_t *f)
+{
+	uint8_t inner = 0;
+
 	for (uint8_t i = 0; i < 8; i++) {
 		if (f->soft) {
 			int8_t v = f->soft[NXDN_LICH_SYM + i];
@@ -59,12 +67,29 @@ static uint16_t rx_head(const air_frame_t *f, void *ctx)
 		rx->coasted = 0;
 		return NXDN_FRAME_SYMS;
 	}
+	// W2WFP: a clean LICH of another channel type (a repeater's or a trunked site's), counted for the screen
+	if (!ok && lich >= 0 && lich_clean(f)) {
+		rx->odd_lich++;
+		rx->odd_val = (int16_t)lich;
+	}
+	if (ok) {
+		// which frame types this channel's traffic uses: the transmit side matches them on a repeater channel
+		uint8_t bit = (uint8_t)(1u << NXDN_LICH_USC(lich));
+		if (NXDN_LICH_RF(lich) == NXDN_RF_RTCH) {
+			rx->rtch_mask |= bit;
+			rx->odd_lich++;		// shown on the screen
+			rx->odd_val = (int16_t)lich;
+		} else {
+			rx->rdch_mask |= bit;
+		}
+	}
 	// A frame whose LICH is lost in a fade, in a call's superframes: its voice is still worth trying
 	if (!ok && !(superframe(rx->last_lich) && rx->coasted < COAST_FRAMES))
 		return 0;
 	rx->cur_errs = (int8_t)nxdn_sacch_get(f->hard, f->soft, &rx->work, rx->cur_sacch);
 	if (rx->cur_errs >= 0 && rx->ran != NXDN_RAN_ANY && NXDN_SR_RAN(rx->cur_sacch[0]) != rx->ran) {
 		rx->ran_rejects++;
+		rx->rej_ran = (uint8_t)NXDN_SR_RAN(rx->cur_sacch[0]);
 		return 0;	// another system on the channel (6.3.2)
 	}
 	if (ok) {
@@ -193,4 +218,8 @@ void nxdn_rx_init(nxdn_rx_t *rx, uint8_t ran, void (*frame)(const nxdn_rx_frame_
 	rx->cac = NULL;
 	rx->cac_ctx = NULL;
 	rx->cac_ok = rx->cac_fail = 0;
+	rx->rej_ran = 0;
+	rx->odd_lich = 0;
+	rx->odd_val = -1;
+	rx->rtch_mask = rx->rdch_mask = 0;
 }

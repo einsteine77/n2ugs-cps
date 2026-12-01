@@ -749,6 +749,16 @@ bool codeplug_zone(uint16_t i, zone_t *out)
 }
 static const contact_t contacts[] = { { "Local", 9, CONTACT_GROUP, 0 }, { "World", 91, CONTACT_GROUP, 0 } };
 uint32_t codeplug_dmr_id(void) { return 9996543; }
+// W2WFP: the scan lists live in the settings area (w2wfp.md 18), which this test's fake codeplug has none of
+int codeplug_kv_get_at(uint16_t key, uint16_t offset, void *buf, uint16_t max)
+{
+	(void)key;
+	(void)offset;
+	(void)buf;
+	(void)max;
+	return -1;
+}
+
 int codeplug_kv_get(uint16_t key, void *buf, uint16_t max) { (void)key; (void)buf; (void)max; return -1; }	// no settings area
 bool codeplug_kv_write(const codeplug_kv_op_t *ops, uint8_t n) { (void)ops; (void)n; return false; }
 void codeplug_kv_begin(codeplug_kv_cursor_t *c, uint16_t lo, uint16_t hi) { (void)c; (void)lo; (void)hi; }
@@ -767,6 +777,8 @@ bool codeplug_contact(uint16_t index, contact_t *out)
 	return true;
 }
 bool codeplug_listen_list(uint16_t index, listen_list_t *out) { (void)index; (void)out; return false; }
+// W2WFP mode-aware contacts walk the list only when a mode is set (w2wfp.md 20): none here
+bool codeplug_contacts_each(codeplug_contact_fn fn, void *ctx) { (void)fn; (void)ctx; return false; }
 bool codeplug_contact_find(uint32_t id, bool group, contact_t *out)
 {
 	for (int i = 0; i < 2; i++) {

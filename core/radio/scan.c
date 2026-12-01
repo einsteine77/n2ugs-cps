@@ -142,7 +142,10 @@ scan_act_t scan_poll(scan_t *s, uint32_t now_ms, bool active, bool carrier, bool
 		if (active) {
 			return hold(s, now_ms);
 		}
-		if (since_tune >= s->cfg.dwell_ms) {
+		// A look-back check is a short listen for a carrier, not a stop: nothing there and the scan goes back at once,
+		// with no probe to wait for a tone or a call on a channel that is quiet (w2wfp.md 18.4). A carrier it does
+		// hear takes the usual path, probe included
+		if (since_tune >= (s->pri_check ? SCAN_PRI_LISTEN_MS : s->cfg.dwell_ms)) {
 			if (heard && s->cfg.probe_ms != 0) {
 				s->probes++;
 				phase(s, SCAN_PH_PROBE, now_ms);
@@ -194,6 +197,15 @@ bool scan_nuisance_pos(scan_t *s, uint16_t pos)
 	return true;
 }
 
+bool scan_drop_pos(scan_t *s, uint16_t pos)
+{
+	if (pos >= CODEPLUG_ZONE_MAX || scan_pos_skipped(s, pos)) {
+		return false;
+	}
+	s->skip[pos / 8] |= (uint8_t)(1u << (pos % 8));
+	return true;
+}
+
 bool scan_nuisance_hz(scan_t *s, uint32_t hz)
 {
 	for (uint8_t i = 0; i < SCAN_VFO_NUISANCE_MAX; i++) {
@@ -242,6 +254,100 @@ int scan_next_pos(scan_t *s, uint16_t count, scan_usable_fn usable, void *ctx)
 		return s->priority_pos;	// priority on and the start channel is the only one left
 	}
 	return -1;
+}
+
+// --- W2WFP scan lists (docs/spec/w2wfp.md 18) ---
+
+void scan_list_set(scan_t *s, uint8_t list, uint8_t n, const uint16_t pri[2], uint8_t revert, uint32_t lookback_ms,
+		   uint32_t lookback2_ms, uint16_t origin_ch)
+{
+	s->list = list;
+	s->list_n = n;
+	s->pri[0] = pri[0];
+	s->pri[1] = pri[1];
+	s->revert = revert;
+	s->lookback_ms = lookback_ms;
+	s->lookback2_ms = lookback2_ms;
+	// A codeplug that names a priority channel means it to be looked at: with no look-back of its own the list gets the
+	// usual one, as a Kenwood's does. A list with no priority channel has nothing to check at any interval
+	if ((pri[0] != 0 || pri[1] != 0) && s->lookback_ms == 0) {
+		s->lookback_ms = SCAN_LOOKBACK_MS;
+	}
+	s->origin_ch = origin_ch;
+	s->lookback_at = s->tuned_ms;
+}
+
+uint16_t scan_priority_due(scan_t *s, uint16_t stop_ch, uint32_t now_ms)
+{
+	// While a signal is held the check waits for Look-back B (0: never while holding): a call being listened to is not
+	// left every interval of the searching scan (w2wfp.md 18.4)
+	uint32_t every = s->phase == SCAN_PH_HOLD ? s->lookback2_ms : s->lookback_ms;
+	if (s->kind != SCAN_ZONE || s->list == 0 || every == 0 || s->pri_check != 0) {
+		return 0;
+	}
+	// A paused scan (the monitor) is not moved off its stop, and neither is a check already running
+	if (s->phase == SCAN_PH_PAUSED || now_ms - s->lookback_at < every) {
+		return 0;
+	}
+	for (uint8_t i = 0; i < 2; i++) {
+		uint16_t ch = s->pri[(s->pri_at + i) % 2];
+		if (ch != 0 && ch != stop_ch) {
+			return ch;
+		}
+	}
+	return 0;
+}
+
+void scan_priority_mark(scan_t *s, uint16_t ch, uint16_t back_ch, uint16_t back_pos, uint32_t now_ms)
+{
+	s->pri_check = 1;
+	s->pri_ch = ch;
+	s->back_ch = back_ch;
+	s->back_pos = back_pos;
+	s->lookback_at = now_ms;
+	// The other priority channel is checked next, so two of them are looked at in turn
+	if (s->pri[0] == ch) {
+		s->pri_at = 1;
+	} else if (s->pri[1] == ch) {
+		s->pri_at = 0;
+	}
+}
+
+uint16_t scan_priority_end(scan_t *s)
+{
+	if (s->pri_check == 0) {
+		return 0;
+	}
+	uint16_t back = s->back_ch;
+	s->pri_check = 0;
+	s->pri_ch = 0;
+	s->back_ch = 0;
+	return back;
+}
+
+uint16_t scan_revert_channel(const scan_t *s, uint16_t stop_ch, bool on_call)
+{
+	if (s->kind != SCAN_ZONE || s->list == 0) {
+		return 0;
+	}
+	uint16_t sel = s->origin_ch != 0 ? s->origin_ch : stop_ch;
+	switch (s->revert) {
+	case SCAN_REVERT_LAST_CALLED:
+	case SCAN_REVERT_LAST_USED:
+		return s->last_ch != 0 ? s->last_ch : sel;
+	case SCAN_REVERT_PRIORITY:
+		return s->pri[0] != 0 ? s->pri[0] : sel;
+	case SCAN_REVERT_SELECTED_TALKBACK:
+		return on_call ? stop_ch : sel;
+	case SCAN_REVERT_SELECTED:
+	default:
+		return sel;
+	}
+}
+
+void scan_called(scan_t *s, uint16_t ch)
+{
+	s->last_ch = ch;
 }
 
 static bool hz_skipped(const scan_t *s, uint32_t hz, uint32_t step)

@@ -75,7 +75,7 @@ msgstr "Hablando a "
 #: core/ui/ui_app.c core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "EMPTY_NO_CALLS_HEARD"
 msgid "No calls heard yet"
-msgstr "Aún no se recibieron llamadas"
+msgstr "Aún no hay llamadas"
 
 #: core/ui/ui_app.c
 msgctxt "MSG_BANNER_FROM"
@@ -332,6 +332,21 @@ msgctxt "VFO_TOAST_BACK_TO_CHANNELS"
 msgid "Back to channels"
 msgstr "Volver a canales"
 
+#: core/ui/ui_app.c
+msgctxt "NXDN_TOAST_TALK_CONFIRMED"
+msgid "Repeater confirmed"
+msgstr "Repetidor confirmó"
+
+#: core/ui/ui_app.c
+msgctxt "NXDN_TOAST_CONF_TX_RAN"
+msgid ": TX RAN "
+msgstr ": RAN TX "
+
+#: core/ui/ui_app.c
+msgctxt "NXDN_TOAST_CONF_RX_RAN"
+msgid ", RX RAN "
+msgstr ", RAN RX "
+
 #: core/ui/ui_app.c core/ui/ui_menus.c
 msgctxt "WHY_SCAN_NOT_IN_BUILD"
 msgid "Scan: not in this build"
@@ -351,6 +366,21 @@ msgstr "Escaneando la banda"
 msgctxt "SCAN_TOAST_SCANNING_ZONE"
 msgid "Scanning this zone"
 msgstr "Escaneando esta zona"
+
+#: core/ui/ui_app.c
+msgctxt "W2_SCAN_TOAST_SCANNING"
+msgid "Scanning "
+msgstr "Escaneando "
+
+#: core/ui/ui_app.c
+msgctxt "W2_SCAN_TOAST_ZONE_ONLY"
+msgid "Scan: the zone's channels"
+msgstr "Escaneo: canales de la zona"
+
+#: core/ui/ui_app.c
+msgctxt "W2_SCAN_TOAST_LIST"
+msgid "Scan: the zone's scan list"
+msgstr "Escaneo: lista de la zona"
 
 #: core/ui/ui_app.c
 msgctxt "TALK_TOAST_DEFAULT"
@@ -649,6 +679,26 @@ msgstr "PTT inactivo bloqueado: mantener * para abrir"
 msgctxt "LOCK_TOAST_PTT_OFF_HOLD_BACK"
 msgid "PTT is off while locked: hold Back to unlock"
 msgstr "PTT inactivo bloqueado: mantener Atrás para abrir"
+
+#: core/ui/ui_app.c
+msgctxt "W2_TOAST_BRIGHT_MODE"
+msgid "Bright mode"
+msgstr "Modo claro"
+
+#: core/ui/ui_app.c
+msgctxt "W2_TOAST_DARK_MODE"
+msgid "Dark mode"
+msgstr "Modo oscuro"
+
+#: core/ui/ui_app.c
+msgctxt "W2_TOAST_NIGHT_ON"
+msgid "Night mode on"
+msgstr "Modo noche activado"
+
+#: core/ui/ui_app.c
+msgctxt "W2_TOAST_NIGHT_OFF"
+msgid "Night mode off"
+msgstr "Modo noche desactivado"
 
 #: core/ui/ui_app.c
 msgctxt "LOCK_TOAST_UNLOCKED"
@@ -3241,6 +3291,16 @@ msgid "Firmware: "
 msgstr "Firmware: "
 
 #: core/ui/ui_menus.c
+msgctxt "ABOUT_BODY_BASED_ON"
+msgid "Based on: "
+msgstr "Basado en: "
+
+#: core/ui/ui_menus.c
+msgctxt "ABOUT_BODY_SUPPORT"
+msgid "Support the project: "
+msgstr "Apoya el proyecto: "
+
+#: core/ui/ui_menus.c
 msgctxt "ABOUT_BODY_RELEASE"
 msgid "Release: "
 msgstr "Versión: "
@@ -4329,21 +4389,6 @@ msgid "FM broadcast step"
 msgstr "Paso FM comercial"
 
 #: core/ui/ui_menus.c
-msgctxt "SET_LABEL_MIC_GAIN"
-msgid "Mic gain"
-msgstr "Ganancia mic"
-
-#: core/ui/ui_menus.c
-msgctxt "SET_LABEL_MIC_AGC"
-msgid "Mic AGC"
-msgstr "AGC mic"
-
-#: core/ui/ui_menus.c
-msgctxt "SET_LABEL_MIC_NOISE_REDUCTION"
-msgid "Mic noise reduction"
-msgstr "Reducción ruido mic"
-
-#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_MONITOR_BY_DEFAULT"
 msgid "Monitor by default"
 msgstr "Monitor por defecto"
@@ -4983,7 +5028,7 @@ msgctxt "TOP_STATE_IDLE"
 msgid "IDLE"
 msgstr "LIBRE"
 
-#: core/ui/ui_screens.c
+#: core/ui/ui_screens.c core/ui/ui_w2_styles.c
 msgctxt "TOP_STATE_NO_TX"
 msgid "NO TX"
 msgstr "NO TX"
@@ -4993,7 +5038,7 @@ msgctxt "TOP_CHIP_DUAL"
 msgid "DUAL"
 msgstr "DUAL"
 
-#: core/ui/ui_screens.c
+#: core/ui/ui_screens.c core/ui/ui_w2_styles.c
 msgctxt "TOP_CHIP_SCAN"
 msgid "SCAN"
 msgstr "ESC"
@@ -5603,12 +5648,12 @@ msgctxt "PAGE_HINT_MORE"
 msgid "Up/Dn more  Back"
 msgstr "Arr/Ab más  Atrás"
 
-#: core/ui/ui_screens.c
+#: core/ui/ui_screens.c core/ui/ui_w2_styles.c
 msgctxt "EMERG_STATE_EMERGENCY"
 msgid "EMERGENCY"
 msgstr "EMERGENCIA"
 
-#: core/ui/ui_screens.c
+#: core/ui/ui_screens.c core/ui/ui_w2_styles.c
 msgctxt "EMERG_HINT"
 msgid "OK acknowledge  Back hide"
 msgstr "OK aceptar  Atrás"
@@ -5877,6 +5922,11 @@ msgstr "Restablecer: no se borró el área nativa"
 msgctxt "STORE_ERR_KEYS_NOT_SAVED"
 msgid "Couldn't save the keys: for now only"
 msgstr "Error al guardar las claves: solo por ahora"
+
+#: core/ui/ui_svc_storage.c
+msgctxt "STORE_ERR_STYLE_NOT_SAVED"
+msgid "Couldn't save the style: for now only"
+msgstr "No se guardó el estilo: solo por ahora"
 
 #: core/ui/ui_svc_zone.c
 msgctxt "SHARE_ERR_ZONE_FULL"

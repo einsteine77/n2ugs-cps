@@ -1076,6 +1076,64 @@ static void vfo_key(void)
 	ui_toast(was ? TR(VFO_TOAST_BACK_TO_CHANNELS, "Back to channels") : "VFO");
 }
 
+static bool scan_zone_only;	// W2WFP: the next scan, the zone's own channels (w2wfp.md 19)
+
+// W2WFP (w2wfp.md 19): the static scan screen. While a zone scan searches, Home keeps showing the channel the scan
+// started from (its name, zone, frequencies and mode, taken while the radio wasn't scanning), with the strip's scan
+// chip; a stop that holds on a signal shows as it is. With the scan display set to each channel, the view is left alone
+static struct {
+	char name[CODEPLUG_NAME_LEN + 1];
+	char zone[CODEPLUG_NAME_LEN + 1];
+	uint32_t rx_hz, tx_hz;
+	uint8_t mode;
+	bool have;
+} scan_home;
+
+void ui_app_scan_view(radio_view_t *v)
+{
+	// W2WFP (w2wfp.md 24): the repeater released our NXDN call with our ID: say so, as a Kenwood's light does
+	static uint8_t confirm_seen;
+	static bool confirm_primed;
+	if (!confirm_primed) {
+		confirm_primed = true;
+		confirm_seen = v->talk_confirm;
+	} else if (v->talk_confirm != confirm_seen) {
+		// (simple mode shows it on the LED only: the radio doesn't count it there; w2wfp.md 31)
+		static char confirm_text[64];
+		sbuf_t b;
+		confirm_seen = v->talk_confirm;
+		sb_init(&b, confirm_text, sizeof confirm_text);
+		sb_str(&b, TR(NXDN_TOAST_TALK_CONFIRMED, "Repeater confirmed"));
+#if CONFIG_NXDN
+		sb_str(&b, TR(NXDN_TOAST_CONF_TX_RAN, ": TX RAN "));
+		sb_u32(&b, v->nxdn.tx_ran, 1);
+		sb_str(&b, TR(NXDN_TOAST_CONF_RX_RAN, ", RX RAN "));
+		sb_u32(&b, v->nxdn.ran, 1);
+#endif
+		ui_toast(confirm_text);
+	}
+	if (v->scan == 0 && !v->scan_resume) {
+		if (!v->vfo) {
+			memcpy(scan_home.name, v->ch.name, sizeof scan_home.name);
+			memcpy(scan_home.zone, v->zone_name, sizeof scan_home.zone);
+			scan_home.rx_hz = v->ch.rx_hz;
+			scan_home.tx_hz = v->ch.tx_hz;
+			scan_home.mode = v->ch.mode;
+			scan_home.have = true;
+		}
+		return;
+	}
+	// zone scans only (1), while searching: listen (0) or probe (1); hold (2) and resume (3) show the signal's channel
+	if (v->scan != 1 || v->scan_phase > 1 || !scan_home.have || ui_svc_w2_scan_show() != 0) {
+		return;
+	}
+	memcpy(v->ch.name, scan_home.name, sizeof scan_home.name);
+	memcpy(v->zone_name, scan_home.zone, sizeof scan_home.zone);
+	v->ch.rx_hz = scan_home.rx_hz;
+	v->ch.tx_hz = scan_home.tx_hz;
+	v->ch.mode = scan_home.mode;
+}
+
 void ui_scan_toggle(void)
 {
 #if CONFIG_DUAL_WATCH
@@ -1088,8 +1146,36 @@ void ui_scan_toggle(void)
 		return;
 	}
 	ui_st.scanning = on;
-	ui_toast(!on ? TR(SCAN_TOAST_STOPPED, "Scan stopped") : view->vfo ?
-		TR(SCAN_TOAST_SCANNING_BAND, "Scanning the band") : TR(SCAN_TOAST_SCANNING_ZONE, "Scanning this zone"));
+	if (!on || view->vfo) {
+		ui_toast(!on ? TR(SCAN_TOAST_STOPPED, "Scan stopped") : TR(SCAN_TOAST_SCANNING_BAND, "Scanning the band"));
+		return;
+	}
+	// W2WFP (w2wfp.md 19): what is scanned, by name: the zone's scan list, else the zone
+	static char text[24 + CODEPLUG_NAME_LEN];
+	uint8_t list = scan_zone_only ? 0 : ui_svc_zone_scan_list(view->zone_index);
+	const char *name = list != 0 ? ui_svc_scan_list_name(list) : view->zone_name;
+	if (name[0] == '\0') {
+		ui_toast(TR(SCAN_TOAST_SCANNING_ZONE, "Scanning this zone"));
+		return;
+	}
+	sbuf_t b;
+	sb_init(&b, text, sizeof text);
+	sb_str(&b, TR(W2_SCAN_TOAST_SCANNING, "Scanning "));
+	sb_str(&b, name);
+	ui_toast(text);
+}
+
+// W2WFP (w2wfp.md 19): the scan key function that picks what the next scan covers. A scan running starts again with it
+static void scan_mode_key(void)
+{
+	scan_zone_only = !scan_zone_only;
+	ui_svc_scan_zone_only(scan_zone_only);
+	if (ui_st.scanning && !view->vfo) {
+		ui_svc_scan(false);
+		ui_svc_scan(true);
+	}
+	ui_toast(scan_zone_only ? TR(W2_SCAN_TOAST_ZONE_ONLY, "Scan: the zone's channels") :
+		TR(W2_SCAN_TOAST_LIST, "Scan: the zone's scan list"));
 }
 
 #if CONFIG_DMR
@@ -2231,6 +2317,10 @@ void ui_app_init(void)
 #if CONFIG_UI_KAWAII
 					  UI_SET_CLASSIC_STYLE, UI_SET_HOME_NAME_FIRST,
 #endif
+					  UI_SET_W2_HOME, UI_SET_W2_TG,
+#if CONFIG_W2_STYLES
+					  UI_SET_W2_STYLE, UI_SET_W2_UTC_OFF,
+#endif
 #if CONFIG_DUAL_WATCH
 					  UI_SET_DUAL_TALK_BACK, UI_SET_HOME_COMPACT_DUAL,
 #endif
@@ -2256,7 +2346,8 @@ void ui_app_init(void)
 	dirty = true;
 }
 
-uint8_t ui_app_brightness(void) { return ui_st.brightness; }
+// W2WFP: night mode has its own, dimmer level (w2wfp.md 15)
+uint8_t ui_app_brightness(void) { return ui_st.night ? ui_svc_w2_night_level() : ui_st.brightness; }
 
 #if CONFIG_BACKLIGHT_TEST
 // The backlight tests hold the light: the UI task's dim and off times and key wake-ups leave it alone while held
@@ -2345,6 +2436,15 @@ void ui_apply_setting(uint8_t id, int32_t v)
 #endif
 	case UI_SET_HOME_TEXT_COLOR: ui_st.home_text_color = v >= 0 && v < UI_ACCENT_COUNT ? (uint8_t)v : 0; break;
 	case UI_SET_HOME_COMPACT_DUAL: ui_st.home_compact_dual = v != 0; break;
+	case UI_SET_W2_HOME: ui_st.w2_home = v != 0; break;
+	case UI_SET_W2_TG: ui_st.w2_tg = (uint8_t)(v >= 0 && v <= 2 ? v : 0); break;
+#if CONFIG_W2_STYLES
+	case UI_SET_W2_STYLE:
+		ui_st.w2_style = (uint8_t)(v >= 0 && v < UI_W2_STYLE_COUNT ? v : 0);
+		ui_style_set(ui_st.w2_style);	// the menus follow (w2wfp.md 33)
+		break;
+	case UI_SET_W2_UTC_OFF: ui_st.w2_utc_off = (int8_t)(v >= -12 && v <= 14 ? v : 0); break;
+#endif
 	case UI_SET_AUTO_LOCK_S: ui_st.auto_lock_s = clamp_u16(v); break;
 	case UI_SET_ALIAS_SHOW: ui_st.alias_show = v != 0; break;
 	case UI_SET_HEAR_ALL_DEFAULT:
@@ -2506,6 +2606,28 @@ void ui_app_key(const input_event_t *ev)
 		ui_svc_beep(UI_BEEP_KEY);
 	if (emergency_key(ev))
 		return;
+	if (ev->action == ACT_SCAN_MODE && (ev->gesture == GESTURE_PRESS || ev->gesture == GESTURE_LONG) && !ui_st.locked) {
+		scan_mode_key();
+		return;
+	}
+#if CONFIG_W2_STYLES
+	// W2WFP Bright mode / Dark mode (w2wfp.md 30): the light and dark themes, kept in the settings record so the choice
+	// outlives a power cycle; from high contrast or night red it goes to Dark mode. Works locked, as night mode does
+	if (ev->action == ACT_BRIGHT_DARK && (ev->gesture == GESTURE_PRESS || ev->gesture == GESTURE_LONG)) {
+		uint8_t t = ui_theme_get() == UI_THEME_DARK ? UI_THEME_LIGHT : UI_THEME_DARK;
+		(void)ui_svc_setting_set(UI_SET_THEME, t);
+		ui_apply_setting(UI_SET_THEME, t);
+		ui_toast(t == UI_THEME_LIGHT ? TR(W2_TOAST_BRIGHT_MODE, "Bright mode") : TR(W2_TOAST_DARK_MODE, "Dark mode"));
+		return;
+	}
+#endif
+	// W2WFP night mode (w2wfp.md 15): works with the keys locked, so the radio can go dark in a holster
+	if (ev->action == ACT_NIGHT && (ev->gesture == GESTURE_PRESS || ev->gesture == GESTURE_LONG)) {
+		ui_st.night = !ui_st.night;
+		gfx_night(ui_st.night ? ui_svc_w2_night_color() : 0);
+		ui_toast(ui_st.night ? TR(W2_TOAST_NIGHT_ON, "Night mode on") : TR(W2_TOAST_NIGHT_OFF, "Night mode off"));
+		return;
+	}
 	// Key lock: only long QUICK (and PTT, MONITOR, emergency) get through
 	// Long * locks only from Home (principles 3): in a menu it would lock the keys mid-task, and in text entry a slow *
 	// is a delete. It unlocks from anywhere (auto lock can lock with a menu open)
@@ -2835,6 +2957,16 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 #endif
 	ui_svc_poll();
 	ui_svc_keys_poll();
+	if (ui_svc_w2_take()) {		// W2WFP: a codeplug set them (ui_svc_storage.c w2_ui_keys)
+		static const uint8_t w2_ids[] = { UI_SET_UPDOWN_HOME, UI_SET_AUTO_LOCK_S, UI_SET_W2_HOME, UI_SET_W2_TG,
+						  UI_SET_PTT_LOCKED,
+#if CONFIG_W2_STYLES
+						  UI_SET_W2_STYLE, UI_SET_W2_UTC_OFF, UI_SET_THEME,
+#endif
+		};
+		for (uint8_t i = 0; i < sizeof w2_ids; i++)
+			ui_apply_setting(w2_ids[i], ui_svc_setting_get(w2_ids[i]));
+	}
 #if CONFIG_ZONE_EDIT
 	ui_svc_zone_poll();
 #endif
@@ -2974,7 +3106,9 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 		ui_st.unread = unread;
 		dirty = true;
 	}
-	bool scanning = v->scan != 0 && v->scan != 3;	// 3: dual watch, which Home shows on its own (ui_dual.c)
+	// 3: dual watch, which Home shows on its own (ui_dual.c). W2WFP: a scan PTT paused still counts: it resumes by itself,
+	// and Back or the scan key ends it (w2wfp.md 19)
+	bool scanning = (v->scan != 0 && v->scan != 3) || v->scan_resume;
 #if CONFIG_DUAL_WATCH
 	if (ui_dual_tick(v, now_ms))
 		dirty = true;

@@ -113,6 +113,9 @@ typedef struct {
 	uint8_t sfr_cwid;	// our SFR repeater's CW ID interval: 0 off, 1 5 min, 2 10, 3 15, 4 30 (CONFIG_SFR_CWID)
 	// Broadcast FM (CONFIG_BCAST_FM)
 	uint8_t bcast_step;	// the VFO's automatic step there: RADIO_BCAST_STEP_200_ODD or RADIO_BCAST_STEP_100
+	// W2WFP (w2wfp.md 36): receive sensitivity, RX_SENS_* (radio/voice_audio.h): the weakest signal that opens the
+	// speaker (0 Normal: no limit)
+	uint8_t rx_sens;
 } radio_settings_t;
 
 // radio_settings_t.bcast_step: 200 kHz between the odd tenths (88.1, 88.3 MHz: the broadcast channels of the
@@ -496,6 +499,17 @@ typedef struct {
 	uint16_t zone_size;
 	uint16_t channel_number;	// codeplug channel number, 0 in VFO
 	char zone_name[CODEPLUG_NAME_LEN + 1];
+	// W2WFP (docs/spec/w2wfp.md 4): the P25 or NXDN caller's name from the codeplug's contacts (a private contact with
+	// the unit's ID), "" if none; air_src_id is the ID it was looked up for
+	uint32_t air_src_id;
+	char air_src_name[CODEPLUG_NAME_LEN + 1];
+	// ... and the group called and the group PTT calls, their names from the group contacts ("" if none)
+	uint32_t air_dst_id, air_talk_id;
+	char air_dst_name[CODEPLUG_NAME_LEN + 1];
+	char air_talk_name[CODEPLUG_NAME_LEN + 1];
+	// ... W2WFP (w2wfp.md 32): in a trunked talk group scan, the name of the scan's channel on air_dst_id's group when
+	// it isn't the channel the scan runs on ("" otherwise): the title while that group is heard
+	char air_dst_chan[CODEPLUG_NAME_LEN + 1];
 	channel_t ch;		// what the radio is set to now (VFO: the VFO settings, with ch.name "VFO")
 	uint8_t power;		// effective board power level index
 	bool temporary;		// a temporary change (P7) is in effect on this channel
@@ -537,6 +551,13 @@ typedef struct {
 	uint8_t scan_skipped;	// nuisance-deleted stops
 	uint16_t scan_probes;	// this scan: stops probed (a carrier at the end of the dwell)
 	uint16_t scan_synced;	// ... stops where sync was heard (DMR: bursts with the channel's color code)
+	// W2WFP scan lists (docs/spec/w2wfp.md 18): the list the scan follows (0: the zone's own channels), and whether
+	// this stop is a priority channel (the marker). The list's name is not here: the screen reads it from the
+	// codeplug, so the view copied for the UI, the host link and the debug link carries no name (18.6)
+	uint8_t scan_list;
+	uint8_t scan_pri;
+	uint8_t scan_resume;	// W2WFP: a scan PTT paused will resume (w2wfp.md 19): the UI shows it as still scanning
+	uint8_t talk_confirm;	// W2WFP (w2wfp.md 24): counts talk confirmations (the repeater released our call); wraps
 	bool rx2;		// dual watch hears both channels at once: the second receiver has the one not selected
 	uint8_t dual_busy;	// dual watch on one receiver: bit i, channel i had a signal when the receiver last looked
 				// at it during the wait after a call on the other (shown, not played)
@@ -590,9 +611,6 @@ typedef struct {
 #endif
 #if CONFIG_DMR_ROAMING
 	radio_roam_view_t roam;
-#endif
-#if CONFIG_P25 || CONFIG_NXDN
-	char air_src_name[CODEPLUG_NAME_LEN + 1];
 #endif
 #if CONFIG_P25
 	radio_p25_view_t p25;	// P25 conventional (docs/spec/p25.md 7): the call heard, the engine's transmit state
@@ -787,6 +805,8 @@ bool radio_req_dmr_replay(radio_dmr_replay_cmd_t cmd);
 #endif
 
 void radio_req_scan(uint8_t cmd);		// radio_scan_cmd_t; TOGGLE: stop if scanning, else zone (or VFO in the VFO)
+// W2WFP (docs/spec/w2wfp.md 19): the same, a zone scan of the zone's own channels when zone_only, else its scan list
+void radio_req_scan_w2(uint8_t cmd, bool zone_only);
 void radio_req_scan_vfo(uint32_t lo_hz, uint32_t hi_hz);
 void radio_req_scan_dual(uint16_t pos);		// the current channel (selected) and zone position pos
 // Dual watch (CONFIG_DUAL_WATCH; docs/spec/radio-features.md 2.1): the receiver alternates between two channels, each

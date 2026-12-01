@@ -153,6 +153,9 @@ bool radio_p25_begin(const channel_t *ch, uint16_t number, uint32_t own_id);
 void radio_p25_end(void);
 bool radio_p25_running(void);
 // The engine runs a trunked channel (P25T, CONFIG_P25_TRUNK): the follower tunes
+// W2WFP (w2wfp.md 26): the talk groups a scan adds on a trunked channel (n 0: none). Radio task
+#define RADIO_P25_TRUNK_GROUPS	64u
+void radio_p25_trunk_scan(const uint16_t *ids, uint8_t n);
 bool radio_p25_trunked(void);
 void radio_p25_retuned(void);
 // The settings or the channel's parameters changed: the engine takes them (not while transmitting)

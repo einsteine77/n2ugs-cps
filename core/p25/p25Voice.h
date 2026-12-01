@@ -91,6 +91,8 @@ void p25VoicePause(void);	// stop PCM before the RF provider switches clocks, ke
 void p25VoiceTx(bool on);
 // The mic samples' gain step, as ambeVoiceSetMicGain (radio/mic_gain.h). Any task
 void p25VoiceSetMicGain(uint8_t step);
+// W2WFP: the same as a gain in dB, -16..+16 (radio/voice_audio.h)
+void p25VoiceSetMicGainDb(int8_t db);
 // Stop (radio task, after p25_engine_end): the stream stops and mem is free again
 void p25VoiceEnd(void);
 // Whether the voice stream runs (its callback owns hal_audio_t). Radio task only

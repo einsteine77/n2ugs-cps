@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "board.h"
+#include "radio/voice_audio.h"
 #include "radio/radio_sm.h"
 #include "codeplug/codeplug_modes.h"
 #if CONFIG_APRS
@@ -698,10 +699,50 @@ static void kv_t3_clear(void)
 // The signaling tones' records (sigtone.h): one per event, kv_sig_len -1 when the key is absent
 static int16_t kv_sig_len[SIG_EV_COUNT] = { -1, -1, -1 };
 static uint8_t kv_sig[SIG_EV_COUNT][SIG_REC_LEN];
+static int32_t kv_w2_delay = -1;	// W2WFP: CODEPLUG_KEY_W2_PTT_DELAY, -1 absent
 static bool kv_is_sig(uint16_t key) { return key >= CODEPLUG_KEY_SIG_BEGIN && key <= CODEPLUG_KEY_SIG_IDLE; }
 static bool kv_is_tone(uint16_t key) { return key >= CODEPLUG_KEY_CALL_END_TONE && key <= CODEPLUG_KEY_TX_DENY_TONE; }
+// W2WFP: the scan lists live in the settings area (w2wfp.md 18), which this test's fake codeplug has none of
+static int16_t kv_cmode = -1;	// W2WFP: byte 0 of the contacts' modes (w2wfp.md 20), -1 absent
+static int16_t kv_csys3 = -1;	// W2WFP: contact 3's trunked system (w2wfp.md 28), -1 the key absent
+int codeplug_kv_get_at(uint16_t key, uint16_t offset, void *buf, uint16_t max)
+{
+	if (key == CODEPLUG_KEY_W2_CONTACT_SYS && kv_csys3 >= 0 && max != 0) {
+		if (offset > 2) {
+			return 0;
+		}
+		*(uint8_t *)buf = offset == 2 ? (uint8_t)kv_csys3 : 0u;
+		return 1;
+	}
+	if (key == CODEPLUG_KEY_W2_CONTACT_MODE && kv_cmode >= 0 && max != 0) {
+		if (offset != 0) {
+			return 0;
+		}
+		*(uint8_t *)buf = (uint8_t)kv_cmode;
+		return 1;
+	}
+	return -1;
+}
+
+#if CONFIG_W2_STYLES
+// W2WFP display styles' keys, 0x8029-0x802C (w2wfp.md 30): one stored byte each, -1 absent
+static int16_t kv_w2s[4] = { -1, -1, -1, -1 };
+#endif
+
 int codeplug_kv_get(uint16_t key, void *buf, uint16_t max)
 {
+#if CONFIG_W2_STYLES
+	if (key >= CODEPLUG_KEY_W2_STYLE && key <= CODEPLUG_KEY_W2_STYLE_EXTRA) {
+		int16_t v = kv_w2s[key - CODEPLUG_KEY_W2_STYLE];
+		if (v < 0) {
+			return -1;
+		}
+		if (max > 0) {
+			*(uint8_t *)buf = (uint8_t)v;
+		}
+		return 1;
+	}
+#endif
 	if (kv_is_sig(key)) {
 		int e = key - CODEPLUG_KEY_SIG_BEGIN;
 		if (kv_sig_len[e] < 0) {
@@ -715,6 +756,14 @@ int codeplug_kv_get(uint16_t key, void *buf, uint16_t max)
 			memcpy(buf, kv_t3[i].v, max < kv_t3[i].len ? max : kv_t3[i].len);
 			return kv_t3[i].len;
 		}
+	}
+	if (key == CODEPLUG_KEY_W2_PTT_DELAY) {
+		if (kv_w2_delay < 0) {
+			return -1;
+		}
+		uint8_t b[2] = { (uint8_t)kv_w2_delay, (uint8_t)(kv_w2_delay >> 8) };
+		memcpy(buf, b, max < 2 ? max : 2);
+		return 2;
 	}
 	if (kv_is_tone(key)) {
 		if (kv_tone[key - CODEPLUG_KEY_CALL_END_TONE] < 0) {
@@ -752,7 +801,9 @@ static bool kv_set(uint16_t key, const uint8_t *v, uint16_t len)
 		kv_serial++;
 		return true;
 	}
-	if (kv_is_tone(key) && len == 1) {
+	if (key == CODEPLUG_KEY_W2_PTT_DELAY && len == 2) {
+		kv_w2_delay = v[0] | v[1] << 8;
+	} else if (kv_is_tone(key) && len == 1) {
 		kv_tone[key - CODEPLUG_KEY_CALL_END_TONE] = v[0];
 	} else if (key == CODEPLUG_KEY_ARS_SERVER && len == 4) {
 		kv_ars_present = true;
@@ -768,8 +819,18 @@ static bool kv_set(uint16_t key, const uint8_t *v, uint16_t len)
 }
 uint8_t codeplug_kv_serial(void) { return kv_serial; }
 // The tag layer's writes (codeplug_tag.c): record keys only
+#if CONFIG_W2_STYLES
+static unsigned kv_style_writes;	// W2WFP: the display style written back from the radio's menu (w2wfp.md 33)
+#endif
 bool codeplug_kv_set(uint16_t key, const void *value, uint16_t len)
 {
+#if CONFIG_W2_STYLES
+	if (key == CODEPLUG_KEY_W2_STYLE && len == 1) {
+		kv_w2s[0] = *(const uint8_t *)value;
+		kv_style_writes++;
+		return true;
+	}
+#endif
 	return !kv_held && kv_set(key, value, len);
 }
 bool codeplug_kv_remove(uint16_t key)
@@ -798,7 +859,16 @@ void codeplug_kv_begin(codeplug_kv_cursor_t *c, uint16_t lo, uint16_t hi)
 }
 int codeplug_kv_next(codeplug_kv_cursor_t *c, uint16_t *key, void *buf, uint16_t max)
 {
-	for (; !c->done && c->at <= c->hi && c->at <= CODEPLUG_KEY_SIG_IDLE; c->at++) {
+	for (; !c->done && c->at <= c->hi; c->at++) {
+		bool single = c->at <= CODEPLUG_KEY_SIG_IDLE || c->at == CODEPLUG_KEY_W2_PTT_DELAY;
+#if CONFIG_W2_STYLES
+		single = single || (c->at >= CODEPLUG_KEY_W2_STYLE && c->at <= CODEPLUG_KEY_W2_STYLE_EXTRA);
+#endif
+		if (!single) {
+			if (c->at > CODEPLUG_KEY_SIG_IDLE && c->at < CODEPLUG_KEY_W2_PTT_DELAY)
+				c->at = CODEPLUG_KEY_W2_PTT_DELAY - 1u;	// nothing stored between
+			continue;
+		}
 		int n = codeplug_kv_get(c->at, buf, max);
 		if (n >= 0) {
 			*key = c->at++;
@@ -2006,6 +2076,7 @@ static void test_dmr_rx(void)
 	CHECK(d->call.src == 9991234 && d->call.dst == 201 && d->call.group && strcmp(d->call.dst_name, "Main Ops") == 0);
 	CHECK(strcmp(d->call.src_name, "Joe") == 0);	// a private contact in the listen list
 	CHECK(d->rssi_dbm == -85);
+	CHECK(sm.rxs_call && sm.rxs_open);	// W2WFP: receive sensitivity Normal plays every call (w2wfp.md 36)
 	CHECK(hw.led[LED_GREEN] && !hw.audio);		// FM speaker path stays off: DMR voice is PCM
 	CHECK(aud.started);
 	ambe_voice_stats_t vs;
@@ -2019,6 +2090,28 @@ static void test_dmr_rx(void)
 	CHECK(sm.view.state == RS_IDLE && d->state == RDMR_IDLE && !hw.led[LED_GREEN]);
 	CHECK(d->last_ms != 0 && d->last.src == 9991234 && d->last.dst == 201 && sm.view.last_rx_ms != 0);
 	CHECK(!d->reply_active);	// the talk target's own talkgroup: no reply window
+	CHECK(!sm.rxs_call && sm.rxs_open);
+
+	// W2WFP (w2wfp.md 36): receive sensitivity Local, a call at -110 dBm: shown, its voice gated to silence; one at
+	// -85 dBm plays
+	radio_settings_t rset = sm.set;
+	rset.rx_sens = RX_SENS_LOCAL;
+	radio_sm_set_settings(&sm, &rset, now);
+	burst_rssi = -110;
+	hear_call(true, 201, 9991234, 2, 1, false);
+	CHECK(d->state == RDMR_RX && sm.rxs_call && sm.rxs_decided && !sm.rxs_open);
+	burst_lc((uint8_t[9]){ 0 }, 2, true);
+	burst_lc(lc, 2, true);
+	run(100);
+	CHECK(d->state == RDMR_IDLE && !sm.rxs_call && sm.rxs_open);
+	burst_rssi = -85;
+	hear_call(true, 201, 9991234, 2, 1, false);
+	CHECK(d->state == RDMR_RX && sm.rxs_call && sm.rxs_open);
+	burst_lc((uint8_t[9]){ 0 }, 2, true);
+	burst_lc(lc, 2, true);
+	run(100);
+	rset.rx_sens = RX_SENS_NORMAL;
+	radio_sm_set_settings(&sm, &rset, now);
 
 	// TG 9 (in the listen list) opens the reply window to TG 9; BACK (RREQ_REPLY_CANCEL) ends it
 	hear_call(true, 9, 9995555, 2, 1, true);
@@ -4156,6 +4249,7 @@ bool radio_dtmf_ready(void) { return sm.view.dtmf_ready; }
 radio_state_t radio_get_state(void) { return (radio_state_t)sm.view.state; }
 input_inject_t input_inject_ptt(bool down, uint32_t max_ms) { (void)down; (void)max_ms; return INPUT_INJ_OK; }
 void radio_req_scan(uint8_t cmd) { req(RREQ_SCAN, cmd); }
+void radio_req_scan_w2(uint8_t cmd, bool zone_only) { (void)zone_only; req(RREQ_SCAN, cmd); }
 void radio_req_vfo_step_size(uint32_t hz) { req(RREQ_VFO_STEP_SIZE, (int32_t)hz); }
 void radio_req_dual(const radio_dual_ref_t ref[2], uint8_t sel)
 {
@@ -5678,6 +5772,64 @@ static void test_soft_volume(void)
 	fake_power.volume = NULL;
 	fake_radio.volume = NULL;
 }
+
+#if CONFIG_W2_STYLES
+// W2WFP display styles (w2wfp.md 30): the style, the clock's offset and the extras follow the codeplug's keys at every
+// load; the mode sets the theme only when it changes from the one last seen, so the Bright / Dark key's choice stands
+static void test_w2_style_keys(void)
+{
+	memset(kv_w2s, 0xFF, sizeof kv_w2s);
+	cp_serial++;
+	ui_svc_keys_poll();
+	(void)ui_svc_w2_take();
+	CHECK(ui_svc_setting_set(UI_SET_THEME, 0));	// Dark
+	kv_w2s[0] = 2;		// Modern
+	kv_w2s[1] = 0;		// Bright mode
+	kv_w2s[2] = 0xFB;	// UTC-5
+	kv_w2s[3] = 3;		// LAST and the protocol line
+	cp_serial++;
+	ui_svc_keys_poll();
+	CHECK(ui_svc_w2_take());
+	CHECK(ui_svc_setting_get(UI_SET_W2_STYLE) == 2 && ui_svc_setting_get(UI_SET_W2_UTC_OFF) == -5);
+	CHECK(ui_svc_w2_style_extras() == 3 && ui_svc_setting_get(UI_SET_THEME) == 1);
+	// The key toggles to Dark mode; the same codeplug again (a reload, our own write) leaves it
+	CHECK(ui_svc_setting_set(UI_SET_THEME, 0));
+	cp_serial++;
+	ui_svc_keys_poll();
+	CHECK(ui_svc_setting_get(UI_SET_THEME) == 0 && ui_svc_setting_get(UI_SET_W2_STYLE) == 2);
+	// A codeplug with the other mode sets it
+	kv_w2s[1] = 1;
+	CHECK(ui_svc_setting_set(UI_SET_THEME, 1));
+	cp_serial++;
+	ui_svc_keys_poll();
+	CHECK(ui_svc_setting_get(UI_SET_THEME) == 0);
+	// Out of range reads as absent: Standard, UTC, no extras; an absent mode leaves the theme
+	kv_w2s[0] = 5;
+	kv_w2s[1] = -1;
+	kv_w2s[2] = 20;
+	kv_w2s[3] = 9;
+	CHECK(ui_svc_setting_set(UI_SET_THEME, 1));
+	cp_serial++;
+	ui_svc_keys_poll();
+	CHECK(ui_svc_setting_get(UI_SET_W2_STYLE) == 0 && ui_svc_setting_get(UI_SET_W2_UTC_OFF) == 0);
+	CHECK(ui_svc_w2_style_extras() == 0 && ui_svc_setting_get(UI_SET_THEME) == 1);
+	CHECK(kv_style_writes == 0);	// what a codeplug set, out of range included, is never written back
+	// Set on the radio (Settings > Display > Display style): written to the codeplug's key, once
+	CHECK(ui_svc_setting_set(UI_SET_W2_STYLE, 1));
+	ui_svc_keys_poll();
+	storage_job_poll();
+	CHECK(kv_style_writes == 1 && kv_w2s[0] == 1);
+	ui_svc_keys_poll();
+	storage_job_poll();
+	CHECK(kv_style_writes == 1);
+	memset(kv_w2s, 0xFF, sizeof kv_w2s);
+	CHECK(ui_svc_setting_set(UI_SET_THEME, 0));
+	cp_serial++;
+	ui_svc_keys_poll();
+	(void)ui_svc_w2_take();
+	CHECK(ui_svc_setting_get(UI_SET_W2_STYLE) == 0 && kv_style_writes == 1);
+}
+#endif
 
 static void test_side_keys(void)
 {
@@ -8403,10 +8555,19 @@ static void test_p25_trunk(void)
 	p25_engine_tx_stop(&far_eng);
 	site.grant_tg = 0;
 	run(600);
+	// W2WFP (w2wfp.md 27): after the talker's simple terminator the radio waits on the channel for a reply
+	CHECK(!far_tx && hw.rx_hz == TS_VOICE && v->trunk == RADIO_P25_TRUNK_VOICE);
+	// ... which comes there, no new grant on the control channel: heard
+	CHECK(p25_engine_tx_prepare(&far_eng) && p25_engine_tx_go(&far_eng));
+	far_tx = true;
+	run(600);
+	CHECK(hw.rx_hz == TS_VOICE && v->trunk == RADIO_P25_TRUNK_VOICE && (v->flags & RADIO_P25_PLAYED) && v->dst == 201);
+	p25_engine_tx_stop(&far_eng);
+	run(2100);	// no reply this time: back after the wait
 	CHECK(!far_tx && hw.rx_hz == TS_CC1 && v->trunk == RADIO_P25_TRUNK_CONTROL && sm.view.state == RS_IDLE);
 	p25VoiceGetStats(&vs);
 	radio_p25_stats(&st);
-	CHECK(vs.rx_calls == 1 && vs.rx_in > 0 && st.trunk_retunes >= 2 && st.trunk_untuned == 0 && st.tx_calls == 0);
+	CHECK(vs.rx_calls == 2 && vs.rx_in > 0 && st.trunk_retunes >= 2 && st.trunk_untuned == 0 && st.tx_calls == 0);
 	p25t_view_text(buf, sizeof buf);
 	CHECK(strstr(buf, "p25t.tg=201\np25t.src=1001\n") != NULL && strstr(buf, "p25t.follows=1\n") != NULL);
 	CHECK(fair[0].begins == 0 && fair[0].keyed_violations == 0);
@@ -8480,6 +8641,100 @@ static void test_p25_trunk(void)
 	CHECK(sm.view.tx_deny == TXDENY_RX_ONLY && hw.tx_calls == keyed);
 	req(RREQ_PTT, 0);
 	trunk_load_fails = false;
+	req(RREQ_ZONE_POS, 0);
+	far_stop();
+	site.on = false;
+}
+#endif
+
+#if CONFIG_P25_TRUNK && CONFIG_SCAN
+// W2WFP (w2wfp.md 26): talk groups beyond the channel's own on a trunked channel. Its RX group list's are followed;
+// Scan adds the talk groups of the zone's channels of the same system, the radio holding the control channel
+static const char *p25t_title;	// W2WFP (w2wfp.md 32): when set, the heard group's scan channel the view names
+
+static void p25t_call(uint16_t tg, bool want_followed)
+{
+	const radio_p25_view_t *v = &sm.view.p25;
+	far_begin(TS_NAC, 1001, false, tg);
+	site.grant_tg = tg;
+	site.grant_ch = 0x100A;
+	CHECK(p25_engine_tx_prepare(&far_eng) && p25_engine_tx_go(&far_eng));
+	far_tx = true;
+	run(800);
+	if (want_followed) {
+		CHECK(hw.rx_hz == TS_VOICE && v->trunk == RADIO_P25_TRUNK_VOICE && v->dst == tg);
+		if (p25t_title != NULL)
+			CHECK(sm.view.air_dst_id == tg && strcmp(sm.view.air_dst_chan, p25t_title) == 0);
+	} else {
+		CHECK(hw.rx_hz == TS_CC1 && v->trunk == RADIO_P25_TRUNK_CONTROL);
+	}
+	p25_engine_tx_stop(&far_eng);
+	site.grant_tg = 0;
+	run(2100);	// the reply wait (w2wfp.md 27), then back
+	CHECK(!far_tx && hw.rx_hz == TS_CC1 && v->trunk == RADIO_P25_TRUNK_CONTROL);
+}
+
+static void test_p25_trunk_scan(void)
+{
+	setup_codeplug_p25();
+	add(3, "P25T sys", TS_CC1, RADIO_MODE_DMR, true, 2);
+	chans[3].kind = CODEPLUG_KIND_P25_TRUNK;
+	chans[3].system = 0;
+	// another talk group channel of the system in the zone: contact 3, talk group 9
+	add(5, "P25T TG9", TS_CC1, RADIO_MODE_DMR, true, 2);
+	chans[5].kind = CODEPLUG_KIND_P25_TRUNK;
+	chans[5].system = 0;
+	chans[5].contact = 3;
+	memset(&stored_trunk, 0, sizeof stored_trunk);
+	stored_trunk.sys = (p25_tsys_t){ .wacn = TS_WACN, .sysid = TS_SYSID, .cc_nac = TS_NAC };
+	stored_trunk.unit_id = 4321;
+	stored_trunk.ctl_count = 1;
+	stored_trunk.ctl[0] = (p25_ctl_t){ .chan = 0x1001, .rx_hz = TS_CC1 };
+	stored_trunk.iden_set = 1u << 1;
+	stored_trunk.iden[1] = (p25_iden_t){ .base_hz = TS_BASE, .spacing_hz = 12500, .type = P25_IDEN_FDMA };
+	stored_trunk.talk_group = 201;
+	memset(&site, 0, sizeof site);
+	site.cc_hz = TS_CC1;
+	site.voice_hz = TS_VOICE;
+	site.on = true;
+	start();
+	p25_defaults();
+	aud.feed = true;
+	req(RREQ_ZONE_POS, 2);
+	run(1500);
+	CHECK(radio_p25_trunked() && sm.view.p25.trunk == RADIO_P25_TRUNK_CONTROL);
+
+	// Not scanning: talk group 9 (another channel's) isn't followed, the channel's own is
+	p25t_call(9, false);
+	p25t_call(201, true);
+	// Scan: the radio stays on the control channel and follows talk group 9 too
+	req(RREQ_SCAN, RSCAN_ZONE);
+	CHECK(sm.tscan && sm.view.scan == SCAN_ZONE && sm.view.scan_phase == SCAN_PH_HOLD && hw.rx_hz == TS_CC1);
+	run(200);
+	CHECK(sm.tscan && sm.view.channel_number == 3);
+	p25t_title = "P25T TG9";	// W2WFP (w2wfp.md 32): titled as the scan's channel of the group heard
+	p25t_call(9, true);
+	p25t_title = "";		// ... the channel the scan runs on: its own title
+	p25t_call(201, true);
+	p25t_title = NULL;
+	p25t_call(300, false);		// a talk group no channel of the zone has
+	// Stopped: talk group 9 is left again
+	req(RREQ_SCAN, RSCAN_STOP);
+	CHECK(!sm.tscan && sm.view.scan == 0);
+	p25t_call(9, false);
+	// Leaving the channel ends a scan
+	req(RREQ_SCAN, RSCAN_ZONE);
+	CHECK(sm.tscan);
+	req(RREQ_ZONE_POS, 0);
+	run(100);
+	CHECK(!sm.tscan && sm.view.scan == 0);
+
+	// The RX group list (contacts 201 and 9; the private one skipped): talk group 9 followed without a scan
+	chans[3].listen_list = 1;
+	req(RREQ_ZONE_POS, 2);
+	run(1500);
+	p25t_call(9, true);
+	chans[3].listen_list = 0;
 	req(RREQ_ZONE_POS, 0);
 	far_stop();
 	site.on = false;
@@ -8633,6 +8888,9 @@ static void test_p25(void)
 #if CONFIG_P25_TRUNK
 	test_p25_trunk();
 	test_p25_trunk_tx();
+#if CONFIG_SCAN
+	test_p25_trunk_scan();
+#endif
 #endif
 	test_p25_rx();
 	test_p25_monitor();
@@ -8886,6 +9144,8 @@ static void test_nxdn_rx(void)
 	CHECK(strcmp(sm.view.air_src_name, "WX2NX") == 0);
 	CHECK(v->src == 2001 && v->dst == 20 && v->ran == 1 && !(v->flags & (RADIO_NXDN_UNIT | RADIO_NXDN_ENC)));
 	CHECK(dec_in_order >= 30);
+	// W2WFP (w2wfp.md 4): the caller's ID noted for the simple Home; its name stays the fork's lookup's (above)
+	CHECK(sm.view.air_src_id == 2001 && strcmp(sm.view.air_src_name, "WX2NX") == 0);
 	nxdn_engine_tx_stop(&nfar);
 	run(500);
 	CHECK(sm.view.state == RS_IDLE && !(v->flags & RADIO_NXDN_RX) && v->src == 2001);	// the last call stays
@@ -8915,14 +9175,149 @@ static void test_nxdn_rx(void)
 	nxdn_engine_tx_stop(&nfar);
 	run(500);
 	// ... and one to our group plays
+	added_contact = (contact_t){ "Unit 2002 Will", 2002, CONTACT_PRIVATE, 0 };	// W2WFP: a contact for the caller
 	nfar_begin(true, 1, 2002, false, 30);
 	CHECK(nxdn_engine_tx_prepare(&nfar) && nxdn_engine_tx_go(&nfar));
 	nfar_tx = true;
 	run(600);
 	CHECK((v->flags & RADIO_NXDN_PLAYED) && v->src == 2002 && v->dst == 30);
+	CHECK(sm.view.air_src_id == 2002 && strcmp(sm.view.air_src_name, "Unit 2002 Will") == 0);
+	nxdn_engine_tx_stop(&nfar);
+	run(500);
+	added_contact = (contact_t){ 0 };
+	// W2WFP mode-aware contacts (w2wfp.md 20): group 9 is contact 3, "Local". Marked DMR, an NXDN call to 9 gets no
+	// name; marked NXDN (or with no modes at all), it does
+	s.rx_gid = 9;
+	radio_req_nxdn_settings(&s);
+	kv_cmode = 1 << 4;		// contact 3: DMR
+	nfar_begin(true, 1, 2002, false, 9);
+	CHECK(nxdn_engine_tx_prepare(&nfar) && nxdn_engine_tx_go(&nfar));
+	nfar_tx = true;
+	run(600);
+	CHECK(v->dst == 9 && sm.view.air_dst_id == 9 && sm.view.air_dst_name[0] == '\0');
 	nxdn_engine_tx_stop(&nfar);
 	run(500);
 	nfar_stop();
+	sm.view.air_dst_id = 0;	// looked up again
+	kv_cmode = 2 << 4;		// contact 3: NXDN
+	nfar_begin(true, 1, 2002, false, 9);
+	CHECK(nxdn_engine_tx_prepare(&nfar) && nxdn_engine_tx_go(&nfar));
+	nfar_tx = true;
+	run(600);
+	CHECK(v->dst == 9 && strcmp(sm.view.air_dst_name, "Local") == 0);
+	nxdn_engine_tx_stop(&nfar);
+	run(500);
+	nfar_stop();
+	// W2WFP (w2wfp.md 28): contact 3 of trunked system 5: a conventional call to 9 doesn't take its name
+	sm.view.air_dst_id = 0;
+	kv_csys3 = 5;
+	nfar_begin(true, 1, 2002, false, 9);
+	CHECK(nxdn_engine_tx_prepare(&nfar) && nxdn_engine_tx_go(&nfar));
+	nfar_tx = true;
+	run(600);
+	CHECK(v->dst == 9 && sm.view.air_dst_name[0] == '\0');
+	nxdn_engine_tx_stop(&nfar);
+	run(500);
+	nfar_stop();
+	kv_csys3 = -1;
+	kv_cmode = -1;
+	nxdn_defaults();
+}
+
+
+// W2WFP (docs/spec/w2wfp.md 2): the PTT hold delay and the press and release tones on NXDN
+static void w2_set_delay(int32_t ms)
+{
+	kv_w2_delay = ms;
+	kv_serial++;
+	run(20);
+}
+
+// A signaling tone's record in the fake settings area (sigtone.h): where it sounds in DMR and FM, one step
+static void w2_sig(sig_event_t ev, uint8_t dmr, uint8_t fm, uint16_t hz, uint8_t ms10)
+{
+	sig_rec_t r = { .dmr = dmr, .fm = fm };
+	r.hz[0] = hz;
+	r.ms10[0] = ms10;
+	sig_rec_encode(&r, kv_sig[ev]);
+	kv_sig_len[ev] = SIG_REC_LEN;
+	kv_serial++;	// the radio core reads the records again
+}
+
+static void test_w2_ptt_gate(void)
+{
+	beep_stats_t bs;
+
+	setup_codeplug_nxdn();
+	start();
+	nxdn_defaults();
+	aud.feed = true;
+	req(RREQ_ZONE_POS, 2);
+	run(100);
+
+	// A 1 s hold delay: let go after 600 ms and nothing is sent
+	w2_set_delay(1000);
+	CHECK(sm.ptt_delay_ms == 1000);
+	req(RREQ_PTT, 1);
+	run(600);
+	CHECK(sm.ptt_gate == 1 && sm.view.state != RS_TX && !hw.keyed && hw.tx_calls == 0);
+	req(RREQ_PTT, 0);
+	run(1500);
+	CHECK(sm.ptt_gate == 0 && sm.view.state != RS_TX && !hw.keyed && hw.tx_calls == 0);
+
+	// Held through it: at 1 s the radio keys (this fork's talk permit, sounded as it keys, is the "talk now" cue)
+	req(RREQ_PTT, 1);
+	run(990);
+	CHECK(!hw.keyed && hw.tx_calls == 0);
+	run(300);
+	CHECK(sm.ptt_gate == 0 && sm.view.state == RS_TX && hw.keyed && hw.tx_calls == 1);
+	req(RREQ_PTT, 0);
+	run(1500);
+	CHECK(sm.view.state != RS_TX && !hw.keyed);
+
+	// Out of range (over 3 s) reads as absent: keys at once
+	w2_set_delay(5000);
+	CHECK(sm.ptt_delay_ms == 0);
+	int calls = hw.tx_calls;
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.state == RS_TX && hw.tx_calls == calls + 1);
+	req(RREQ_PTT, 0);
+	run(1500);
+
+	// No delay, the digital start and end tones on the speaker: no gate (the start tone sounds as the radio keys); the
+	// end tone once the transmission is off the air
+	w2_set_delay(-1);
+	// (this fork keeps the signaling tones in the codeplug's records, sigtone.h)
+	w2_sig(SIG_EV_BEGIN, SIG_OUT_LOCAL, SIG_OUT_DEFAULT, 1000, 20);	// 200 ms
+	w2_sig(SIG_EV_END, SIG_OUT_LOCAL, SIG_OUT_DEFAULT, 0, 0);
+	run(20);
+	calls = hw.tx_calls;
+	beep_reset_stats();
+	req(RREQ_PTT, 1);
+	run(300);
+	beep_get_stats(&bs);
+	// (the test board plays beeps on air, so permit_before_key doesn't hold the key for the tone here)
+	CHECK(sm.ptt_gate == 0 && sm.view.state == RS_TX && hw.keyed && hw.tx_calls == calls + 1);
+	run(500);
+	beep_reset_stats();
+	req(RREQ_PTT, 0);
+	CHECK(sm.air_end_tone);
+	run(1500);
+	beep_get_stats(&bs);
+	CHECK(!sm.air_end_tone && sm.view.state != RS_TX && bs.played == 1);
+
+	// The FM column no longer decides for NXDN: FM's start tone alone sounds nothing before an NXDN key
+	w2_sig(SIG_EV_BEGIN, SIG_OUT_DEFAULT, SIG_OUT_LOCAL, 1000, 20);
+	w2_sig(SIG_EV_END, SIG_OUT_DEFAULT, SIG_OUT_DEFAULT, 0, 0);
+	run(20);
+	calls = hw.tx_calls;
+	req(RREQ_PTT, 1);
+	CHECK(sm.ptt_gate == 0 && sm.view.state == RS_TX && hw.tx_calls == calls + 1);
+	req(RREQ_PTT, 0);
+	run(1500);
+	kv_sig_len[SIG_EV_BEGIN] = kv_sig_len[SIG_EV_END] = -1;	// absent again: the radio's own sounds
+	kv_serial++;
+	run(20);
 	nxdn_defaults();
 }
 
@@ -10100,9 +10495,77 @@ static void test_nxdn_replay(void)
 }
 #endif
 
+
+// W2WFP (w2wfp.md 24, 31): the talk confirmation. After our call, a release carrying our unit ID (what a repeater
+// sends once it took the call) counts one (the screen's) and flashes the green LED, never a tone; another talker's
+// release doesn't; nor does ours after the wait. In simple mode the LED alone: nothing counted
+static void w2_confirm_call(void)
+{
+	req(RREQ_PTT, 1);
+	run(600);
+	req(RREQ_PTT, 0);
+	run(500);
+	CHECK(sm.view.state == RS_IDLE && sm.w2_conf_wait);
+}
+
+static void test_w2_talk_confirm(void)
+{
+	setup_codeplug_nxdn();
+	start();
+	nxdn_defaults();
+	aud.feed = true;
+	req(RREQ_ZONE_POS, 2);
+	uint8_t n0 = sm.view.talk_confirm;
+	CHECK(sm.w2_conf_mode == 1 && !sm.w2_conf_led_only && !sm.w2_conf_wait);
+	w2_confirm_call();
+	// Another talker's call and release: still waiting
+	nfar_begin(true, 1, 2001, false, 1);
+	nfar_call(300);
+	run(100);
+	CHECK(sm.view.talk_confirm == n0 && sm.w2_conf_wait);
+	// The repeater's with our unit ID (1): confirmed on the screen and the LED, no tone
+	beep_stats_t b0, b1;
+	beep_get_stats(&b0);
+	nfar_begin(true, 1, 1, false, 1);
+	nfar_call(300);
+	CHECK(sm.view.talk_confirm == (uint8_t)(n0 + 1) && !sm.w2_conf_wait && sm.w2_conf_led);
+	beep_get_stats(&b1);
+	CHECK(b1.played == b0.played);
+	run(RADIO_LED_CONF_STEP_MS * RADIO_LED_CONF_STEPS + 100);
+	CHECK(!sm.w2_conf_led);
+	// Too late: three seconds after letting go, a release with our ID counts nothing
+	w2_confirm_call();
+	run(3000);
+	CHECK(!sm.w2_conf_wait);
+	nfar_call(300);
+	run(100);
+	CHECK(sm.view.talk_confirm == (uint8_t)(n0 + 1) && !sm.w2_conf_led);
+	// Simple mode: the LED only
+	uint8_t simple = 1;
+	kv_t3_set(CODEPLUG_KEY_W2_HOME, &simple, 1);
+	run(200);
+	CHECK(sm.w2_conf_led_only);
+	w2_confirm_call();
+	nfar_call(300);
+	CHECK(sm.view.talk_confirm == (uint8_t)(n0 + 1) && !sm.w2_conf_wait && sm.w2_conf_led);
+	// Off: nothing waits
+	uint8_t off = 0;
+	kv_t3_set(CODEPLUG_KEY_W2_TALK_CONFIRM, &off, 1);
+	run(200);
+	req(RREQ_PTT, 1);
+	run(600);
+	req(RREQ_PTT, 0);
+	run(500);
+	CHECK(sm.w2_conf_mode == 0 && !sm.w2_conf_wait);
+	kv_t3_clear();
+	nfar_stop();
+}
+
 static void test_nxdn(void)
 {
 	test_nxdn_rx();
+	test_w2_ptt_gate();
+	test_w2_talk_confirm();
 	test_nxdn_scrambler();
 	test_nxdn_trunk_rx_only();
 	test_nxdn_monitor();
@@ -13158,6 +13621,9 @@ int main(int argc, char **argv)
 	test_ui_settings();
 	test_soft_volume();
 	test_side_keys();
+#if CONFIG_W2_STYLES
+	test_w2_style_keys();
+#endif
 	test_rx_ext();
 	test_rx_ext_modes();
 	test_error_paths();

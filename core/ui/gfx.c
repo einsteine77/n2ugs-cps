@@ -8,6 +8,8 @@
 static uint32_t fb_words[GFX_FB_BYTES / 4];
 static const hal_display_t *display;
 static int width, height, bpp, stride;	// stride in bytes
+static uint8_t night;		// W2WFP gfx_night: 0 off, 1 red, 2 green
+static bool night_dirty;
 static int clip_x0, clip_y0, clip_x1, clip_y1;	// panel coordinates, x1, y1 exclusive
 // The viewport (the board's safe area): every drawing call takes coordinates relative to it
 static int ox, oy, vw, vh;
@@ -21,6 +23,7 @@ static uint8_t row_new[(GFX_MAX_ROWS + 7u) / 8u];	// bit y: row y changed since 
 // bpp 4: the colors the indexes stand for. An entry is only given a new color once nothing drawn since the last clear
 // uses it, so no pixel on the screen changes color under it
 static color_t pal[16], pal_sent[16];	// pal_sent: as the display last got it
+static color_t pal_out[16];		// pal_sent as shown: tinted in night mode
 static uint8_t pal_n, pal_n_sent;	// entries set
 static uint16_t pal_used;		// bit n: entry n drawn since the last gfx_clear
 static color_t last_color;		// the last lookup, for runs of one color (text is drawn pixel by pixel)
@@ -561,6 +564,14 @@ static int text_w(const font_t *f, const char *s)
 }
 #endif
 
+// W2WFP (w2wfp.md 33): Tactical's menus draw a-z as A-Z. Widths don't change (a cell is a cell)
+static bool text_upper;
+
+void gfx_text_upper(bool on)
+{
+	text_upper = on;
+}
+
 static int text(const font_t *f, int x, int y, const char *s, color_t fg, bool opaque, color_t bg)
 {
 	char first[ALT_TEXT_MAX];
@@ -577,6 +588,8 @@ static int text(const font_t *f, int x, int y, const char *s, color_t fg, bool o
 	while (*s) {
 		int seq;
 		uint32_t cp = gfx_utf8_next(s, &seq);
+		if (text_upper && cp >= 'a' && cp <= 'z')
+			cp -= 'a' - 'A';
 		int adv = char_w(f, cp);
 		int px = x + ox, py = y + oy;	// panel coordinates for the clip tests and spans
 		if (px >= clip_x1)
@@ -648,9 +661,12 @@ static int text(const font_t *f, int x, int y, const char *s, color_t fg, bool o
 		if (opaque)
 			gfx_fill(x, y, f->w, f->h, bg);
 		int top, rows;
-		const uint8_t *g = font_glyph(f, (uint8_t)*s, &top, &rows);
+		uint8_t ch = (uint8_t)*s;
+		if (text_upper && ch >= 'a' && ch <= 'z')
+			ch = (uint8_t)(ch - ('a' - 'A'));
+		const uint8_t *g = font_glyph(f, ch, &top, &rows);
 		if (g == NULL) {
-			fallback_glyph(f, x, y, (uint8_t)*s, fg);
+			fallback_glyph(f, x, y, ch, fg);
 			continue;
 		}
 		for (int r = 0; r < rows; r++, g += bytes) {
@@ -917,11 +933,40 @@ static uint32_t hash_row(int y)
 	return h;
 }
 
+// A color in night mode: its brightness (Rec. 601 weights) in the night hue, never quite black for text that was lit
+static color_t tint(color_t c)
+{
+	if (night == 0 || bpp != 4)
+		return c;	// a 1 bpp panel has ink and paper only; a 16 bpp one is shown as drawn (the backlight still dims)
+	uint32_t r = (c >> 8) & 0xF8u, g = (c >> 3) & 0xFCu, b = (c << 3) & 0xF8u;
+	uint32_t y = (r * 77u + g * 150u + b * 29u) >> 8;
+	return night == 1 ? RGB565(y, 0, 0) : RGB565(0, y, 0);
+}
+
+void gfx_night(uint8_t mode)
+{
+	mode = mode <= 2 ? mode : 0;
+	if (mode != night) {
+		night = mode;
+		night_dirty = true;
+	}
+}
+
+uint8_t gfx_night_mode(void)
+{
+	return night;
+}
+
+color_t gfx_shown(color_t c)
+{
+	return tint(c);
+}
+
 static void send(int y0, int y1)
 {
 #if GFX_INDEXED
 	if (bpp == 4) {
-		display->flush_indexed(fb_words, pal_sent, (uint16_t)y0, (uint16_t)y1);
+		display->flush_indexed(fb_words, pal_out, (uint16_t)y0, (uint16_t)y1);
 		return;
 	}
 #endif
@@ -939,8 +984,13 @@ void gfx_flush(void)
 				all_dirty = true;
 		memcpy(pal_sent, pal, sizeof pal);
 		pal_n_sent = pal_n;
+		if (night_dirty)
+			all_dirty = true;
+		for (int i = 0; i < 16; i++)
+			pal_out[i] = tint(pal_sent[i]);
 	}
 #endif
+	night_dirty = false;	// W2WFP: the night tint's change made every row dirty above
 	int band = -1;
 	for (int y = 0; y < height; y++) {
 		uint32_t h = hash_row(y);

@@ -174,6 +174,14 @@ bool ui_svc_save_talk_target(uint32_t id, bool private_call);
 // --- Scan (radio-features). Whether a scan runs is radio_view_t.scan ---
 bool ui_svc_scan(bool on);			// on: the zone (in the VFO: the band); off: stop where it is
 bool ui_svc_scan_skip(void);			// nuisance delete of the channel that stopped the scan
+// The strip's name for the scan list the scan follows (w2wfp.md 18.6), "" for none: the radio view carries the list's
+// number only, so the name is read from the codeplug here, once per list, rather than copied into every view
+const char *ui_svc_scan_list_name(uint8_t list);
+// W2WFP (w2wfp.md 19): the next scan scans the zone's own channels (zone_only) or the list the codeplug gives the zone;
+// the list zone index names (0: its own channels); and the scan display, 0 static (the start channel), 1 each channel
+void ui_svc_scan_zone_only(bool zone_only);
+uint8_t ui_svc_zone_scan_list(uint16_t zone);
+uint8_t ui_svc_w2_scan_show(void);
 // Dual watch (docs/ux/dual-watch.md): two channels, each a channel of any zone or the VFO. ref[sel] is the selected
 // one: PTT transmits on it (and the watch goes on after), keys and quick settings act on it. NULL refs stop the
 // watch on the selected one. False: the radio can't watch this pair (today's radio core: two channels of one zone)
@@ -471,6 +479,20 @@ typedef enum {
 	UI_SET_DMR_ROGER,	// local Motorola-style PTT release tone
 	UI_SET_FM_ROGER_MDC_ID,
 	UI_SET_SCAN_CHANNEL_NUMBER,
+	// W2WFP (docs/spec/w2wfp.md 4): Home's layout, 0 standard, 1 simple (the zone, the channel name large; no talk line or
+	// chips). From the codeplug's settings area only (CODEPLUG_KEY_W2_HOME), kept in RAM
+	UI_SET_W2_HOME,
+	UI_SET_W2_TG,	// W2WFP: simple mode's talkgroups: 0 number and name, 1 number, 2 name (CODEPLUG_KEY_W2_TG_SHOW)
+	// W2WFP (w2wfp.md 30): the display style, UI_W2_STYLE_* (CODEPLUG_KEY_W2_STYLE), and the clock's hours from UTC
+	// (CODEPLUG_KEY_W2_UTC_OFF); from the codeplug only, kept in RAM. CONFIG_W2_STYLES
+#if CONFIG_W2_STYLES
+	UI_SET_W2_STYLE,
+	UI_SET_W2_UTC_OFF,
+#endif
+	// W2WFP audio (Settings > Audio, w2wfp.md 36; settings_t.w2_audio; after the ids the
+	// numbered tests name): Mic sensitivity MIC_SENS_*, Receive
+	// sensitivity RX_SENS_*, the speaker's and the microphone's EQ styles VOICE_EQ_* (radio/voice_audio.h)
+	UI_SET_W2_MIC_SENS, UI_SET_W2_RX_SENS, UI_SET_W2_EQ_RX, UI_SET_W2_EQ_TX,
 	UI_SET_COUNT
 } ui_setting_t;
 
@@ -546,6 +568,23 @@ void ui_svc_poll(void);
 // Every UI pass: the side key assignment follows a codeplug a CPS wrote, and a change made in Settings goes to the
 // codeplug (CONFIG_KEY_ASSIGN)
 void ui_svc_keys_poll(void);
+// W2WFP (docs/spec/w2wfp.md 3, 4): true once after a codeplug set Up/Down on Home, the auto lock or Home's layout: the
+// UI applies them again (ui_apply_setting)
+bool ui_svc_w2_take(void);
+// W2WFP (w2wfp.md 5): the start screen from the codeplug's settings area (CODEPLUG_KEY_W2_SPLASH): 0 RadioFoundry's,
+// 1 the owner's. Read once at start, before the splash
+uint8_t ui_svc_w2_splash(void);
+// W2WFP night mode (w2wfp.md 15), from the codeplug's settings area: its hue for gfx_night (1 red, 2 green) and its
+// backlight percent
+uint8_t ui_svc_w2_night_color(void);
+uint8_t ui_svc_w2_night_level(void);
+#if CONFIG_W2_STYLES
+// W2WFP display styles' extras (CODEPLUG_KEY_W2_STYLE_EXTRA, w2wfp.md 30): bit 0 Modern's LAST line at idle, bit 1 its
+// protocol line, bit 2 Tactical simple mode's LAST line
+uint8_t ui_svc_w2_style_extras(void);
+#endif
+// W2WFP (w2wfp.md 4): channel n hides the talkgroup in simple mode's call area (CODEPLUG_KEY_W2_HIDE_TG)
+bool ui_svc_w2_hide_tg(uint16_t channel);
 // A home key's event (ACT_HOME_KEY_n, board.home_keys): the action it does now, its function on Home (home true) or
 // the key's own action elsewhere; ACT_NONE for nothing. Any other action comes back as it is (CONFIG_KEY_ASSIGN)
 uint8_t ui_svc_home_key(uint8_t action, uint8_t gesture, bool home);

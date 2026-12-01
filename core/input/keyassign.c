@@ -22,6 +22,9 @@ static const uint8_t fn_action[KEYFN_COUNT] = {
 #if CONFIG_DMR_REPLAY
 	[KEYFN_DMR_REPLAY] = ACT_DMR_REPLAY,
 #endif
+	[KEYFN_NIGHT] = ACT_NIGHT,
+	[KEYFN_SCAN_MODE] = ACT_SCAN_MODE,
+	[KEYFN_BRIGHT_DARK] = ACT_BRIGHT_DARK,
 };
 
 bool keyassign_allowed(uint8_t fn, bool hold)

@@ -61,6 +61,16 @@ typedef struct {
 	uint16_t talk;		// what PTT calls (the settings' tx_dst): a group, or a unit with RADIO_NXDN_TALK_UNIT
 	uint8_t trunk;		// RADIO_NXDN_TRUNK_* in force (the VFO's setting when the engine is off)
 	uint8_t tstate;		// trunked: RADIO_NXDN_TS_*
+	// W2WFP (w2wfp.md 10): what the receiver drops, for simple mode's diagnosis line
+	uint16_t rejects;	// frames of another RAN (the engine's count, wrapping)
+	uint8_t rej_ran;	// ... the last one's RAN
+	uint8_t odd_lich;	// the last clean LICH of another channel type (0xFF none)
+	uint16_t odd;		// frames with such a LICH, or RTCH frames taken (wrapping)
+	uint8_t rtch_mask;	// the functional channels heard as RTCH (bit n: USC n)
+	// W2WFP (w2wfp.md 24): the last TX_REL heard (its source, and a count that wraps), and our unit ID
+	uint16_t rel_src;
+	uint8_t rel_seq;
+	uint16_t unit_id;
 } radio_nxdn_view_t;
 enum { RADIO_NXDN_TS_OFF, RADIO_NXDN_TS_CONTROL, RADIO_NXDN_TS_VOICE, RADIO_NXDN_TS_TALK, RADIO_NXDN_TS_UNREG };
 

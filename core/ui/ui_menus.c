@@ -34,6 +34,7 @@
 #include "hal_time.h"
 #include "radio/tones.h"
 #include "radio/mic_gain.h"
+#include "radio/voice_audio.h"
 #include "radio/ref_trim.h"
 #include "radio/radio_am.h"
 #include "radio/radio_bands.h"
@@ -6204,7 +6205,16 @@ static const char *about_text(void)
 	// wider than the display and the release wrapped without its label. A release: its name, then the commit it was
 	// built from; any other build: the commit alone
 	sb_str(&b, TR(ABOUT_BODY_FIRMWARE, "Firmware: "));
+	sb_str(&b, W2_PRODUCT "\n");	// W2WFP (w2wfp.md 34): the product's name; RadioFoundry, which it is built on, below
+	sb_str(&b, TR(ABOUT_BODY_BASED_ON, "Based on: "));
 	sb_str(&b, "RadioFoundry\n");
+	// The parts this firmware carries from others' forks: lyra XE1POC's Open25 (P25, NXDN) and W2WFP's RadioWorks
+	sb_str(&b, TR(ABOUT_BODY_INCLUDES, "Includes: "));
+	sb_str(&b, "Open25 (XE1POC), RadioWorks (W2WFP)\n");
+	if (W2_SUPPORT_URL[0] != '\0') {
+		sb_str(&b, TR(ABOUT_BODY_SUPPORT, "Support the project: "));
+		sb_str(&b, W2_SUPPORT_URL "\n");
+	}
 	if (RFOUNDRY_RELEASE[0] != '\0') {
 		sb_str(&b, TR(ABOUT_BODY_RELEASE, "Release: "));
 		sb_str(&b, RFOUNDRY_RELEASE);
@@ -8309,6 +8319,12 @@ static const tr_id_t n_theme[] = {
 #endif
 	TRN(SET_VALUE_THEME_LIGHT, "Light"),
 	TRN(SET_VALUE_THEME_HIGH_CONTRAST, "High contrast") };
+#if CONFIG_W2_STYLES
+// W2WFP (w2wfp.md 30, 33): the display style, also set from the CPS (key 0x8029); a change here is written back to it
+static const int16_t v_w2_style[] = { 0, 1, 2 };
+static const tr_id_t n_w2_style[] = { TRN(SET_VALUE_STYLE_STANDARD, "Standard"), TRN(SET_VALUE_STYLE_TACTICAL, "Tactical"),
+	TRN(SET_VALUE_STYLE_MODERN, "Modern") };
+#endif
 static const int16_t v_accent[] = { UI_ACCENT_DEFAULT, UI_ACCENT_RED, UI_ACCENT_ORANGE, UI_ACCENT_YELLOW, UI_ACCENT_TEAL,
 				     UI_ACCENT_BLUE, UI_ACCENT_PURPLE, UI_ACCENT_PINK };
 static const tr_id_t n_accent[] = { TRN(VALUE_DEFAULT, "Default"), TRN(SET_VALUE_ACCENT_RED, "Red"),
@@ -8368,6 +8384,11 @@ static const int16_t v_keyfn_press[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_MONITO
 #if CONFIG_DMR_REPLAY
 					 KEYFN_DMR_REPLAY,
 #endif
+					 KEYFN_NIGHT,	// W2WFP, last: the menu's order of the others kept
+					 KEYFN_SCAN_MODE,
+#if CONFIG_W2_STYLES
+					 KEYFN_BRIGHT_DARK,
+#endif
 };
 static const tr_id_t n_keyfn_press[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN_VALUE_NOTHING, "Nothing"),
 	TRN(KEYFN_VALUE_MONITOR, "Monitor"), TRN(KEYFN_VALUE_TALK_TARGET, "Talk target"),
@@ -8392,6 +8413,11 @@ static const tr_id_t n_keyfn_press[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYF
 #if CONFIG_DMR_REPLAY
 					     TRN(KEYFN_VALUE_DMR_REPLAY, "Replay call"),
 #endif
+					     TRN(KEYFN_VALUE_NIGHT_MODE, "Night mode"),
+					     TRN(KEYFN_VALUE_SCAN_MODE, "Scan: list / zone"),
+#if CONFIG_W2_STYLES
+					     TRN(KEYFN_VALUE_BRIGHT_DARK, "Bright / Dark mode"),
+#endif
 };
 static const int16_t v_keyfn_hold[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_TALK_TARGET, KEYFN_POWER, KEYFN_ZONE_UP,
 					KEYFN_ZONE_DOWN, KEYFN_SCAN,
@@ -8410,6 +8436,10 @@ static const int16_t v_keyfn_hold[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_TALK_TA
 #endif
 #if CONFIG_DMR_REPLAY
 					KEYFN_DMR_REPLAY,
+#endif
+					KEYFN_NIGHT, KEYFN_SCAN_MODE,
+#if CONFIG_W2_STYLES
+					KEYFN_BRIGHT_DARK,
 #endif
 };
 static const tr_id_t n_keyfn_hold[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN_VALUE_NOTHING, "Nothing"),
@@ -8433,6 +8463,11 @@ static const tr_id_t n_keyfn_hold[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN
 #endif
 #if CONFIG_DMR_REPLAY
 					    TRN(KEYFN_VALUE_DMR_REPLAY, "Replay call"),
+#endif
+					    TRN(KEYFN_VALUE_NIGHT_MODE, "Night mode"),
+					    TRN(KEYFN_VALUE_SCAN_MODE, "Scan: list / zone"),
+#if CONFIG_W2_STYLES
+					    TRN(KEYFN_VALUE_BRIGHT_DARK, "Bright / Dark mode"),
 #endif
 };
 #endif
@@ -8604,6 +8639,11 @@ static const set_item_t s_display[] = {
 	TOGGLE(TRN(SET_LABEL_SCAN_CHANNEL_NUMBER, "Scan channel number"), "hide prefix zone scan name",
 		UI_SET_SCAN_CHANNEL_NUMBER),
 #endif
+	// W2WFP: after the standard rows, so they keep their places (w2wfp.md 33)
+#if CONFIG_W2_STYLES
+	LIST(TRN(SET_LABEL_DISPLAY_STYLE, "Display style"), "look Tactical Modern Standard", UI_SET_W2_STYLE, v_w2_style,
+		n_w2_style),
+#endif
 	// Last, so the rows above keep their places; its search words are "language" in other languages, for a user who
 	// can't read the English
 	ACTION(TRN(SET_LABEL_LANGUAGE, "Language"), "idioma langue sprache lingua taal jezyk", SA_LANGUAGE),
@@ -8619,10 +8659,6 @@ static const set_item_t s_talk[] = {
 	LIST(TRN(SET_LABEL_FM_BROADCAST_STEP, "FM broadcast step"), "VFO tuning radio station 200 kHz odd",
 		UI_SET_BCAST_STEP, v_bcast_step, n_bcast_step),
 #endif
-	NUMBER(TRN(SET_LABEL_MIC_GAIN, "Mic gain"), NULL, UI_SET_MIC_GAIN, 0, 10, 1, NULL),
-	TOGGLE(TRN(SET_LABEL_MIC_AGC, "Mic AGC"), "automatic gain level", UI_SET_MIC_AGC),
-	TOGGLE(TRN(SET_LABEL_MIC_NOISE_REDUCTION, "Mic noise reduction"), "noise suppression background",
-		UI_SET_NOISE_REDUCTION),
 	TOGGLE(TRN(SET_LABEL_MONITOR_BY_DEFAULT, "Monitor by default"), "digital monitor promiscuous hear all",
 		UI_SET_HEAR_ALL_DEFAULT),
 	TOGGLE(TRN(SET_LABEL_SHOW_TALKER_ALIAS, "Show talker alias"), NULL, UI_SET_ALIAS_SHOW),
@@ -8643,6 +8679,36 @@ static const set_item_t s_talk[] = {
 	TOGGLE(TRN(SET_LABEL_DMR_RECORDING, "Record calls"), "record replay voice this session", UI_SET_DMR_REPLAY),
 #endif
 };
+// W2WFP (w2wfp.md 36): the microphone and the speaker. Mic gain, AGC and noise reduction came from Talk & listen
+static const int16_t v_mic_sens[] = { MIC_SENS_LOW, MIC_SENS_MEDIUM, MIC_SENS_HIGH };
+static const tr_id_t n_mic_sens[] = { TRN(AUDIO_VALUE_LOW, "Low"), TRN(AUDIO_VALUE_MEDIUM, "Medium"),
+	TRN(AUDIO_VALUE_HIGH, "High") };
+#if CONFIG_W2_AUDIO
+static const int16_t v_eq[] = { VOICE_EQ_FLAT, VOICE_EQ_CLEAR, VOICE_EQ_BRIGHT, VOICE_EQ_BASS, VOICE_EQ_WARM,
+	VOICE_EQ_LOW_CUT };
+static const tr_id_t n_eq[] = { TRN(AUDIO_EQ_FLAT, "Flat"), TRN(AUDIO_EQ_CLEAR_VOICE, "Clear voice"),
+	TRN(AUDIO_EQ_BRIGHT, "Bright"), TRN(AUDIO_EQ_BASS_BOOST, "Bass boost"), TRN(AUDIO_EQ_WARM, "Warm"),
+	TRN(AUDIO_EQ_LOW_CUT, "Low cut") };
+static const int16_t v_rx_sens[] = { RX_SENS_NORMAL, RX_SENS_MEDIUM, RX_SENS_LOW, RX_SENS_LOCAL };
+static const tr_id_t n_rx_sens[] = { TRN(AUDIO_VALUE_NORMAL, "Normal"), TRN(AUDIO_VALUE_MEDIUM, "Medium"),
+	TRN(AUDIO_VALUE_LOW, "Low"), TRN(AUDIO_VALUE_LOCAL, "Local") };
+#endif
+static const set_item_t s_audio[] = {
+	LIST(TRN(AUDIO_LABEL_MIC_SENSITIVITY, "Mic sensitivity"), "microphone level loud quiet", UI_SET_W2_MIC_SENS,
+		v_mic_sens, n_mic_sens),
+	NUMBER(TRN(SET_LABEL_MIC_GAIN, "Mic gain"), "microphone fine level", UI_SET_MIC_GAIN, 0, 10, 1, NULL),
+	TOGGLE(TRN(SET_LABEL_MIC_AGC, "Mic AGC"), "automatic gain level", UI_SET_MIC_AGC),
+	TOGGLE(TRN(SET_LABEL_MIC_NOISE_REDUCTION, "Mic noise reduction"), "noise suppression background",
+		UI_SET_NOISE_REDUCTION),
+#if CONFIG_W2_AUDIO
+	LIST(TRN(AUDIO_LABEL_MIC_EQ, "Mic EQ"), "equalizer microphone tone style transmit", UI_SET_W2_EQ_TX, v_eq, n_eq),
+	LIST(TRN(AUDIO_LABEL_SPEAKER_EQ, "Speaker EQ"), "equalizer speaker tone style bass treble receive",
+		UI_SET_W2_EQ_RX, v_eq, n_eq),
+	LIST(TRN(AUDIO_LABEL_RX_SENSITIVITY, "Receive sensitivity"), "weak signals squelch RSSI local distant",
+		UI_SET_W2_RX_SENS, v_rx_sens, n_rx_sens),
+#endif
+};
+
 static const set_item_t s_privacy[] = {
 	LIST(TRN(SET_LABEL_PRIVACY_KEY_TYPE, "Key type"), "privacy encryption", UI_SET_PRIVACY_TYPE, v_ptype, n_ptype),
 	// the range follows the type (set_range)
@@ -8804,6 +8870,8 @@ static const set_group_t groups[] = {
 	GROUP_T(TRN(SET_ROW_POWER_SAVING, "Power saving"), TRN(SET_TITLE_POWER_SAVING, "Power Saving"), s_power),
 	GROUP(TRN(SET_ROW_KEYS, "Keys"), s_keys), GROUP(TRN(WORD_KEY_LOCK, "Key lock"), s_lock),
 	GROUP_T(TRN(SET_ROW_MY_RADIO, "My radio"), TRN(SET_TITLE_MY_RADIO, "My Radio"), s_my_radio),
+	// W2WFP (w2wfp.md 36): before Advanced
+	GROUP(TRN(SET_ROW_AUDIO, "Audio"), s_audio),
 		GROUP(TRN(SET_ROW_ADVANCED, "Advanced"), s_advanced),
 	GROUP(TRN(TOOLS_ROW_ZONE_SCAN_SPEED, "Zone scan speed"), s_zone_scan),
 };
@@ -9083,6 +9151,9 @@ static const char *set_why_not(const set_item_t *s)
 	case UI_SET_ACCENT:
 	case UI_SET_HOME_TEXT_COLOR:
 	case UI_SET_STRIP:
+#if CONFIG_W2_STYLES
+	case UI_SET_W2_STYLE:
+#endif
 		return board.display != NULL && board.display->bpp == 1 ?
 			TR(SET_WHY_COLOR_SCREENS_ONLY, "Colors are for color screens") : NULL;
 	case UI_SET_MIC_GAIN:

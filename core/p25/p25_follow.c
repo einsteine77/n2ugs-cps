@@ -20,7 +20,7 @@ _Static_assert(sizeof(p25_follow_t) <= 480, "the trunking follower grew past its
 
 enum { PH_DWELL, PH_IDENT, PH_BACKOFF };
 // Why a voice channel is left
-enum { LEAVE_TERM, LEAVE_ENC, LEAVE_OTHER };
+enum { LEAVE_TERM, LEAVE_ENC, LEAVE_OTHER, LEAVE_PROBE };	// LEAVE_PROBE: W2WFP, a look found no reply
 
 static bool elapsed(uint32_t now, uint32_t since, uint32_t ms)
 {
@@ -268,10 +268,16 @@ static bool consider(p25_follow_t *f, uint8_t op, bool unit, uint16_t ch, uint16
 	// The call just left on its terminator: its updates go on a little while, and so do the grants of our own call
 	// (we talked, the site repeats them). An encrypted call skipped: its grants repeated and its updates (which carry
 	// no service options) are skipped for as long as they come
+	// W2WFP (w2wfp.md 29): a clear call's update is the reply's too, when the site gives the reply the same channel and
+	// the radio, back on the control channel late, missed its grant. Such an update gets a short look at the channel
+	// (probe) instead of being skipped: voice there keeps it, nothing brings it back, the next look a little later
+	bool look = false;
 	if ((update || f->left_enc || (src && src == c->unit_id)) && ch == f->left_ch && tg == f->left_tg && !elapsed(now, f->t_left, P25_FOLLOW_REJOIN_MS)) {
 		if (f->left_enc)
 			f->t_left = now;
-		return false;
+		if (f->left_enc || !update || (src && src == c->unit_id) || (f->probed && !elapsed(now, f->t_left, P25_FOLLOW_PROBE_GAP_MS)))
+			return false;
+		look = true;
 	}
 	if (has_svc && (svc & P25_SVC_PROTECTED) && (c->flags & P25_FOLLOW_SKIP_ENC)) {
 		count(&f->view.enc_skip);
@@ -300,6 +306,8 @@ static bool consider(p25_follow_t *f, uint8_t op, bool unit, uint16_t ch, uint16
 	f->view.dst = unit ? dst : 0;
 	f->view.src = src;
 	f->left_ch = ch;
+	f->tdu_wait = false;
+	f->probe = look;
 	f->t_call = f->t_good = now;
 	count(&f->view.follows);
 	tune(f, hz, unit ? P25_FOLLOW_TUNE_UNIT : P25_FOLLOW_TUNE_GROUP, unit ? dst : tg);
@@ -310,7 +318,11 @@ static bool consider(p25_follow_t *f, uint8_t op, bool unit, uint16_t ch, uint16
 // not joined again on its updates
 static void leave(p25_follow_t *f, uint8_t why, uint32_t now)
 {
-	bool keep = why == LEAVE_TERM || why == LEAVE_ENC;
+	bool keep = why == LEAVE_TERM || why == LEAVE_ENC || why == LEAVE_PROBE;
+
+	f->tdu_wait = false;
+	f->probe = false;
+	f->probed = why == LEAVE_PROBE;
 
 	if (!f->view.unit_call && f->cfg->hold_ms && why != LEAVE_ENC) {
 		f->hold_tg = f->view.tg;
@@ -862,14 +874,28 @@ void p25_follow_unit(p25_follow_t *f, const p25_rx_unit_t *u, uint32_t now)
 	case P25_DUID_HDU:
 	case P25_DUID_LDU1:
 	case P25_DUID_LDU2:
-		if (f->view.state == P25_FOLLOW_VOICE)
+		if (f->view.state == P25_FOLLOW_VOICE) {
 			f->t_good = now;
+			f->tdu_wait = false;	// W2WFP: the reply, on the channel we waited on
+			f->probe = false;	// ... or looked at
+		}
 		break;
 	case P25_DUID_TDU:
+		// W2WFP (w2wfp.md 27): a talker let go. A site that keeps the channel for the group (message trunking, hang
+		// time) answers the reply there, its grant only updated on the control channel, which the rejoin rule above
+		// skips: stay for the reply until the site releases the channel (TDULC) or nothing comes
+		if (f->view.state == P25_FOLLOW_VOICE && f->view.req != P25_REQ_TALK && !f->view.unit_call) {
+			if (!f->tdu_wait) {
+				f->tdu_wait = true;
+				f->t_left = now;	// (not left yet: the wait's start)
+			}
+			break;
+		}
+		/* fall through */
 	case P25_DUID_TDULC:
 		// (on our own voice channel the caller ends it: p25_follow_talk_end)
 		if (f->view.state == P25_FOLLOW_VOICE && f->view.req != P25_REQ_TALK)
-			leave(f, LEAVE_TERM, now);
+			leave(f, f->probe ? LEAVE_PROBE : LEAVE_TERM, now);
 		break;
 	default:
 		break;
@@ -885,7 +911,7 @@ void p25_follow_call(p25_follow_t *f, const p25_call_t *c, uint32_t now)
 	if (c->have_lc && c->lc.lcf == P25_LCF_GROUP && !f->view.unit_call && c->lc.tgid != f->view.tg) {
 		// Not the call granted (the channel was given to another one meanwhile)
 		count(&f->view.wrong_call);
-		leave(f, LEAVE_OTHER, now);
+		leave(f, f->probe ? LEAVE_PROBE : LEAVE_OTHER, now);
 	} else if (c->have_alg && c->algid != P25_ALGID_CLEAR) {
 		f->view.enc = true;
 		if (f->cfg->flags & P25_FOLLOW_SKIP_ENC) {
@@ -938,6 +964,14 @@ void p25_follow_tick(p25_follow_t *f, uint32_t now)
 				f->view.req = P25_REQ_IDLE;
 				leave(f, LEAVE_OTHER, now);
 			}
+		} else if (f->probe) {
+			// W2WFP (w2wfp.md 29): the look found no voice: the update was the call that ended
+			if (elapsed(now, f->t_call, P25_FOLLOW_PROBE_MS))
+				leave(f, LEAVE_PROBE, now);
+		} else if (f->tdu_wait) {
+			// W2WFP (w2wfp.md 27): no reply and no release: the call is over
+			if (elapsed(now, f->t_left, P25_FOLLOW_REPLY_HANG_MS))
+				leave(f, LEAVE_TERM, now);
 		} else if (elapsed(now, f->t_good, c->voice_lost_ms ? c->voice_lost_ms : P25_FOLLOW_VOICE_LOST_MS)) {
 			count(&f->view.voice_lost);
 			leave(f, LEAVE_OTHER, now);

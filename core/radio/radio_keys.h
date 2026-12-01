@@ -38,6 +38,24 @@ static const codeplug_key_row_t radio_tone_rows[] = {
 	CODEPLUG_KEY_ROW(CODEPLUG_KEY_TX_DENY_TONE, CODEPLUG_T_BOOL, CONFIG_BEEP, radio_tones_t, tx_deny, 0, 1),
 };
 #define RADIO_TONE_ROWS_N	((uint8_t)(sizeof(radio_tone_rows) / sizeof(radio_tone_rows[0])))
+
+// W2WFP build settings the codeplug carries (docs/spec/w2wfp.md): read on every load, absent = 0
+typedef struct {
+	uint16_t ptt_delay_ms;	// PTT held this long before the radio keys (0-3000)
+	uint8_t nxdn_fm;	// NXDN 4800 transmit through the FM path: bit 0 on, bit 1 inverted, bit 2 the modem's filters off
+	uint16_t nxdn_fm_amp;	// its PCM of an outer symbol (0: the default)
+	uint8_t scan_resume_s;	// a scan PTT paused resumes after this long without TX or RX (0: never; 0xFF absent)
+	uint8_t talk_confirm;	// NXDN talk confirmation: 0 off, else on (2, once "screen and tone", is on; 0xFF absent)
+} radio_w2_t;
+
+static const codeplug_key_row_t radio_w2_rows[] = {
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_PTT_DELAY, CODEPLUG_T_UINT, 1, radio_w2_t, ptt_delay_ms, 0, 3000),
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_NXDN_FM, CODEPLUG_T_ENUM, 1, radio_w2_t, nxdn_fm, 0, 7),
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_NXDN_FM_AMP, CODEPLUG_T_UINT, 2, radio_w2_t, nxdn_fm_amp, 0, 8000),
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_SCAN_RESUME, CODEPLUG_T_UINT, 1, radio_w2_t, scan_resume_s, 0, 60),
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_TALK_CONFIRM, CODEPLUG_T_ENUM, CONFIG_NXDN, radio_w2_t, talk_confirm, 0, 2),
+};
+#define RADIO_W2_ROWS_N	((uint8_t)(sizeof(radio_w2_rows) / sizeof(radio_w2_rows[0])))
 #define RADIO_TONES_MASK	((uint8_t)((1u << RADIO_TONE_ROWS_N) - 1u))	// the bits of tones_off
 
 // The beeps row n's tone covers (beep2 BEEP_NONE: one)

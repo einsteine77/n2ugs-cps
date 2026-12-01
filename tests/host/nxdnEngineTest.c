@@ -4,7 +4,8 @@
 // The NXDN engine (core/nxdn/nxdn_engine.c) and the air interface session under it: two engines on two made-up
 // providers whose transmit queues feed each other's receivers a chunk at a time. A call from one is heard by the
 // other with its fields and its voice in order; an encoder that stalls is covered with silence and never underruns
-// the air; late entry; the RAN and group squelch; encrypted calls seen, not played; an abort; 9600 bit/s. Then a
+// the air; late entry; the RAN and group squelch; encrypted calls seen, not played; an abort; 9600 bit/s; 4800 bit/s
+// on a provider that sends each symbol twice, as the HR_C7000 does, keeping the same time in hand. Then a
 // call through a modeled discriminator tap and the soft modem at 2400 symbols/s, with noise, to where it breaks.
 // Voice frames are made-up 72-bit patterns.
 #include <math.h>
@@ -34,6 +35,10 @@ static uint32_t rng(void)
 // ── Two providers, each other's far end. A chunk is 30 ms of symbols at the session's rate ──
 #define CHUNK_MAX	144
 #define DEPTH		4
+// As the HR_C7000 at 2400 symbols/s: AIR_FIT_RATE_DOUBLED, each symbol queued twice, 144 of them a chunk. The far end
+// is given every other one, the symbols the mode sent
+static bool doubled;
+static bool dbl(const air_profile_t *pr) { return doubled && pr->sym_rate == 2400; }
 typedef struct {
 	air_event_cb_t cb;
 	void *ctx;
@@ -44,6 +49,8 @@ typedef struct {
 	uint32_t underruns, sent_syms, now_us;
 	bool keyed;
 	uint32_t keyed_violations;
+	bool dbl;		// the session's rate is doubled (dbl)
+	uint8_t min_qn;		// the fewest chunks waiting at a slot while a transmission runs, before its last chunk
 } prov_t;
 static prov_t prov[2];
 
@@ -58,6 +65,15 @@ static void ev(prov_t *p, uint8_t kind, const air_chunk_t *c)
 static void deliver(prov_t *to, const uint8_t *syms, uint16_t n)
 {
 	int8_t soft[CHUNK_MAX];
+	uint8_t half[CHUNK_MAX / 4];
+
+	if (to->dbl) {
+		memset(half, 0, sizeof(half));
+		for (uint16_t i = 0; i < n / 2u; i++)
+			air_sym_put(half, i, air_sym_get(syms, (uint16_t)(2u * i)));
+		syms = half;
+		n /= 2u;
+	}
 	air_chunk_t c = { .t_us = to->now_us, .nsyms = n, .sync_at = -1, .hard = syms, .soft = soft };
 
 	for (uint16_t i = 0; i < n; i++)
@@ -87,6 +103,10 @@ static void step(uint8_t i)
 		p->begun_ev = true;
 		ev(p, AIR_EV_TX_STARTED, NULL);
 	}
+	bool last = p->qn && (p->q[p->qn - 1].flags & AIR_TX_LAST);
+
+	if (!last && p->qn < p->min_qn)
+		p->min_qn = p->qn;
 	if (!p->qn) {
 		uint8_t idle[CHUNK_MAX / 4];
 
@@ -112,7 +132,9 @@ static void step(uint8_t i)
 // The board's answer: both NXDN rates (2400 and 4800 symbols/s), nothing else
 static uint32_t p_fit(const air_profile_t *pr)
 {
-	return (pr->sym_rate == 2400 || pr->sym_rate == 4800) && pr->nsyncs == 2 ? AIR_FIT_RX | AIR_FIT_TX | AIR_FIT_SOFT : 0;
+	if ((pr->sym_rate != 2400 && pr->sym_rate != 4800) || pr->nsyncs != 2)
+		return 0;
+	return AIR_FIT_RX | AIR_FIT_TX | AIR_FIT_SOFT | (dbl(pr) ? AIR_FIT_RATE_DOUBLED : 0);
 }
 static bool p_open(uint8_t i, const air_profile_t *pr, air_event_cb_t cb, void *ctx)
 {
@@ -120,7 +142,9 @@ static bool p_open(uint8_t i, const air_profile_t *pr, air_event_cb_t cb, void *
 	prov[i].cb = cb;
 	prov[i].ctx = ctx;
 	prov[i].open = true;
-	prov[i].chunk = (uint16_t)(pr->sym_rate * 3 / 100);
+	prov[i].dbl = dbl(pr);
+	prov[i].chunk = (uint16_t)(pr->sym_rate * 3 / 100 * (prov[i].dbl ? 2 : 1));
+	prov[i].min_qn = DEPTH;
 	return true;
 }
 static void p_close(uint8_t i) { prov[i].open = prov[i].on = false; prov[i].cb = NULL; }
@@ -211,7 +235,9 @@ static void begin(uint8_t i, const nxdn_engine_cfg_t *cfg, const nxdn_engine_hoo
 	hal_air_t *air = i ? &air1 : &air0;
 
 	memset(&r[i], 0, sizeof(r[i]));
-	air->tx_chunk_syms = (uint16_t)(nxdn_engine_mode(cfg->rate9600)->profile.sym_rate * 3 / 100);
+	const air_profile_t *pr = &nxdn_engine_mode(cfg->rate9600)->profile;
+
+	air->tx_chunk_syms = (uint16_t)(pr->sym_rate * 3 / 100 * (dbl(pr) ? 2 : 1));
 	CHECK(nxdn_engine_begin(&r[i].e, air, cfg, h, &r[i]), "radio %u begins", i);
 }
 
@@ -282,9 +308,11 @@ static void testCall(bool rate9600)
 	nxdn_engine_cfg_t cfg = base_cfg(rate9600);
 	nxdn_engine_view_t v;
 	uint16_t n, first, bad;
-	const char *name = rate9600 ? "9600" : "4800";
+	const char *name = rate9600 ? "9600" : doubled ? "4800 doubled" : "4800";
 
-	CHECK(nxdn_engine_fit(&air0, rate9600) == (AIR_FIT_RX | AIR_FIT_TX | AIR_FIT_SOFT) && nxdn_engine_fit(NULL, false) == 0, "fit");
+	CHECK(nxdn_engine_fit(&air0, rate9600) ==
+	      (AIR_FIT_RX | AIR_FIT_TX | AIR_FIT_SOFT | (doubled && !rate9600 ? AIR_FIT_RATE_DOUBLED : 0)) &&
+	      nxdn_engine_fit(NULL, false) == 0, "fit");
 	begin(0, &cfg, &hooks);
 	cfg.unit_id = 2002;
 	begin(1, &cfg, &hooks);
@@ -318,8 +346,22 @@ static void testCall(bool rate9600)
 	r[1].starts = r[1].ends = 0;
 	r[1].nvoice = 0;
 	r[0].enc_made = r[0].enc_taken = 0;
+	prov[0].min_qn = DEPTH;
 	over(60, 20, 30);
 	nxdn_engine_view(&r[0].e, &v);
+	printf("  %s stall: filler %u, fewest chunks waiting %u\n", name, v.tx_filler, prov[0].min_qn);
+	// A doubled rate keeps the same time in hand as the mode's own rate: the session counts the mode's symbols, not
+	// the provider's twice as many (before, 4800 bit/s on the HR_C7000 kept one chunk less and sent silence later)
+	static uint16_t plain_filler;
+	static uint8_t plain_min;
+	if (!rate9600 && !doubled) {
+		plain_filler = (uint16_t)v.tx_filler;
+		plain_min = prov[0].min_qn;
+	} else if (doubled) {
+		CHECK(v.tx_filler == plain_filler && prov[0].min_qn == plain_min,
+		      "%s: stall as at the plain rate: filler %u (%u), fewest chunks waiting %u (%u)", name, v.tx_filler,
+		      plain_filler, prov[0].min_qn, plain_min);
+	}
 	CHECK(prov[0].underruns == 0 && v.tx_filler >= 10 && v.tx_filler <= 30, "%s: stall: underruns %u filler %u", name,
 	      prov[0].underruns, v.tx_filler);
 	CHECK(r[1].starts == 1 && r[1].ends == 1 && check_order(&r[1], &r[0], &first) == 0, "%s: stall: starts %u ends %u", name,
@@ -352,6 +394,9 @@ static void testCall(bool rate9600)
 	       first * 20, bad);
 	CHECK(r[1].starts == 1 && r[1].call.late && r[1].ends == 1 && bad == 0 && first >= 40 && first <= 49 + 40,
 	      "%s: late entry: starts %u late %u first %u", name, r[1].starts, r[1].call.late, first);
+	// W2WFP (w2wfp.md 22): every call of the RAN is played here (no group squelch), so the voice starts with the
+	// first clean superframe frame, not after a whole superframe's VCALL: at most a superframe past the entry (49)
+	CHECK(first <= 49 + 4, "%s: fast late entry: first %u", name, first);
 	nxdn_engine_end(&r[0].e);
 	nxdn_engine_end(&r[1].e);
 }
@@ -903,6 +948,9 @@ int main(void)
 	testScramble(false);
 	testScramble(true);
 #endif
+	doubled = true;		// the HR_C7000's 2400 symbols/s
+	testCall(false);
+	doubled = false;
 	testSquelch();
 	testAllCall();
 	testSoftModem();

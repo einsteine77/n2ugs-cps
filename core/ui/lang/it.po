@@ -332,6 +332,21 @@ msgctxt "VFO_TOAST_BACK_TO_CHANNELS"
 msgid "Back to channels"
 msgstr "Torna ai canali"
 
+#: core/ui/ui_app.c
+msgctxt "NXDN_TOAST_TALK_CONFIRMED"
+msgid "Repeater confirmed"
+msgstr "Ripetitore confermato"
+
+#: core/ui/ui_app.c
+msgctxt "NXDN_TOAST_CONF_TX_RAN"
+msgid ": TX RAN "
+msgstr ": RAN TX "
+
+#: core/ui/ui_app.c
+msgctxt "NXDN_TOAST_CONF_RX_RAN"
+msgid ", RX RAN "
+msgstr ", RAN RX "
+
 #: core/ui/ui_app.c core/ui/ui_menus.c
 msgctxt "WHY_SCAN_NOT_IN_BUILD"
 msgid "Scan: not in this build"
@@ -351,6 +366,21 @@ msgstr "Scansione della banda"
 msgctxt "SCAN_TOAST_SCANNING_ZONE"
 msgid "Scanning this zone"
 msgstr "Scansione di questa zona"
+
+#: core/ui/ui_app.c
+msgctxt "W2_SCAN_TOAST_SCANNING"
+msgid "Scanning "
+msgstr "Scansione "
+
+#: core/ui/ui_app.c
+msgctxt "W2_SCAN_TOAST_ZONE_ONLY"
+msgid "Scan: the zone's channels"
+msgstr "Scansione: canali della zona"
+
+#: core/ui/ui_app.c
+msgctxt "W2_SCAN_TOAST_LIST"
+msgid "Scan: the zone's scan list"
+msgstr "Scansione: lista della zona"
 
 #: core/ui/ui_app.c
 msgctxt "TALK_TOAST_DEFAULT"
@@ -641,6 +671,26 @@ msgstr "PTT off da bloccata: tieni * per sbloccare"
 msgctxt "LOCK_TOAST_PTT_OFF_HOLD_BACK"
 msgid "PTT is off while locked: hold Back to unlock"
 msgstr "PTT off da bloccata: tieni Indietro per sbloccare"
+
+#: core/ui/ui_app.c
+msgctxt "W2_TOAST_BRIGHT_MODE"
+msgid "Bright mode"
+msgstr "Modalità chiara"
+
+#: core/ui/ui_app.c
+msgctxt "W2_TOAST_DARK_MODE"
+msgid "Dark mode"
+msgstr "Modalità scura"
+
+#: core/ui/ui_app.c
+msgctxt "W2_TOAST_NIGHT_ON"
+msgid "Night mode on"
+msgstr "Modalità notte attiva"
+
+#: core/ui/ui_app.c
+msgctxt "W2_TOAST_NIGHT_OFF"
+msgid "Night mode off"
+msgstr "Modalità notte spenta"
 
 #: core/ui/ui_app.c
 msgctxt "LOCK_TOAST_UNLOCKED"
@@ -3233,6 +3283,16 @@ msgid "Firmware: "
 msgstr "Firmware: "
 
 #: core/ui/ui_menus.c
+msgctxt "ABOUT_BODY_BASED_ON"
+msgid "Based on: "
+msgstr "Basato su: "
+
+#: core/ui/ui_menus.c
+msgctxt "ABOUT_BODY_SUPPORT"
+msgid "Support the project: "
+msgstr "Sostieni il progetto: "
+
+#: core/ui/ui_menus.c
 msgctxt "ABOUT_BODY_RELEASE"
 msgid "Release: "
 msgstr "Versione: "
@@ -4321,21 +4381,6 @@ msgid "FM broadcast step"
 msgstr "Passo FM broadc."
 
 #: core/ui/ui_menus.c
-msgctxt "SET_LABEL_MIC_GAIN"
-msgid "Mic gain"
-msgstr "Guadagno mic"
-
-#: core/ui/ui_menus.c
-msgctxt "SET_LABEL_MIC_AGC"
-msgid "Mic AGC"
-msgstr "AGC mic"
-
-#: core/ui/ui_menus.c
-msgctxt "SET_LABEL_MIC_NOISE_REDUCTION"
-msgid "Mic noise reduction"
-msgstr "Riduz. rumore mic"
-
-#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_MONITOR_BY_DEFAULT"
 msgid "Monitor by default"
 msgstr "Monitor predef."
@@ -4975,7 +5020,7 @@ msgctxt "TOP_STATE_IDLE"
 msgid "IDLE"
 msgstr "IDLE"
 
-#: core/ui/ui_screens.c
+#: core/ui/ui_screens.c core/ui/ui_w2_styles.c
 msgctxt "TOP_STATE_NO_TX"
 msgid "NO TX"
 msgstr "NO TX"
@@ -4985,7 +5030,7 @@ msgctxt "TOP_CHIP_DUAL"
 msgid "DUAL"
 msgstr "DUAL"
 
-#: core/ui/ui_screens.c
+#: core/ui/ui_screens.c core/ui/ui_w2_styles.c
 msgctxt "TOP_CHIP_SCAN"
 msgid "SCAN"
 msgstr "SCAN"
@@ -5595,12 +5640,12 @@ msgctxt "PAGE_HINT_MORE"
 msgid "Up/Dn more  Back"
 msgstr "Su/Giù altro  Indietro"
 
-#: core/ui/ui_screens.c
+#: core/ui/ui_screens.c core/ui/ui_w2_styles.c
 msgctxt "EMERG_STATE_EMERGENCY"
 msgid "EMERGENCY"
 msgstr "EMERGENZA"
 
-#: core/ui/ui_screens.c
+#: core/ui/ui_screens.c core/ui/ui_w2_styles.c
 msgctxt "EMERG_HINT"
 msgid "OK acknowledge  Back hide"
 msgstr "OK conferma  Indietro nascondi"
@@ -5869,6 +5914,11 @@ msgstr "Ripristino: area nativa non cancellabile"
 msgctxt "STORE_ERR_KEYS_NOT_SAVED"
 msgid "Couldn't save the keys: for now only"
 msgstr "Salvataggio chiavi non riuscito: solo per ora"
+
+#: core/ui/ui_svc_storage.c
+msgctxt "STORE_ERR_STYLE_NOT_SAVED"
+msgid "Couldn't save the style: for now only"
+msgstr "Stile non salvato: solo per ora"
 
 #: core/ui/ui_svc_zone.c
 msgctxt "SHARE_ERR_ZONE_FULL"

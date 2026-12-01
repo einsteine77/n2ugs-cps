@@ -31,6 +31,10 @@ typedef struct {
 	p25_follow_cfg_t cfg;
 	p25_follow_cc_t cc[P25_CP_CTL_MAX];
 	p25_follow_iden_t iden[P25_FOLLOW_IDENS];
+	// W2WFP (w2wfp.md 26): the talk groups followed besides the channel's own: its RX group list's (nbase), then the
+	// scan's (the zone's or scan list's talk group channels of this system) while it runs
+	uint16_t groups[RADIO_P25_TRUNK_GROUPS];
+	uint8_t nbase;
 	// The last retune the follower asked (its tune hook, from either task): want moves past done until the radio
 	// task has carried it out
 	volatile uint8_t want, done;
@@ -380,12 +384,26 @@ static const p25_follow_hooks_t follow_hooks = { trunk_tune, NULL, trunk_send };
 
 // The follower's configuration from the codeplug's (p25-trunking.md 6), and the engine's: the system's NAC, our unit
 // ID, trunking signaling on, what PTT calls. tx: the channel allows transmitting (its tag); the system's listen only
-// and a missing unit ID or talk group keep the transmit side off
-static void trunk_params(p25_trunk_t *t, const p25_trunk_cfg_t *l, bool tx, p25_engine_cfg_t *cfg)
+// and a missing unit ID or talk group keep the transmit side off. rx_list: the channel's RX group list (W2WFP)
+static void trunk_params(p25_trunk_t *t, const p25_trunk_cfg_t *l, bool tx, uint16_t rx_list, p25_engine_cfg_t *cfg)
 {
 	p25_follow_cfg_t *c = &t->cfg;
 
 	memset(c, 0, sizeof(*c));
+	// W2WFP (w2wfp.md 26): the channel's RX group list, its group contacts' talk groups (P25's are 16 bits)
+	t->nbase = 0;
+	if (rx_list != 0) {
+		static listen_list_t list;	// the radio task's
+		contact_t k;
+		if (codeplug_listen_list(rx_list, &list)) {
+			for (uint8_t i = 0; i < list.count && t->nbase < RADIO_P25_TRUNK_GROUPS; i++) {
+				if (codeplug_contact(list.contacts[i], &k) && k.type != CONTACT_PRIVATE && k.id != 0 && k.id <= 0xFFFFu)
+					t->groups[t->nbase++] = (uint16_t)k.id;
+			}
+		}
+	}
+	c->groups = t->groups;
+	c->ngroups = t->nbase;
 	c->wacn = l->sys.wacn;		// the codeplug's "any" values are the follower's
 	c->sysid = l->sys.sysid;
 	c->nac = l->sys.cc_nac;
@@ -671,7 +689,7 @@ bool radio_p25_begin(const channel_t *ch, uint16_t number, uint32_t own_id)
 			stats.begin_fails++;
 			return false;
 		}
-		trunk_params(&mem->trunk, &mem->load, !ch->rx_only, &cfg);
+		trunk_params(&mem->trunk, &mem->load, !ch->rx_only, ch->listen_list, &cfg);
 		ttx = (mem->trunk.cfg.flags & P25_FOLLOW_TX) != 0;
 	} else
 #endif
@@ -899,6 +917,32 @@ static void voice_tx(bool on)
 	p25VoiceTx(on);
 #else
 	(void)on;
+#endif
+}
+
+// W2WFP (w2wfp.md 26): the scan's talk groups, followed with the channel's own and its RX group list's; n 0 ends the
+// scan. Radio task. The provider's task reads the list at a grant: the new entries go in before the count that shows them
+void radio_p25_trunk_scan(const uint16_t *ids, uint8_t n)
+{
+#if CONFIG_P25_TRUNK
+	if (mem == NULL || !trunk)
+		return;
+	p25_trunk_t *t = &mem->trunk;
+	uint8_t k = t->nbase;
+	t->cfg.ngroups = k;
+	__atomic_signal_fence(__ATOMIC_SEQ_CST);
+	for (uint8_t i = 0; i < n && k < RADIO_P25_TRUNK_GROUPS; i++) {
+		bool have = ids[i] == 0 || ids[i] == t->cfg.talk_group;
+		for (uint8_t j = 0; j < k && !have; j++)
+			have = t->groups[j] == ids[i];
+		if (!have)
+			t->groups[k++] = ids[i];
+	}
+	__atomic_signal_fence(__ATOMIC_SEQ_CST);
+	t->cfg.ngroups = k;
+#else
+	(void)ids;
+	(void)n;
 #endif
 }
 

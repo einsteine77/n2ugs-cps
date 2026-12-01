@@ -65,6 +65,10 @@ WEAK bool ui_svc_zone_pending(void) { return false; }
 WEAK bool ui_svc_save_talk_target(uint32_t id, bool private_call) { (void)id; (void)private_call; return false; }
 
 WEAK bool ui_svc_scan(bool on) { (void)on; return false; }
+WEAK const char *ui_svc_scan_list_name(uint8_t list) { (void)list; return ""; }
+WEAK void ui_svc_scan_zone_only(bool zone_only) { (void)zone_only; }
+WEAK uint8_t ui_svc_zone_scan_list(uint16_t zone) { (void)zone; return 0; }
+WEAK uint8_t ui_svc_w2_scan_show(void) { return 0; }
 WEAK bool ui_svc_roam(uint8_t cmd) { (void)cmd; return false; }
 #if CONFIG_DMR_TRUNK
 WEAK int ui_svc_t3_channel(uint16_t num, const channel_t *ch, bool *usable) { (void)num; (void)ch; (void)usable; return -1; }
@@ -86,6 +90,14 @@ WEAK void ui_svc_dtmf_block(bool blocked) { (void)blocked; }
 WEAK void ui_svc_volume_hold(bool hold) { (void)hold; }
 WEAK void ui_svc_poll(void) { }
 WEAK void ui_svc_keys_poll(void) { }
+WEAK bool ui_svc_w2_take(void) { return false; }
+WEAK uint8_t ui_svc_w2_splash(void) { return 0; }
+WEAK uint8_t ui_svc_w2_night_color(void) { return 1; }
+WEAK uint8_t ui_svc_w2_night_level(void) { return 20; }
+#if CONFIG_W2_STYLES
+WEAK uint8_t ui_svc_w2_style_extras(void) { return 0; }
+#endif
+WEAK bool ui_svc_w2_hide_tg(uint16_t channel) { (void)channel; return false; }
 // Without key assignment no home key sends ACT_HOME_KEY_n: every action is the key map's
 WEAK uint8_t ui_svc_home_key(uint8_t action, uint8_t gesture, bool home) { (void)gesture; (void)home; return action; }
 WEAK bool ui_svc_key_offered(uint8_t id, int32_t value) { (void)id; (void)value; return false; }
@@ -144,10 +156,22 @@ static int32_t settings[UI_SET_RAM_COUNT] = {
 // (ui_svc_storage.c keeps the ones settings_t has fields for: these are the defaults of the rest, and the UI's
 // stand-ins in a build without the store)
 
-int32_t ui_svc_ram_get(uint8_t id) { return id < UI_SET_RAM_COUNT ? settings[id] : 0; }
+// W2WFP audio (w2wfp.md 36): past the table, a few bytes of their own (Medium, Normal, Flat: 0)
+static int32_t w2_audio[UI_SET_W2_EQ_TX - UI_SET_W2_MIC_SENS + 1];
+
+int32_t ui_svc_ram_get(uint8_t id)
+{
+	if (id >= UI_SET_W2_MIC_SENS && id <= UI_SET_W2_EQ_TX)
+		return w2_audio[id - UI_SET_W2_MIC_SENS];
+	return id < UI_SET_RAM_COUNT ? settings[id] : 0;
+}
 
 bool ui_svc_ram_set(uint8_t id, int32_t value)
 {
+	if (id >= UI_SET_W2_MIC_SENS && id <= UI_SET_W2_EQ_TX) {
+		w2_audio[id - UI_SET_W2_MIC_SENS] = value;
+		return true;
+	}
 	if (id >= UI_SET_RAM_COUNT)
 		return false;	// past the table (RAM is short): the codeplug's, set through ui_svc_storage.c
 	settings[id] = value;

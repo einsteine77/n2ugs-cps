@@ -10,6 +10,8 @@
 //                            <screen>__<color>.png right after it, on color displays only (none when it is unset).
 //                            The theme pages are drawn again in the light and high-contrast themes too, as
 //                            <screen>__light.png and <screen>__high_contrast.png
+//   uiSim --batch LIST DIR [GEOM]  each "name|script" line of LIST drawn to DIR/name.png (1x) and DIR/3x/name.png,
+//                            and one labeled contact sheet DIR/sheet.png (preview sets; GEOM default 240x320i10x5)
 //   uiSim --sheets DIR [GEOM] contact sheets only: DIR/<geom>.png, every gallery screen at 2x under its name in one
 //                            palette PNG, at one display class or all of them (a quick layout audit)
 //   uiSim --ellipsis [GEOM]  every text shortened with an ellipsis on the gallery screens and the settings pages
@@ -30,6 +32,8 @@
 #include "config.h"
 #include "ui/ui_screens.h"
 #include "ui/gfx.h"
+#include "ui/ui_svc.h"
+#include "ui/ui_nav.h"
 
 // A message as long as a DMR message can be (143 characters): the message screen shortens it
 #define LONG_SMS "Your_Special_Configuration_is:_Active_SMS:_LONG_SMS_Delay:_2.5_s_Retries:_3_Language:_English_" \
@@ -644,6 +648,55 @@ static int run_sheets(const char *dir, const char *geom)
 	return fails != 0;
 }
 
+// --batch LIST DIR [GEOM]: each line of LIST is "name|script" (# comments, blank lines skipped); each is drawn from a
+// reset as --script draws it, saved as DIR/name.png at 1x and DIR/3x/name.png at 3x, and every one goes on one labeled
+// contact sheet, DIR/sheet.png (preview sets, such as a new style's states, without adding them to the gallery)
+static int run_batch(const char *list, const char *dir, const char *geom)
+{
+	const sim_geom_t *g = sim_geom_find(geom != NULL ? geom : "240x320i10x5");
+	FILE *in = fopen(list, "r");
+	if (g == NULL || in == NULL) {
+		fprintf(stderr, "batch: can't open %s or unknown geometry\n", list);
+		if (in != NULL)
+			fclose(in);
+		return 2;
+	}
+	char line[512], path[1100];
+	int n = 0, fails = 0;
+	while (fgets(line, sizeof line, in) != NULL)
+		if (line[0] != '#' && strchr(line, '|') != NULL)
+			n++;
+	rewind(in);
+	mkdir(dir, 0755);
+	snprintf(path, sizeof path, "%s/3x", dir);
+	mkdir(path, 0755);
+	sim_sheet_begin(n, 1);
+	while (fgets(line, sizeof line, in) != NULL) {
+		line[strcspn(line, "\r\n")] = '\0';
+		char *bar = strchr(line, '|');
+		if (line[0] == '#' || bar == NULL)
+			continue;
+		*bar = '\0';
+		char err[256];
+		sim_reset(g, SIM_MAP_K);
+		if (!sim_run(bar + 1, err, sizeof err)) {
+			printf("FAIL %s: %s\n", line, err);
+			fails++;
+		}
+		snprintf(path, sizeof path, "%s/%s.png", dir, line);
+		sim_save_png(path, 1);
+		snprintf(path, sizeof path, "%s/3x/%s.png", dir, line);
+		sim_save_png(path, 3);
+		sim_sheet_add(line);
+	}
+	fclose(in);
+	snprintf(path, sizeof path, "%s/sheet.png", dir);
+	if (!sim_sheet_save(path))
+		fails++;
+	printf("# %d screens, sheet %s\n", n, path);
+	return fails != 0;
+}
+
 int main(int argc, char **argv)
 {
 	const sim_geom_t *g = &sim_geoms[0];
@@ -661,6 +714,8 @@ int main(int argc, char **argv)
 			return run_audit(v);
 		if (strcmp(a, "--layout") == 0)
 			return run_layout(v);
+		if (strcmp(a, "--batch") == 0 && v != NULL && i + 2 < argc)
+			return run_batch(v, argv[i + 2], i + 3 < argc ? argv[i + 3] : NULL);
 		if (strcmp(a, "--geom") == 0 && v != NULL) {
 			g = sim_geom_find(v);
 			if (g == NULL) {

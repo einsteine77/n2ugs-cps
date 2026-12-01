@@ -31,6 +31,8 @@
 #define NXDN_CP_TRUNK		0x01u	// byte 5: Type-C trunked, the RX frequency is the control channel (nxdn-trunking.md)
 #define NXDN_CP_TRUNK_ALL	0x02u	// ... every group call of the site is followed
 #define NXDN_CP_SPACING_UNIT	125u	// bytes 10-11: the channel plan's spacing in 125 Hz
+#define NXDN_CP_RTCH		0x10u	// byte 0, W2WFP (w2wfp.md 12): send RTCH frames (a Kenwood in repeat mode), else RDCH
+#define NXDN_CP_NO_GROUP	0x08u	// byte 0, W2WFP (w2wfp.md 11): no group calls: PTT calls group 0, as a Kenwood without Group IDs
 enum { NXDN_SQUELCH_RAN, NXDN_SQUELCH_SELECTIVE };
 typedef struct {
 	bool rate9600;
@@ -44,6 +46,8 @@ typedef struct {
 	bool trunk_all;		// ... every group followed, else the channel's group (and calls to us)
 	uint32_t plan_base_hz;	// channel numbers without DFA: base + number x spacing; 0 none (bytes 6-9)
 	uint32_t plan_spacing_hz;
+	bool no_group;		// W2WFP: PTT calls group 0 whatever the contact (and so the squelch is the RAN's)
+	bool rtch;		// W2WFP: what we send is RTCH, else RDCH
 } nxdn_conv_t;
 
 static inline bool nxdn_cp_kind(uint8_t kind)

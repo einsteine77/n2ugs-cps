@@ -162,24 +162,9 @@ static bool seen_flash(uint32_t data, uint32_t from, uint32_t end, uint16_t k)
 	return false;
 }
 
-static int kv_next_at(codeplug_kv_cursor_t *c, uint16_t *key, uint16_t off, void *buf, uint16_t max);
-
-int codeplug_kv_next(codeplug_kv_cursor_t *c, uint16_t *key, void *buf, uint16_t max)
-{
-	return kv_next_at(c, key, 0, buf, max);
-}
-
-// Part of a value: up to max bytes from byte off (GPL fork, N2UGS: a table read an entry at a time, no buffer for all
-// of it). The value's whole length, or -1 when the key is absent
-int codeplug_kv_get_at(uint16_t key, uint16_t off, void *buf, uint16_t max)
-{
-	codeplug_kv_cursor_t c;
-	uint16_t k;
-	codeplug_kv_begin(&c, key, key);
-	return kv_next_at(&c, &k, off, buf, max);
-}
-
-static int kv_next_at(codeplug_kv_cursor_t *c, uint16_t *key, uint16_t off, void *buf, uint16_t max)
+// The walk's next entry in range, its value from skip bytes on: the entry's length from there (at most max bytes
+// copied to buf), -1 at the end
+static int kv_next_at(codeplug_kv_cursor_t *c, uint16_t *key, void *buf, uint16_t max, uint16_t skip)
 {
 	uint32_t data;
 	int found = -1;
@@ -198,17 +183,22 @@ static int kv_next_at(codeplug_kv_cursor_t *c, uint16_t *key, uint16_t off, void
 			} else if (seen_flash(data, c->first, at, k)) {
 				continue;	// a later entry of a key: no reader takes it (docs/spec/codeplug-settings.md 4)
 			}
-			uint16_t take = off >= n ? 0u : (uint16_t)(n - off < max ? n - off : max);
-			if (take != 0 && !board.flash->read(data + at + ENTRY_HDR + off, buf, take)) {
+			uint16_t from = skip < n ? skip : n, left = (uint16_t)(n - from);
+			if (max != 0 && left != 0 && !board.flash->read(data + at + ENTRY_HDR + from, buf, left < max ? left : max)) {
 				break;
 			}
 			*key = k;
-			found = n;
+			found = left;
 		}
 	}
 	c->done = found < 0;
 	storage_unlock();
 	return found;
+}
+
+int codeplug_kv_next(codeplug_kv_cursor_t *c, uint16_t *key, void *buf, uint16_t max)
+{
+	return kv_next_at(c, key, buf, max, 0);
 }
 
 static uint8_t kv_serial;	// codeplug_kv_serial(): one byte, only compared for a change
@@ -224,6 +214,16 @@ int codeplug_kv_get(uint16_t key, void *buf, uint16_t max)
 	uint16_t k;
 	codeplug_kv_begin(&c, key, key);
 	return codeplug_kv_next(&c, &k, buf, max);
+}
+
+// W2WFP (docs/spec/w2wfp.md 18.2): a long value read in pieces, for a scan list the radio walks a chunk at a time
+// instead of holding whole. The same check of the area per call as codeplug_kv_get
+int codeplug_kv_get_at(uint16_t key, uint16_t offset, void *buf, uint16_t max)
+{
+	codeplug_kv_cursor_t c;
+	uint16_t k;
+	codeplug_kv_begin(&c, key, key);
+	return kv_next_at(&c, &k, buf, max, offset);
 }
 
 bool codeplug_kv_get_id(uint16_t key, uint32_t *id)

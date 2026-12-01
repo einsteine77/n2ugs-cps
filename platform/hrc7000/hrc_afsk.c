@@ -35,6 +35,11 @@ static bool routed;
 static bool done;
 static uint8_t drain;
 static bool irq_set;
+// W2WFP: samples from a generator instead of the tones (tx_gen_start), and the FM filters it turned off
+static uint16_t (*gen_fn)(int16_t *out, uint16_t n, void *ctx);
+static void *gen_ctx;
+static bool flat_set;
+static uint32_t saved_bw;
 
 // Generate and push chunks while the FIFO has room (interrupt context, or task level before the timer starts). A chunk
 // the full FIFO refused waits in chunk[] for the next tick: the modulator's phase has moved past it
@@ -48,7 +53,8 @@ static void fill(void)
 			if (done) {
 				return;
 			}
-			size_t n = afsk_mod_fsk(&mod, tones, nbits, amp, AFSK_MARK_HZ, space_hz, chunk, C7_PROMPT_CHUNK);
+			size_t n = gen_fn != NULL ? gen_fn(chunk, C7_PROMPT_CHUNK, gen_ctx) :
+				   afsk_mod_fsk(&mod, tones, nbits, amp, AFSK_MARK_HZ, space_hz, chunk, C7_PROMPT_CHUNK);
 			if (n == 0) {
 				done = true;
 				return;
@@ -111,6 +117,7 @@ static bool tx_start(const uint8_t *t, uint16_t n, uint16_t baud, uint16_t mark,
 	if (!route(true)) {
 		return false;
 	}
+	gen_fn = NULL;
 	tones = t;
 	nbits = n;
 	space_hz = space;
@@ -136,12 +143,47 @@ static bool tx_busy(void)
 	return busy;
 }
 
+// W2WFP: a generator's samples (hal_afsk.h tx_gen_start)
+static bool tx_gen_start(uint16_t (*gen)(int16_t *out, uint16_t n, void *ctx), void *ctx, bool flat)
+{
+	if (modem == NULL || busy || gen == NULL) {
+		return false;
+	}
+	if (!route(true)) {
+		return false;
+	}
+	if (flat) {
+		saved_bw = hrc7000_rd(modem, C7_FM_BANDWIDTH);
+		hrc7000_wr(modem, C7_FM_BANDWIDTH, saved_bw & ~0x50u);	// b6 band-pass, b4 pre-emphasis off
+		flat_set = true;
+	}
+	gen_fn = gen;
+	gen_ctx = ctx;
+	done = false;
+	pending = false;
+	drain = 0;
+	if (!irq_set) {
+		hrc_irq_register(IRQ_TIMER4, tick);
+		hrc_irq_enable(IRQ_TIMER4, true);
+		irq_set = true;
+	}
+	fill();
+	busy = true;
+	hrc_timer_periodic(TIMER_AFSK, TICK_US);
+	return true;
+}
+
 static void tx_stop(void)
 {
 	uint32_t s = hrc_irq_save();
 	hrc_timer_stop(TIMER_AFSK);
 	busy = false;
 	hrc_irq_restore(s);
+	if (flat_set) {
+		hrc7000_wr(modem, C7_FM_BANDWIDTH, saved_bw);
+		flat_set = false;
+	}
+	gen_fn = NULL;
 	if (routed) {
 		route(false);
 	}
@@ -175,6 +217,7 @@ const hal_afsk_t hrc_afsk = {
 	.tx_start = tx_start,
 	.tx_busy = tx_busy,
 	.tx_stop = tx_stop,
+	.tx_gen_start = tx_gen_start,
 #if CONFIG_APRS_RX && CONFIG_DMR
 	.rx_rate_hz = HRC7000_FM_RX_RATE,
 	.rx_start = rx_start,

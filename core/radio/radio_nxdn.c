@@ -8,6 +8,7 @@
 #include <string.h>
 #include "board.h"
 #include "radio/radio_nxdn.h"
+#include "codeplug/codeplug_kv.h"
 #include "radio/radio_bands.h"
 #include "nxdn/nxdn_engine.h"
 #include "nxdn/nxdn_codeplug.h"
@@ -268,6 +269,9 @@ static void params_channel(const channel_t *ch, uint16_t number, nxdn_engine_cfg
 
 	memset(c, 0, sizeof(*c));
 	c->silence = dmr_ambe_silence;
+	// W2WFP (w2wfp.md 23): the radio's alias, sent with every clear call
+	int n = codeplug_kv_get(CODEPLUG_KEY_W2_NXDN_ALIAS, c->alias, sizeof c->alias);
+	c->alias_len = n <= 0 ? 0u : n > (int)sizeof c->alias ? (uint8_t)sizeof c->alias : (uint8_t)n;
 #if CONFIG_NXDN_SCRAMBLER
 	c->scramble_tx = ch->kind == CODEPLUG_KIND_NXDN_SCRAMBLER;
 	c->scramble_kid = UINT8_MAX;
@@ -291,6 +295,8 @@ static void params_channel(const channel_t *ch, uint16_t number, nxdn_engine_cfg
 		c->unit_id = cc.unit_id;
 		c->tx_call_type = cc.target_unit ? NXDN_CALL_INDIVIDUAL : NXDN_CALL_GROUP;
 		c->tx_dst = cc.target;
+		c->repeater = cc.conv.rtch;	// W2WFP: the channel's frame type (w2wfp.md 12)
+		c->split = ch->tx_hz != 0 && ch->tx_hz != ch->rx_hz;	// W2WFP (w2wfp.md 13)
 		params_quick(c);
 		return;
 	}
@@ -679,6 +685,7 @@ static void settings_view(radio_nxdn_view_t *n)
 	n->tx_aes_ready = eng != NULL && eng->cfg.aes_tx && eng->cfg.aes_key != NULL;
 #endif
 	n->talk = s.tx_dst;
+	n->unit_id = s.unit_id;
 	n->fit = (uint16_t)radio_nxdn_fit(s.rate9600);
 	n->trunk = eng != NULL ? (trunked ? trunk_mode : RADIO_NXDN_TRUNK_OFF) : set.trunk;
 	n->tstate = !trunked || eng == NULL ? RADIO_NXDN_TS_OFF :
@@ -727,6 +734,13 @@ bool radio_nxdn_poll(radio_nxdn_view_t *v)
 		n.src = ev.rx.have_vcall ? ev.rx.vcall.src : 0;
 		n.dst = ev.rx.have_vcall ? ev.rx.vcall.dst : 0;
 		n.emergency = ev.rx_active && ev.rx.have_vcall && (ev.rx.vcall.cc_opt & NXDN_CC_EMERGENCY) != 0;
+		n.rejects = (uint16_t)eng->rx.rx.ran_rejects;
+		n.rej_ran = eng->rx.rx.rej_ran;
+		n.odd = (uint16_t)eng->rx.rx.odd_lich;
+		n.odd_lich = eng->rx.rx.odd_val >= 0 ? (uint8_t)eng->rx.rx.odd_val : 0xFFu;
+		n.rtch_mask = eng->rx.rx.rtch_mask;
+		n.rel_src = eng->rx.rel_src;
+		n.rel_seq = (uint8_t)eng->rx.rel_count;
 	}
 	settings_view(&n);
 	bool changed = memcmp(&n, v, sizeof(n)) != 0;
