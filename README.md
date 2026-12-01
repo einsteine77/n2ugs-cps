@@ -1,3 +1,29 @@
+# N2UGS Firmware for the Baofeng DM-32UV
+
+> **This is the `firmware-source` branch of [einsteine77/n2ugs-cps](https://github.com/einsteine77/n2ugs-cps):** the
+> source of the N2UGS firmware the [N2UGS CPS](https://einsteine77.github.io/n2ugs-cps/) installs. It is
+> RadioFoundry, by way of [Open25-DM32](https://github.com/tylerwatt12/Open25-DM32) and lyra XE1POC's
+> [P25/NXDN fork](https://github.com/donttellmeimcute/DM32-nxdn-p25), with N2UGS's changes and the
+> [RadioWorks](https://github.com/w2wfp/radioworks) (W2WFP) features. GPL-3.0-or-later as a whole; files keep their
+> own SPDX headers.
+>
+> **N2UGS additions:** Connect Plus trunking that follows the control channel, MDC-1200 decode with caller ID and Last ID,
+> the RadioWorks scan lists, personalities, display styles, keys, audio and night mode, the SITE marker
+> for a trunked system's control channel, and the N2UGS start screen (`tools/n2ugs/`).
+>
+> **Build the image the site ships:**
+>
+> ```sh
+> export PATH=/path/to/csky-elf/bin:$PATH     # C-SKY GCC, see docs/dev/building.md
+> make BOARD=dm32 CONFIG_M17=y CONFIG_MDC1200=y
+> make BOARD=dm32 CONFIG_M17=y CONFIG_MDC1200=y stack-check
+> python3 tools/release.py --board dm32 --version <version> --out dist
+> ```
+>
+> The upstream RadioFoundry README follows.
+
+---
+
 # RadioFoundry
 
 **Free, MIT-licensed multi-mode firmware for affordable digital radios: DMR, P25, NXDN and FM.** One shared core runs the digital voice stacks, the UI, the codeplug and
