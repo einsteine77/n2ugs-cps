@@ -234,10 +234,11 @@ static void tac_info(const radio_view_t *v, const ui_state_t *s, const ui_w2_fac
 		mid = f->scan_name;
 	}
 	if (word == NULL) {
-		if (!s->w2_home) {
+		// An MDC-1200 ID heard on the channel takes the line in either mode (N2UGS): as the standard Home's Last ID
+		if (!s->w2_home && !(f->last_mdc && f->last[0])) {
 			gfx_text(ft, 0, y, f->info_l, p->ink);
 			gfx_text(ft, w - gfx_text_width(ft, f->info_r), y, f->info_r, p->ink);
-		} else if ((ui_svc_w2_style_extras() & 4) && f->last[0]) {
+		} else if (((ui_svc_w2_style_extras() & 4) || f->last_mdc) && f->last[0]) {
 			sb_init(&b, line, sizeof line);
 			sb_str(&b, TR(W2_STYLE_LAST, "LAST: "));
 			sb_str(&b, f->last);
@@ -484,7 +485,7 @@ static void fut_home(const radio_view_t *v, const ui_state_t *s, const w2_pal_t 
 		char fit[40];
 		gfx_text_fit(L->medium, buf, w - 8, fit, sizeof fit);
 		fut_banner(y, fit, p->sc_bg, p->sc_fg);
-	} else if ((ui_svc_w2_style_extras() & 1) && f.last[0]) {
+	} else if (((ui_svc_w2_style_extras() & 1) || f.last_mdc) && f.last[0]) {
 		sb_init(&b, buf, sizeof buf);
 		sb_str(&b, TR(W2_STYLE_LAST, "LAST: "));
 		sb_str(&b, f.last);

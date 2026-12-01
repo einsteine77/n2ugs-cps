@@ -318,6 +318,7 @@ typedef struct {
 	char who[24];			// the caller: a name, else "ID n" (RX, emergency), our ID (TX)
 	char target[24];		// what the call is to ("TG 101"); empty when hidden or none
 	char last[24];			// the last caller heard: a name or "ID n", empty when none
+	bool last_mdc;			// last is an MDC-1200 ID: the styles show it idle without the extras switch
 	bool scan;
 	const char *scan_name;		// the scan list's name, or NULL (the zone's own channels)
 	bool clock;			// hh, mm valid (GPS time and the offset)

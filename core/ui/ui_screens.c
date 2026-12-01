@@ -5836,6 +5836,21 @@ static void w2_who(char *out, size_t len, const char *name, uint32_t id)
 	}
 }
 
+#if CONFIG_MDC1200
+// An MDC-1200 caller for the styles: the name, else "ID " and the 4 hex digits
+static void mdc_who(char *out, size_t len, const char *name, uint16_t id)
+{
+	sbuf_t b;
+	sb_init(&b, out, len);
+	if (name != NULL && name[0] != '\0') {
+		sb_str(&b, name);
+	} else {
+		sb_str(&b, "ID ");
+		sb_mdc_id(&b, id);
+	}
+}
+#endif
+
 void ui_w2_facts(const radio_view_t *v, const ui_state_t *s, ui_w2_facts_t *f)
 {
 	sbuf_t b;
@@ -5958,6 +5973,21 @@ void ui_w2_facts(const radio_view_t *v, const ui_state_t *s, ui_w2_facts_t *f)
 		if (talk != 0 && (!talk_group || !hide_tg))
 			w2_target(f->target, sizeof f->target, talk, talk_name, talk_group, s->w2_tg);
 	}
+
+#if CONFIG_MDC1200
+	// An FM channel that decodes MDC-1200 (N2UGS): the ID heard in this reception is the caller, the last one the last
+	// caller, as the standard Home shows them ("ID 0644", the name when the zone's list has one)
+	if (mdc_channel(v)) {
+		if (!f->rx && !f->tx && v->state == RS_RX && v->mdc.source != 0) {
+			f->rx = true;
+			mdc_who(f->who, sizeof f->who, v->mdc.name, v->mdc.source);
+		}
+		if (v->mdc.last_ms != 0) {
+			mdc_who(f->last, sizeof f->last, v->mdc.last_name, v->mdc.last_source);
+			f->last_mdc = true;
+		}
+	}
+#endif
 
 	f->scan = s->scanning || v->scan != 0;
 	if (f->scan && v->scan_list != 0) {
