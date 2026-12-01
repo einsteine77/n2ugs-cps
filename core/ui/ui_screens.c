@@ -1410,6 +1410,65 @@ static bool draw_w2_logo(const char *board_name, const char *version, const char
 }
 #endif
 
+#ifndef CONFIG_N2UGS_SPLASH
+#define CONFIG_N2UGS_SPLASH 1
+#endif
+#if CONFIG_N2UGS_SPLASH
+#include "n2ugs_splash.h"
+
+// N2UGS: the start screen. The 128 px mark (n2ugs_splash.h, drawn pixel for pixel), the owner's boot lines under it in
+// the radio's fonts, and the board and version along the foot. A panel without the room or the colors gets the plain
+// screen
+static bool draw_n2ugs_splash(const char *board_name, const char *version, const char *l1, const char *l2)
+{
+	int w = gfx_width(), h = gfx_height();
+	const ui_layout_t *L = &ui_layout;
+	const int E = N2UGS_SPLASH_EDGE;
+	if (gfx_bpp() < 4 || w < E + 8 || h < E + 64)
+		return false;
+	const char *lines[2] = { l1 != NULL ? l1 : "", l2 != NULL ? l2 : "" };
+	const font_t *f1 = gfx_text_width(L->large, lines[0]) <= w - 4 ? L->large : L->medium;
+	const font_t *f2 = L->medium;
+	int gap = h >= 280 ? 14 : 6;
+	int total = E + (lines[0][0] ? gap + f1->h : 0) + (lines[1][0] ? f2->h : 0);
+	int y = (h - L->tiny->h - total) / 2;
+	if (y < 0)
+		y = 0;
+	int x0 = (w - E) / 2, x = 0, row = 0;
+	for (unsigned i = 0; i < sizeof n2ugs_splash_rle && row < E; i++) {
+		unsigned c = n2ugs_splash_rle[i] >> 4;
+		int run = (n2ugs_splash_rle[i] & 0x0F) + 1;
+		if (c != 0)
+			gfx_hline(x0 + x, y + row, run, (color_t)n2ugs_splash_pal[c]);
+		x += run;
+		if (x >= E) {
+			x = 0;
+			row++;
+		}
+	}
+	y += E + gap;
+	if (lines[0][0]) {
+		char fit[24];
+		gfx_text_fit(f1, lines[0], w - 4, fit, sizeof fit);
+		gfx_text(f1, (w - gfx_text_width(f1, fit)) / 2, y, fit, ui_col.fg);
+		y += f1->h;
+	}
+	if (lines[1][0]) {
+		char fit[24];
+		gfx_text_fit(f2, lines[1], w - 4, fit, sizeof fit);
+		gfx_text(f2, (w - gfx_text_width(f2, fit)) / 2, y, fit, ui_col.dim);
+	}
+	char foot[48];
+	sbuf_t b;
+	sb_init(&b, foot, sizeof foot);
+	sb_str(&b, board_name);
+	sb_str(&b, " ");
+	sb_str(&b, version);
+	gfx_text(L->tiny, (w - gfx_text_width(L->tiny, foot)) / 2, h - L->tiny->h, foot, ui_col.dim);
+	return true;
+}
+#endif
+
 void ui_draw_user_splash(const char *board_name, const char *version, const char *line1, const char *line2)
 {
 #if CONFIG_SPLASH_IMAGE
@@ -1436,6 +1495,10 @@ void ui_draw_splash(const char *board_name, const char *version, const char *lin
 	}
 #if W2WFP_LOGO
 	if (ui_w2_splash == 0 && draw_w2_logo(board_name, version, line1, line2))
+		return;
+#endif
+#if CONFIG_N2UGS_SPLASH
+	if (ui_w2_splash == 0 && draw_n2ugs_splash(board_name, version, line1, line2))
 		return;
 #endif
 
