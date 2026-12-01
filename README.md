@@ -1,0 +1,100 @@
+# N2UGS CPS — firmware and programming software for the Baofeng DM-32UV
+
+**Open it in your browser: <https://einsteine77.github.io/n2ugs-cps/>**
+
+A free flasher and codeplug editor for the **Baofeng DM-32UV**, and the **N2UGS firmware** it installs. Everything
+runs in the browser (Chrome or Edge, over the radio's USB programming cable). Your radio's data, backups and files never
+leave your computer.
+
+![The codeplug editor](.github/screenshots/editor-dark.png)
+
+## What's in it
+
+**The flasher** backs up the radio, installs or updates the N2UGS firmware, and restores the original Baofeng
+firmware from your backup whenever you want.
+
+**The codeplug editor** reads, edits and writes the radio, or works on files:
+
+- Channels in FM, AM, DMR, P25, NXDN, D-STAR, M17 and YSF, each mode tagged in its own color
+- Zones, scan lists, personalities, talkgroups with folders, contacts, RX group lists, DTMF contacts and APRS
+- Trunked systems: P25 trunking and DMR Tier III / Connect Plus
+- MDC-1200 ANI decode per channel
+- An importer for RadioReference talkgroups and the RadioID.net DMR ID database
+- The radio's keys, display styles (Standard, Tactical, Modern), night mode, audio, boot text and startup image
+- Open and save `.bin` codeplugs, CSV and qdmr YAML. There is a problems checker before you write.
+- Dark and light themes, in English and Spanish
+
+**The N2UGS firmware** builds on Open25-DM32 and lyra XE1POC's P25 and NXDN work, with:
+
+- Connect Plus trunking (follows the control channel, no scanning)
+- MDC-1200 decode with caller ID and Last ID on the Home screen
+- The RadioWorks (W2WFP) features: scan lists, personalities, display styles, programmable keys, PTT delay, night
+  mode, NXDN alias and audio settings
+- A **SITE** marker in the status bar on trunked channels. It stays on when the radio is locked to the control
+  channel and blinks while it is hunting.
+- The N2UGS start screen
+
+| | |
+|---|---|
+| ![Channel dialog](.github/screenshots/channel-dialog.png) | ![Light theme](.github/screenshots/editor-light.png) |
+| ![Start screen](.github/screenshots/boot-screen.png) | ![MDC in the display styles](.github/screenshots/mdc-styles.png) |
+
+## Getting started
+
+1. Use **Chrome or Edge** on Windows, macOS, Linux or ChromeOS. Firefox and Safari have no Web Serial.
+2. Plug in the DM-32UV's USB programming cable and turn the radio on.
+3. Open the **[Flasher](https://einsteine77.github.io/n2ugs-cps/en/flash/)**, keep the backup it offers, and
+   install the firmware.
+4. Open the **[Codeplug editor](https://einsteine77.github.io/n2ugs-cps/en/codeplug/)** and choose **Read from
+   Radio**, or open a saved codeplug.
+
+The site also installs as an app (the install icon in Chrome's address bar) and then works offline. A single-file
+offline editor is in [`downloads/`](downloads/).
+
+The AMBE voice codec is **never** in this repository. The flasher takes it from your own radio, or from an official
+Baofeng firmware file, and merges it in your browser.
+
+## Running it yourself
+
+Web Serial needs a secure origin, and `localhost` counts. Clone the repository and run `start-loader.bat`
+(Windows) or `./start-loader.sh` (Linux and macOS). Either one serves this folder on <http://localhost:8320> and opens it.
+
+## Firmware source
+
+The firmware image in [`firmware/dm32/`](firmware/dm32/) is built from the
+**[`firmware-source`](https://github.com/einsteine77/n2ugs-cps/tree/firmware-source)** branch of this repository
+(GPL-3.0-or-later). That branch has the full history and credits every author. To build it:
+
+```sh
+make BOARD=dm32 CONFIG_M17=y CONFIG_MDC1200=y
+```
+
+You need the C-SKY toolchain; the branch's README covers setup. `tools/set_firmware.py` points this site at a new
+build.
+
+## A word of caution
+
+This is experimental, community-made firmware. Keep the backup the flasher makes. Transmit only on frequencies
+and in modes you are licensed for, and only with equipment approved for them. CB, 6 m and channels marked receive
+only stay receive-only for a reason.
+
+## Credits
+
+Built on the work of:
+
+- [RadioFoundry](https://github.com/radiofoundry/radiofoundry): the original web flasher and codeplug editor (MIT)
+- [Open25-DM32](https://github.com/tylerwatt12/Open25-DM32): the firmware base (GPL-3.0)
+- [DM32-nxdn-p25](https://github.com/donttellmeimcute/DM32-nxdn-p25) by lyra XE1POC: P25, NXDN and the site this
+  one grew from
+- [RadioWorks](https://github.com/w2wfp/radioworks) by W2WFP: scan lists, personalities, display styles, audio
+  and the RadioReference importer (MIT)
+
+The N2UGS additions are Connect Plus, MDC-1200, the start screen, the SITE marker and this CPS's design. Fonts:
+Geist and Barlow Condensed (SIL OFL 1.1).
+
+## License
+
+The site (this branch) is under the [MIT License](LICENSE). The firmware is GPL-3.0-or-later; see
+[`NOTICE`](NOTICE) and [`firmware/LICENSES/`](firmware/LICENSES/).
+
+73 de N2UGS · Buffalo, NY

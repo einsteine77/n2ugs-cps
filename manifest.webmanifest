@@ -1,0 +1,24 @@
+{
+ "name": "N2UGS CPS",
+ "short_name": "N2UGS CPS",
+ "description": "Flash the DM-32UV and edit its codeplug in the browser. Works without a connection once installed.",
+ "start_url": "codeplug/",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#1c2530",
+ "theme_color": "#1c2530",
+ "icons": [
+  {
+   "src": "static/img/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "static/img/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ]
+}

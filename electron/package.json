@@ -1,0 +1,43 @@
+{
+  "name": "n2ugs-cps-editor",
+  "productName": "N2UGS CPS Editor",
+  "version": "0.2.0",
+  "description": "Offline codeplug editor for the Baofeng DM-32UV running the N2UGS firmware: channels, zones, trunked systems, scan lists and talkgroups; reads and writes the radio over its USB cable.",
+  "homepage": "https://github.com/einsteine77/n2ugs-cps",
+  "main": "main.js",
+  "author": "N2UGS (based on work by lyra XE1POC and RadioFoundry)",
+  "license": "MIT",
+  "private": true,
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "io.github.einsteine77.n2ugscps.editor",
+    "files": [
+      "main.js",
+      "codeplug-editor-*.html",
+      "icon.png"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ],
+      "icon": "icon.png"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Utility;HamRadio",
+      "icon": "icon.png",
+      "maintainer": "N2UGS <einsteine77@users.noreply.github.com>"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}

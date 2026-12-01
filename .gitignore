@@ -1,0 +1,5 @@
+electron/node_modules/
+electron/dist/
+__pycache__/
+*.pyc
+.DS_Store
