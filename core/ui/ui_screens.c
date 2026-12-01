@@ -3687,6 +3687,12 @@ static void draw_home(const radio_view_t *v, const ui_state_t *s)
 	ui_draw_bottom(s, home_hint(v, s));
 }
 
+// The zone border is off (N2UGS, 2026-12-01): Home is drawn as upstream draws it. CONFIG_ZONE_BORDER=1 brings it back
+#ifndef CONFIG_ZONE_BORDER
+#define CONFIG_ZONE_BORDER 0
+#endif
+
+#if CONFIG_ZONE_BORDER
 // The zone's border color (GPL fork, N2UGS): the codeplug's zone color table (radio.h CODEPLUG_KEY_ZONE_COLORS),
 // read again only when the zone or the settings area changes. False for none
 static bool zone_color(const radio_view_t *v, color_t *c)
@@ -3730,6 +3736,7 @@ static bool zone_color(const radio_view_t *v, color_t *c)
 	*c = col;
 	return have;
 }
+#endif
 
 // The zone's border (GPL fork, N2UGS): ZONE_BORDER pixels of its color around the screen below the status strip, a
 // pixel of background inside it, and Home drawn in the frame that leaves (gfx_frame). The status strip is drawn again
@@ -3763,6 +3770,9 @@ static void zone_frame_off(void)
 
 void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 {
+#if !CONFIG_ZONE_BORDER
+	draw_home_colored(v, s);
+#else
 	color_t c;
 	// the 240 px class only: a smaller screen has no 8 px to give up
 	// W2WFP's Tactical and Modern styles draw their own strip and frame (w2wfp.md 30): no zone border over them
@@ -3787,6 +3797,7 @@ void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 	gfx_fill(0, top, ZONE_BORDER, h - top, c);
 	gfx_fill(w - ZONE_BORDER, top, ZONE_BORDER, h - top, c);
 	gfx_rect(ZONE_BORDER, top + ZONE_BORDER, w - 2 * ZONE_BORDER, h - top - 2 * ZONE_BORDER, ui_col.bg);
+#endif
 }
 
 static void draw_home_colored(const radio_view_t *v, const ui_state_t *s)
