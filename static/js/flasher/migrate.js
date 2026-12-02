@@ -12,9 +12,9 @@ import { CODEPLUG_SPAN } from "./backup.js?v=2fd03f31cd";
 import { codeplugSectors } from "./restore.js?v=97ca1d51ce";
 import { classify } from "../codeplug/detect.js?v=c88a94786e";
 import { STOCK, detectStock, importStock } from "../codeplug/stock_tyt.js?v=9d823819ec";
-import { empty, encode, decode } from "../codeplug/model.js?v=2a7f701f7a";
+import { empty, encode, decode } from "../codeplug/model.js?v=c29da8c828";
 import { CodeplugImage } from "../codeplug/image.js?v=2a70261a72";
-import { writeRanges, VFOS } from "../codeplug/transport.js?v=98e9ee9916";
+import { writeRanges, VFOS } from "../codeplug/transport.js?v=627f3c4e5a";
 import { DM32_STOCK, detectStock as detectPaged, importStock as importPaged } from "../codeplug/stock_baofeng.js?v=8dd4f41d66";
 
 // The stock family a memory chip read holds, or null (a RadioFoundry codeplug, a blank one, or one not read here)

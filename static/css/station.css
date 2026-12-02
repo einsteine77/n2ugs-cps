@@ -542,3 +542,38 @@ dialog.confirm h2 { font-family: var(--font-sans); font-size: 1.2rem; font-weigh
 .w2-steps { font-size: 1.05rem; line-height: 1.6; padding-left: 1.4em; }
 
 .w2-steps li { margin-bottom: var(--space-2); }
+
+/* Fire tones (N2UGS): the Quick Call II tone chart */
+dialog.fire-chart { width: min(46rem, 94vw); }
+.fire-which-row { display: flex; gap: 6px; margin: 14px 0 8px; }
+.editor-dialog .btn.fire-which.is-on { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
+.fire-now { margin: 0 0 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.fire-now strong { color: var(--text); margin-right: 4px; letter-spacing: .02em; }
+.fire-groups { display: grid; gap: 6px; }
+.fire-group { display: grid; grid-template-columns: 5.5rem repeat(10, 1fr); gap: 4px; align-items: center; }
+.fire-group-name { color: var(--muted); font-size: .86em; }
+.fire-tone {
+	font: inherit; font-size: .84em; font-variant-numeric: tabular-nums; padding: 6px 0; cursor: pointer;
+	background: var(--wb-raised, var(--surface)); color: var(--text); border: 1px solid var(--wb-line, var(--border)); border-radius: var(--radius-sm);
+}
+.fire-tone:hover { border-color: var(--accent); }
+.fire-tone:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+@media (max-width: 640px) { .fire-group { grid-template-columns: repeat(5, 1fr); } .fire-group-name { grid-column: 1 / -1; } }
+
+/* Fire tones (N2UGS): a channel's departments, by dispatch */
+.fire-picker { grid-column: 1 / -1; display: grid; gap: 8px; }
+.fire-picker-head { display: flex; gap: 12px; align-items: center; }
+.fire-picker-head .fire-search { flex: 1; max-width: 22rem; }
+.fire-count { color: var(--muted); font-variant-numeric: tabular-nums; font-size: .9em; }
+.fire-count.is-full { color: var(--warn); }
+.fire-grps { display: grid; gap: 4px; max-height: 22rem; overflow: auto; padding-right: 4px; }
+.fire-grp { border: 1px solid var(--wb-line, var(--border)); border-radius: var(--radius-sm); background: var(--wb-raised, var(--surface)); }
+.fire-grp > summary { display: flex; align-items: center; gap: 10px; padding: 6px 10px; cursor: pointer; list-style-position: inside; }
+.fire-grp-name { flex: 1; font-weight: 500; }
+.fire-grp-n { color: var(--muted); font-size: .85em; font-variant-numeric: tabular-nums; }
+.fire-grp-n.is-on { color: var(--accent); font-weight: 600; }
+.editor-dialog .btn.fire-grp-all { padding: 2px 8px; min-height: 0; font-size: .85em; }
+.fire-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 2px 14px; padding: 4px 10px 10px; }
+.fire-pick { display: flex; gap: 8px; align-items: center; padding: 3px 0; cursor: pointer; }
+.fire-pick-name { flex: 1; }
+.fire-pick-hz { color: var(--muted); font-size: .84em; font-variant-numeric: tabular-nums; }

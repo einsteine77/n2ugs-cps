@@ -4,10 +4,11 @@
 // membership editor for zones and RX group lists. Setters parse what was typed and return an error text, or
 // nothing when the value was taken.
 
+import { FIRE_NAME, FIRE_HZ_MIN, FIRE_HZ_MAX, FIRE_S_MAX, FIRE_PER_CHANNEL } from "../codeplug/firetones.js?v=eb733cc23e";
 import { h, button } from "../flasher/dom.js?v=b9c5f1491f";
 import { parseFreq, parseTone, mhz } from "../codeplug/fields.js?v=33f6aa5be1";
 import { LIMITS, POWER_NAMES, DMR_PRIV, FM_SQUELCH_OPEN } from "../codeplug/records.js?v=0182cf8f34";
-import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=2a7f701f7a";
+import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=c29da8c828";
 import { keyValid } from "../codeplug/kv.js?v=1d6c7e0b1c";
 import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js?v=92249d42ca";
 import { KEY_ALGS, validKeyHex, setKind } from "../codeplug/channelmodes.js?v=7cb5a12cfb";
@@ -243,6 +244,47 @@ export function columns(table, m, t, { features = null } = {}) {
 				set: (r, v) => { if (!isLowFm(r)) rxOnlySet(r, v); },
 			},
 			col("zoneSkip", "editor.col.zone_skip", "bool", bool),
+			...((m.fireTones || []).length ? [{
+				key: "fire", label: t("editor.col.fire"), type: "text", readOnly: true,
+				get: (r) => {
+					const on = r.mode === "fm" && !r.kind ? (r.fire || []).filter((d) => m.fireTones.includes(d)) : [];
+					const groups = [...new Set(on.map((d) => d.group).filter(Boolean))];
+					return on.length ? (groups.length === 1 ? `${groups[0]} (${on.length})` : on.map((d) => d.name).join(", ")) : "";
+				},
+			}] : []),
+		];
+	}
+	case "fireTones": {
+		// tones in Hz, one decimal; lengths in seconds, one decimal (the radio keeps tenths)
+		const hz = (blank) => (r, k, v) => {
+			v = String(v ?? "").trim().replace(",", ".");
+			if (blank && v === "") {
+				r[k] = 0;
+				return;
+			}
+			const n = Math.round(Number(v) * 10) / 10;
+			if (!Number.isFinite(n) || n < FIRE_HZ_MIN || n > FIRE_HZ_MAX) return t("editor.err.fire_hz");
+			r[k] = n;
+			if (k === "b" && !r.bS) r.bS = 3;
+		};
+		const secs = (r, k, v) => {
+			const n = Math.round(Number(String(v ?? "").trim().replace(",", ".")) * 10) / 10;
+			if (!Number.isFinite(n) || n < 0.1 || n > FIRE_S_MAX) return t("editor.err.fire_len");
+			r[k] = n;
+		};
+		const fix = (v) => (v ? Number(v).toFixed(1) : "");
+		return [
+			{ ...num, get: (r) => m.fireTones.indexOf(r) + 1 },	// the radio's department number is the order
+			col("name", "editor.col.name", "text", (r, k, v) => name(FIRE_NAME)(t)(r, k, String(v ?? "").toUpperCase())),
+			col("group", "editor.col.fire_group", "text", (r, k, v) => { r[k] = String(v ?? "").trim().slice(0, 40); }),
+			col("a", "editor.col.fire_a", "text", hz(false), { format: fix, numeric: true }),
+			col("b", "editor.col.fire_b", "text", hz(true), { format: fix, numeric: true }),
+			col("aS", "editor.col.fire_as", "text", secs, { format: fix, numeric: true }),
+			col("bS", "editor.col.fire_bs", "text", secs, { format: (v, r) => (r.b ? fix(v) : ""), numeric: true, readOnly: (r) => !r.b }),
+			{ key: "type", label: t("editor.col.fire_type"), type: "text", readOnly: true,
+				get: (r) => (r.b ? t("editor.fire.two") : t("editor.fire.long_type")) },
+			{ key: "watch", label: t("editor.col.fire_watch"), type: "number", readOnly: true, width: "7rem",
+				get: (r) => m.channels.filter((c) => c.mode === "fm" && !c.kind && c.fire?.includes(r)).length },
 		];
 	}
 	case "zones":
@@ -353,7 +395,7 @@ function fmSquelchLevel({ squelch }) {
 	return Math.min(9, Math.ceil(squelch / 2));
 }
 
-export function channelForm(m, t, { features = null } = {}) {
+export function channelForm(m, t, { features = null, record = null } = {}) {
 	const sel = (key, label, options, extra = {}) => ({ key, label: t(label), type: "select", options, ...extra });
 	const chk = (key, label) => ({ key, label: t(label), type: "bool" });
 	const txt = (key, label, parse, format) => ({ key, label: t(label), type: "text", parse, format });
@@ -467,6 +509,11 @@ export function channelForm(m, t, { features = null } = {}) {
 		})),
 		fm(chk("vox", "editor.col.vox")),
 		fm(chk("toneBurst", "editor.col.tone_burst")),
+		// N2UGS: the fire tone departments this channel listens for, picked by dispatch (up to 32)
+		...((m.fireTones || []).length ? [
+			fm({ group: t("editor.form.fire") }),
+			fm(firePicker(m, t, record)),
+		] : []),
 		dmr({ group: t("editor.form.digital") }),
 		dmr(sel("colorCode", "editor.col.cc", () => [...Array(16).keys()].map((n) => [n, String(n)]))),
 		dmr(sel("timeslot", "editor.col.ts", () => [[1, "1"], [2, "2"]])),
@@ -530,6 +577,83 @@ const coord = (t, max) => (r, k, v) => {
 	if (!Number.isFinite(n) || Math.abs(n) > max) return t("editor.err.range", { min: -max, max });
 	r[k] = n;
 };
+
+// N2UGS: the channel's fire tone departments, grouped by dispatch, searchable, at most FIRE_PER_CHANNEL
+function firePicker(m, t, record) {
+	const chosen = new Set((record?.fire || []).filter((d) => m.fireTones.includes(d)));
+	const count = h("span", { class: "fire-count" });
+	const boxes = [];
+	const groups = new Map();
+	for (const d of m.fireTones) {
+		const g = d.group || t("editor.fire.no_group");
+		if (!groups.has(g)) groups.set(g, []);
+		groups.get(g).push(d);
+	}
+	const sync = () => {
+		const full = chosen.size >= FIRE_PER_CHANNEL;
+		count.textContent = t("editor.fire.picked", { n: chosen.size, max: FIRE_PER_CHANNEL });
+		count.classList.toggle("is-full", full);
+		for (const [box, d] of boxes) {
+			box.checked = chosen.has(d);
+			box.disabled = full && !chosen.has(d);
+		}
+		for (const s of sections) s.sync();
+	};
+	const tones = (d) => `${d.a ? d.a.toFixed(1) : "–"}${d.b ? ` / ${d.b.toFixed(1)}` : ""}`;
+	const sections = [...groups].map(([g, list]) => {
+		const mark = h("span", { class: "fire-grp-n" });
+		const all = h("button", { type: "button", class: "btn btn-quiet fire-grp-all", onclick: (e) => {
+			e.preventDefault();
+			const on = list.every((d) => chosen.has(d));
+			for (const d of list) {
+				if (on) chosen.delete(d);
+				else if (chosen.size < FIRE_PER_CHANNEL) chosen.add(d);
+			}
+			sync();
+		} }, t("editor.fire.all"));
+		const rows = list.map((d) => {
+			const box = h("input", { type: "checkbox", onchange: () => {
+				if (box.checked) chosen.add(d); else chosen.delete(d);
+				sync();
+			} });
+			boxes.push([box, d]);
+			const row = h("label", { class: "fire-pick" }, box, h("span", { class: "fire-pick-name" }, d.name), h("span", { class: "fire-pick-hz" }, tones(d)));
+			row._text = `${g} ${d.name}`.toLowerCase();
+			return row;
+		});
+		const sec = h("details", { class: "fire-grp" }, h("summary", {}, h("span", { class: "fire-grp-name" }, g), mark, all), h("div", { class: "fire-picks" }, ...rows));
+		if (list.some((d) => chosen.has(d))) sec.open = true;
+		sec.sync = () => {
+			const n = list.filter((d) => chosen.has(d)).length;
+			mark.textContent = n ? `${n}/${list.length}` : String(list.length);
+			mark.classList.toggle("is-on", n > 0);
+			all.textContent = list.every((d) => chosen.has(d)) ? t("editor.fire.none") : t("editor.fire.all");
+		};
+		sec.rows = rows;
+		return sec;
+	});
+	const search = h("input", { type: "search", class: "fire-search", placeholder: t("editor.fire.search"), "aria-label": t("editor.fire.search"), oninput: () => {
+		const q = search.value.trim().toLowerCase();
+		for (const s of sections) {
+			let any = false;
+			for (const r of s.rows) {
+				r.hidden = q !== "" && !r._text.includes(q);
+				any ||= !r.hidden;
+			}
+			s.hidden = !any;
+			if (q) s.open = any;
+		}
+	} });
+	const el = h("div", { class: "fire-picker" },
+		h("div", { class: "fire-picker-head" }, search, count),
+		h("p", { class: "small muted" }, t("editor.form.fire_help")),
+		h("div", { class: "fire-grps" }, ...sections));
+	sync();
+	return { type: "custom", key: "fire", render: () => el, parse: (work) => {
+		work.fire = m.fireTones.filter((d) => chosen.has(d));
+		return [];
+	} };
+}
 
 // A form in a dialog over a working copy of the record; Save hands the copy back
 // opts.list: one field per line, for forms whose fields carry help text

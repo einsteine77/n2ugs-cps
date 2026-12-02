@@ -16,6 +16,7 @@ import {
 } from "./records.js?v=0182cf8f34";
 import { parseTone, nameBytes } from "./fields.js?v=33f6aa5be1";
 import { readHeader } from "./iddb.js?v=3b32862a1f";
+import { decodeFire, encodeFire, OLD_FIRE_KEYS, validateFire } from "./firetones.js?v=eb733cc23e";
 import { decodeArea, keyValid, KEYS, RECORD_KEYS, recordValid, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=1d6c7e0b1c";
 import { decodeModes, encodeModes, syncModes, setKind, removeModes, validateModes, modeAreaUse, MODE_LIMITS } from "./channelmodes.js?v=7cb5a12cfb";
 
@@ -32,7 +33,7 @@ export function decode(image) {
 	const b = image.bytes;
 	const m = {
 		general: decodeGeneral(b),
-		channels: [], vfo: [], zones: [], contacts: [], rxLists: [], dtmfContacts: [], aprs: [], systems: [], scanLists: [],
+		channels: [], vfo: [], zones: [], contacts: [], rxLists: [], dtmfContacts: [], aprs: [], systems: [], scanLists: [], fireTones: [],
 		iddb: readHeader(b),
 		base: image,
 	};
@@ -74,6 +75,7 @@ export function decode(image) {
 		m.zones.push({ name: z.name, channels: z.channels.map((x) => find(m.channels, x)), slot });
 	}
 	decodeHideTg(m, b);	// W2WFP
+	decodeFire(m, b);	// N2UGS: fire tone departments and the channels that watch them
 	decodeKpg(m, b);	// W2WFP: systems, personalities, linked copies
 	decodeScans(m, b);	// W2WFP: scan lists, and the list each zone scans
 	decodeContactModes(m, b);	// W2WFP: each contact's mode
@@ -259,6 +261,7 @@ export function encode(m) {
 	// the modes' records after the records they name (channel-modes.md 2.4: the record first, then its tag)
 	encodeModes(m, b, () => channelNames(m.base.bytes));
 	encodeBootColor(b, m.general.bootColor, m.general.bootImage);
+	encodeFire(m, b);	// N2UGS: the boot image's area holds the fire tones (after it, and after the channels' numbers)
 	fixLucz(b, m);
 	return img;
 }
@@ -307,6 +310,8 @@ export function remove(m, table, items) {
 		for (const c of [...m.channels, ...m.vfo]) if (c && gone.has(c.rxList)) c.rxList = null;
 	} else if (table === "aprs") {
 		for (const c of [...m.channels, ...m.vfo]) if (c && gone.has(c.aprs)) c.aprs = null;
+	} else if (table === "fireTones") {
+		for (const c of m.channels) if (c.fire?.some((d) => gone.has(d))) c.fire = c.fire.filter((d) => !gone.has(d));
 	}
 }
 
@@ -436,14 +441,20 @@ export function validate(m, { bands = null, features = null } = {}) {
 	for (const z of m.zones) {
 		if (z.scanList && !(m.scanLists ?? []).includes(z.scanList)) err("zones", z, "scanList", "scan_list_gone");
 	}
+	validateFire(m, err, warn);	// N2UGS
 	validateModes(m, err, warn, { features, baseNames: () => (m.base ? channelNames(m.base.bytes) : new Map()) });
 	// The settings area's size (kv.js encodeArea throws "codeplug settings area full"): the lists' keys are counted with
 	// every other family's, so a codeplug that grew past its sector is a Problem before the save fails
 	if (m.base && decodeArea(m.base.bytes).state !== "newer") {
-		const use = modeAreaUse(m, m.base.bytes, () => channelNames(m.base.bytes), (entries) => scanEntries(m, entries));
+		const use = modeAreaUse(m, m.base.bytes, () => channelNames(m.base.bytes), (entries) => fireEntries(m, scanEntries(m, entries)));
 		if (use.used > use.max) warn("general", null, null, "settings_area_full", { used: use.used, max: use.max });
 	}
 	return out;
+}
+
+// N2UGS: the keys the next save drops (the removed zone colors), not counted against the settings area
+function fireEntries(m, entries) {
+	return entries.filter((e) => !OLD_FIRE_KEYS.includes(e.key));
 }
 
 // W2WFP (docs/spec/w2wfp.md 4): the channels that hide the talkgroup in simple mode, a bitmap in the settings area

@@ -8,7 +8,7 @@
 
 import { parseFreq, parseTone, mhz } from "./fields.js?v=33f6aa5be1";
 import { LIMITS, POWER_NAMES, CALL_TYPES, validDtmf, FM_SQUELCH_OPEN } from "./records.js?v=0182cf8f34";
-import { newChannel, newContact, remove, assignNumbers, applyLowFm } from "./model.js?v=2a7f701f7a";
+import { newChannel, newContact, remove, assignNumbers, applyLowFm } from "./model.js?v=c29da8c828";
 import { setKind } from "./channelmodes.js?v=7cb5a12cfb";
 import { dstarCallValid } from "./mode_dstar.js?v=be167b4ff5";
 import { kindName } from "./modes.js?v=92249d42ca";

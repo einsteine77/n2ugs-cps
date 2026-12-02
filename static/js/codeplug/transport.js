@@ -20,6 +20,7 @@ import { FastLink, FastError, BLOCK, REASON } from "./fastlink.js?v=078495a134";
 import { note } from "../diag.js?v=9d12d6e6c4";
 
 import { BOOT_COLOR_AREA } from "./bootimage.js?v=05dfe67a25";
+import { FIRE_AREA } from "./firetones.js?v=eb733cc23e";
 
 export class TransportError extends Error {
 	constructor(code, params = {}) {
@@ -159,6 +160,7 @@ export class CpsSerial {
 		const features = String(p.features || "").split(",");
 		this.compact = features.includes("IDDB_COMPACT");
 		this.colorSplash = features.includes("SPLASH_COLOR");
+		this.fireTones = features.includes("FIRE_TONES");	// N2UGS: the boot image's area holds the fire tones
 		this.fast = null;
 		if (p.version?.programming_locked === "1") {
 			this.flash = null;
@@ -224,7 +226,8 @@ export class CpsSerial {
 	}
 
 	get regions() {
-		return this.colorSplash ? [...EDITOR_REGIONS, BOOT_COLOR_AREA] : EDITOR_REGIONS;
+		const extra = this.fireTones ? [FIRE_AREA] : this.colorSplash ? [BOOT_COLOR_AREA] : [];
+		return [...EDITOR_REGIONS, ...extra].sort((x, y) => x[0] - y[0]);
 	}
 
 	// The codeplug's regions read into a fresh image (the rest erased); with iddb, the whole ID database too. cache: an

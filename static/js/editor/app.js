@@ -5,36 +5,37 @@
 // written back to the radio. Everything runs in the page; the codeplug never leaves it unless the user puts it in a
 // bug report (report.js). The working codeplug is kept in this browser (IndexedDB) so a reload doesn't lose edits.
 
-import { openRrImport } from "./rrpart.js?v=10a681b43e";
+import { openRrImport } from "./rrpart.js?v=0520159431";
 import { w2RadioPart } from "./w2radio.js?v=a46b567f7f";
-import { personalityTab } from "./kpg.js?v=660f106acc";
+import { personalityTab } from "./kpg.js?v=4703d16ae6";
 import { scanTab } from "./scan.js?v=5a6e4048e1";
-import { talkgroupsTab } from "./talkgroups.js?v=4ea54a1132";
+import { talkgroupsTab } from "./talkgroups.js?v=d1388ad711";
 import { isTalkgroup } from "../codeplug/contactfolders.js?v=689ff22894";
 import { supportAfterSuccess } from "../support.js?v=10ba9525e4";
 import { h, t, ROOT, HOME, button, notice, download, progressBar, num as fmtNum, date as fmtDate } from "../flasher/dom.js?v=b9c5f1491f";
 import { equal } from "../flasher/bytes.js?v=b13dcbcbc9";
 import { SerialStream, serialSupported, serialApi, RFOUNDRY_USB, browserErrorKey, knownRadioPort } from "../flasher/link.js?v=032dc87cb8";
 import { CodeplugImage, IDDB_HEADER, EDITOR_REGIONS } from "../codeplug/image.js?v=2a70261a72";
-import { decode, encode, empty, remove, validate, newChannel, newContact, numberAll, assignNumbers } from "../codeplug/model.js?v=2a7f701f7a";
+import { decode, encode, empty, remove, validate, newChannel, newContact, numberAll, assignNumbers } from "../codeplug/model.js?v=c29da8c828";
 import { LIMITS, decodeGeneral } from "../codeplug/records.js?v=0182cf8f34";
 import { BOOT_IMAGE_EDGE, packBootImage, BOOT_COLOR_EDGE, packBootColor, bootColorForWrite } from "../codeplug/bootimage.js?v=05dfe67a25";
-import { CpsSerial, TransportError, estimate, keepIdentity, IDENTITY, iddbRanges } from "../codeplug/transport.js?v=98e9ee9916";
+import { CpsSerial, TransportError, estimate, keepIdentity, IDENTITY, iddbRanges } from "../codeplug/transport.js?v=627f3c4e5a";
 import { FastError } from "../codeplug/fastlink.js?v=078495a134";
 import { areaForWrite, KEYS, RECORD_KEYS, SIG_STEPS, SIG_HZ_MAX, SIG_HZ_UNIT, SIG_MS_MAX, recordValid, sameRecord } from "../codeplug/kv.js?v=1d6c7e0b1c";
 import { toSerial, CLICK_WAIT_MS } from "../flasher/netmode.js?v=5a268b4df4";
 import { convert as convertDb, readHeader as dbHeader } from "../codeplug/iddb.js?v=3b32862a1f";
-import { convertIddb, iddbEnd } from "../codeplug/sources/output.js?v=ce85fd8298";
+import { convertIddb, iddbEnd } from "../codeplug/sources/output.js?v=7a6767e07e";
 import { FakeCpsRadio } from "../codeplug/fakecps.js?v=baa6dd2dc3";
 import { Grid } from "./grid.js?v=8db1373720";
-import { History } from "./undo.js?v=adc0665ee4";
-import { bulkColumns, columns, channelForm, formDialog, membersDialog, refLabel, parseAreaKey } from "./views.js?v=f44c62b019";
-import { systemsTab, systemsShown, modeSettingsPart, keyringPart } from "./modesview.js?v=f40ad19b73";
+import { History } from "./undo.js?v=5681f079e6";
+import { FIRE_MAX, QC2_GROUPS, newFireTone, playFire } from "../codeplug/firetones.js?v=eb733cc23e";
+import { bulkColumns, columns, channelForm, formDialog, membersDialog, refLabel, parseAreaKey } from "./views.js?v=07ca114e45";
+import { systemsTab, systemsShown, modeSettingsPart, keyringPart } from "./modesview.js?v=264fa51ec9";
 import { drawBootPreview, BOOT_PREVIEW_WIDTH, BOOT_PREVIEW_HEIGHT } from "./bootpreview.js?v=37a18979dd";
 import { syncModes, withoutSecrets, MODE_KEY } from "../codeplug/channelmodes.js?v=7cb5a12cfb";
-import { openFile, saveBytes, secretFreeBytes, stockAesAreaForWrite, tftpBytes, datedName, FileError, imageFrom, saveDraft, loadDraft, clearDraft } from "./files.js?v=2c9569c185";
+import { openFile, saveBytes, secretFreeBytes, stockAesAreaForWrite, tftpBytes, datedName, FileError, imageFrom, saveDraft, loadDraft, clearDraft } from "./files.js?v=2ac9f0e1ea";
 import { extensions } from "./extensions.js?v=f1b127df20";
-import "./parts.js?v=8b21bb505a";
+import "./parts.js?v=1ab17b9ed2";
 import * as diag from "../diag.js?v=9d12d6e6c4";
 import { initReporting, reportedLine } from "../report.js?v=24c7185bf3";
 import { updateFor } from "../flasher/version.js?v=74058fdb2b";
@@ -44,7 +45,7 @@ const CABLES = [0x0403, 0x1A86, 0x10C4, 0x067B].map((usbVendorId) => ({ usbVendo
 const TAB_GROUPS = [
 	["", ["radio"]],
 	["memory", ["channels", "zones", "w2scan", "w2pers"]],
-	["calling", ["talkgroups", "contacts", "rxLists", "dtmfContacts"]],
+	["calling", ["talkgroups", "contacts", "rxLists", "dtmfContacts", "fireTones"]],
 	["network", ["systems", "aprs", "iddb"]],
 	["check", ["problems"]],
 ];
@@ -59,6 +60,7 @@ const TAB_ICONS = {
 	contacts: "M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM8.5 17c.7-1.8 2-2.8 3.5-2.8s2.8 1 3.5 2.8M4 7h2M4 12h2M4 17h2",
 	rxLists: "M4 13h4l2 3h4l2-3h4M4 13l2.5-8h11L20 13v6H4zM9 9h6",
 	dtmfContacts: "M6 4h.01M12 4h.01M18 4h.01M6 10h.01M12 10h.01M18 10h.01M6 16h.01M12 16h.01M18 16h.01M12 21h.01",
+	fireTones: "M12 3c1.5 3.2 5 5.4 5 10a5 5 0 0 1-10 0c0-2.2 1-3.8 2.2-5 .3 1.6 1 2.6 2 3 .1-3 .3-5.4.8-8zM10.5 17.5a1.5 1.5 0 0 0 3 0c0-1-.8-1.8-1.5-2.8-.7 1-1.5 1.8-1.5 2.8z",
 	aprs: "M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
 	systems: "M12 10v11M8.5 21h7M12 10a2 2 0 1 0 0-.01M7.8 5.8a6 6 0 0 0 0 8.4M16.2 5.8a6 6 0 0 1 0 8.4M5 3a10 10 0 0 0 0 14M19 3a10 10 0 0 1 0 14",
 	iddb: "M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6",
@@ -87,8 +89,8 @@ function tabIcon(k) {
 	return svg;
 }
 
-const TABS = ["radio", "channels", "zones", "w2scan", "w2pers", "talkgroups", "contacts", "rxLists", "dtmfContacts", "aprs", "systems", "iddb", "problems"];
-const TABLE_MAX = { channels: LIMITS.channels, zones: LIMITS.zones, contacts: LIMITS.contacts, rxLists: LIMITS.rxLists, dtmfContacts: LIMITS.dtmfContacts, aprs: LIMITS.aprs };
+const TABS = ["radio", "channels", "zones", "w2scan", "w2pers", "talkgroups", "contacts", "rxLists", "dtmfContacts", "fireTones", "aprs", "systems", "iddb", "problems"];
+const TABLE_MAX = { channels: LIMITS.channels, zones: LIMITS.zones, contacts: LIMITS.contacts, rxLists: LIMITS.rxLists, dtmfContacts: LIMITS.dtmfContacts, aprs: LIMITS.aprs, fireTones: FIRE_MAX };
 
 const S = {
 	model: null,
@@ -188,6 +190,7 @@ function refresh() {
 	const counts = {
 		channels: S.model.channels.length, zones: S.model.zones.length, contacts: S.model.contacts.length,
 		rxLists: S.model.rxLists.length, dtmfContacts: S.model.dtmfContacts.length, aprs: S.model.aprs.length,
+		fireTones: (S.model.fireTones ??= []).length,
 		systems: S.model.systems?.length || 0, w2scan: S.model.scanLists?.length || 0, w2pers: S.model.w2systems?.length || 0,
 		talkgroups: S.model.contacts.filter(isTalkgroup).length, iddb: S.model.iddb?.count || 0, problems: p.length,
 	};
@@ -309,9 +312,62 @@ function tableActions(tab, g) {
 		button(t("editor.move_up"), () => move(tab, g, -1), { disabled: !g.targets().length, quiet: true }),
 		button(t("editor.move_down"), () => move(tab, g, 1), { disabled: !g.targets().length, quiet: true }),
 	].filter(Boolean);
+	if (tab === "fireTones") {
+		const one = g.targets().length === 1 ? g.targets()[0] : null;
+		out.push(button(t("editor.fire.play"), () => playFire(one), { disabled: !one || !(one.a > 0), quiet: true }),
+			button(t("editor.fire.chart"), () => toneChart(g), { disabled: !one, quiet: true }));
+		return out;
+	}
 	if (numbered) out.push(button(t("editor.renumber"), () => renumber(tab), { quiet: true }));
 	out.push(...extensions.tableActions(tab, api()));
 	return out;
+}
+
+// --- Fire tones (N2UGS) ---
+
+// "DEPT 1", "DEPT 2", ...: a name of at most 10 characters not in use
+function fireName(list) {
+	const names = new Set(list.map((d) => d.name));
+	let i = list.length + 1;
+	while (names.has(`DEPT ${i}`)) i++;
+	return `DEPT ${i}`;
+}
+
+// The Motorola Quick Call II chart: a tone sets the selected department's tone A or B
+function toneChart(g) {
+	const d = g.targets()[0];
+	if (!d) return;
+	let which = "a";
+	const pickA = h("button", { type: "button", class: "btn fire-which is-on", onclick: () => setWhich("a") }, t("editor.fire.set_a"));
+	const pickB = h("button", { type: "button", class: "btn fire-which", onclick: () => setWhich("b") }, t("editor.fire.set_b"));
+	const now = h("p", { class: "fire-now" });
+	const said = () => now.replaceChildren(h("strong", {}, d.name), ` ${d.a ? d.a.toFixed(1) : "–"} Hz` +
+		(d.b ? ` → ${d.b.toFixed(1)} Hz` : ` (${t("editor.fire.long")})`));
+	const setWhich = (w) => {
+		which = w;
+		pickA.classList.toggle("is-on", w === "a");
+		pickB.classList.toggle("is-on", w === "b");
+	};
+	const rows = QC2_GROUPS.map(([grp, tones]) => h("div", { class: "fire-group" },
+		h("span", { class: "fire-group-name" }, t("editor.fire.group", { n: grp })),
+		...tones.map((hz) => h("button", { type: "button", class: "fire-tone", title: `${hz.toFixed(1)} Hz`, onclick: () => {
+			change(t("editor.undo.edit"), () => { d[which] = hz; if (which === "b" && !d.bS) d.bS = 3; });
+			said();
+			if (which === "a") setWhich("b");
+		} }, hz.toFixed(1)))));
+	said();
+	const dlg = h("dialog", { class: "confirm editor-dialog fire-chart" },
+		h("h2", {}, t("editor.fire.chart_title")),
+		h("p", { class: "small muted" }, t("editor.fire.chart_help")),
+		h("div", { class: "fire-which-row" }, pickA, pickB),
+		now,
+		h("div", { class: "fire-groups" }, ...rows),
+		h("div", { class: "confirm-actions" },
+			button(t("editor.fire.play"), () => playFire(d), { quiet: true }),
+			button(t("editor.close"), () => dlg.close(), { primary: true })));
+	dlg.addEventListener("close", () => dlg.remove());
+	document.body.append(dlg);
+	dlg.showModal();
 }
 
 // --- Table actions ---
@@ -329,6 +385,7 @@ function blank(tab) {
 	case "zones": return { name: n(t("editor.new.zone")), channels: [] };
 	case "rxLists": return { number: null, name: n(t("editor.new.rx_list")), contacts: [] };
 	case "dtmfContacts": return { number: null, name: n(t("editor.new.dtmf")), code: "0" };
+	case "fireTones": return newFireTone(fireName(S.model.fireTones));
 	case "aprs": return { number: null, name: "APRS", ssid: 7, lat: 0, lon: 0, path1: "WIDE1-1", path2: "", symTable: "/", symCode: ">", comment: "", txHz: 0, baud300: false, useFixed: false, qsy: false, silent: false, ambiguity: 0 };
 	}
 }
@@ -446,7 +503,7 @@ function bulkSet(tab, g) {
 function openRecord(tab, r) {
 	if (tab === "channels") {
 		// a channel of a kind keeps its stand-in record (channelmodes.js syncModes), whatever the form's hidden fields hold
-		formDialog(t("editor.channel_title", { name: r.name }), channelForm(S.model, t, { features: features() }), r, t, (work) => change(t("editor.undo.edit"), () => {
+		formDialog(t("editor.channel_title", { name: r.name }), channelForm(S.model, t, { features: features(), record: r }), r, t, (work) => change(t("editor.undo.edit"), () => {
 			Object.assign(r, work);
 			syncModes(S.model);
 		}));
