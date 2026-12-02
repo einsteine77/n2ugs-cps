@@ -113,8 +113,9 @@ jobs:
           run=()
           [ -z "$RUN" ] || run=("$RUN")   # the csky-elf image's run.sh, or nothing with the compiler on the runner
           opts=(BOARD=dm32 CONFIG_M17=y CONFIG_MDC1200=y)
-          "${run[@]}" make "${opts[@]}" RFOUNDRY_RELEASE="$RELEASE" -j"$(nproc)"
-          "${run[@]}" make "${opts[@]}" stack-check
+          opts+=(RFOUNDRY_RELEASE="$RELEASE")
+          "${run[@]}" make "${opts[@]}" -j"$(nproc)"
+          "${run[@]}" make "${opts[@]}" stack-check   # the same settings: it doesn't relink a different image
           "${run[@]}" make -s "${opts[@]}" print-config | tr ' ' '\n' | grep '=y$' | sed 's/^CONFIG_//; s/=y$//' |
             paste -sd, - > features.txt
           grep -q 'FIRE_TONES' features.txt || { echo "::error::the build has no FIRE_TONES"; exit 1; }
