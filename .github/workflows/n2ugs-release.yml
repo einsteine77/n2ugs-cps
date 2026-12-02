@@ -1,0 +1,159 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 The RadioFoundry Authors
+# Copyright (c) 2026 N2UGS
+#
+# N2UGS firmware releases for the Baofeng DM-32UV. Push a tag named vYYYY.MM.DD-cpNN (an optional suffix after it,
+# like -fw, is fine) and this builds the DM-32UV image with the N2UGS settings (M17, MDC-1200, fire tones), checks
+# every task's stack, runs the decoder host tests, packages it with tools/release.py (the .bin, its manifest and
+# SHA256SUMS, named like rfoundry-dm32-2026.12.02-cp13-n2ugs.bin) and attaches it, with the offline codeplug editor
+# from main, to the GitHub release for the tag (created when missing). The AMBE codec is never part of it.
+#
+# Run it by hand (Actions > N2UGS release > Run workflow) to build and check a version without publishing it; tick
+# "publish" to attach the files to a draft release named for that version instead.
+#
+# RadioFoundry's own release names (vYY.M...) start release.yml, never this one.
+name: N2UGS release
+
+on:
+  push:
+    tags: ["v20[0-9][0-9].*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, like 2026.12.02-cp14 (the image is named rfoundry-dm32-<version>-n2ugs.bin)"
+        required: true
+      publish:
+        description: "Attach the files to a draft release for this version"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: n2ugs-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  firmware:
+    name: DM-32UV firmware
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # the release, when publishing
+      packages: read    # the csky-elf image
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          submodules: false
+          fetch-depth: 0   # main's offline editor and the tag's history
+
+      - name: Version
+        id: v
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PUBLISH: ${{ inputs.publish }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            tag=$GITHUB_REF_NAME
+            v=${tag#v}
+            publish=true draft=false
+          else
+            v=${INPUT_VERSION#v}
+            tag=v$v
+            publish=$INPUT_PUBLISH draft=true
+          fi
+          # vYYYY.MM.DD-cpNN, an optional -suffix after it
+          [[ "$v" =~ ^([0-9]{4}\.[0-9]{2}\.[0-9]{2}-cp([0-9]+))(-[A-Za-z0-9]+)?$ ]] ||
+            { echo "::error::$tag isn't an N2UGS release name: vYYYY.MM.DD-cpNN, like v2026.12.02-cp14"; exit 1; }
+          base=${BASH_REMATCH[1]} cp=${BASH_REMATCH[2]}
+          {
+            echo "tag=$tag"
+            echo "version=$base-n2ugs"           # the image's name
+            echo "release=cp-n2ugs-$cp"          # what the radio shows as its release
+            echo "publish=$publish"
+            echo "draft=$draft"
+          } >> "$GITHUB_OUTPUT"
+          echo "N2UGS $base (cp$cp): tag $tag, publish $publish, draft $draft"
+
+      - name: third_party submodules
+        run: tools/checkout-submodules.sh
+
+      - name: Toolchain (platform.toml [toolchain])
+        id: tc
+        uses: ./.github/actions/toolchain
+        with:
+          toolchain: csky
+          image: ${{ vars.RFOUNDRY_CSKY_IMAGE }}
+          registry: ${{ vars.RFOUNDRY_CSKY_REGISTRY }}
+          registry-user: ${{ vars.RFOUNDRY_CSKY_REGISTRY_USER || github.actor }}
+          registry-token: ${{ secrets.RFOUNDRY_CSKY_REGISTRY_TOKEN || github.token }}
+
+      - name: Decoder host tests (fire tones, MDC-1200)
+        run: |
+          set -euo pipefail
+          cd tests/host
+          make -s fireToneTest mdc1200Test
+          ./fireToneTest
+          ./mdc1200Test
+
+      - name: Build the DM-32UV image (N2UGS settings) and check its stacks
+        env:
+          RUN: ${{ steps.tc.outputs.run }}
+          RELEASE: ${{ steps.v.outputs.release }}
+        run: |
+          set -euo pipefail
+          run=()
+          [ -z "$RUN" ] || run=("$RUN")   # the csky-elf image's run.sh, or nothing with the compiler on the runner
+          opts=(BOARD=dm32 CONFIG_M17=y CONFIG_MDC1200=y)
+          "${run[@]}" make "${opts[@]}" RFOUNDRY_RELEASE="$RELEASE" -j"$(nproc)"
+          "${run[@]}" make "${opts[@]}" stack-check
+          "${run[@]}" make -s "${opts[@]}" print-config | tr ' ' '\n' | grep '=y$' | sed 's/^CONFIG_//; s/=y$//' |
+            paste -sd, - > features.txt
+          grep -q 'FIRE_TONES' features.txt || { echo "::error::the build has no FIRE_TONES"; exit 1; }
+
+      - name: Package
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          set -euo pipefail
+          python3 tools/release.py --board dm32 --version "$VERSION" --out dist --features "$(cat features.txt)"
+          # the offline codeplug editor, from the site on main, when it's there
+          git show origin/main:downloads/dm32-codeplug-editor-offline.zip > dist/dm32-codeplug-editor-offline.zip 2>/dev/null ||
+            rm -f dist/dm32-codeplug-editor-offline.zip
+          ls -l dist
+          grep -q '"included": false' dist/*.json || { echo "::error::the manifest doesn't say the codec is left out"; exit 1; }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
+        with:
+          name: n2ugs-dm32-${{ steps.v.outputs.version }}
+          path: dist/
+          if-no-files-found: error
+
+      - name: Publish to the GitHub release
+        if: steps.v.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.v.outputs.tag }}
+          VERSION: ${{ steps.v.outputs.version }}
+          DRAFT: ${{ steps.v.outputs.draft }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+            echo "Attached to the existing release $TAG"
+          else
+            notes="N2UGS firmware $VERSION for the Baofeng DM-32UV, built from \`$(git rev-parse --short HEAD)\` on the firmware-source branch.
+
+          Online CPS and flasher: https://einsteine77.github.io/n2ugs-cps/
+
+          Flash \`rfoundry-dm32-$VERSION.bin\` first, then write your codeplug. The image does not include the AMBE codec; the radio keeps its own."
+            args=(--title "N2UGS firmware $VERSION" --notes "$notes")
+            if [ "$DRAFT" = true ]; then
+              args+=(--draft --target "$GITHUB_SHA")
+            else
+              args+=(--verify-tag --latest)
+            fi
+            gh release create "$TAG" "${args[@]}" dist/*
+            echo "Created the release $TAG"
+          fi
