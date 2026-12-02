@@ -17,7 +17,9 @@ name: Release
 
 on:
   push:
-    tags: ["v*"]
+    # RadioFoundry's release names only (vYY.M, vYY.M.N, either with bN). N2UGS releases (v2026.12.02-cpNN...) are
+    # packaged by hand with tools/release.py and must not start this one
+    tags: ["v[0-9][0-9].*"]
   pull_request:
     paths:
       - "tools/rfoundry/**"   # a board.toml change rfoundry sees comes with its registry.json
