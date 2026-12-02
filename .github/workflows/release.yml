@@ -88,7 +88,8 @@ jobs:
         # the [toolchain] ids of platform/*/platform.toml, with their names; a new platform on a toolchain listed here
         # needs no edit, a new toolchain gets an entry here and its set-up in .github/actions/toolchain
         include:
-          - { toolchain: arm, name: Arm }
+          # N2UGS: this fork builds for the Baofeng DM-32UV (C-SKY) only. Its additions outgrow the Arm (STM32F4)
+          # radios' RAM, so the Arm job is left out
           - { toolchain: csky, name: C-SKY }
     permissions:
       contents: read
