@@ -8,8 +8,9 @@
 # SHA256SUMS, named like rfoundry-dm32-2026.12.02-cp13-n2ugs.bin) and attaches it, with the offline codeplug editor
 # from main, to the GitHub release for the tag (created when missing). The AMBE codec is never part of it.
 #
-# Run it by hand (Actions > N2UGS release > Run workflow) to build and check a version without publishing it; tick
-# "publish" to attach the files to a draft release named for that version instead.
+# A tag ending in -test (v2026.12.02-cp14-test) publishes to a draft release instead, to try a release out. Run it by
+# hand (Actions > N2UGS release > Run workflow) to build and check a version without publishing it; tick "publish" to
+# attach the files to a draft release named for that version.
 #
 # RadioFoundry's own release names (vYY.M...) start release.yml, never this one.
 name: N2UGS release
@@ -58,6 +59,7 @@ jobs:
             tag=$GITHUB_REF_NAME
             v=${tag#v}
             publish=true draft=false
+            [[ "$tag" != *-test ]] || draft=true   # a -test tag: a draft release, to try the workflow out
           else
             v=${INPUT_VERSION#v}
             tag=v$v
