@@ -8,6 +8,9 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "radio/radio.h"
+#if CONFIG_FIRE_TONES
+#include "mdc/firetone.h"
+#endif
 #if CONFIG_MONITOR_SCAN
 #include "radio/monitor_session.h"
 #if CONFIG_CW
@@ -517,6 +520,11 @@ typedef struct {
 	uint8_t mdc_phase;		// the channel's MDC-1200 ID (radio_sm.c MDC_*), 0 = none on its way
 	bool mdc_rx;			// the MDC-1200 decoder has the board's receive audio (RADIO_MDC_RX)
 	bool mdc_mute;			// the speaker off for a burst's data (GPL fork, N2UGS): only its chirp is heard
+#endif
+#if CONFIG_FIRE_TONES
+	firetone_t fire;		// fire tones (N2UGS): this channel's departments and the decoder
+	uint16_t fire_ch;		// the channel fire was loaded for, 0xFFFF: not loaded
+	bool fire_on;			// the channel watches departments
 #endif
 #if CONFIG_DTMF
 	bool dtmf_held;			// the key of the digit sounding (view.dtmf) is still down

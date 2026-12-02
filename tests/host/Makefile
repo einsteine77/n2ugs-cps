@@ -262,7 +262,9 @@ aprsTest: aprsTest.c $(APRSLIB) $(NMEALIB) $(wildcard $(CORE)/aprs/*.h)
 	$(CC) $(CFLAGS) -o $@ aprsTest.c $(APRSLIB) $(NMEALIB) -lm
 
 # The MDC-1200 burst encoder (multi-mode derivative, core/mdc) and its tones through the 1200 baud modulator
-TESTS   += mdc1200Test
+TESTS   += mdc1200Test fireToneTest
+fireToneTest: fireToneTest.c $(CORE)/mdc/firetone.c $(CORE)/mdc/firetone.h
+	$(CC) $(CFLAGS) -o $@ fireToneTest.c $(CORE)/mdc/firetone.c -lm
 mdc1200Test: mdc1200Test.c $(CORE)/mdc/mdc1200.c $(CORE)/mdc/mdc1200.h $(APRSLIB) $(CORE)/aprs/afsk.h
 	$(CC) $(CFLAGS) -o $@ mdc1200Test.c $(CORE)/mdc/mdc1200.c $(APRSLIB) -lm
 
@@ -310,6 +312,7 @@ run: $(TESTS)
 	./sfrTest
 	./aprsTest
 	./mdc1200Test
+	./fireToneTest
 ifneq ($(TSHARK),)
 	@# Independent check of the frames the gateway sent: no malformed packets or bad checksums
 	@for f in ipGatewayTest.pcap ipGatewayTest16.pcap ipGatewayTest31.pcap ipGatewayTestShared.pcap ipGatewayTestAir440.pcap; do "$(TSHARK)" -r $$f -o ip.check_checksum:TRUE -o udp.check_checksum:TRUE -z expert,note -q; done > ipGatewayTest.expert

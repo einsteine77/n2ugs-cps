@@ -50,6 +50,7 @@
 #define VOLUME_MS		3000	// the volume screen closes this long after the last key, the knob's bar after its last turn
 #define ENTRY_TIMEOUT_MS	10000
 #define BANNER_MS		8000
+#define FIRE_BANNER_MS		60000	// a fire tone page stays a minute, or until any key
 #define REFRESH_MS		1000
 #define REFRESH_FAST_MS		250
 #define UI_EVENTS		4
@@ -607,7 +608,7 @@ static void banner(uint8_t kind, bool warn, uint32_t id, const char *title, cons
 	b->warn = warn;
 	b->id = id;
 	b->hold = kind == UI_BANNER_ZONE_OFFER;	// the offer is the user's to answer, not to miss
-	b->until_ms = now + BANNER_MS;
+	b->until_ms = now + (kind == UI_BANNER_FIRE ? FIRE_BANNER_MS : BANNER_MS);
 	strncpy(b->title, title, sizeof b->title - 1);
 	b->title[sizeof b->title - 1] = 0;
 	strncpy(b->text, text != NULL ? text : "", sizeof b->text - 1);
@@ -2573,6 +2574,13 @@ void ui_app_key(const input_event_t *ev)
 	}
 	dirty = true;
 	last_key_ms = now;
+	// A fire tone page's banner: the first key of any kind hides it and does nothing else; PTT hides it and talks
+	if (ui_st.banner.kind == UI_BANNER_FIRE && (ev->gesture == GESTURE_PRESS || ev->gesture == GESTURE_LONG ||
+						    ev->action == ACT_PTT)) {
+		ui_st.banner.kind = UI_BANNER_NONE;
+		if (ev->action != ACT_PTT)
+			return;
+	}
 	last_use_ms = now;
 	off_warned = false;
 	if (ev->action == ACT_PTT && ev->gesture == GESTURE_DOWN && ui_st.locked && !ui_st.ptt_locked) {
@@ -3085,6 +3093,15 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 	if (stack[sp].scr == SCR_VOLUME && now - last_key_ms >= VOLUME_MS) {
 		ui_pop();
 	}
+#if CONFIG_FIRE_TONES
+	// A fire tone page (N2UGS): the radio task beeped once; the banner names the department
+	static uint16_t fire_seen;
+	if (v->fire.seq != fire_seen) {
+		fire_seen = v->fire.seq;
+		banner(UI_BANNER_FIRE, true, 0, TR(FIRE_BANNER_TITLE, "Fire/EMS PAGE"), v->fire.name);
+		vibrate(UI_VIBE_CALL);
+	}
+#endif
 	if (ui_st.banner.kind != UI_BANNER_NONE && !ui_st.banner.hold && (int32_t)(now - ui_st.banner.until_ms) >= 0) {
 		ui_st.banner.kind = UI_BANNER_NONE;
 		dirty = true;

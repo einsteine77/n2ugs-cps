@@ -472,6 +472,9 @@ board_t board = {
 };
 
 static uint32_t now_ms = 1000;
+#if CONFIG_FIRE_TONES
+static unsigned fire_seq_sim;
+#endif
 uint32_t hal_millis(void) { return now_ms; }
 uint32_t sim_now(void) { return now_ms; }
 
@@ -3547,6 +3550,37 @@ static bool run_token(char *t, char *err, size_t len)
 		}
 		ui_dirty();
 		advance(TICK_MS);
+		return true;
+	}
+#endif
+#if CONFIG_FIRE_TONES
+	// fire tones (N2UGS) on a watched FM channel: page (ENGINE 1 paged now: the banner), idle (paged 3 min ago, the
+	// banner gone), quiet (nothing heard)
+	if (strcmp(t, "fire") == 0 && arg != NULL) {
+		view.ch.mode = RADIO_MODE_FM;
+		strcpy(view.ch.name, "Fire Disp");
+		view.ch.rx_hz = view.ch.tx_hz = 154430000;
+		view.vfo = false;
+		if (view.channel_number == 0)
+			view.channel_number = 1;
+		view.state = RS_IDLE;
+		memset(&view.fire, 0, sizeof(view.fire));
+		if (strcmp(arg, "quiet") != 0) {
+			strcpy(view.fire.name, "ENGINE 1");
+			view.fire.channel = view.channel_number;
+			view.fire.last_ms = now_ms;
+			view.fire.seq = (uint16_t)(fire_seq_sim += 1);
+		}
+		ui_dirty();
+		advance(TICK_MS);
+		if (strcmp(arg, "idle") == 0) {
+			input_event_t ev = { ACT_BACK, GESTURE_PRESS, 0, false };
+			ui_app_key(&ev);
+			view.fire.last_ms = now_ms > 180000 ? now_ms - 180000 : 1;
+			now_ms += 180000;
+			view.fire.last_ms = now_ms - 180000;
+			advance(TICK_MS);
+		}
 		return true;
 	}
 #endif

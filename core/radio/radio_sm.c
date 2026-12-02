@@ -99,6 +99,10 @@ static void cw_cancel(radio_sm_t *sm);
 #endif
 #if CONFIG_MDC1200
 #include "mdc/mdc1200.h"		// the MDC-1200 ID burst (docs/spec/radio-features.md 3.8)
+#if CONFIG_FIRE_TONES
+#include "storage/storage.h"
+#include "mdc/firetone.h"		// fire tones (N2UGS): Quick Call II paging on watched FM channels
+#endif
 #endif
 #if CONFIG_POSITION
 #include "position/position.h"		// our position for DMR GPS Info and LRRP (docs/spec/position.md)
@@ -7249,11 +7253,74 @@ static void mdc_poll(radio_sm_t *sm, uint32_t now_ms)
 _Static_assert(sizeof(mdc1200_dec_t) <= sizeof(afsk_demod_t), "the decoder fits the APRS demodulator's memory");
 _Static_assert(_Alignof(mdc1200_dec_t) <= _Alignof(afsk_demod_t), "the decoder is aligned as the APRS demodulator's memory");
 
+// The channel decodes MDC-1200 IDs
+static bool mdc_decodes(const radio_sm_t *sm)
+{
+	return sm->view.ch.ani_type == CODEPLUG_ANI_MDC1200 && (sm->view.ch.ani_opts & CODEPLUG_ANI_DECODE) != 0;
+}
+
+// The channel listens for fire tone departments (N2UGS): its table is loaded when the channel changes, from the
+// codeplug's settings area in 16-byte pieces (the radio task's stack is short)
+static bool fire_watching(const radio_sm_t *sm)
+{
+#if CONFIG_FIRE_TONES
+	return sm->fire_on;
+#else
+	(void)sm;
+	return false;
+#endif
+}
+
+#if CONFIG_FIRE_TONES
+// The codeplug's fire tone area (mdc/firetone.h), through the storage lock
+static bool fire_read(void *ctx, uint32_t off, void *buf, uint32_t len)
+{
+	uint32_t base = *(const uint32_t *)ctx;
+	if (off + len > FIRETONE_AREA_BYTES) {
+		return false;
+	}
+	storage_lock();
+	bool ok = board.flash->read(base + off, buf, len);
+	storage_unlock();
+	return ok;
+}
+
+static void fire_refresh(radio_sm_t *sm)
+{
+	uint16_t ch = sm->view.vfo ? 0 : sm->view.channel_number;
+	if (ch == sm->fire_ch) {
+		return;
+	}
+	sm->fire_ch = ch;
+	firetone_init(&sm->fire, board.afsk != NULL ? board.afsk->rx_rate_hz : MDC1200_DEC_RATE);
+	const hal_flash_map_t *map = storage_map();
+	uint32_t base = map != NULL ? map->openfw_eeprom + FIRETONE_AREA : 0;
+	sm->fire_on = map != NULL && base + FIRETONE_AREA_BYTES <= board.flash->size &&
+		      firetone_area_load(&sm->fire, fire_read, &base, ch) != 0;
+}
+
+// A page: its department on the view (the UI raises the banner), and the alert once
+static void fire_paged(radio_sm_t *sm, uint8_t entry, uint32_t now_ms)
+{
+	const firetone_entry_t *e = &sm->fire.e[entry - 1u];
+	memcpy(sm->view.fire.name, e->name, sizeof sm->view.fire.name);
+	sm->view.fire.last_ms = now_ms != 0 ? now_ms : 1;
+	sm->view.fire.channel = sm->fire_ch;
+	sm->view.fire.seq++;
+#if CONFIG_BEEP
+	// Three rising notes, once: no other beep sounds like it
+	static const beep_seg_t alert[] = { { 880, 120 }, { 0, 40 }, { 1175, 120 }, { 0, 40 }, { 1568, 120 } };
+	beep_play_custom(alert, (uint8_t)(sizeof alert / sizeof alert[0]), beep_level_now(sm), beep_shared_now());
+#endif
+	changed(sm);
+}
+#endif
+
 static bool mdc_rx_wanted(const radio_sm_t *sm)
 {
 	const channel_t *ch = &sm->view.ch;
 	const hal_afsk_t *h = board.afsk;
-	if (ch->mode != RADIO_MODE_FM || ch->ani_type != CODEPLUG_ANI_MDC1200 || !(ch->ani_opts & CODEPLUG_ANI_DECODE) ||
+	if (ch->mode != RADIO_MODE_FM || (!mdc_decodes(sm) && !fire_watching(sm)) ||
 	    sm->view.state == RS_TX || sm->view.state == RS_TX_DENIED || sm->ptt || sm->hotspot || sm->view.am ||
 	    sm->view.bcast || sm->aprs_phase != APRS_RF_OFF || h == NULL || h->rx_start == NULL || h->rx_read == NULL ||
 	    h->rx_rate_hz != MDC1200_DEC_RATE) {
@@ -7269,6 +7336,9 @@ static bool mdc_rx_wanted(const radio_sm_t *sm)
 
 static void mdc_rx_stop(radio_sm_t *sm)
 {
+#if CONFIG_FIRE_TONES
+	firetone_reset(&sm->fire);
+#endif
 	if (sm->mdc_rx) {
 		if (board.afsk->rx_stop != NULL) {
 			board.afsk->rx_stop();
@@ -7328,6 +7398,9 @@ static void mdc_name(const radio_sm_t *sm, uint16_t unit, char out[CODEPLUG_NAME
 
 static void mdc_rx_service(radio_sm_t *sm, uint32_t now_ms)
 {
+#if CONFIG_FIRE_TONES
+	fire_refresh(sm);
+#endif
 	if (!mdc_rx_wanted(sm)) {
 		mdc_rx_stop(sm);
 		return;
@@ -7343,9 +7416,18 @@ static void mdc_rx_service(radio_sm_t *sm, uint32_t now_ms)
 	}
 	uint16_t max, n;
 	int16_t *buf = aprs_rx_samples(&max);
+	bool mdc_on = mdc_decodes(sm);
 	while ((n = board.afsk->rx_read(buf, max)) != 0) {
+#if CONFIG_FIRE_TONES
+		if (sm->fire_on) {
+			uint8_t page = firetone_feed(&sm->fire, buf, n);
+			if (page != 0) {
+				fire_paged(sm, page, now_ms);
+			}
+		}
+#endif
 		mdc1200_packet_t p;
-		if (mdc1200_dec(dec, buf, n, &p) != 0) {
+		if (mdc_on && mdc1200_dec(dec, buf, n, &p) != 0) {
 			// Any burst names its sender: a PTT ID at either end of a transmission, or another message
 			sm->view.mdc.source = sm->view.mdc.last_source = p.unit;
 			sm->view.mdc.last_ms = now_ms != 0 ? now_ms : 1;
@@ -10057,6 +10139,9 @@ void radio_sm_init(radio_sm_t *sm, uint32_t now_ms)
 #endif
 
 	memset(sm, 0, sizeof(*sm));
+#if CONFIG_FIRE_TONES
+	sm->fire_ch = 0xFFFFu;	// nothing loaded: the first poll reads the channel's departments
+#endif
 #if CONFIG_CW
 	sm->view.cw.wpm = MORSE_WPM_DEFAULT;
 	sm->view.cw.pitch_hz = MORSE_TONE_HZ_DEFAULT;

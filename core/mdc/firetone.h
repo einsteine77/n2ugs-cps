@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 N2UGS
+// Fire tones (N2UGS): Quick Call II two-tone and single long-tone paging, decoded on an FM channel's receive audio.
+//
+// The audio's pitch is measured over 100 ms blocks from its zero crossings (interpolated between samples, with
+// hysteresis against noise), and a block counts as a tone only when its periods agree: voice, noise and a squelch tail
+// don't. A department's tones are matched to ±1.5 % (adjacent Motorola tones are about 3 % apart) and timed: tone A for
+// at least half its length, then tone B for at least 60 % of its length (a single tone: 60 % of its length). Pure C
+// and allocation-free, so the host tests run it as the radio does.
+//
+// The codeplug: the area at EEPROM image + FIRETONE_AREA (the color boot image's, which a fire tone build gives up,
+// FIRETONE_AREA_BYTES long), little endian:
+//   header   16 bytes: "FTN1", u16 departments (at most FIRETONE_TABLE_MAX), u16 watching channels, u32 CRC-32 (zlib)
+//            of the rest, u32 the rest's length
+//   then     16 bytes a department: u16 tone A in 0.1 Hz, u16 tone B in 0.1 Hz (0: a single tone), u8 A length in
+//            0.1 s, u8 B length in 0.1 s, the name, FIRETONE_NAME_LEN bytes, NUL padded (Latin-1)
+//   then     a record a watching channel: u16 channel number (1-based), u8 n (1..FIRETONE_MAX), u8 0, then n bytes,
+//            each a department's index in the table (0-based)
+// A channel listens for at most FIRETONE_MAX departments; the table holds up to FIRETONE_TABLE_MAX.
+#ifndef FIRETONE_H
+#define FIRETONE_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#define FIRETONE_MAX		32u	// departments a channel listens for
+#define FIRETONE_TABLE_MAX	255u	// departments in the codeplug's table
+#define FIRETONE_AREA		0xB000u
+#define FIRETONE_AREA_BYTES	0x3000u
+#define FIRETONE_MAGIC		0x314E5446u	// "FTN1"
+#define FIRETONE_HEADER_BYTES	16u
+#define FIRETONE_NAME_LEN	10u
+#define FIRETONE_ENTRY_BYTES	16u
+#define FIRETONE_WATCH_BYTES	4u
+#define FIRETONE_MIN_DHZ	2500u	// 250 Hz
+#define FIRETONE_MAX_DHZ	32000u	// 3200 Hz
+
+typedef struct {
+	uint16_t a_dhz, b_dhz;		// b_dhz 0: a single tone
+	uint8_t a_ds, b_ds;
+	char name[FIRETONE_NAME_LEN + 1];
+} firetone_entry_t;
+
+typedef struct {
+	firetone_entry_t e[FIRETONE_MAX];
+	uint8_t count;
+	uint32_t mask;			// the departments this channel listens for
+	// the pitch measurement
+	uint32_t rate;
+	int32_t dc;			// the DC estimate, Q8
+	int16_t prev;
+	bool armed;			// went below -hyst since the last upward crossing
+	int32_t hyst;
+	uint32_t pos_q8;		// the block's sample clock, 1/256 samples
+	uint32_t last_q8;		// the last upward crossing
+	bool have_last;
+	uint32_t prev_period;
+	uint32_t sum_period, sum_jitter;
+	uint16_t periods;
+	uint32_t block_n, block_len;
+	uint64_t energy;
+	uint16_t last_dhz;		// the last block's pitch, 0: no tone (tests, a future learn mode)
+	// the sequence
+	uint8_t state;
+	uint16_t tone_dhz;		// the tone being timed
+	uint16_t blocks, gap;
+	int8_t entry;			// IN_B: the department whose B is being timed
+} firetone_t;
+
+// Ready for a new channel: no departments, nothing heard
+void firetone_init(firetone_t *f, uint32_t rate);
+// The departments from the codeplug's table (CODEPLUG_KEY_FIRE_TONES) and this channel's selection; 0 when none
+uint8_t firetone_load(firetone_t *f, const uint8_t *table, int len, uint32_t mask);
+// The same a department at a time (the radio reads the table in pieces): clear, add each 16-byte entry, then ready
+void firetone_clear(firetone_t *f, uint32_t mask);
+bool firetone_add(firetone_t *f, const uint8_t *entry);
+uint8_t firetone_ready(firetone_t *f);
+// The codeplug area (above) through read(ctx, offset, buf, len) -> bool: the departments channel listens for loaded
+// into f (firetone_init first). Returns how many, 0 when the channel listens for none or the area isn't valid
+typedef bool (*firetone_read_t)(void *ctx, uint32_t offset, void *buf, uint32_t len);
+uint8_t firetone_area_load(firetone_t *f, firetone_read_t read, void *ctx, uint16_t channel);
+uint32_t firetone_crc32(uint32_t crc, const uint8_t *p, uint32_t n);
+// The receive audio. A department paged: its index + 1 (once per page), else 0
+uint8_t firetone_feed(firetone_t *f, const int16_t *pcm, size_t n);
+// Forget a tone in progress (the receiver moved, TX), keep the departments
+void firetone_reset(firetone_t *f);
+
+#endif

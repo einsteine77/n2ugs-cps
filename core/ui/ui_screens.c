@@ -1312,7 +1312,7 @@ static bool draw_user_image(void)
 	if (codeplug_kv_get(SPLASH_RECORD, splash_pixels, sizeof(splash_pixels)) != (int)sizeof(splash_pixels))
 		return false;
 	const hal_flash_map_t *map = storage_map();
-	if (gfx_bpp() >= 4 && map && map->openfw_eeprom + COLOR_SPLASH_ADDR + COLOR_SPLASH_BYTES <= board.flash->size) {
+	if (!CONFIG_FIRE_TONES && gfx_bpp() >= 4 && map && map->openfw_eeprom + COLOR_SPLASH_ADDR + COLOR_SPLASH_BYTES <= board.flash->size) {
 		storage_lock();
 		bool color = draw_color_splash(map->openfw_eeprom + COLOR_SPLASH_ADDR, storage_crc32(0, splash_pixels, sizeof(splash_pixels)));
 		storage_unlock();
@@ -2933,6 +2933,22 @@ static void air_call_line(const air_call_t *c, const font_t *f, int y)
 
 #if CONFIG_MDC1200
 // An FM channel that decodes MDC-1200 IDs (radio-features.md 3.8): the view's mdc fields hold the IDs heard
+#if CONFIG_FIRE_TONES
+// A fire tone page was heard on the channel shown, newer than its last MDC-1200 ID (N2UGS)
+static bool fire_here(const radio_view_t *v)
+{
+	if (v->fire.last_ms == 0 || v->vfo || v->channel_number != v->fire.channel) {
+		return false;
+	}
+#if CONFIG_MDC1200
+	if (v->mdc.last_ms != 0 && (int32_t)(v->mdc.last_ms - v->fire.last_ms) > 0) {
+		return false;
+	}
+#endif
+	return true;
+}
+#endif
+
 static bool mdc_channel(const radio_view_t *v)
 {
 	return CONFIG_MDC1200 && v->ch.mode == RADIO_MODE_FM && v->ch.ani_type == CODEPLUG_ANI_MDC1200 &&
@@ -3084,6 +3100,19 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
 #if CONFIG_DMR
 		if (v->ch.mode == RADIO_MODE_DMR && v->dmr.active) {
 			draw_last_heard(v, s, y);	// hear all shows as "All" in the chips and in the hint
+			break;
+		}
+#endif
+#if CONFIG_FIRE_TONES
+		// The last fire tone page heard on this channel (N2UGS): "Last tone ENGINE 1 3m ago", ahead of an older ID
+		if (fire_here(v)) {
+			sb_str(&b, TR(ACTIVITY_BODY_LAST_TONE, "Last tone "));
+			sb_str(&b, v->fire.name);
+			sb_chr(&b, ' ');
+			sb_age(&b, s->now_ms - v->fire.last_ms);
+			y += (L->activity_h - sm->h) / 2;
+			gfx_text_fit(sm, buf, gfx_width(), fit, sizeof fit);
+			gfx_text(sm, 0, y, fit, ui_col.warn);
 			break;
 		}
 #endif
@@ -4613,7 +4642,8 @@ void ui_draw_banner(const ui_state_t *s)
 	const char *act = (bn->kind == UI_BANNER_MESSAGE || bn->kind == UI_BANNER_ZONE_OFFER) ?
 		TR(BANNER_HINT_OPEN, "# Open") :
 		(bn->kind == UI_BANNER_CALL_ALERT || bn->kind == UI_BANNER_PRIVATE) ?
-			TR(BANNER_HINT_ACTIONS, "# Actions") : TR(BANNER_HINT_HIDE, "Back hide");
+			TR(BANNER_HINT_ACTIONS, "# Actions") : bn->kind == UI_BANNER_FIRE ?
+			TR(BANNER_HINT_ANY_KEY, "Any key hides") : TR(BANNER_HINT_HIDE, "Back hide");
 	gfx_text(f, 2, ty, act, gfx_bpp() == 1 ? fg : ui_col.dim);
 	if (bn->hold)
 		return;	// no countdown: it waits for the user
@@ -6018,6 +6048,16 @@ void ui_w2_facts(const radio_view_t *v, const ui_state_t *s, ui_w2_facts_t *f)
 			mdc_who(f->last, sizeof f->last, v->mdc.last_name, v->mdc.last_source);
 			f->last_mdc = true;
 		}
+	}
+#endif
+
+#if CONFIG_FIRE_TONES
+	if (fire_here(v)) {
+		sbuf_t fb;
+		sb_init(&fb, f->last, sizeof f->last);
+		sb_str(&fb, "TONE ");
+		sb_str(&fb, v->fire.name);
+		f->last_mdc = true;	// shown in either W2 mode, as an MDC ID is
 	}
 #endif
 

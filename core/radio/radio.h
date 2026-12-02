@@ -434,7 +434,20 @@ typedef struct {
 	char name[CODEPLUG_NAME_LEN + 1];	// source's name ("" none): RADIO_MDC_NAME_BASE + ID in contacts / ID database
 	char last_name[CODEPLUG_NAME_LEN + 1];	// last_source's
 } radio_mdc_view_t;
+#endif
 
+#if CONFIG_FIRE_TONES
+// Fire tones (N2UGS, mdc/firetone.h): the last page heard on a watched FM channel
+#define RADIO_FIRE_NAME_LEN	10u
+typedef struct {
+	uint16_t seq;			// counts pages: the UI raises its banner when it changes
+	uint32_t last_ms;		// hal_millis() at the last page, 0 = none yet
+	uint16_t channel;		// the channel it was heard on (1-based)
+	char name[RADIO_FIRE_NAME_LEN + 1];	// its department
+} radio_fire_view_t;
+#endif
+
+#if CONFIG_MDC1200
 // MDC-1200 unit names (GPL fork, N2UGS), kept apart from the digital IDs (DMR, P25) and per zone, since an MDC ID is
 // only unique on its own system: a name is the private contact or DMR ID database entry at
 //   block << 16 | the 16-bit ID
@@ -629,6 +642,9 @@ typedef struct {
 #endif
 #if CONFIG_MDC1200
 	radio_mdc_view_t mdc;
+#endif
+#if CONFIG_FIRE_TONES
+	radio_fire_view_t fire;
 #endif
 #if CONFIG_DMR_TRUNK
 	radio_t3_brief_t t3;
