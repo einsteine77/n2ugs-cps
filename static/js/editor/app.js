@@ -92,7 +92,7 @@ function tabIcon(k) {
 }
 
 const TABS = ["radio", "channels", "zones", "w2scan", "w2pers", "talkgroups", "contacts", "rxLists", "dtmfContacts", "mdcUnits", "fireTones", "aprs", "systems", "iddb", "problems"];
-const TABLE_MAX = { channels: LIMITS.channels, zones: LIMITS.zones, contacts: LIMITS.contacts, rxLists: LIMITS.rxLists, dtmfContacts: LIMITS.dtmfContacts, aprs: LIMITS.aprs, fireTones: FIRE_MAX, mdcUnits: LIMITS.contacts };
+const TABLE_MAX = { channels: LIMITS.channels, zones: LIMITS.zones, contacts: LIMITS.contacts, rxLists: LIMITS.rxLists, dtmfContacts: LIMITS.dtmfContacts, aprs: LIMITS.aprs, fireTones: FIRE_MAX, mdcUnits: 65536 * 68 };	// MDC units: the ID database's, not contact slots
 
 const S = {
 	model: null,
@@ -405,7 +405,7 @@ function addRecord(tab, g) {
 	const r = blank(tab);
 	change(t("editor.undo.add"), () => {
 		S.model[tab].push(r);
-		if (tab !== "zones") assignNumbers(S.model[tab], TABLE_MAX[tab]);
+		if (tab !== "zones" && tab !== "mdcUnits") assignNumbers(S.model[tab], TABLE_MAX[tab]);
 	});
 	g.focusRow(r);
 	if (tab === "zones" || tab === "rxLists") openRecord(tab, r);
@@ -420,7 +420,7 @@ function duplicate(tab, g) {
 			for (const k of Object.keys(c)) if (Array.isArray(c[k])) c[k] = c[k].slice();
 			S.model[tab].push(c);
 		}
-		if (tab !== "zones") assignNumbers(S.model[tab], TABLE_MAX[tab]);
+		if (tab !== "zones" && tab !== "mdcUnits") assignNumbers(S.model[tab], TABLE_MAX[tab]);
 	});
 }
 
