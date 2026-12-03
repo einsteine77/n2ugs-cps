@@ -6,7 +6,7 @@
 // the private ones (radios). A group gives its members its mode, its trunked system and, for talkgroups, a timeslot.
 // ctx: { model, t, h, button, change, refresh }
 import { LIMITS } from "../codeplug/records.js?v=0182cf8f34";
-import { newContact, remove } from "../codeplug/model.js?v=c29da8c828";
+import { newContact, remove } from "../codeplug/model.js?v=7322714bce";
 import { ID_RANGES, MODES } from "../codeplug/contactmodes.js?v=1fee985559";
 import { TRUNK } from "../codeplug/kpg.js?v=18d58e51a7";
 import { isTalkgroup, newFolder, removeFolder, FOLDERS_MAX, FOLDER_NAME_MAX } from "../codeplug/contactfolders.js?v=689ff22894";

@@ -4,11 +4,12 @@
 // membership editor for zones and RX group lists. Setters parse what was typed and return an error text, or
 // nothing when the value was taken.
 
+import { unitHex } from "../codeplug/mdcunits.js?v=464efce19e";
 import { FIRE_NAME, FIRE_HZ_MIN, FIRE_HZ_MAX, FIRE_S_MAX, FIRE_PER_CHANNEL } from "../codeplug/firetones.js?v=eb733cc23e";
 import { h, button } from "../flasher/dom.js?v=b9c5f1491f";
 import { parseFreq, parseTone, mhz } from "../codeplug/fields.js?v=33f6aa5be1";
 import { LIMITS, POWER_NAMES, DMR_PRIV, FM_SQUELCH_OPEN } from "../codeplug/records.js?v=0182cf8f34";
-import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=c29da8c828";
+import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=7322714bce";
 import { keyValid } from "../codeplug/kv.js?v=1d6c7e0b1c";
 import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js?v=92249d42ca";
 import { KEY_ALGS, validKeyHex, setKind } from "../codeplug/channelmodes.js?v=7cb5a12cfb";
@@ -252,6 +253,25 @@ export function columns(table, m, t, { features = null } = {}) {
 					return on.length ? (groups.length === 1 ? `${groups[0]} (${on.length})` : on.map((d) => d.name).join(", ")) : "";
 				},
 			}] : []),
+		];
+	}
+	case "mdcUnits": {
+		// the list a unit is in: the shared one (every zone) or a zone's, which wins on that zone
+		const zoneLabel = (z) => (z == null ? t("editor.mdc.shared") : z.gone ? t("editor.mdc.zone_gone") : z.name);
+		const zoneOptions = () => {
+			const gone = [...new Set(m.mdcUnits.map((u) => u.zone).filter((z) => z?.gone))];
+			return [[null, t("editor.mdc.shared")], ...m.zones.map((z) => [z, z.name]), ...gone.map((z) => [z, zoneLabel(z)])];
+		};
+		return [
+			col("zone", "editor.col.mdc_list", "select", (r, k, v) => { r[k] = v ?? null; }, {
+				options: zoneOptions, format: (v) => zoneLabel(v), sortValue: (r) => (r.zone == null ? "" : zoneLabel(r.zone)),
+			}),
+			col("unit", "editor.col.mdc_unit", "text", (r, k, v) => {
+				const s = String(v ?? "").trim().replace(/^0x/i, "");
+				if (!/^[0-9a-f]{1,4}$/i.test(s)) return t("editor.err.mdc_unit");
+				r[k] = parseInt(s, 16);
+			}, { format: (v) => unitHex(v), sortValue: (r) => r.unit, mono: true }),
+			col("name", "editor.col.name", "text", name(LIMITS.name)(t)),
 		];
 	}
 	case "fireTones": {

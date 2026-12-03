@@ -16,6 +16,7 @@ import {
 } from "./records.js?v=0182cf8f34";
 import { parseTone, nameBytes } from "./fields.js?v=33f6aa5be1";
 import { readHeader } from "./iddb.js?v=3b32862a1f";
+import { decodeMdc, withMdcContacts, encodeMdcTable, validateMdc } from "./mdcunits.js?v=464efce19e";
 import { decodeFire, encodeFire, OLD_FIRE_KEYS, validateFire } from "./firetones.js?v=eb733cc23e";
 import { decodeArea, keyValid, KEYS, RECORD_KEYS, recordValid, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=1d6c7e0b1c";
 import { decodeModes, encodeModes, syncModes, setKind, removeModes, validateModes, modeAreaUse, MODE_LIMITS } from "./channelmodes.js?v=7cb5a12cfb";
@@ -33,7 +34,7 @@ export function decode(image) {
 	const b = image.bytes;
 	const m = {
 		general: decodeGeneral(b),
-		channels: [], vfo: [], zones: [], contacts: [], rxLists: [], dtmfContacts: [], aprs: [], systems: [], scanLists: [], fireTones: [],
+		channels: [], vfo: [], zones: [], contacts: [], rxLists: [], dtmfContacts: [], aprs: [], systems: [], scanLists: [], fireTones: [], mdcUnits: [], mdcTable: [],
 		iddb: readHeader(b),
 		base: image,
 	};
@@ -82,6 +83,7 @@ export function decode(image) {
 	decodeContactSystems(m, b);	// W2WFP: each contact's trunked system
 	decodeFolders(m, b);	// W2WFP: talkgroup and contact folders, radios' zones, channels' contact lists
 	decodeNxdnAlias(m, b);	// W2WFP: the NXDN alias
+	decodeMdc(m, b);	// N2UGS: MDC-1200 unit names leave the contacts for their own table (last: after every use of the contacts)
 	return m;
 }
 
@@ -173,7 +175,16 @@ function putChannel(r, c, memory = false) {
 }
 
 // The model written onto a copy of the image it was decoded from: the new image
+// N2UGS: the MDC-1200 units are saved as private contacts, with the zone list table after the rest
 export function encode(m) {
+	return withMdcContacts(m, (plan) => {
+		const img = encodeAll(m);
+		encodeMdcTable(img.bytes, plan);
+		return img;
+	});
+}
+
+function encodeAll(m) {
 	numberAll(m);
 	const img = m.base.clone();
 	const b = img.bytes;
@@ -361,6 +372,10 @@ export function validate(m, { bands = null, features = null } = {}) {
 	const counts = [["channels", LIMITS.channels], ["contacts", LIMITS.contacts], ["rxLists", LIMITS.rxLists],
 		["zones", LIMITS.zones], ["dtmfContacts", LIMITS.dtmfContacts], ["aprs", LIMITS.aprs]];
 	for (const [t, max] of counts) if (m[t].length > max) err(t, null, null, "too_many", { max, count: m[t].length });
+	// N2UGS: MDC-1200 units take contact slots
+	const slots = m.contacts.length + (m.mdcUnits?.length ?? 0);
+	if (m.mdcUnits?.length && slots > LIMITS.contacts) err("mdcUnits", null, null, "mdc_contacts_full", { max: LIMITS.contacts, count: slots });
+	validateMdc(m, err, warn);
 
 	for (const c of m.channels) {
 		if (!c.name) err("channels", c, "name", "no_name");

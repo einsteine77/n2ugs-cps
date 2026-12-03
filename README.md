@@ -18,7 +18,8 @@ firmware from your backup whenever you want.
 - Channels in FM, AM, DMR, P25, NXDN, D-STAR, M17 and YSF, each mode tagged in its own color
 - Zones, scan lists, personalities, talkgroups with folders, contacts, RX group lists, DTMF contacts and APRS
 - Trunked systems: P25 trunking and DMR Tier III / Connect Plus
-- MDC-1200 ANI decode per channel
+- MDC-1200 ANI decode per channel, and MDC unit names: a shared list plus per-zone lists, with unit IDs in hex
+- Fire tones: Quick Call II paging departments by dispatch, and the FM channels that listen for them
 - An importer for RadioReference talkgroups and the RadioID.net DMR ID database
 - The radio's keys, display styles (Standard, Tactical, Modern), night mode, audio, boot text and startup image
 - Open and save `.bin` codeplugs, CSV and qdmr YAML. There is a problems checker before you write.
@@ -28,6 +29,7 @@ firmware from your backup whenever you want.
 
 - Connect Plus trunking (follows the control channel, no scanning)
 - MDC-1200 decode with caller ID and Last ID on the Home screen
+- Fire/EMS tone paging (Quick Call II two-tone and long tone) on chosen FM channels: one alert beep and a banner
 - The RadioWorks (W2WFP) features: scan lists, personalities, display styles, programmable keys, PTT delay, night
   mode, NXDN alias and audio settings
 - A **SITE** marker in the status bar on trunked channels. It stays on when the radio is locked to the control

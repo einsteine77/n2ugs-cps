@@ -6,9 +6,10 @@
 // their references cleared. A file may hold only some columns: the others keep their values. Problems come back as
 // {row, column, code, params}, and the page words them.
 
+import { unitHex } from "./mdcunits.js?v=464efce19e";
 import { parseFreq, parseTone, mhz } from "./fields.js?v=33f6aa5be1";
 import { LIMITS, POWER_NAMES, CALL_TYPES, validDtmf, FM_SQUELCH_OPEN } from "./records.js?v=0182cf8f34";
-import { newChannel, newContact, remove, assignNumbers, applyLowFm } from "./model.js?v=c29da8c828";
+import { newChannel, newContact, remove, assignNumbers, applyLowFm } from "./model.js?v=7322714bce";
 import { setKind } from "./channelmodes.js?v=7cb5a12cfb";
 import { dstarCallValid } from "./mode_dstar.js?v=be167b4ff5";
 import { kindName } from "./modes.js?v=92249d42ca";
@@ -435,6 +436,32 @@ export const TABLES = {
 		create: () => ({ number: null, name: "", code: "" }),
 		required: ["name", "code"],
 	},
+	// N2UGS: MDC-1200 unit names. List: blank or "Shared" for every zone, else a zone's name; Unit ID in hex
+	mdcUnits: {
+		file: "mdc-units.csv",
+		columns: [
+			{ header: "List", aliases: ["Zone", "MDC List"], key: "zone", get: (r) => (r.zone == null ? "Shared" : r.zone.name ?? ""),
+				set: (r, s, m) => {
+					const v = s.trim();
+					if (!v || /^shared$/i.test(v)) {
+						r.zone = null;
+						return;
+					}
+					const z = m.zones.find((x) => x.name.toLowerCase() === v.toLowerCase());
+					if (!z) throw new Bad("bad_value", { value: v, allowed: "Shared or a zone's name" });
+					r.zone = z;
+				} },
+			{ header: "Unit ID", aliases: ["Unit", "MDC ID", "ID", "Hex"], key: "unit", get: (r) => unitHex(r.unit),
+				set: (r, s) => {
+					const v = s.trim().replace(/^0x/i, "");
+					if (!/^[0-9a-f]{1,4}$/i.test(v)) throw new Bad("bad_value", { value: s.trim(), allowed: "a hex unit ID, 0000 to FFFF" });
+					r.unit = parseInt(v, 16);
+				} },
+			c("Name", "name", asName(LIMITS.name), undefined, ["Unit Name", "Alias"]),
+		],
+		create: () => ({ number: null, zone: null, unit: 0, name: "" }),
+		required: ["unit", "name"],
+	},
 	aprs: {
 		file: "aprs.csv",
 		columns: [
@@ -568,7 +595,7 @@ export const TABLES = {
 };
 
 // Import order for several tables at once: what a table refers to comes first
-export const ORDER = ["contacts", "rxLists", "dtmfContacts", "aprs", "channels", "zones"];
+export const ORDER = ["contacts", "rxLists", "dtmfContacts", "aprs", "channels", "zones", "mdcUnits"];
 
 function path(s) {
 	s = s.trim().toUpperCase();
@@ -673,7 +700,9 @@ export function importTable(m, text, table = detect(text)) {
 			} catch (e) {
 				if (!(e instanceof Bad)) throw e;
 				// A new channel with an invalid explicit mode must not be saved as default FM.
-				const lost = fresh && (spec.required.includes(col.key) || (table === "channels" && col.key === "mode"));
+				// An MDC unit with a list that isn't there would land in the shared list: skipped instead.
+				const lost = (fresh && (spec.required.includes(col.key) || (table === "channels" && col.key === "mode"))) ||
+					(table === "mdcUnits" && col.key === "zone");
 				problems.push({ row: i + 1, column: col.header, code: e.code, params: e.params, skipped: lost });
 				skip ||= lost;
 			}
@@ -693,8 +722,8 @@ export function importTable(m, text, table = detect(text)) {
 	remove(m, table, gone);
 	m[table] = out;
 	// rows the file numbered twice keep the first; the rest get free numbers
-	if (table !== "zones") assignNumbers(out, LIMITS[table]);
-	if (out.length > LIMITS[table]) problems.push({ row: 0, column: "", code: "too_many", params: { max: LIMITS[table], count: out.length } });
+	if (table !== "zones" && LIMITS[table]) assignNumbers(out, LIMITS[table]);
+	if (LIMITS[table] && out.length > LIMITS[table]) problems.push({ row: 0, column: "", code: "too_many", params: { max: LIMITS[table], count: out.length } });
 	return { table, added, updated, removed: gone.length, problems, unknown };
 }
 
