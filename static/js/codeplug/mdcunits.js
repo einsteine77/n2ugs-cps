@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 N2UGS
 // MDC-1200 unit names (N2UGS firmware, core/radio/radio.h "MDC-1200 unit names"). The radio names a unit it decodes
-// from a private contact with the ID  block << 16 | unit, in the zone's block, then the shared block. The blocks come
-// from the zone list table in the settings area (key 0x7E00): 5-byte entries, the FNV-1a hash of a zone's name (u32 LE,
-// trailing spaces dropped; hash 0 is the shared list) and its block (1-255). Without a table the shared block is 0xFF.
-// The same IDs can also be in the radio's ID database; those this editor doesn't show and never removes.
+// from the ID  block << 16 | unit, in the zone's block, then the shared block: a private contact with that ID, else the
+// DMR ID database's entry for it. The blocks come from the zone list table in the settings area (key 0x7E00): 5-byte
+// entries, the FNV-1a hash of a zone's name (u32 LE, trailing spaces dropped; hash 0 is the shared list) and its block
+// (1-255). Without a table the shared block is 0xFF.
 //
-// In the model: m.mdcUnits = [{ number, zone, unit, name }], zone a reference into m.zones (null: the shared list,
-// every zone), unit 0-0xFFFF; number is the contact slot the unit is saved in. Their contacts are taken out of
-// m.contacts when a codeplug opens and put back, with their IDs, when it's saved. m.mdcTable keeps the table's entries
-// as read ([{ hash, block, zone }]), so a zone's block, and any entry this editor has no use for, stay as they were.
+// In the model: m.mdcUnits = [{ number, zone, unit, name, contact }], zone a reference into m.zones (null: the shared
+// list, every zone), unit 0-0xFFFF. A unit read from a private contact has contact true and stays one (number is its
+// slot): its contact is taken out of m.contacts when a codeplug opens and put back when it's saved. Every other unit
+// lives in the ID database, whose MDC entries a save writes again from m.mdcUnits, every other entry kept as it is.
+// m.mdcTable keeps the table's entries as read ([{ hash, block, zone }]), so a zone's block, and any entry this editor
+// has no use for, stay as they were.
 
 import { decodeArea, getValue, setValue, dedupe, putArea } from "./kv.js?v=1d6c7e0b1c";
+import * as iddb from "./iddb.js?v=3b32862a1f";
 
 export const MDC_ZONES_KEY = 0x7E00;
 export const MDC_TABLE_MAX = 68;	// RADIO_MDC_ZONES_MAX
@@ -54,6 +57,7 @@ export function decodeMdc(m, bytes) {
 		blocks.set(SHARED_DEFAULT, null);
 	}
 	m.mdcUnits = [];
+	m.mdcBlocks = [...blocks.keys()];
 	const gone = new Map();	// one stand-in per table entry whose zone is gone
 	const zoneOf = (e) => e.zone ?? (gone.get(e.hash) ?? gone.set(e.hash, { name: null, hash: e.hash, gone: true }).get(e.hash));
 	m.contacts = m.contacts.filter((c) => {
@@ -61,10 +65,21 @@ export function decodeMdc(m, bytes) {
 		if (c.type !== "private" || !blocks.has(b)) return true;
 		const e = blocks.get(b);
 		// a block whose zone is gone keeps its units, with the zone shown by the table entry they belong to
-		m.mdcUnits.push({ number: c.number, zone: e ? zoneOf(e) : null, unit: c.id & 0xFFFF, name: c.name });
+		m.mdcUnits.push({ number: c.number, zone: e ? zoneOf(e) : null, unit: c.id & 0xFFFF, name: c.name, contact: true });
 		return false;
 	});
+	// the ID database's: an ID a contact names already is the contact's (the radio looks there first)
+	const have = new Set(m.mdcUnits.map((u) => ((u.zone == null ? sharedBlock(m) : blockOfZone(m, u.zone)) << 16 | u.unit) >>> 0));
+	for (const r of iddb.read(bytes)) {
+		const b = r.id >>> 16;
+		if (!blocks.has(b) || have.has(r.id)) continue;
+		const e = blocks.get(b);
+		m.mdcUnits.push({ number: null, zone: e ? zoneOf(e) : null, unit: r.id & 0xFFFF, name: r.text, contact: false });
+	}
 }
+
+const sharedBlock = (m) => (m.mdcTable.length ? m.mdcTable.find((e) => e.hash === 0)?.block ?? 0 : SHARED_DEFAULT);
+const blockOfZone = (m, z) => m.mdcTable.find((e) => (z.gone ? e.hash === z.hash : e.zone === z))?.block ?? 0;
 
 // The blocks and table a save writes: the shared list's block, each zone's, and the table's entries
 export function mdcPlan(m) {
@@ -95,12 +110,15 @@ export function mdcPlan(m) {
 	}
 	// a zone renamed since: its entry follows the new name
 	for (const e of entries) if (e.zone && !e.zone.gone && m.zones.includes(e.zone)) e.hash = zoneHash(e.zone.name);
-	const contacts = units.map((u) => {
-		const e = u.zone == null ? shared : blockOf.get(u.zone);
-		return { number: u.number ?? null, name: u.name, id: ((e?.block ?? 0) << 16 | (u.unit & 0xFFFF)) >>> 0, type: "private", timeslot: 0, mdc: u };
-	});
+	const idOf = (u) => (((u.zone == null ? shared : blockOf.get(u.zone))?.block ?? 0) << 16 | (u.unit & 0xFFFF)) >>> 0;
+	// without a database in the codeplug (none, or a read that skipped the radio's) units are contacts: a save never
+	// makes a database of MDC names alone, which Write to Radio would put in place of the radio's whole one
+	const asContact = (u) => u.contact || !m.iddb;
+	const contacts = units.filter(asContact).map((u) => ({ number: u.number ?? null, name: u.name, id: idOf(u), type: "private", timeslot: 0, mdc: u }));
+	const records = units.filter((u) => !asContact(u)).map((u) => ({ id: idOf(u), text: u.name }));
+	const blocks = new Set([...entries.map((e) => e.block), ...(shared ? [shared.block] : [])]);
 	const write = (shared && !shared.implicit) || entries.some((e) => e.hash !== 0) || hadTable;
-	return { contacts, table: write ? entries.filter((e) => !e.implicit) : null };
+	return { contacts, records, blocks, table: write ? entries.filter((e) => !e.implicit) : null };
 }
 
 // Saving: the units' contacts join m.contacts for encode(), which numbers and writes them; then they leave again, each
@@ -108,6 +126,7 @@ export function mdcPlan(m) {
 export function withMdcContacts(m, encode) {
 	if (!m.mdcUnits?.length && !m.mdcTable?.length) return encode();
 	const plan = mdcPlan(m);
+	plan.oldBlocks = m.mdcBlocks ?? [];
 	const saved = m.contacts;
 	m.contacts = [...saved, ...plan.contacts];
 	try {
@@ -117,6 +136,40 @@ export function withMdcContacts(m, encode) {
 	} finally {
 		m.contacts = saved;
 	}
+}
+
+const sig = (list) => list.map((r) => `${r.id}:${iddb.clean(r.text).slice(0, 16)}`).sort().join("|");
+
+// The ID database's MDC entries in the image against the plan's: [what the image has, what the plan wants]
+function iddbMdc(bytes, plan) {
+	const blocks = new Set([...plan.blocks, ...plan.oldBlocks]);
+	const all = iddb.read(bytes);
+	return { all, blocks, have: all.filter((r) => blocks.has(r.id >>> 16)) };
+}
+
+// Whether a save writes the ID database's MDC entries again (Write to Radio sends the database then)
+export function mdcIddbChanged(m) {
+	if (!m.iddb || (!m.mdcUnits?.length && !m.mdcBlocks?.length)) return false;
+	const plan = mdcPlan(m);
+	plan.oldBlocks = m.mdcBlocks ?? [];
+	return sig(iddbMdc(m.base.bytes, plan).have) !== sig(plan.records);
+}
+
+// The ID database's MDC entries written again when they differ from the units; every other entry is kept
+export function encodeMdcIddb(img, plan, m) {
+	if (!plan || !iddb.readHeader(img.bytes)) return;	// no database: the units went as contacts
+	const { all, blocks, have } = iddbMdc(img.bytes, plan);
+	if (sig(have) === sig(plan.records)) return;
+	const h = iddb.readHeader(img.bytes);
+	const records = [...all.filter((r) => !blocks.has(r.id >>> 16)), ...plan.records];
+	if (!records.length) {
+		iddb.erase(img);
+		return;
+	}
+	const format = h.format === "C" ? "C" : "N";
+	const textLen = h.format !== "C" && iddb.TEXT_LENGTHS.includes(h.textLen) ? h.textLen : 16;
+	iddb.write(img, records, { format, textLen });
+	if (m) m.iddb = iddb.readHeader(img.bytes);
 }
 
 // The zone table, when the plan has one (after the rest of the settings area is written)
@@ -141,6 +194,7 @@ export function validateMdc(m, err, warn) {
 	for (const u of units) {
 		if (!u.name) err("mdcUnits", u, "name", "no_name");
 		else if (u.name.length > 16) err("mdcUnits", u, "name", "too_long", { max: 16 });
+		else if (!u.contact && iddb.clean(u.name) !== u.name.replace(/ +/g, " ").trim()) warn("mdcUnits", u, "name", "mdc_chars", { name: iddb.clean(u.name) });
 		if (!(Number.isInteger(u.unit) && u.unit >= 0 && u.unit <= 0xFFFF)) err("mdcUnits", u, "unit", "mdc_unit");
 		if (u.zone?.gone) warn("mdcUnits", u, "zone", "mdc_zone_gone");
 		const key = `${u.zone == null ? "" : u.zone.gone ? `#${u.zone.hash}` : m.zones.indexOf(u.zone)}|${u.unit}`;

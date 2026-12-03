@@ -5,18 +5,18 @@
 // written back to the radio. Everything runs in the page; the codeplug never leaves it unless the user puts it in a
 // bug report (report.js). The working codeplug is kept in this browser (IndexedDB) so a reload doesn't lose edits.
 
-import { openRrImport } from "./rrpart.js?v=03922cb366";
+import { openRrImport } from "./rrpart.js?v=317029d524";
 import { w2RadioPart } from "./w2radio.js?v=a46b567f7f";
-import { personalityTab } from "./kpg.js?v=f1d90e84a7";
+import { personalityTab } from "./kpg.js?v=58965488ff";
 import { scanTab } from "./scan.js?v=5a6e4048e1";
-import { talkgroupsTab } from "./talkgroups.js?v=9506816302";
+import { talkgroupsTab } from "./talkgroups.js?v=e2b729e8da";
 import { isTalkgroup } from "../codeplug/contactfolders.js?v=689ff22894";
 import { supportAfterSuccess } from "../support.js?v=10ba9525e4";
 import { h, t, ROOT, HOME, button, notice, download, progressBar, num as fmtNum, date as fmtDate } from "../flasher/dom.js?v=b9c5f1491f";
 import { equal } from "../flasher/bytes.js?v=b13dcbcbc9";
 import { SerialStream, serialSupported, serialApi, RFOUNDRY_USB, browserErrorKey, knownRadioPort } from "../flasher/link.js?v=032dc87cb8";
 import { CodeplugImage, IDDB_HEADER, EDITOR_REGIONS } from "../codeplug/image.js?v=2a70261a72";
-import { decode, encode, empty, remove, validate, newChannel, newContact, numberAll, assignNumbers } from "../codeplug/model.js?v=7322714bce";
+import { decode, encode, empty, remove, validate, newChannel, newContact, numberAll, assignNumbers } from "../codeplug/model.js?v=e07e19d0a8";
 import { LIMITS, decodeGeneral } from "../codeplug/records.js?v=0182cf8f34";
 import { BOOT_IMAGE_EDGE, packBootImage, BOOT_COLOR_EDGE, packBootColor, bootColorForWrite } from "../codeplug/bootimage.js?v=05dfe67a25";
 import { CpsSerial, TransportError, estimate, keepIdentity, IDENTITY, iddbRanges } from "../codeplug/transport.js?v=627f3c4e5a";
@@ -24,19 +24,19 @@ import { FastError } from "../codeplug/fastlink.js?v=078495a134";
 import { areaForWrite, KEYS, RECORD_KEYS, SIG_STEPS, SIG_HZ_MAX, SIG_HZ_UNIT, SIG_MS_MAX, recordValid, sameRecord } from "../codeplug/kv.js?v=1d6c7e0b1c";
 import { toSerial, CLICK_WAIT_MS } from "../flasher/netmode.js?v=5a268b4df4";
 import { convert as convertDb, readHeader as dbHeader } from "../codeplug/iddb.js?v=3b32862a1f";
-import { convertIddb, iddbEnd } from "../codeplug/sources/output.js?v=b07e89579f";
+import { convertIddb, iddbEnd } from "../codeplug/sources/output.js?v=768b9dd567";
 import { FakeCpsRadio } from "../codeplug/fakecps.js?v=baa6dd2dc3";
 import { Grid } from "./grid.js?v=8db1373720";
 import { History } from "./undo.js?v=b23d3cd92e";
-import { unitHex } from "../codeplug/mdcunits.js?v=464efce19e";
+import { unitHex, mdcIddbChanged } from "../codeplug/mdcunits.js?v=b9a6a36e99";
 import { FIRE_MAX, QC2_GROUPS, newFireTone, playFire } from "../codeplug/firetones.js?v=eb733cc23e";
-import { bulkColumns, columns, channelForm, formDialog, membersDialog, refLabel, parseAreaKey } from "./views.js?v=2ce2692741";
-import { systemsTab, systemsShown, modeSettingsPart, keyringPart } from "./modesview.js?v=83d1c47934";
+import { bulkColumns, columns, channelForm, formDialog, membersDialog, refLabel, parseAreaKey } from "./views.js?v=dec1aeb830";
+import { systemsTab, systemsShown, modeSettingsPart, keyringPart } from "./modesview.js?v=047d469546";
 import { drawBootPreview, BOOT_PREVIEW_WIDTH, BOOT_PREVIEW_HEIGHT } from "./bootpreview.js?v=37a18979dd";
 import { syncModes, withoutSecrets, MODE_KEY } from "../codeplug/channelmodes.js?v=7cb5a12cfb";
-import { openFile, saveBytes, secretFreeBytes, stockAesAreaForWrite, tftpBytes, datedName, FileError, imageFrom, saveDraft, loadDraft, clearDraft } from "./files.js?v=f9ea1e52d6";
+import { openFile, saveBytes, secretFreeBytes, stockAesAreaForWrite, tftpBytes, datedName, FileError, imageFrom, saveDraft, loadDraft, clearDraft } from "./files.js?v=02a3b16b3a";
 import { extensions } from "./extensions.js?v=f1b127df20";
-import "./parts.js?v=5e363e65fb";
+import "./parts.js?v=e343e4782b";
 import * as diag from "../diag.js?v=9d12d6e6c4";
 import { initReporting, reportedLine } from "../report.js?v=24c7185bf3";
 import { updateFor } from "../flasher/version.js?v=74058fdb2b";
@@ -1286,7 +1286,7 @@ async function planWrite() {
 		}
 		// the ID database goes when it was edited, or when this radio's may differ: a file or draft opened since, or
 		// another radio on the cable. The fast protocol then sends only its blocks that differ
-		const iddb = S.iddbChanged || (!!dbHeader(file.bytes) && !c.dbKnown);
+		const iddb = S.iddbChanged || (!!dbHeader(file.bytes) && !c.dbKnown) || mdcIddbChanged(S.model);	// N2UGS: MDC unit names live there
 		// a compact database to a radio that reads only format N goes as format N (iddb-compact.md 6)
 		let older = null;
 		if (iddb && dbHeader(file.bytes)?.format === "C" && !c.transport.compact) older = convertDb(file, "N", { end: c.transport.end });

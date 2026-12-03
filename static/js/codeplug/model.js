@@ -16,7 +16,7 @@ import {
 } from "./records.js?v=0182cf8f34";
 import { parseTone, nameBytes } from "./fields.js?v=33f6aa5be1";
 import { readHeader } from "./iddb.js?v=3b32862a1f";
-import { decodeMdc, withMdcContacts, encodeMdcTable, validateMdc } from "./mdcunits.js?v=464efce19e";
+import { decodeMdc, withMdcContacts, encodeMdcTable, encodeMdcIddb, validateMdc } from "./mdcunits.js?v=b9a6a36e99";
 import { decodeFire, encodeFire, OLD_FIRE_KEYS, validateFire } from "./firetones.js?v=eb733cc23e";
 import { decodeArea, keyValid, KEYS, RECORD_KEYS, recordValid, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=1d6c7e0b1c";
 import { decodeModes, encodeModes, syncModes, setKind, removeModes, validateModes, modeAreaUse, MODE_LIMITS } from "./channelmodes.js?v=7cb5a12cfb";
@@ -180,6 +180,7 @@ export function encode(m) {
 	return withMdcContacts(m, (plan) => {
 		const img = encodeAll(m);
 		encodeMdcTable(img.bytes, plan);
+		encodeMdcIddb(img, plan, m);
 		return img;
 	});
 }
@@ -373,8 +374,9 @@ export function validate(m, { bands = null, features = null } = {}) {
 		["zones", LIMITS.zones], ["dtmfContacts", LIMITS.dtmfContacts], ["aprs", LIMITS.aprs]];
 	for (const [t, max] of counts) if (m[t].length > max) err(t, null, null, "too_many", { max, count: m[t].length });
 	// N2UGS: MDC-1200 units take contact slots
-	const slots = m.contacts.length + (m.mdcUnits?.length ?? 0);
-	if (m.mdcUnits?.length && slots > LIMITS.contacts) err("mdcUnits", null, null, "mdc_contacts_full", { max: LIMITS.contacts, count: slots });
+	const asContacts = (m.mdcUnits ?? []).filter((u) => u.contact).length;
+	const slots = m.contacts.length + asContacts;
+	if (asContacts && slots > LIMITS.contacts) err("mdcUnits", null, null, "mdc_contacts_full", { max: LIMITS.contacts, count: slots });
 	validateMdc(m, err, warn);
 
 	for (const c of m.channels) {

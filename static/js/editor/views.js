@@ -4,12 +4,12 @@
 // membership editor for zones and RX group lists. Setters parse what was typed and return an error text, or
 // nothing when the value was taken.
 
-import { unitHex } from "../codeplug/mdcunits.js?v=464efce19e";
+import { unitHex } from "../codeplug/mdcunits.js?v=b9a6a36e99";
 import { FIRE_NAME, FIRE_HZ_MIN, FIRE_HZ_MAX, FIRE_S_MAX, FIRE_PER_CHANNEL } from "../codeplug/firetones.js?v=eb733cc23e";
 import { h, button } from "../flasher/dom.js?v=b9c5f1491f";
 import { parseFreq, parseTone, mhz } from "../codeplug/fields.js?v=33f6aa5be1";
 import { LIMITS, POWER_NAMES, DMR_PRIV, FM_SQUELCH_OPEN } from "../codeplug/records.js?v=0182cf8f34";
-import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=7322714bce";
+import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=e07e19d0a8";
 import { keyValid } from "../codeplug/kv.js?v=1d6c7e0b1c";
 import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js?v=92249d42ca";
 import { KEY_ALGS, validKeyHex, setKind } from "../codeplug/channelmodes.js?v=7cb5a12cfb";

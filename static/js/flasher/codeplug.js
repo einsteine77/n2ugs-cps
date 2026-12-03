@@ -111,7 +111,7 @@ export const CONVERTERS = [
 		async convert(bytes, name) {
 			// the codeplug modules load only when a conversion runs
 			const { importQdmr } = await import("../codeplug/qdmr.js?v=cacd2fcf4f");
-			const { empty, encode } = await import("../codeplug/model.js?v=7322714bce");
+			const { empty, encode } = await import("../codeplug/model.js?v=e07e19d0a8");
 			const m = empty();
 			try {
 				importQdmr(m, new TextDecoder().decode(bytes));
@@ -127,7 +127,7 @@ export const CONVERTERS = [
 		name: "N2UGS Firmware codeplug image to qdmr YAML",
 		async convert(bytes, name) {
 			const { exportQdmr } = await import("../codeplug/qdmr.js?v=cacd2fcf4f");
-			const { decode } = await import("../codeplug/model.js?v=7322714bce");
+			const { decode } = await import("../codeplug/model.js?v=e07e19d0a8");
 			const { CodeplugImage } = await import("../codeplug/image.js?v=2a70261a72");
 			const { text } = exportQdmr(decode(CodeplugImage.from(bytes.subarray(0, CODEPLUG_SPAN))));
 			return { name: `${base(name)}.yaml`, data: new TextEncoder().encode(text) };
@@ -136,7 +136,7 @@ export const CONVERTERS = [
 ];
 
 async function codeplugModules() {
-	const { empty, encode, decode } = await import("../codeplug/model.js?v=7322714bce");
+	const { empty, encode, decode } = await import("../codeplug/model.js?v=e07e19d0a8");
 	const { importStock, detectStock } = await import("../codeplug/stock_tyt.js?v=9d823819ec");
 	const { CodeplugImage } = await import("../codeplug/image.js?v=2a70261a72");
 	return { empty, encode, decode, importStock, detectStock, CodeplugImage };

@@ -18,7 +18,7 @@ firmware from your backup whenever you want.
 - Channels in FM, AM, DMR, P25, NXDN, D-STAR, M17 and YSF, each mode tagged in its own color
 - Zones, scan lists, personalities, talkgroups with folders, contacts, RX group lists, DTMF contacts and APRS
 - Trunked systems: P25 trunking and DMR Tier III / Connect Plus
-- MDC-1200 ANI decode per channel, and MDC unit names: a shared list plus per-zone lists, with unit IDs in hex
+- MDC-1200 ANI decode per channel, and MDC unit names (shared and per-zone lists, unit IDs in hex), kept in the DMR ID database
 - Fire tones: Quick Call II paging departments by dispatch, and the FM channels that listen for them
 - An importer for RadioReference talkgroups and the RadioID.net DMR ID database
 - The radio's keys, display styles (Standard, Tactical, Modern), night mode, audio, boot text and startup image
