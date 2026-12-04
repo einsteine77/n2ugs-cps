@@ -1953,6 +1953,55 @@ static void tx_timer(radio_sm_t *sm, uint32_t now_ms)
 	}
 }
 
+// Whether the talk permit sounds on the speaker (DMR, and before keying FM, P25 and NXDN on a board that can't play it
+// on air): the radio's own tone when the setting is the default (and the
+// talk permit is on), else the start of transmission tone's sequence when it is set to sound there
+__attribute__((unused)) static bool permit_local(const radio_sm_t *sm)
+{
+	return sig_out(sm, SIG_EV_BEGIN) == SIG_OUT_DEFAULT ? sm->set.talk_permit : sig_local_on(sm, SIG_EV_BEGIN);
+}
+
+#if CONFIG_DMR || CONFIG_AIR
+static void permit_play(radio_sm_t *sm, uint8_t b)
+{
+	if (sm->view.ch.no_beep || !permit_local(sm)) {
+		return;
+	}
+	if (sig_out(sm, SIG_EV_BEGIN) == SIG_OUT_DEFAULT) {
+		beep(sm, b);
+	} else {
+		sig_local(sm, SIG_EV_BEGIN);
+	}
+}
+#endif
+
+// Whether the talk permit sounds before keying on this channel: the board can't play it on air, and it is on
+__attribute__((unused)) static bool permit_before_key(const radio_sm_t *sm)
+{
+	return CONFIG_BEEP && (board.caps & CAP_BEEP_NOT_ON_AIR) != 0 && permit_local(sm) && !sm->view.ch.no_beep;
+}
+
+// How long PTT may wait for the talk permit: the radio's own tone, or the start tone's sequence when it is set
+__attribute__((unused)) static uint32_t permit_hold_max(const radio_sm_t *sm)
+{
+#if CONFIG_SIG_TONES
+	if (sig_out(sm, SIG_EV_BEGIN) != SIG_OUT_DEFAULT) {
+		return SIG_MAX_MS + 100u;
+	}
+#else
+	(void)sm;
+#endif
+	return PERMIT_HOLD_MAX_MS;
+}
+
+// FM: the start tone set to the speaker plays before the radio keys on a board that can't sound it on air (the
+// DM-32UV mutes its speaker as the transmitter comes up, so a tone at the key was heard only now and then)
+__attribute__((unused)) static bool fm_begin_early(const radio_sm_t *sm)
+{
+	return CONFIG_SIG_TONES && permit_before_key(sm) && sig_out(sm, SIG_EV_BEGIN) != SIG_OUT_DEFAULT &&
+	       !sm->host_audio && board.radio->tx_tone_side == NULL;
+}
+
 // --- DMR: the call stack on DMR channels (core/dmr/call), voice through core/dmr/ambe ---
 #if CONFIG_DMR
 static void add_name(radio_sm_t *sm, const contact_t *c)
@@ -2094,30 +2143,6 @@ static uint8_t hang_s(uint16_t ms, uint8_t dflt)
 // Longest our DMR end tone waits for the audio path to open after the transmission (the engine's last burst)
 #define DMR_END_WAIT_MS		400u
 
-// Whether the DMR talk permit sounds on the speaker: the radio's own tone when the setting is the default (and the
-// talk permit is on), else the start of transmission tone's sequence when it is set to sound there
-static bool permit_local(const radio_sm_t *sm)
-{
-	return sig_out(sm, SIG_EV_BEGIN) == SIG_OUT_DEFAULT ? sm->set.talk_permit : sig_local_on(sm, SIG_EV_BEGIN);
-}
-
-static void permit_play(radio_sm_t *sm, uint8_t b)
-{
-	if (sm->view.ch.no_beep || !permit_local(sm)) {
-		return;
-	}
-	if (sig_out(sm, SIG_EV_BEGIN) == SIG_OUT_DEFAULT) {
-		beep(sm, b);
-	} else {
-		sig_local(sm, SIG_EV_BEGIN);
-	}
-}
-
-// Whether the talk permit sounds before keying on this channel: the board can't play it on air, and it is on
-static bool permit_before_key(const radio_sm_t *sm)
-{
-	return CONFIG_BEEP && (board.caps & CAP_BEEP_NOT_ON_AIR) != 0 && permit_local(sm) && !sm->view.ch.no_beep;
-}
 
 // Digital monitor on now: latched on this channel, or carried by a zone or VFO scan started with it on, so every
 // stop hears every talkgroup and a call on any of them holds the scan (#595)
@@ -8178,7 +8203,7 @@ static bool permit_on_air_mode(const radio_sm_t *sm)
 {
 	const radio_air_ops_t *o = air_ops(sm);
 
-	return CONFIG_BEEP && sm->set.talk_permit && !sm->view.ch.no_beep && o->running() && (o->no_tx == NULL || !o->no_tx());
+	return CONFIG_BEEP && permit_local(sm) && !sm->view.ch.no_beep && o->running() && (o->no_tx == NULL || !o->no_tx());
 }
 
 // Every tick: key once the talk permit is over (PTT let go during it: ptt_release dropped it)
@@ -8188,7 +8213,7 @@ static void air_permit_poll(radio_sm_t *sm, uint32_t now_ms)
 		return;
 	}
 #if CONFIG_BEEP
-	if ((permit_busy() || beep_streaming()) && now_ms - sm->air_permit_ms < PERMIT_HOLD_MAX_MS) {
+	if ((permit_busy() || beep_streaming()) && now_ms - sm->air_permit_ms < permit_hold_max(sm)) {
 		return;
 	}
 #endif
@@ -8648,7 +8673,7 @@ static void fm_key(radio_sm_t *sm, uint32_t now_ms)
 	fm_lead_start(sm, now_ms);
 	side = sm->roger_lead && lead_side(sm);
 #endif
-	if (!sm->host_audio && !side && sig_local_on(sm, SIG_EV_BEGIN)) {
+	if (!sm->host_audio && !side && sig_local_on(sm, SIG_EV_BEGIN) && !fm_begin_early(sm)) {
 		sig_local(sm, SIG_EV_BEGIN);
 	}
 	changed(sm);
@@ -8659,7 +8684,7 @@ static void fm_permit_poll(radio_sm_t *sm, uint32_t now_ms)
 {
 	uint32_t elapsed = now_ms - sm->fm_permit_ms;
 	if (sm->fm_permit_ms == 0 || elapsed < PERMIT_HOLD_MIN_MS ||
-	    (elapsed < PERMIT_HOLD_MAX_MS && (permit_busy() || beep_streaming())))
+	    (elapsed < permit_hold_max(sm) && (permit_busy() || beep_streaming())))
 		return;
 	sm->fm_permit_ms = 0;
 	if (!sm->ptt || sm->hotspot || sm->power_off_req || sm->view.ch.mode != RADIO_MODE_FM)
@@ -8831,7 +8856,7 @@ static void ptt_down(radio_sm_t *sm, uint32_t now_ms)
 			return;		// the last transmission is still ending: air_tick keys again once it is done
 		}
 		if (permit_on_air_mode(sm)) {
-			beep(sm, permit_sound(sm, BEEP_TX_PERMIT_DV));	// air_permit_poll keys once it has played
+			permit_play(sm, permit_sound(sm, BEEP_TX_PERMIT_DV));	// air_permit_poll keys once it has played
 			sm->air_permit_ms = now_ms != 0 ? now_ms : 1;
 			return;
 		}
@@ -8843,6 +8868,11 @@ static void ptt_down(radio_sm_t *sm, uint32_t now_ms)
 	if (!sm->host_audio && sm->set.talk_permit && !sm->view.ch.no_beep &&
 	    sig_out(sm, SIG_EV_BEGIN) == SIG_OUT_DEFAULT && sm->set.permit_style != RADIO_PERMIT_DEFAULT) {
 		beep(sm, permit_sound(sm, BEEP_TX_PERMIT));
+		sm->fm_permit_ms = now_ms != 0 ? now_ms : 1;
+		return;
+	}
+	if (!sm->view.ch.no_beep && fm_begin_early(sm)) {
+		sig_local(sm, SIG_EV_BEGIN);	// fm_permit_poll keys once it has played; fm_key doesn't play it again
 		sm->fm_permit_ms = now_ms != 0 ? now_ms : 1;
 		return;
 	}

@@ -4771,18 +4771,31 @@ static void test_sig_fm(void)
 	req(RREQ_PTT, 0);
 	run(300);
 	board.radio = &fake_radio;
-	// ... and on a board whose DMR beeps can't sound on air too: that limit is the DMR engine's, FM keys no such gate
+	// ... and on a board whose beeps can't sound on air (the DM-32UV's codec plays no speaker PCM in FM TX): the tone
+	// plays before keying, once, and the radio keys when it is over
 	uint32_t caps = board.caps;
 	board.caps |= CAP_BEEP_NOT_ON_AIR;
 	start();
 	signaling(set_sig_begin_local);
 	beep_get_stats(&b0);
+	int keys = hw.tx_calls;
 	req(RREQ_PTT, 1);
-	run(50);
+	run(25);
 	beep_get_stats(&b1);
-	CHECK(sm.view.state == RS_TX && b1.played == b0.played + 1);
+	CHECK(sm.view.state != RS_TX && hw.tx_calls == keys && b1.played == b0.played + 1);
+	run(1000);
+	beep_get_stats(&b1);
+	CHECK(sm.view.state == RS_TX && hw.tx_calls == keys + 1 && b1.played == b0.played + 1);
 	req(RREQ_PTT, 0);
-	run(100);
+	run(300);
+	// let go during the tone: it never keys
+	beep_get_stats(&b0);
+	keys = hw.tx_calls;
+	req(RREQ_PTT, 1);
+	run(25);
+	req(RREQ_PTT, 0);
+	run(1000);
+	CHECK(hw.tx_calls == keys && sm.view.state != RS_TX);
 	board.caps = caps;
 	// ... and not on a no-beep channel
 	start();
