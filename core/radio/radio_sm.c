@@ -1998,8 +1998,11 @@ __attribute__((unused)) static uint32_t permit_hold_max(const radio_sm_t *sm)
 // DM-32UV mutes its speaker as the transmitter comes up, so a tone at the key was heard only now and then)
 __attribute__((unused)) static bool fm_begin_early(const radio_sm_t *sm)
 {
-	return CONFIG_SIG_TONES && permit_before_key(sm) && sig_out(sm, SIG_EV_BEGIN) != SIG_OUT_DEFAULT &&
-	       !sm->host_audio && board.radio->tx_tone_side == NULL;
+	// A board with a sidetone hears a start tone that also goes on air through it (lead_side): only a speaker-only
+	// tone plays early there. The DM-32UV has one, so excluding every sidetone board left it playing at the key
+	uint8_t out = sig_out(sm, SIG_EV_BEGIN);
+	return CONFIG_SIG_TONES && permit_before_key(sm) && out != SIG_OUT_DEFAULT && !sm->host_audio &&
+	       !(board.radio->tx_tone_side != NULL && sig_out_air(out, SIG_EV_BEGIN));
 }
 
 // --- DMR: the call stack on DMR channels (core/dmr/call), voice through core/dmr/ambe ---

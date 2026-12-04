@@ -4796,6 +4796,22 @@ static void test_sig_fm(void)
 	req(RREQ_PTT, 0);
 	run(1000);
 	CHECK(hw.tx_calls == keys && sm.view.state != RS_TX);
+	// ... and on such a board with a sidetone (the DM-32UV): a speaker-only start tone still plays before keying
+	board.radio = &radio_side;
+	start();
+	signaling(set_sig_begin_local);
+	beep_get_stats(&b0);
+	keys = hw.tx_calls;
+	req(RREQ_PTT, 1);
+	run(25);
+	beep_get_stats(&b1);
+	CHECK(sm.view.state != RS_TX && hw.tx_calls == keys && b1.played == b0.played + 1);
+	run(1000);
+	beep_get_stats(&b1);
+	CHECK(sm.view.state == RS_TX && hw.tx_calls == keys + 1 && b1.played == b0.played + 1);
+	req(RREQ_PTT, 0);
+	run(300);
+	board.radio = &fake_radio;
 	board.caps = caps;
 	// ... and not on a no-beep channel
 	start();
