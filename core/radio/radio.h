@@ -462,6 +462,9 @@ typedef struct {
 // hash of a zone's name (u32 LE; the name's bytes up to its first NUL, trailing spaces dropped) and its block (u8,
 // 1-255). Hash 0 is the shared block's entry. Keyed by name, so it follows the zone through reordering
 #define CODEPLUG_KEY_MDC_ZONES	0x7E00u
+// The radio's own MDC-1200 unit ID (settings area, u16 LE, N2UGS): sent on an FM channel set to send its ID when the
+// channel has no ID of its own, and for the MDC roger. Absent or 0: the menu's FM roger MDC ID
+#define CODEPLUG_KEY_MDC_ID	0x7E04u
 #define RADIO_MDC_ZONE_ENTRY	5u
 // The blocks to look a unit up in, from the table t (len bytes, -1 = no table): the zone's (0 = none; zone NULL for
 // the VFO) and the shared one (0 = none)

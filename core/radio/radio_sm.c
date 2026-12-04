@@ -7205,7 +7205,21 @@ static uint8_t *mdc_tone_buf(void)
 #endif
 }
 
-// A channel's configured identity takes precedence over the radio-wide FM roger ID.
+// The radio's own MDC-1200 ID: the codeplug's (CODEPLUG_KEY_MDC_ID), else the menu's FM roger MDC ID
+static uint16_t mdc_radio_id(const radio_sm_t *sm)
+{
+	uint8_t b[2];
+	if (codeplug_kv_get(CODEPLUG_KEY_MDC_ID, b, sizeof(b)) >= 2) {
+		uint16_t id = (uint16_t)(b[0] | (b[1] << 8));
+		if (id != 0) {
+			return id;
+		}
+	}
+	return sm->set.fm_roger_mdc_id;
+}
+
+// A channel's configured identity takes precedence over the radio's own ID; a channel set to send with no ID of its
+// own sends the radio's
 static uint16_t mdc_tx_id(const radio_sm_t *sm, uint8_t when)
 {
 	const channel_t *ch = &sm->view.ch;
@@ -7214,9 +7228,12 @@ static uint16_t mdc_tx_id(const radio_sm_t *sm, uint8_t when)
 		return 0;
 	bool roger = when == CODEPLUG_ANI_POST && sig_out(sm, SIG_EV_END) == SIG_OUT_DEFAULT &&
 		     sm->set.roger_beep == RADIO_FM_ROGER_MDC;
-	if (ch->ani_type == CODEPLUG_ANI_MDC1200 && ch->ani_id != 0 && ((ch->ani_opts & when) != 0 || roger))
+	bool send = ch->ani_type == CODEPLUG_ANI_MDC1200 && (ch->ani_opts & when) != 0;
+	if (!send && !roger)
+		return 0;
+	if (ch->ani_type == CODEPLUG_ANI_MDC1200 && ch->ani_id != 0)
 		return ch->ani_id;
-	return roger ? sm->set.fm_roger_mdc_id : 0;
+	return mdc_radio_id(sm);
 }
 
 static bool mdc_send(radio_sm_t *sm, uint8_t when, uint8_t phase, uint32_t now_ms)

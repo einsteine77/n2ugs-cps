@@ -294,7 +294,22 @@ int codeplug_kv_get_at(uint16_t key, uint16_t offset, void *buf, uint16_t max)
 	return -1;
 }
 
-int codeplug_kv_get(uint16_t key, void *buf, uint16_t max) { (void)key; (void)buf; (void)max; return -1; }
+static int32_t kv_mdc_id = -1;		// the codeplug's radio MDC-1200 ID (CODEPLUG_KEY_MDC_ID), -1 absent
+int codeplug_kv_get(uint16_t key, void *buf, uint16_t max)
+{
+#if CONFIG_MDC1200
+	if (key != CODEPLUG_KEY_MDC_ID || kv_mdc_id < 0) {
+		return -1;
+	}
+#else
+	if (kv_mdc_id < 0 || key != 0) {
+		return -1;
+	}
+#endif
+	uint8_t v[2] = { (uint8_t)kv_mdc_id, (uint8_t)(kv_mdc_id >> 8) };
+	memcpy(buf, v, max < 2 ? max : 2);
+	return 2;
+}
 bool codeplug_kv_write(const codeplug_kv_op_t *ops, uint8_t n) { (void)ops; (void)n; return false; }
 void storage_lock(void) {}
 void storage_unlock(void) {}
@@ -2259,6 +2274,48 @@ static void test_fm_mdc_roger(void)
 	CHECK(hw.starts == 0 && sm.view.state == RS_IDLE && !hw.keyed);
 }
 
+// A channel set to send with no ID of its own sends the radio's: the codeplug's, else the menu's FM roger MDC ID
+static void test_mdc_radio_id(void)
+{
+	mdc_channel(CODEPLUG_ANI_PRE, 0);
+	kv_mdc_id = 0x2468;
+	req(RREQ_PTT, 1);
+	run(100);
+	CHECK(hw.starts == 1 && mdc_sent(MDC1200_ARG_PTT_PRE, 0x2468));
+	run(300);
+	req(RREQ_PTT, 0);
+	run(300);
+	// the channel's own ID wins
+	mdc_channel(CODEPLUG_ANI_PRE | CODEPLUG_ANI_POST, 0x1357);
+	req(RREQ_PTT, 1);
+	run(100);
+	CHECK(hw.starts == 1 && mdc_sent(MDC1200_ARG_PTT_PRE, 0x1357));
+	run(300);
+	req(RREQ_PTT, 0);
+	CHECK(hw.starts == 2 && mdc_sent(MDC1200_ARG_PTT_POST, 0x1357));
+	run(500);
+	// no codeplug ID: the menu's
+	kv_mdc_id = -1;
+	mdc_channel(CODEPLUG_ANI_POST, 0);
+	radio_settings_t s = sm.set;
+	s.fm_roger_mdc_id = 0xBEEF;
+	radio_sm_set_settings(&sm, &s, now);
+	req(RREQ_PTT, 1);
+	run(250);
+	CHECK(hw.starts == 0);
+	req(RREQ_PTT, 0);
+	CHECK(hw.starts == 1 && mdc_sent(MDC1200_ARG_PTT_POST, 0xBEEF));
+	run(500);
+	// nowhere: nothing sent, the radio still talks
+	mdc_channel(CODEPLUG_ANI_PRE | CODEPLUG_ANI_POST, 0);
+	req(RREQ_PTT, 1);
+	run(250);
+	CHECK(hw.starts == 0 && sm.view.state == RS_TX);
+	req(RREQ_PTT, 0);
+	run(300);
+	CHECK(hw.starts == 0 && sm.view.state == RS_IDLE);
+}
+
 static void test_mdc_ptt_id(void)
 {
 	// A channel without an ID type: PTT sends nothing
@@ -2593,6 +2650,7 @@ int main(void)
 {
 #if CONFIG_MDC1200
 	test_mdc_ptt_id();
+	test_mdc_radio_id();
 	test_fm_mdc_roger();
 #if CONFIG_APRS_RX
 	test_mdc_decode();
