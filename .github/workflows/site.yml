@@ -26,4 +26,10 @@ jobs:
       - name: Ask Pages to build main
         env:
           HOOK: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK }}
-        run: curl -fsS -X POST "$HOOK" > /dev/null && echo "Pages build of main requested"
+        # A fork without the hook (one whose site is GitHub Pages, served from its main branch) has nothing to ask
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "No CLOUDFLARE_DEPLOY_HOOK secret: no Cloudflare Pages site to rebuild"
+            exit 0
+          fi
+          curl -fsS -X POST "$HOOK" > /dev/null && echo "Pages build of main requested"
