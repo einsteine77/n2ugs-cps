@@ -4,15 +4,16 @@
 // membership editor for zones and RX group lists. Setters parse what was typed and return an error text, or
 // nothing when the value was taken.
 
-import { unitHex } from "../codeplug/mdcunits.js?v=b9a6a36e99";
-import { FIRE_NAME, FIRE_HZ_MIN, FIRE_HZ_MAX, FIRE_S_MAX, FIRE_PER_CHANNEL } from "../codeplug/firetones.js?v=eb733cc23e";
+import { unitHex } from "../codeplug/mdcunits.js?v=5789b4f791";
+import { mdcHex, parseMdcId } from "../codeplug/mdctx.js?v=8d56a2f97e";
+import { FIRE_NAME, FIRE_HZ_MIN, FIRE_HZ_MAX, FIRE_S_MAX, FIRE_PER_CHANNEL } from "../codeplug/firetones.js?v=69bf5044f2";
 import { h, button } from "../flasher/dom.js?v=b9c5f1491f";
 import { parseFreq, parseTone, mhz } from "../codeplug/fields.js?v=33f6aa5be1";
-import { LIMITS, POWER_NAMES, DMR_PRIV, FM_SQUELCH_OPEN } from "../codeplug/records.js?v=0182cf8f34";
-import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=e07e19d0a8";
-import { keyValid } from "../codeplug/kv.js?v=1d6c7e0b1c";
-import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js?v=92249d42ca";
-import { KEY_ALGS, validKeyHex, setKind } from "../codeplug/channelmodes.js?v=7cb5a12cfb";
+import { LIMITS, POWER_NAMES, DMR_PRIV, FM_SQUELCH_OPEN } from "../codeplug/records.js?v=7d00c5dd42";
+import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=9ce9441058";
+import { keyValid } from "../codeplug/kv.js?v=3b7e2e7f9a";
+import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js?v=ff372df55f";
+import { KEY_ALGS, validKeyHex, setKind } from "../codeplug/channelmodes.js?v=cda03d921f";
 import { specField } from "./modefields.js?v=de323eb434";
 
 // --- Parsers shared by the columns and the forms ---
@@ -245,6 +246,9 @@ export function columns(table, m, t, { features = null } = {}) {
 				set: (r, v) => { if (!isLowFm(r)) rxOnlySet(r, v); },
 			},
 			col("zoneSkip", "editor.col.zone_skip", "bool", bool),
+			// N2UGS: send the MDC-1200 PTT ID (the channel's own ID or the radio's, in the channel dialog)
+			only("fm", col("mdcTx", "editor.col.mdc", "select", pick, { options: () => [[0, t("editor.general.off")],
+				[1, t("editor.mdc.short1")], [2, t("editor.mdc.short2")], [3, t("editor.mdc.short3")]] })),
 			...((m.fireTones || []).length ? [{
 				key: "fire", label: t("editor.col.fire"), type: "text", readOnly: true,
 				get: (r) => {
@@ -529,6 +533,17 @@ export function channelForm(m, t, { features = null, record = null } = {}) {
 		})),
 		fm(chk("vox", "editor.col.vox")),
 		fm(chk("toneBurst", "editor.col.tone_burst")),
+		// N2UGS: MDC-1200 PTT ID, sent with this channel's ID or the radio's (Radio settings)
+		fm({ group: t("editor.form.mdc") }),
+		fm({ ...sel("mdcTx", "editor.col.mdc_tx", () => [[0, t("editor.general.off")], [1, t("editor.mdc.tx1")],
+			[2, t("editor.mdc.tx2")], [3, t("editor.mdc.tx3")]]), get: (r) => r.mdcTx ?? 0, help: t("editor.mdc.tx_help") }),
+		{ ...txt("mdcId", "editor.col.mdc_id", (r, k, v) => {
+			const id = parseMdcId(v);
+			if (id === null) return t("editor.err.mdc_unit");
+			r[k] = id;
+		}, (v) => mdcHex(v)), show: (r, value) => r.mode === "fm" && !r.kind && !!r.mdcTx,
+			help: m.general?.mdcId ? t("editor.mdc.id_help", { id: mdcHex(m.general.mdcId) }) : t("editor.mdc.id_help_none") },
+		fm({ ...chk("mdcDecode", "editor.col.mdc_decode"), help: t("editor.mdc.decode_help") }),
 		// N2UGS: the fire tone departments this channel listens for, picked by dispatch (up to 32)
 		...((m.fireTones || []).length ? [
 			fm({ group: t("editor.form.fire") }),

@@ -13,20 +13,21 @@ import {
 	ZONE_BITMAP, ZONE_DATA, ZONE_RECORD, CONTACTS, CONTACT_SIZE, decodeContact, encodeContact, LIST_COUNTS, LISTS,
 	LIST_SIZE, decodeList, encodeList, DTMF_CONTACTS, decodeDtmf, encodeDtmf, validDtmf, APRS_BASE, APRS_SIZE,
 	decodeAprs, encodeAprs, decodeGeneral, encodeGeneral, VFO, LUCZ,
-} from "./records.js?v=0182cf8f34";
+} from "./records.js?v=7d00c5dd42";
 import { parseTone, nameBytes } from "./fields.js?v=33f6aa5be1";
 import { readHeader } from "./iddb.js?v=3b32862a1f";
-import { decodeMdc, withMdcContacts, encodeMdcTable, encodeMdcIddb, validateMdc } from "./mdcunits.js?v=b9a6a36e99";
-import { decodeFire, encodeFire, OLD_FIRE_KEYS, validateFire } from "./firetones.js?v=eb733cc23e";
-import { decodeArea, keyValid, KEYS, RECORD_KEYS, recordValid, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=1d6c7e0b1c";
-import { decodeModes, encodeModes, syncModes, setKind, removeModes, validateModes, modeAreaUse, MODE_LIMITS } from "./channelmodes.js?v=7cb5a12cfb";
+import { decodeChannelMdc, mdcDmrId, validateChannelMdc } from "./mdctx.js?v=8d56a2f97e";
+import { decodeMdc, withMdcContacts, encodeMdcTable, encodeMdcIddb, validateMdc } from "./mdcunits.js?v=5789b4f791";
+import { decodeFire, encodeFire, OLD_FIRE_KEYS, validateFire } from "./firetones.js?v=69bf5044f2";
+import { decodeArea, keyValid, KEYS, RECORD_KEYS, recordValid, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=3b7e2e7f9a";
+import { decodeModes, encodeModes, syncModes, setKind, removeModes, validateModes, modeAreaUse, MODE_LIMITS } from "./channelmodes.js?v=cda03d921f";
 
-import { encodeBootColor } from "./bootimage.js?v=05dfe67a25";
-import { decodeKpg, encodeKpg, syncKpg } from "./kpg.js?v=18d58e51a7";
-import { decodeContactModes, encodeContactModes, idOutOfRange, decodeContactSystems, encodeContactSystems } from "./contactmodes.js?v=1fee985559";
-import { decodeNxdnAlias, encodeNxdnAlias } from "./nxdnalias.js?v=0bd80e53a0";
-import { decodeFolders, encodeFolders } from "./contactfolders.js?v=689ff22894";
-import { decodeScans, encodeScans, scanEntries, tidyScanLists, LISTS_MAX as SCAN_LISTS_MAX, CHANNELS_MAX as SCAN_CHANNELS_MAX } from "./scanlists.js?v=fe599c7531";
+import { encodeBootColor } from "./bootimage.js?v=675d1bf342";
+import { decodeKpg, encodeKpg, syncKpg } from "./kpg.js?v=0d6557b3c6";
+import { decodeContactModes, encodeContactModes, idOutOfRange, decodeContactSystems, encodeContactSystems } from "./contactmodes.js?v=9c34344e19";
+import { decodeNxdnAlias, encodeNxdnAlias } from "./nxdnalias.js?v=8d27893c58";
+import { decodeFolders, encodeFolders } from "./contactfolders.js?v=77bbaa94f8";
+import { decodeScans, encodeScans, scanEntries, tidyScanLists, LISTS_MAX as SCAN_LISTS_MAX, CHANNELS_MAX as SCAN_CHANNELS_MAX } from "./scanlists.js?v=636dec0664";
 
 const REFS = ["contact", "rxList", "aprs"];
 
@@ -62,6 +63,7 @@ export function decode(image) {
 		if (c) m.channels.push(linkRefs(m, { number: n, ...c }));
 	}
 	decodeModes(m, b);
+	decodeChannelMdc(m);	// N2UGS: an FM channel's MDC-1200 PTT ID (after the kinds: theirs is a unit ID)
 	for (const a of VFO) {
 		const c = decodeChannel(b.subarray(a, a + CH_SIZE));
 		m.vfo.push(c ? linkRefs(m, c) : null);
@@ -163,7 +165,7 @@ const CHANNEL_KEYS = [
 function flatChannel(c) {
 	const dmr = c.mode === "dmr" && !c.kind;
 	const privacy = dmr ? (c.dmrPrivacy ?? (c.dmrAesKid ? DMR_PRIV.aes : 0)) || undefined : undefined;
-	const out = { ...c, dmrPrivacy: privacy, dmrPrivacyKey: privacy ? c.dmrPrivacyKey ?? c.dmrAesKid ?? 0 : undefined };
+	const out = { ...c, dmrId: mdcDmrId(c), dmrPrivacy: privacy, dmrPrivacyKey: privacy ? c.dmrPrivacyKey ?? c.dmrAesKid ?? 0 : undefined };
 	delete out.dmrAesKid;
 	for (const k of REFS) out[k] = refNumber(c[k]);
 	return out;
@@ -299,7 +301,7 @@ export function newChannel(fields = {}) {
 		txTone: "", bw: 12.5, rxOnly: false, allSkip: false, zoneSkip: false, hideTg: false, vox: false, squelch: 0, colorCode: 1,
 		timeslot: 1, contact: null, rxList: null, aprs: null, dmrId: 0, noBeep: false, noEco: false, dmo: false,
 		roam: false, aliasTs1: 0, aliasTs2: 0, useLocation: false, lat: 0, lon: 0, sfr: false, sfrA: 0, sfrB: 0,
-		toneBurst: false, acceptBadCrc: false, kind: 0, w2sys: -1, w2link: null, ...fields,
+		toneBurst: false, acceptBadCrc: false, mdcTx: 0, mdcDecode: false, mdcId: 0, kind: 0, w2sys: -1, w2link: null, ...fields,
 	};
 }
 
@@ -378,6 +380,7 @@ export function validate(m, { bands = null, features = null } = {}) {
 	const slots = m.contacts.length + asContacts;
 	if (asContacts && slots > LIMITS.contacts) err("mdcUnits", null, null, "mdc_contacts_full", { max: LIMITS.contacts, count: slots });
 	validateMdc(m, err, warn);
+	validateChannelMdc(m, err, warn);
 
 	for (const c of m.channels) {
 		if (!c.name) err("channels", c, "name", "no_name");

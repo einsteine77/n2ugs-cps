@@ -6,13 +6,14 @@
 // their references cleared. A file may hold only some columns: the others keep their values. Problems come back as
 // {row, column, code, params}, and the page words them.
 
-import { unitHex } from "./mdcunits.js?v=b9a6a36e99";
+import { unitHex } from "./mdcunits.js?v=5789b4f791";
+import { mdcHex, parseMdcId } from "./mdctx.js?v=8d56a2f97e";
 import { parseFreq, parseTone, mhz } from "./fields.js?v=33f6aa5be1";
-import { LIMITS, POWER_NAMES, CALL_TYPES, validDtmf, FM_SQUELCH_OPEN } from "./records.js?v=0182cf8f34";
-import { newChannel, newContact, remove, assignNumbers, applyLowFm } from "./model.js?v=e07e19d0a8";
-import { setKind } from "./channelmodes.js?v=7cb5a12cfb";
+import { LIMITS, POWER_NAMES, CALL_TYPES, validDtmf, FM_SQUELCH_OPEN } from "./records.js?v=7d00c5dd42";
+import { newChannel, newContact, remove, assignNumbers, applyLowFm } from "./model.js?v=9ce9441058";
+import { setKind } from "./channelmodes.js?v=cda03d921f";
 import { dstarCallValid } from "./mode_dstar.js?v=be167b4ff5";
-import { kindName } from "./modes.js?v=92249d42ca";
+import { kindName } from "./modes.js?v=ff372df55f";
 import { callOk } from "./mode_m17.js?v=26a460e50d";
 import { SCRAMBLER_KIND } from "./mode_nxdn.js?v=7492ae3cf5";
 
@@ -538,6 +539,25 @@ export const TABLES = {
 			ref("RX Group List", "rxList", "rxLists", ["Group List", "RX List"]),
 			ref("APRS", "aprs", "aprs", ["APRS Configuration"]),
 			c("DMR ID", "dmrId", asId, (r) => r.dmrId || "", ["Channel DMR ID"]),
+			// N2UGS: MDC-1200 PTT ID on a plain FM channel. MDC Send: Off, Start, End or Both; MDC ID: hex, blank = the radio's
+			{ header: "MDC Send", key: "mdcTx", aliases: ["MDC TX", "PTT ID"],
+				get: (r) => r.mode === "fm" && !r.kind ? MDC_SEND[r.mdcTx ?? 0] : "",
+				set: (r, s) => {
+					if (!s.trim()) return;
+					const i = MDC_SEND.findIndex((w) => w.toLowerCase() === s.trim().toLowerCase());
+					if (i < 0) throw new Bad("bad_value", { value: s.trim(), allowed: MDC_SEND.join(", ") });
+					r.mdcTx = i;
+				} },
+			{ header: "MDC ID", key: "mdcId", aliases: ["MDC Unit ID"],
+				get: (r) => r.mode === "fm" && !r.kind ? mdcHex(r.mdcId) : "",
+				set: (r, s) => {
+					const id = parseMdcId(s);
+					if (id === null) throw new Bad("bad_value", { value: s.trim(), allowed: "1–FFFF (hex)" });
+					r.mdcId = id;
+				} },
+			{ header: "MDC Decode", key: "mdcDecode", aliases: [],
+				get: (r) => r.mode === "fm" && !r.kind ? yesNo(r.mdcDecode) : "",
+				set: (r, s) => { if (s.trim()) r.mdcDecode = asBool(s); } },
 			{ header: "RX Only", key: "rxOnly", aliases: ["Forbid TX"],
 				get: (r) => yesNo(r.kind === SCRAMBLER_KIND || ([1, YSF_KIND, M17_KIND, DSTAR_KIND].includes(r.kind) ? !r.tagTx : r.rxOnly)),
 				set: (r, s) => {
@@ -595,6 +615,8 @@ export const TABLES = {
 };
 
 // Import order for several tables at once: what a table refers to comes first
+const MDC_SEND = ["Off", "Start", "End", "Both"];
+
 export const ORDER = ["contacts", "rxLists", "dtmfContacts", "aprs", "channels", "zones", "mdcUnits"];
 
 function path(s) {

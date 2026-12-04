@@ -12,15 +12,15 @@
 
 import { CodeplugImage, EDITOR_REGIONS, IDDB_HEADER, CODEPLUG_SPAN } from "./image.js?v=2a70261a72";
 import { readHeader, extent, AREA1, AREA1_SIZE, AREA2 } from "./iddb.js?v=3b32862a1f";
-import { GENERAL, BOOT_TEXT } from "./records.js?v=0182cf8f34";
+import { GENERAL, BOOT_TEXT } from "./records.js?v=7d00c5dd42";
 import { Link, probe, whyNoAnswer } from "../flasher/link.js?v=032dc87cb8";
 import { crc32, sleep } from "../flasher/bytes.js?v=b13dcbcbc9";
 import { encodeBlock } from "../flasher/lz4.js?v=047bf2e6c1";
 import { FastLink, FastError, BLOCK, REASON } from "./fastlink.js?v=078495a134";
 import { note } from "../diag.js?v=9d12d6e6c4";
 
-import { BOOT_COLOR_AREA } from "./bootimage.js?v=05dfe67a25";
-import { FIRE_AREA } from "./firetones.js?v=eb733cc23e";
+import { BOOT_COLOR_AREA } from "./bootimage.js?v=675d1bf342";
+import { FIRE_AREA } from "./firetones.js?v=69bf5044f2";
 
 export class TransportError extends Error {
 	constructor(code, params = {}) {

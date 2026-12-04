@@ -6,8 +6,8 @@
 //   during a scan, and the timing: dwell, dropout delay and look-back time.
 //   Which list a zone scans is set in Zone/Channel (its Channel Information box).
 // ctx: { model, t, h, button, change, refresh }
-import { LIMITS } from "../codeplug/records.js?v=0182cf8f34";
-import { LISTS_MAX, CHANNELS_MAX, PRI, REVERT, newScanList } from "../codeplug/scanlists.js?v=fe599c7531";
+import { LIMITS } from "../codeplug/records.js?v=7d00c5dd42";
+import { LISTS_MAX, CHANNELS_MAX, PRI, REVERT, newScanList } from "../codeplug/scanlists.js?v=636dec0664";
 
 const sel = { list: 0 };
 const revertKey = (r) => "editor.w2s.revert_" + r;

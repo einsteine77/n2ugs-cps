@@ -22,6 +22,8 @@ export const ID_MAX = 16776415;
 export const KEYS = [
 	{ name: "arsServer", key: 0x0001, type: "id", size: 4, min: 0, max: ID_MAX },
 	{ name: "ipGateway", key: 0x0002, type: "id", size: 4, min: 0, max: ID_MAX },
+	// N2UGS: the radio's MDC-1200 unit ID (core/radio/radio.h CODEPLUG_KEY_MDC_ID), sent where a channel has none
+	{ name: "mdcId", key: 0x7E04, type: "uint", size: 2, min: 0, max: 0xFFFF },
 	{ name: "callEndTone", key: 0x0003, type: "bool", size: 1, min: 0, max: 1 },
 	{ name: "totWarnTone", key: 0x0004, type: "bool", size: 1, min: 0, max: 1 },
 	{ name: "batteryTone", key: 0x0005, type: "bool", size: 1, min: 0, max: 1 },

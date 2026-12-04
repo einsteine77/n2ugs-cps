@@ -16,11 +16,11 @@
 // fields, raw}], secret (the module's fields, {raw} for a type without, null for none), flagsRaw, raw}.
 // m.modeSettings: {kind id: the module's fields}.
 
-import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea, KV_ADDR, KV_SIZE, KV_HDR, KEYS, getKey, keyValid, keyValue, RECORD_KEYS, getRecord, sameRecord, recordValid, recordValue } from "./kv.js?v=1d6c7e0b1c";
-import { BOOT_IMAGE_KEY, bootImageValid } from "./bootimage.js?v=05dfe67a25";
+import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea, KV_ADDR, KV_SIZE, KV_HDR, KEYS, getKey, keyValid, keyValue, RECORD_KEYS, getRecord, sameRecord, recordValid, recordValue } from "./kv.js?v=3b7e2e7f9a";
+import { BOOT_IMAGE_KEY, bootImageValid } from "./bootimage.js?v=675d1bf342";
 import { getName, putName } from "./fields.js?v=33f6aa5be1";
-import { redactDmrBasicKeys } from "./records.js?v=0182cf8f34";
-import { KINDS, kindRow, typeRow, radioRuns } from "./modes.js?v=92249d42ca";
+import { redactDmrBasicKeys } from "./records.js?v=7d00c5dd42";
+import { KINDS, kindRow, typeRow, radioRuns } from "./modes.js?v=ff372df55f";
 import { u16, u32, put16, put32, sameBytes, sameValue, nameCheck } from "./modebytes.js?v=8577fd6eb5";
 import { SCRAMBLER_ALG, SCRAMBLER_SEED_MAX } from "./mode_nxdn.js?v=7492ae3cf5";
 

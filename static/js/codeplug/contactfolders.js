@@ -16,8 +16,8 @@
 // c.zone on a contact, ch.clist and ch.privCalls on a channel. The radio names a call from every contact as it always
 // has; ch.clist and ch.privCalls are for the radio's private call picker (w2wfp.md 37.3)
 
-import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=1d6c7e0b1c";
-import { MODES } from "./contactmodes.js?v=1fee985559";
+import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=3b7e2e7f9a";
+import { MODES } from "./contactmodes.js?v=9c34344e19";
 
 export const KEY_FOLDERS = 0x8034, KEY_CFOLDER = 0x8035, KEY_CZONE = 0x8036, KEY_CH_CLIST = 0x8037;
 export const FOLDERS_MAX = 100;	// 7 bits for a channel's list, with room past it

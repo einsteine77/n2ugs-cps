@@ -8,10 +8,10 @@
 import {
 	LIMITS, CH_SIZE, bankBitmap, channelAddr, decodeChannel, zoneLayout, ZONE_BITMAP, ZONE_DATA, CONTACTS,
 	CONTACT_SIZE, decodeContact, LIST_COUNTS, LISTS, LIST_SIZE, GENERAL,
-} from "./records.js?v=0182cf8f34";
+} from "./records.js?v=7d00c5dd42";
 import { getBcdId } from "./fields.js?v=33f6aa5be1";
-import { STOCK, stockBytes, stockEvidence, stockDmrId, RDT_MD380, RDT_UV380 } from "./stock_tyt.js?v=9d823819ec";
-import { DM32_STOCK, stockEvidence as dm32Evidence } from "./stock_baofeng.js?v=8dd4f41d66";
+import { STOCK, stockBytes, stockEvidence, stockDmrId, RDT_MD380, RDT_UV380 } from "./stock_tyt.js?v=a6e34407d5";
+import { DM32_STOCK, stockEvidence as dm32Evidence } from "./stock_baofeng.js?v=78300b44e3";
 
 // A Latin-1 name field: {text, ok}; ok when the text is printable and only 0x00 or 0xFF follow it
 export function latinName(b, off, len) {
