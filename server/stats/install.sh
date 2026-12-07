@@ -10,8 +10,12 @@
 #
 #     curl -fsSL https://raw.githubusercontent.com/einsteine77/n2ugs-cps/main/server/stats/install.sh | sh -s -- TOKEN
 #
+# When cloudflared runs in another container, let the server listen on the network:
+#
+#     curl -fsSL https://raw.githubusercontent.com/einsteine77/n2ugs-cps/main/server/stats/install.sh | STATS_BIND=0.0.0.0 sh
+#
 # Running it again updates the server and keeps the settings (/etc/n2ugs-stats.env) and the data
-# (/var/lib/n2ugs-stats/stats.db).
+# (/var/lib/n2ugs-stats/stats.db); STATS_BIND given again changes that one setting.
 set -eu
 
 RAW="https://raw.githubusercontent.com/einsteine77/n2ugs-cps/main/server/stats"
@@ -19,6 +23,7 @@ APP=/opt/n2ugs-stats
 DATA=/var/lib/n2ugs-stats
 ENV=/etc/n2ugs-stats.env
 TOKEN="${1:-}"
+BIND="${STATS_BIND:-}"
 
 [ "$(id -u)" = 0 ] || { echo "run as root"; exit 1; }
 
@@ -49,7 +54,7 @@ if [ ! -f "$ENV" ]; then
 	cat > "$ENV" <<EOF
 # N2UGS flash statistics. After a change: systemctl restart n2ugs-stats
 STATS_DB=$DATA/stats.db
-STATS_BIND=127.0.0.1
+STATS_BIND=${BIND:-127.0.0.1}
 STATS_PORT=8787
 # the pages allowed to send reports (the flasher on GitHub Pages)
 STATS_ORIGINS=https://einsteine77.github.io
@@ -62,6 +67,10 @@ EOF
 	chmod 640 "$ENV"
 	chgrp n2ugs-stats "$ENV"
 fi
+if [ -n "$BIND" ]; then
+	sed -i "s|^STATS_BIND=.*|STATS_BIND=$BIND|" "$ENV"
+fi
+echo "listening on $(sed -n 's/^STATS_BIND=//p' "$ENV"):$(sed -n 's/^STATS_PORT=//p' "$ENV")"
 if ! grep -q '^STATS_PASSWORD_HASH=pbkdf2' "$ENV"; then
 	if [ -e /dev/tty ] && (: < /dev/tty) 2>/dev/null; then
 		echo "Choose the password for the stats page (user: $(sed -n 's/^STATS_USER=//p' "$ENV"))."
@@ -123,5 +132,9 @@ if [ -n "$TOKEN" ]; then
 fi
 
 echo
-echo "Done. In the Cloudflare tunnel, the public hostname's service is: http://localhost:8787"
+if grep -q '^STATS_BIND=127.0.0.1' "$ENV"; then
+	echo "Done. In the Cloudflare tunnel, the public hostname's service is: http://localhost:8787"
+else
+	echo "Done. In the Cloudflare tunnel, the public hostname's service is: http://$(hostname -I | awk '{print $1}'):8787"
+fi
 echo "Settings: $ENV   Data: $DATA/stats.db   Log: journalctl -u n2ugs-stats -f"

@@ -39,7 +39,14 @@ curl -fsSL https://raw.githubusercontent.com/einsteine77/n2ugs-cps/main/server/s
 ```
 
 It asks for the stats page password (user `n2ugs`), starts the `n2ugs-stats` service and installs `cloudflared` with
-your token. Check it: `https://stats.yourdomain.com/health` answers `{"ok":true,...}`. Open the hostname itself to see
+your token.
+
+**cloudflared already running in another container?** Leave out the token and let the server listen on the network,
+then point the tunnel's public hostname at this container's address, port 8787:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/einsteine77/n2ugs-cps/main/server/stats/install.sh | STATS_BIND=0.0.0.0 sh
+``` Check it: `https://stats.yourdomain.com/health` answers `{"ok":true,...}`. Open the hostname itself to see
 the stats page.
 
 ## 4. Turn reporting on in the flasher
