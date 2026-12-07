@@ -1,0 +1,90 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 N2UGS -->
+
+# N2UGS flash statistics
+
+The server the web flasher reports to, and a password-protected page with the totals: flashes per day, success rate
+per firmware release, failure reasons, radios, cable chips, stock firmware, countries and languages. You can open any
+flash to see its milestones and step log.
+
+One Python file and SQLite, with no other dependencies. It runs in its own LXC container on the Proxmox server and is
+reached through a Cloudflare Tunnel, so no port forward is needed on the router.
+
+| File | What it is |
+|---|---|
+| `n2ugs_stats.py` | The server: reporting API, stats JSON, login, daily cleanup |
+| `stats.html` | The stats page it serves |
+| `install.sh` | Installs or updates it in a Debian/Ubuntu container, and optionally sets up the tunnel |
+
+## 1. The container (Proxmox)
+
+Create an unprivileged LXC container from the Debian 12 template: 1 core, 512 MB RAM, 4 GB disk, DHCP or a fixed
+address on the LAN. Start it and open its console.
+
+## 2. The tunnel (Cloudflare dashboard)
+
+1. Zero Trust → Networks → Tunnels → **Create a tunnel** → Cloudflared. Name it `n2ugs-stats`.
+2. Copy the token from the install command it shows (the long string after `--token` / `service install`).
+3. **Public hostname:** pick the name (for example `stats.yourdomain.com`). Service: **HTTP**, URL **`localhost:8787`**.
+
+Don't put Cloudflare Access in front of the whole hostname: browsers must be able to send reports to `/v1/flashes`
+without logging in. The stats page has its own login.
+
+## 3. Install
+
+In the container's console, as root:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/einsteine77/n2ugs-cps/main/server/stats/install.sh | sh -s -- TOKEN
+```
+
+It asks for the stats page password (user `n2ugs`), starts the `n2ugs-stats` service and installs `cloudflared` with
+your token. Check it: `https://stats.yourdomain.com/health` answers `{"ok":true,...}`. Open the hostname itself to see
+the stats page.
+
+## 4. Turn reporting on in the flasher
+
+Put the address in `data/site.json`:
+
+```json
+"reports": { "sentry_dsn": "", "api": "https://stats.yourdomain.com/v1/" }
+```
+
+Then run `python tools/stamp.py`, `python tools/make_pwa.py`, `python tools/offline_zip.py`, `python tools/stamp.py`
+and push `main`. Until `api` is set, the flasher sends nothing and shows no privacy notice. Once it's set, the flasher
+shows a privacy notice under the steps with a **Turn Off Reporting** link (remembered per browser). `?reporting=0`
+turns it off for one visit, and practice mode never reports.
+
+## Updating, settings, data
+
+- **Update:** run the same `curl ... | sh` line again (without the token). Settings and data are kept.
+- **Settings:** `/etc/n2ugs-stats.env`, then `systemctl restart n2ugs-stats`. To change the password, empty
+  `STATS_PASSWORD_HASH=` and run the installer again, or run `python3 /opt/n2ugs-stats/n2ugs_stats.py hash-password`
+  and paste the line it prints.
+- **Data:** `/var/lib/n2ugs-stats/stats.db` (SQLite). Proxmox's container backups cover it.
+- **Log:** `journalctl -u n2ugs-stats -f` (no IP addresses are logged).
+
+## What is stored
+
+For each install, update, backup or restore: a random ID, the tool and its version, the task, radio, firmware version,
+variant and features, the stock firmware file and the firmware read from the radio (size, SHA-256 and a short model
+ID, never the bytes), the cable's USB chip, the browser's first language, the country (Cloudflare's `CF-IPCountry`),
+the milestones (writing started, writing ended, the check after the restart), the result, and the failure reason.
+It also keeps the page's last 200 steps, with callsigns, DMR IDs and email addresses already removed by the flasher.
+Those steps are deleted after `STATS_TRAIL_DAYS` (90). IP addresses are used only for the rate limit, in memory, and
+never stored.
+
+## API
+
+| Method and path | Who | What |
+|---|---|---|
+| `POST /v1/flashes` | anyone (CORS: `STATS_ORIGINS`) | a flash starts |
+| `POST /v1/flashes/<id>/events` | anyone | `first_byte`, `last_byte` or `verify` |
+| `PATCH /v1/flashes/<id>` | anyone | the end: `success` or `fail` with a reason and the steps |
+| `GET /` | login | the stats page |
+| `GET /v1/stats?days=30` | login | the totals (days: 7, 30, 90, 365, 0 = all) |
+| `GET /v1/flashes?days=30&result=fail&limit=100` | login | the latest flashes |
+| `GET /v1/flashes/<id>` | login | one flash with its milestones and steps |
+| `GET /health` | anyone | `{"ok": true}` |
+
+Reports are limited to 64 KB each and `STATS_RATE` (60) a minute from one address.

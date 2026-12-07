@@ -24,7 +24,8 @@
  ],
  "default_language": "en",
  "reports": {
-  "sentry_dsn": ""
+  "sentry_dsn": "",
+  "api": ""
  },
  "tool": {
   "zip": "downloads/n2ugs-flash-tool.zip",

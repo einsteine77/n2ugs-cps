@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 N2UGS -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>N2UGS Flash Statistics</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 26 26%22%3E%3Crect width=%2226%22 height=%2226%22 rx=%225%22 fill=%22%2327323e%22/%3E%3Crect x=%225%22 y=%2212%22 width=%224%22 height=%229%22 fill=%22%23f0a033%22/%3E%3Crect x=%2211%22 y=%229%22 width=%224%22 height=%2212%22 fill=%22%23f0a033%22/%3E%3Crect x=%2217%22 y=%225%22 width=%224%22 height=%2216%22 fill=%22%23f0a033%22/%3E%3C/svg%3E">
+<style>
+:root {
+	color-scheme: dark;
+	--bg: #151c24; --surface: #1e2731; --surface-2: #27323e; --border: #34414f; --grid: #2c3845;
+	--text: #e6ebf0; --muted: #9daab7; --faint: #7d8b99;
+	--accent: #f0a033; --link: #7fb6ea;
+	--ok: #5cc28a; --bad: #f0716a; --open: #6b7886; --bar: #6aa7df;
+	--radius: 6px;
+	--sans: "Geist", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+	--display: "Barlow Condensed", "Segoe UI", system-ui, sans-serif;
+	--mono: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--sans); }
+a { color: var(--link); }
+header { background: #1c2530; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 5; }
+.wrap { max-width: 1320px; margin: 0 auto; padding: 0 clamp(14px, 3vw, 32px); }
+.bar-row { display: flex; align-items: center; gap: 16px; min-height: 58px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 10px; font: 700 20px/1 var(--display); letter-spacing: .02em; }
+.brand svg { flex: none; }
+.brand small { font: 500 15px var(--display); color: var(--muted); letter-spacing: .03em; }
+.spacer { flex: 1; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.seg button { background: transparent; color: var(--muted); border: 0; padding: 6px 12px; font: 500 13px var(--sans); cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button[aria-pressed="true"] { background: var(--surface-2); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+.seg button:focus-visible, .btn:focus-visible, tr[tabindex]:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
+.updated { color: var(--faint); font-size: 12px; }
+main { padding: 22px 0 48px; }
+h1 { font: 700 30px/1.1 var(--display); margin: 0 0 4px; }
+h2 { font: 600 19px/1.2 var(--display); letter-spacing: .02em; margin: 0 0 12px; }
+.lead { color: var(--muted); margin: 0 0 20px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+.tile .k { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+.tile .v { font: 600 34px/1.15 var(--display); margin-top: 4px; font-variant-numeric: tabular-nums; }
+.tile .s { color: var(--faint); font-size: 12px; }
+.tile .v .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; margin-bottom: 18px; min-width: 0; }
+.card-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.card-head h2 { margin: 0; }
+.legend { display: flex; gap: 14px; color: var(--muted); font-size: 12px; flex-wrap: wrap; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.sw.ok { background: var(--ok); } .sw.fail { background: var(--bad); background-image: repeating-linear-gradient(45deg, transparent 0 3px, rgb(0 0 0 / 35%) 3px 5px); } .sw.open { background: var(--open); }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 18px; }
+.grid2 .card { margin-bottom: 0; }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: 240px; }
+.tip { position: absolute; pointer-events: none; background: #0f151b; border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; font-size: 12px; white-space: nowrap; box-shadow: 0 6px 18px -8px #000; display: none; z-index: 3; }
+.tip b { display: block; margin-bottom: 2px; }
+.tip .row { display: flex; align-items: center; gap: 6px; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+td { padding: 6px 8px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+td.key { max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#recent td { white-space: nowrap; }
+#recent td.wrap, td.wrap { white-space: normal; overflow-wrap: anywhere; max-width: 320px; }
+.mbar { height: 8px; border-radius: 0 4px 4px 0; background: var(--bar); min-width: 2px; }
+.mcell { width: 34%; }
+.rate { white-space: nowrap; }
+.rate i { font-style: normal; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+.empty { color: var(--faint); padding: 14px 0; }
+.mono { font-family: var(--mono); font-size: 12px; }
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 99px; font-size: 12px; border: 1px solid var(--border); white-space: nowrap; }
+.pill.ok { color: var(--ok); } .pill.fail { color: var(--bad); } .pill.open { color: var(--muted); }
+tr[tabindex] { cursor: pointer; } tr[tabindex]:hover td { background: var(--surface-2); }
+.scroll { overflow-x: auto; }
+dialog { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); width: min(920px, 94vw); max-height: 88vh; padding: 0; }
+dialog::backdrop { background: rgb(0 0 0 / 55%); }
+.dlg-head { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--surface); }
+.dlg-head h2 { margin: 0; flex: 1; }
+.dlg-body { padding: 14px 18px 20px; overflow: auto; }
+.kv { display: grid; grid-template-columns: 150px 1fr; gap: 4px 14px; margin-bottom: 16px; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; overflow-wrap: anywhere; }
+pre.trail { background: #10161c; border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; font: 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 46vh; overflow: auto; margin: 0; }
+.btn { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 12px; font: 500 13px var(--sans); cursor: pointer; }
+.error { background: #3d2224; border: 1px solid #6b3434; color: #ffd6d3; border-radius: var(--radius); padding: 12px 14px; margin-bottom: 18px; }
+details.table-view { margin-top: 10px; color: var(--muted); font-size: 12px; }
+details.table-view summary { cursor: pointer; }
+details.table-view table { margin-top: 8px; font-size: 12px; }
+@media (prefers-reduced-motion: no-preference) { .mbar { transition: width .3s ease; } }
+</style>
+</head>
+<body>
+<header>
+	<div class="wrap bar-row">
+		<div class="brand">
+			<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="5" fill="#27323e"/><circle cx="7" cy="7" r="2.4" fill="#f0716a"/><rect x="5" y="12" width="4" height="9" rx="1" fill="#f0a033"/><rect x="11" y="9" width="4" height="12" rx="1" fill="#f0a033"/><rect x="17" y="5" width="4" height="16" rx="1" fill="#f0a033"/></svg>
+			N2UGS <small>FLASH STATISTICS</small>
+		</div>
+		<div class="spacer"></div>
+		<div class="seg" role="group" aria-label="Time range" id="range">
+			<button data-days="7">7 days</button><button data-days="30">30 days</button><button data-days="90">90 days</button><button data-days="365">1 year</button><button data-days="0">All</button>
+		</div>
+		<span class="updated" id="updated" aria-live="polite"></span>
+	</div>
+</header>
+<main class="wrap">
+	<h1>Flash Statistics</h1>
+	<p class="lead">What the web flasher and n2ugs-flash report: every install, update, backup and restore, and whether it worked. Times are UTC.</p>
+	<div id="error" class="error" hidden></div>
+
+	<section class="tiles" id="tiles" aria-label="Totals"></section>
+
+	<section class="card">
+		<div class="card-head">
+			<h2>Flashes per day</h2>
+			<div class="legend"><span><i class="sw ok"></i>Succeeded</span><span><i class="sw fail"></i>Failed</span><span><i class="sw open"></i>Unfinished</span></div>
+		</div>
+		<div class="chart" id="daily"><svg role="img" aria-label="Flashes per day"></svg><div class="tip"></div></div>
+		<details class="table-view"><summary>Table view</summary><div class="scroll" id="daily-table"></div></details>
+	</section>
+
+	<div class="grid2">
+		<section class="card"><h2>Installs and updates by firmware</h2><div id="g-firmware"></div></section>
+		<section class="card"><h2>Most common failure reasons</h2><div id="g-reasons"></div></section>
+		<section class="card"><h2>By task</h2><div id="g-task"></div></section>
+		<section class="card"><h2>By radio</h2><div id="g-radio"></div></section>
+		<section class="card"><h2>Programming cable chip</h2><div id="g-adapter"></div></section>
+		<section class="card"><h2>Stock firmware used</h2><div id="g-stock"></div></section>
+		<section class="card"><h2>By tool</h2><div id="g-tool"></div></section>
+		<section class="card"><h2>Firmware source</h2><div id="g-source"></div></section>
+		<section class="card"><h2>By country</h2><div id="g-country"></div></section>
+		<section class="card"><h2>Browser language</h2><div id="g-language"></div></section>
+	</div>
+
+	<section class="card" style="margin-top:18px">
+		<div class="card-head">
+			<h2>Latest flashes</h2>
+			<div class="seg" role="group" aria-label="Show" id="filter">
+				<button data-result="">All</button><button data-result="fail">Failed</button><button data-result="unfinished">Unfinished</button><button data-result="success">Succeeded</button>
+			</div>
+		</div>
+		<div class="scroll" id="recent"></div>
+	</section>
+</main>
+
+<dialog id="detail" aria-labelledby="detail-title">
+	<div class="dlg-head"><h2 id="detail-title">Flash</h2><button class="btn" id="detail-close">Close</button></div>
+	<div class="dlg-body" id="detail-body"></div>
+</dialog>
+
+<script>
+"use strict";
+// Everything shown here came in from the public internet: text goes in with textContent only, never as HTML.
+const $ = (s) => document.querySelector(s);
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs = {}, ...kids) {
+	const e = document.createElement(tag);
+	for (const [k, v] of Object.entries(attrs)) {
+		if (v === null || v === undefined || v === false) continue;
+		if (k === "class") e.className = v; else if (k === "style") e.style.cssText = v;
+		else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+	}
+	for (const k of kids.flat(Infinity)) if (k !== null && k !== undefined && k !== false) e.append(k instanceof Node ? k : String(k));
+	return e;
+}
+function svg(tag, attrs = {}) {
+	const e = document.createElementNS(NS, tag);
+	for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+	return e;
+}
+const fmt = (n) => (n ?? 0).toLocaleString("en-US");
+const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : null);
+function ago(t) {
+	const m = Math.max(0, Math.round((Date.now() / 1000 - t) / 60));
+	return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
+}
+const when = (t) => (t ? new Date(t * 1000).toISOString().replace("T", " ").slice(0, 16) : "");
+const state = { days: Number(sessionStorage.getItem("days") ?? 30), result: "", limit: 25 };
+
+async function get(path) {
+	const r = await fetch(path, { cache: "no-store", credentials: "same-origin" });
+	if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
+	return r.json();
+}
+
+function tile(k, v, s, color) {
+	return el("div", { class: "tile" }, el("div", { class: "k" }, k),
+		el("div", { class: "v" }, color ? el("i", { class: "dot", style: `background:${color}`, "aria-hidden": "true" }) : null, v),
+		s ? el("div", { class: "s" }, s) : null);
+}
+
+function drawTiles(st) {
+	const t = st.total, done = t.ok + t.fail;
+	const rate = pct(t.ok, done);
+	$("#tiles").replaceChildren(
+		tile("Flashes", fmt(t.n), state.days ? `${fmt(t.all_time)} all time` : t.first ? `since ${when(t.first).slice(0, 10)}` : ""),
+		tile("Success rate", rate === null ? "–" : `${rate}%`, `${fmt(t.ok)} of ${fmt(done)} finished`, "var(--ok)"),
+		tile("Failed", fmt(t.fail), done ? `${pct(t.fail, done)}% of finished` : "", "var(--bad)"),
+		tile("Unfinished", fmt(t.open), "no end report (tab closed or still running)", "var(--open)"),
+		tile("Check after install failed", fmt(t.verify_fail), "the radio's answer after the restart"),
+		tile("Last report", t.last ? ago(t.last) : "–", t.last ? `${when(t.last)} UTC` : ""));
+}
+
+// Stacked columns: succeeded at the baseline, failed, then unfinished; 2px surface gaps; hover tooltip per day
+function drawDaily(st) {
+	const box = $("#daily"), s = box.querySelector("svg"), tip = box.querySelector(".tip");
+	const days = st.daily;
+	const W = Math.max(320, box.clientWidth), H = 240, L = 40, R = 8, T = 10, B = 26;
+	s.setAttribute("viewBox", `0 0 ${W} ${H}`);
+	s.replaceChildren();
+	const max = Math.max(1, ...days.map((d) => d.n));
+	const step = niceStep(max), top = Math.ceil(max / step) * step;
+	const y = (v) => T + (H - T - B) * (1 - v / top);
+	for (let v = 0; v <= top; v += step) {
+		s.append(svg("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: "var(--grid)", "stroke-width": 1 }));
+		const tx = svg("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end", fill: "var(--faint)", "font-size": 11 });
+		tx.textContent = v >= 10000 ? `${Math.round(v / 1000)}K` : fmt(v);
+		s.append(tx);
+	}
+	const band = (W - L - R) / days.length, bw = Math.max(2, Math.min(24, band - 2));
+	const labelEvery = Math.ceil(days.length / Math.max(1, Math.floor((W - L - R) / 70)));
+	const defs = svg("defs");
+	const pat = svg("pattern", { id: "hatch", width: 5, height: 5, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" });
+	pat.append(svg("rect", { width: 5, height: 5, fill: "var(--bad)" }), svg("rect", { width: 2, height: 5, fill: "rgb(0 0 0 / 35%)" }));
+	defs.append(pat); s.append(defs);
+	days.forEach((d, i) => {
+		const cx = L + band * i + band / 2, x = cx - bw / 2;
+		const parts = [["ok", d.ok, "var(--ok)"], ["fail", d.fail, "url(#hatch)"], ["open", d.n - d.ok - d.fail, "var(--open)"]].filter((p) => p[1] > 0);
+		let base = 0;
+		parts.forEach(([k, v, fill], j) => {
+			const y0 = y(base), y1 = y(base + v), last = j === parts.length - 1;
+			const h = Math.max(1, y0 - y1 - (j > 0 ? 2 : 0));
+			const top_ = y0 - (j > 0 ? 2 : 0) - h;
+			s.append(svg("path", { d: last ? roundTop(x, top_, bw, h, Math.min(4, bw / 2, h)) : `M${x},${top_}h${bw}v${h}h${-bw}z`, fill }));
+			base += v;
+		});
+		if (i % labelEvery === 0 || i === days.length - 1) {
+			const tx = svg("text", { x: cx, y: H - 8, "text-anchor": "middle", fill: "var(--faint)", "font-size": 11 });
+			tx.textContent = d.day.slice(5);
+			s.append(tx);
+		}
+		const hit = svg("rect", { x: L + band * i, y: T, width: band, height: H - T - B, fill: "transparent" });
+		hit.addEventListener("mousemove", (e) => showTip(e, d));
+		hit.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+		s.append(hit);
+	});
+	function showTip(e, d) {
+		const open = d.n - d.ok - d.fail;
+		tip.replaceChildren(el("b", {}, d.day),
+			el("div", { class: "row" }, el("i", { class: "sw ok" }), `Succeeded ${fmt(d.ok)}`),
+			el("div", { class: "row" }, el("i", { class: "sw fail" }), `Failed ${fmt(d.fail)}`),
+			el("div", { class: "row" }, el("i", { class: "sw open" }), `Unfinished ${fmt(open)}`),
+			el("div", { class: "row", style: "color:var(--muted);margin-top:2px" }, `Total ${fmt(d.n)}`));
+		tip.style.display = "block";
+		const r = box.getBoundingClientRect();
+		let left = e.clientX - r.left + 14;
+		if (left + tip.offsetWidth > r.width) left = e.clientX - r.left - tip.offsetWidth - 14;
+		tip.style.left = `${left}px`;
+		tip.style.top = `${Math.max(0, e.clientY - r.top - tip.offsetHeight / 2)}px`;
+	}
+	$("#daily-table").replaceChildren(el("table", {}, el("thead", {}, el("tr", {}, el("th", {}, "Day"), el("th", { class: "num" }, "Succeeded"),
+		el("th", { class: "num" }, "Failed"), el("th", { class: "num" }, "Unfinished"), el("th", { class: "num" }, "Total"))),
+		el("tbody", {}, days.filter((d) => d.n).reverse().map((d) => el("tr", {}, el("td", {}, d.day), el("td", { class: "num" }, fmt(d.ok)),
+			el("td", { class: "num" }, fmt(d.fail)), el("td", { class: "num" }, fmt(d.n - d.ok - d.fail)), el("td", { class: "num" }, fmt(d.n)))))));
+}
+function roundTop(x, y, w, h, r) {
+	return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}z`;
+}
+function niceStep(max) {
+	const raw = max / 4, mag = 10 ** Math.floor(Math.log10(raw));
+	return Math.max(1, [1, 2, 5, 10].map((m) => m * mag).find((m) => m >= raw));
+}
+
+// A breakdown: name, a bar for the count (one hue: magnitude), the count, and the success rate of the finished ones
+function breakdown(id, rows, { rate = true } = {}) {
+	const box = $(id);
+	if (!rows.length) return box.replaceChildren(el("p", { class: "empty" }, "Nothing reported in this range."));
+	const max = Math.max(...rows.map((r) => r.n));
+	box.replaceChildren(el("table", {},
+		el("thead", {}, el("tr", {}, el("th", {}, ""), el("th", { class: "mcell" }, el("span", { class: "sr" }, "")), el("th", { class: "num" }, "Flashes"),
+			rate ? el("th", { class: "num" }, "Succeeded") : null)),
+		el("tbody", {}, rows.map((r) => {
+			const done = r.ok + r.fail, p = pct(r.ok, done);
+			const color = p === null ? "var(--open)" : p >= 95 ? "var(--ok)" : p >= 80 ? "var(--accent)" : "var(--bad)";
+			return el("tr", { title: `${r.key}: ${fmt(r.n)} flashes, ${fmt(r.ok)} succeeded, ${fmt(r.fail)} failed, ${fmt(r.n - done)} unfinished` },
+				el("td", { class: "key" }, r.key),
+				el("td", { class: "mcell" }, el("div", { class: "mbar", style: `width:${(r.n / max) * 100}%` })),
+				el("td", { class: "num" }, fmt(r.n)),
+				rate ? el("td", { class: "num rate" }, el("i", { style: `background:${color}`, "aria-hidden": "true" }), p === null ? "–" : `${p}%`) : null);
+		}))));
+}
+
+function reasons(rows) {
+	const box = $("#g-reasons");
+	if (!rows.length) return box.replaceChildren(el("p", { class: "empty" }, "No failures in this range."));
+	const max = Math.max(...rows.map((r) => r.n));
+	box.replaceChildren(el("table", {}, el("thead", {}, el("tr", {}, el("th", {}, "Reason (numbers grouped)"), el("th", { class: "mcell" }, ""), el("th", { class: "num" }, "Failures"))),
+		el("tbody", {}, rows.map((r) => el("tr", {}, el("td", { class: "wrap mono" }, r.key),
+			el("td", { class: "mcell" }, el("div", { class: "mbar", style: `width:${(r.n / max) * 100}%;background:var(--bad)` })),
+			el("td", { class: "num" }, fmt(r.n)))))));
+}
+
+function outcome(f) {
+	const k = f.result === "success" ? "ok" : f.result === "fail" ? "fail" : "open";
+	return el("span", { class: `pill ${k}` }, k === "ok" ? "✓ succeeded" : k === "fail" ? "✕ failed" : "… unfinished");
+}
+
+async function drawRecent() {
+	const rows = await get(`v1/flashes?days=${state.days}&result=${encodeURIComponent(state.result)}&limit=${state.limit + 1}`);
+	const more = rows.length > state.limit;
+	rows.length = Math.min(rows.length, state.limit);
+	const box = $("#recent");
+	if (!rows.length) return box.replaceChildren(el("p", { class: "empty" }, "Nothing reported in this range."));
+	box.replaceChildren(el("table", {},
+		el("thead", {}, el("tr", {}, ["When (UTC)", "Task", "Radio", "Firmware", "Tool", "Cable", "Country", "Result", "Reason"].map((h) => el("th", {}, h)))),
+		el("tbody", {}, rows.map((f) => el("tr", { tabindex: 0, onclick: () => openDetail(f.id), onkeydown: (e) => { if (e.key === "Enter") openDetail(f.id); } },
+			el("td", {}, when(f.created)), el("td", {}, f.task || ""), el("td", {}, f.radio || ""), el("td", { class: "mono" }, f.firmware || ""),
+			el("td", {}, [f.tool, f.tool_version].filter(Boolean).join(" ")), el("td", {}, f.adapter || ""), el("td", {}, f.country || ""),
+			el("td", {}, outcome(f)), el("td", { class: "wrap" }, f.reason || (f.verify_result === "fail" ? `check: ${f.verify_reason || "failed"}` : "")))))),
+		more ? el("p", {}, el("button", { class: "btn", onclick: () => { state.limit += 50; drawRecent().catch(() => {}); } }, "Show more")) : null);
+}
+
+async function openDetail(id) {
+	const d = await get(`v1/flashes/${encodeURIComponent(id)}`);
+	$("#detail-title").textContent = `${d.task || "flash"} · ${when(d.created)} UTC`;
+	const kv = [["Result", outcome(d)], ["Reason", d.reason], ["ID", el("span", { class: "mono" }, d.id)], ["Tool", [d.tool, d.tool_version].filter(Boolean).join(" ")],
+		["Radio", d.radio], ["Firmware", [d.firmware, d.variant].filter(Boolean).join(" · ")], ["Source", d.source], ["Cable", d.adapter],
+		["Stock firmware", d.stock_id ? `${d.stock_id} (${fmt(d.stock_len)} B)` : null], ["Read from radio", d.readout_id ? `${d.readout_id} (${fmt(d.readout_len)} B)` : null],
+		["Country", d.country], ["Languages", Array.isArray(d.languages) ? d.languages.join(", ") : d.languages],
+		["Writing", d.first_byte ? `started ${when(d.first_byte).slice(11)}, ${d.last_byte ? `ended ${when(d.last_byte).slice(11)}` : "did not end"}` : null],
+		["Check after", d.verify_result ? `${d.verify_result}${d.verify_reason ? `: ${d.verify_reason}` : ""}` : null],
+		["Features", d.features ? el("span", { class: "mono" }, d.features.split(",").join(", ")) : null]].filter(([, v]) => v);
+	const trail = Array.isArray(d.trail) && d.trail.length ? el("pre", { class: "trail" }, d.trail.join("\n"))
+		: el("p", { class: "empty" }, d.finished ? "No step log (older than the retention period, or none sent)." : "No end report, so no step log.");
+	$("#detail-body").replaceChildren(el("dl", { class: "kv" }, kv.map(([k, v]) => [el("dt", {}, k), el("dd", {}, v)])), el("h2", {}, "Step log"), trail);
+	$("#detail").showModal();
+}
+$("#detail-close").addEventListener("click", () => $("#detail").close());
+
+let lastStats = null;
+async function load() {
+	try {
+		const st = await get(`v1/stats?days=${state.days}`);
+		lastStats = st;
+		drawTiles(st);
+		drawDaily(st);
+		breakdown("#g-firmware", st.firmware);
+		reasons(st.reasons);
+		for (const k of ["task", "radio", "adapter", "stock", "tool", "source", "country", "language"]) breakdown(`#g-${k}`, st[k]);
+		await drawRecent();
+		$("#error").hidden = true;
+		$("#updated").textContent = `Updated ${new Date().toLocaleTimeString()}`;
+	} catch (e) {
+		$("#error").hidden = false;
+		$("#error").textContent = `Could not load the statistics: ${e.message}`;
+	}
+}
+function pressed(groupSel, attr, value) {
+	for (const b of document.querySelectorAll(`${groupSel} button`)) b.setAttribute("aria-pressed", String(b.dataset[attr] === String(value)));
+}
+$("#range").addEventListener("click", (e) => {
+	const b = e.target.closest("button"); if (!b) return;
+	state.days = Number(b.dataset.days); sessionStorage.setItem("days", state.days);
+	pressed("#range", "days", state.days); load();
+});
+$("#filter").addEventListener("click", (e) => {
+	const b = e.target.closest("button"); if (!b) return;
+	state.result = b.dataset.result; state.limit = 25; pressed("#filter", "result", state.result); drawRecent().catch(() => {});
+});
+let resizeT;
+addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => lastStats && drawDaily(lastStats), 150); });
+pressed("#range", "days", state.days); pressed("#filter", "result", state.result);
+load();
+setInterval(() => { if (!document.hidden && !$("#detail").open) load(); }, 60000);
+</script>
+</body>
+</html>

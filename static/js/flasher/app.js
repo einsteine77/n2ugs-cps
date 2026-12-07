@@ -53,7 +53,7 @@ import { f4LoaderReader } from "./readers.js?v=c18800b98b";
 import * as openfw from "./openfw.js?v=6904f94850";
 import { register, backendOf, bundleBackend, allBackends } from "./backends.js?v=baeaadb17d";
 import * as diag from "../diag.js?v=0363cffb3c";
-import { initReporting, reportLine, reportingActive, errorNotice, reportButton, setAdapter } from "../report.js?v=44ba5c4d9c";
+import { initReporting, reportLine, reportingActive, errorNotice, reportButton, setAdapter, REPORTING } from "../report.js?v=44ba5c4d9c";
 import * as adapter from "./adapter.js?v=5cc5c51639";
 import * as crumbs from "./trail.js?v=7760afdee5";
 import { missingApi, kitPanel, kitLine } from "./manual.js?v=fc97157577";
@@ -151,11 +151,15 @@ const initialState = () => ({
 const S = initialState();
 
 // Custom builds and the flash log
-const API = null;	// N2UGS: no build service, flash log or sample upload: nothing leaves the page
-const N2UGS_NO_REPORTS = true;
-// minimal non-invasive reporting for helping the N2UGS Firmware project track programming failures; opt out with
-// ?reporting=0
-const FLASH_LOG = false;	// Open25-DM32 site: no flash log is sent anywhere
+const API = null;	// N2UGS: no build service or sample upload
+// N2UGS flash statistics (server/stats on N2UGS's own server): each install, update, backup and restore reports its
+// radio, firmware and result there, so failures show up per release. The address is data/site.json reports.api; while
+// it's empty nothing is sent and the privacy notice stays hidden. Off for this browser with the notice's link (kept in
+// localStorage) or for one visit with ?reporting=0
+let REPORT_API = null;
+let FLASH_LOG = false;	// set in main() once site.json is in
+const REPORTING_OFF = "n2ugs-reporting-off";
+const reportingOff = () => { try { return localStorage.getItem(REPORTING_OFF) === "1"; } catch { return false; } };
 
 // A version link (/flash/?version=<tag, full commit hash or branch name>) builds that version instead of the latest release. The tab keeps
 // it for the session, so a reload or a visit to another page doesn't lose it; ?version= (empty) or the banner drops it.
@@ -324,7 +328,7 @@ function stockLog() {
 async function noteReadout(data) {
 	try {
 		const info = await stockfw.identify(data, fb(), S.board?.id);
-		S.readout = { len: data.length, sha256: info.sha, id: (info.known ? `known:${info.known}` : S.now?.kind || "unidentified").slice(0, 64) };
+		S.readout = { len: data.length, sha256: info.sha, id: (info.known ? `known:${info.known}` : (S.now?.kind === "rfoundry" ? "n2ugs" : S.now?.kind) || "unidentified").slice(0, 64) };
 		S.readoutBytes = data;
 	} catch (e) { diag.error("flash/readout hash", e); }
 }
@@ -332,13 +336,11 @@ async function noteReadout(data) {
 // Fire and forget: a flash never waits for these or fails because of them. The vendor firmware known by now goes along
 function flashStarted(what) {
 	diag.note("flash started", what);
-	// N2UGS: no flash reports to N2UGS Firmware's service. This site's firmware isn't theirs, and visitors aren't asked;
-	// the log stays in the page (diag) for a bug report the user chooses to send
-	if (N2UGS_NO_REPORTS || !API) return null;
+	if (!REPORT_API) return null;
 	const id = useId();
 	if (!id) return null;
 	S.useId = null;
-	const sent = fetch(new URL("flashes", API), { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
+	const sent = fetch(new URL("flashes", REPORT_API), { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({ id, tool: "web", tool_version: S.data.site.version || "", languages: browserLanguages(), ...stockLog(), ...(S.adapter ? { adapter: S.adapter } : {}), ...what }) }).catch(() => {});
 	S.lastFlashId = id;
 	return (S.lastStarted = { id, sent, marked: new Set() });
@@ -351,7 +353,8 @@ async function flashMark(started, event, outcome = null) {
 	started.marked.add(event);
 	diag.note("flash " + event, outcome);
 	await started.sent;
-	fetch(new URL(`flashes/${started.id}/events`, API), { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
+	if (!REPORT_API) return;
+	fetch(new URL(`flashes/${started.id}/events`, REPORT_API), { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({ event, ...(outcome ? { result: outcome.ok ? "success" : "fail", reason: (outcome.reason || "").slice(0, 300) } : {}) }) }).catch(() => {});
 }
 
@@ -370,7 +373,8 @@ async function flashFinished(started, error = null) {
 		body.trail.splice(0, 20);
 		json = JSON.stringify(body);
 	}
-	fetch(new URL(`flashes/${started.id}`, API), { method: "PATCH", keepalive: true, headers: { "Content-Type": "application/json" },
+	if (!REPORT_API) return;
+	fetch(new URL(`flashes/${started.id}`, REPORT_API), { method: "PATCH", keepalive: true, headers: { "Content-Type": "application/json" },
 		body: json }).catch(() => {});
 }
 
@@ -3192,14 +3196,44 @@ function kitView(api) {
 
 // ---------------------------------------------------------------------------------------------------------------
 
+// The flash log's switch and its privacy notice (#flash-log, hidden until site.json names a report address)
+function setupFlashLog(api) {
+	const box = document.getElementById("flash-log");
+	if (!/^(?:https:\/\/[^/]+|http:\/\/(?:localhost|127\.0\.0\.1)[:/])/.test(api || "")) {
+		FLASH_LOG = false;
+		REPORT_API = null;
+		return;
+	}
+	const on = REPORTING && !reportingOff();
+	FLASH_LOG = on;
+	REPORT_API = on ? (api.endsWith("/") ? api : `${api}/`) : null;
+	diag.note(`flash log ${on ? "on" : "off"}`);
+	if (!box) return;
+	box.hidden = false;
+	const slot = document.getElementById("flash-log-switch");
+	const link = (text, fn) => h("a", { href: "#", onclick: (e) => { e.preventDefault(); e.stopPropagation(); fn(); } }, text);
+	if (on) {
+		slot.replaceChildren(link(t("flash.log.off"), () => {
+			try { localStorage.setItem(REPORTING_OFF, "1"); } catch { /* private mode: off for this visit only */ }
+			setupFlashLog(api);
+		}));
+	} else {
+		slot.replaceChildren(t("flash.log.is_off"), " · ", link(t("flash.log.on"), () => {
+			try { localStorage.removeItem(REPORTING_OFF); } catch { /* nothing kept */ }
+			if (!REPORTING) {	// ?reporting=0 in the address: drop it
+				const u = new URL(location.href);
+				u.searchParams.delete("reporting");
+				location.replace(u);
+				return;
+			}
+			setupFlashLog(api);
+		}));
+	}
+}
+
 async function main() {
 	showBetaNotice();	// before the data loads: the first thing a visitor reads, once per session
 	initReporting({ tool: "flasher", context: reportContext, attachments: reportAttachments });
-	if (!FLASH_LOG) document.getElementById("flash-log-off")?.replaceWith(t("flash.log.is_off"));
-	// the privacy contact is put together here, so address scrapers don't find it in the page or the repository
-	const mail = ["tseuqer-ycavirp-rdo", "moc.relwofrecneps"].map((x) => [...x].reverse().join("")).join("@");
-	const a = document.getElementById("privacy-mail");
-	if (a) { a.href = `mailto:${mail}`; a.textContent = mail; }
 	try {
 		S.data = await loadData();
 	} catch (e) {
@@ -3207,6 +3241,7 @@ async function main() {
 		app.replaceChildren(notice(t("flash.err.load"), "bad"), reportLine());
 		return;
 	}
+	setupFlashLog(S.data.site?.reports?.api);
 	c7ui.init({ S, next, render, reset, helpLink, manualKitLine, fb, flashStarted, flashFinished, flashMark, noteReadout, errorText, analysisOffer, problemNotice, failureNotice, useAdapter,
 		stubJson: () => fetch(`${ROOT}data/c7000-stub.json`).then((r) => r.json()) });
 	// #sim=<board>[-stock|-romfail|-slowcable|-deafcable|-openfw|-openfw-nocodec]: that board, running N2UGS Firmware, its stock firmware or another
