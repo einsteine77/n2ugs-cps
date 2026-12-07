@@ -14,8 +14,8 @@
 
 import { sha256, u32le, startsWith } from "./bytes.js?v=b13dcbcbc9";
 import { unzip } from "./zip.js?v=1a8b14e683";
-import * as stockfw from "./stockfw.js?v=754a903463";
-import * as c7 from "./c7000.js?v=2b8f42b9d4";
+import * as stockfw from "./stockfw.js?v=de02f2c4b3";
+import * as c7 from "./c7000.js?v=ecf1b0cfbc";
 
 const MAX_DEPTH = 3;	// zips inside zips
 const MIN_SIZE = 64 * 1024;	// smaller than any firmware image or readout
@@ -68,7 +68,7 @@ const keyedBoards = (fb, first) => Object.values(fb.boards).filter((b) => b.key_
 
 // One file against every radio: {board, kind, how, profile?, known?, key?, codecAt?, codec?} or {board: null, why,
 // problem}. kind "codec": the codec can be taken from it; "key": it gives a radio's bootloader key, not a codec
-// RadioFoundry can place; "codec-unmapped": it holds the codec of a build without a map; "progmem": a C-SKY radio's whole
+// N2UGS Firmware can place; "codec-unmapped": it holds the codec of a build without a map; "progmem": a C-SKY radio's whole
 // program flash read with no codec known (a restore source, never a codec source); "readout": an STM32 radio's
 // flash read, which the page doesn't take. problem (no radio): "damaged", "wrong-key" (a vendor container no known
 // radio's key opens: another model, or a modified build), "unmapped" (a C-SKY codec no profile describes, for one of
@@ -112,7 +112,7 @@ export async function identifyFile(data, fb, boardId = null) {
 				const app = stockfw.decrypt(data, stockfw.appFileOffset(segs, seg[0], fb), seg[1], key, fb);
 				for (let i = 0; i + 4 <= app.length; i += 4) if (u32le(app, i) === fb.codec_sig) { codecAt = seg[0] + i; break; }
 			}
-			// a known file without a profile (KNOWN_FILES only) is known to give the key, not a codec RadioFoundry can place
+			// a known file without a profile (KNOWN_FILES only) is known to give the key, not a codec N2UGS Firmware can place
 			return { sha, board: b.id, kind: codecAt === null || known ? "key" : "codec-unmapped", how: "key", key, known, codecAt };
 		}
 		return { sha, board: null, known, problem: "wrong-key", why: "a TYT/Baofeng firmware file for a radio whose bootloader key N2UGS Firmware doesn't know" };

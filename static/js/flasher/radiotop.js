@@ -8,7 +8,7 @@
 // second while data moves, three green flashes when done), and a caption that says the same in words, so nobody has to
 // read the animation.
 
-import { h, svg, t, ROOT } from "./dom.js?v=b9c5f1491f";
+import { h, svg, t, ROOT } from "./dom.js?v=324137b649";
 
 // The picture's address in the site, or null when the data has none
 export const pictureSrc = (radio) => radio?.frame_image || null;
@@ -57,16 +57,16 @@ export function radioPicture(radio, { keys = [] } = {}) {
 		h("div", { class: "rt-pic", style: shapeStyle(radio) }, h("img", { src: ROOT + src, alt: radio.name || "", class: "rt-img" }), ...marks), caption);
 }
 
-// What RadioFoundry's own screens look like on this radio: the UI gallery's picture of a screen for the radio's display
+// What N2UGS Firmware's own screens look like on this radio: the UI gallery's picture of a screen for the radio's display
 // class (radios.json gallery; docs/ux/screens/<gallery>/<name>.png, made by the host tests' ui-gallery, as the site
-// serves it: static/img/screens/, scaled up, site/rfoundrysite/shots.py), so the picture shows the radio's real boot
+// serves it: static/img/screens/, scaled up, the upstream site build (shots.py)), so the picture shows the radio's real boot
 // screen and the stub entry's splash, at any display size
 const SCREEN_SHOTS = { rfoundry: "boot", loader: "stub_entry" };
 const screenShot = (radio, sc) => (radio?.gallery && SCREEN_SHOTS[sc] ? `${ROOT}static/img/screens/${radio.gallery}/${SCREEN_SHOTS[sc]}.png` : null);
 
 // led: off | wait (slow yellow) | busy (fast yellow) | done (three green flashes) | green (steady)
-// screen: off (dark: a power-on stub load or the factory loader) | loader (RadioFoundry handed over to the stub: its
-// "PC Loader Connected" splash) | rfoundry (RadioFoundry running: its boot screen) | on (another firmware running: lit,
+// screen: off (dark: a power-on stub load or the factory loader) | loader (N2UGS Firmware handed over to the stub: its
+// "PC Loader Connected" splash) | n2ugs-flash (N2UGS Firmware running: its boot screen) | on (another firmware running: lit,
 // no picture of its screens) | any (the state doesn't matter yet: no screen line in the caption)
 // knob: null | "cycle" (off, then on) | "on"
 // note: a line for the caption in place of the LED's, while the LED says nothing

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 The RadioFoundry Authors
 // A simulated HR_C7000 radio on its programming cable, for the tests and the flasher's simulated mode
 // (#sim=<board>-stock): the serial boot ROM's short window after power-on or a soft reset, the firmware it then starts
-// (stock, or RadioFoundry answering the debug link VERSION and STUB commands), and the stub's protocol over a model of the two
+// (stock, or N2UGS Firmware answering the debug link VERSION and STUB commands), and the stub's protocol over a model of the two
 // flash chips (erase sets a sector to 0xFF, programming only clears bits). The ROM side and the stub side follow
 // stub/stubtool.py's FakeRadio. Bytes reach the host no faster than a 115200 baud cable would carry them (times
 // `speed`).
@@ -22,22 +22,22 @@
 // held (powerOn({ keys: true })): FakeBfLoader, the radio side of bfloader.js, erases the application area and writes
 // the blocks it takes into the program flash.
 //
-// The stock firmware and codec here are random bytes shaped like the real ones: no vendor code is in RadioFoundry.
+// The stock firmware and codec here are random bytes shaped like the real ones: no vendor code is in N2UGS Firmware.
 
 import { concat, crc32, le32, sha256, sleep, u32le } from "./bytes.js?v=b13dcbcbc9";
-import { frame, parseFrames } from "./link.js?v=032dc87cb8";
-import { ACK, NAK, CRC_REQ, STX, EOT, BLOCK, HEADER_BLOCK, xmodem } from "./bfloader.js?v=328e1d52ba";
+import { frame, parseFrames } from "./link.js?v=876e3dd967";
+import { ACK, NAK, CRC_REQ, STX, EOT, BLOCK, HEADER_BLOCK, xmodem } from "./bfloader.js?v=b2c3541dc8";
 import { encodeBlock } from "./lz4.js?v=047bf2e6c1";
-import { CRASH_BOOT_SOFT, CRASH_SOFT_MARK, STUB_MAGIC, SSI_PROG, SYS_SOFT_RSTN, TIMER2_VALUE, WDT_EN, ROM_FLAG, hasRomFlag } from "./stub.js?v=3b98bfb277";
-import { HIJACK, STUB_WINDOW, BUILDS, FLASH_BASE } from "./usmart.js?v=c08519aa72";
-import { rng, randomBytes } from "./fake.js?v=20b8e7b38e";
-import { sigBytes } from "./c7000.js?v=2b8f42b9d4";
+import { CRASH_BOOT_SOFT, CRASH_SOFT_MARK, STUB_MAGIC, SSI_PROG, SYS_SOFT_RSTN, TIMER2_VALUE, WDT_EN, ROM_FLAG, hasRomFlag } from "./stub.js?v=f788a1d1d2";
+import { HIJACK, STUB_WINDOW, BUILDS, FLASH_BASE } from "./usmart.js?v=e66af1c5a7";
+import { rng, randomBytes } from "./fake.js?v=1cb376c5d2";
+import { sigBytes } from "./c7000.js?v=ecf1b0cfbc";
 
 const SECTOR = 4096, OK = 0x05, BADSUM = 0x0A, BADOP = 0x0B;
 const sum8 = (b) => b.reduce((a, x) => (a + x) & 0xFF, 0);
 const be32 = (n) => new Uint8Array([(n >>> 24) & 0xFF, (n >>> 16) & 0xFF, (n >>> 8) & 0xFF, n & 0xFF]);
 const u32be = (b, o) => ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0;
-const RFOUNDRY_MARK = new TextEncoder().encode("RadioFoundry");
+const N2UGS_MARK = new TextEncoder().encode("RadioFoundry");
 const LEGACY_MARK = new TextEncoder().encode("OpenDigitalRadio");
 
 // A stock console's build from the board's first stock version ("909E.DBB.EARSAB.018" -> "018"), or null
@@ -78,7 +78,7 @@ class SparseNand {
 
 // What FakeC7000 needs to play a board, from its flasher data (radio: its radios.json entry): the name it reports, its
 // codec, a small data memory when the stub reads none, its stock console, its Baofeng updater's ID and, for a board
-// the boot ROM starts directly, the entry RadioFoundry's flag names
+// the boot ROM starts directly, the entry N2UGS Firmware's flag names
 export function fakeC7000Options(radio, fb) {
 	const b = fb.boards[radio.id];
 	return { board: b.debuglink_names[0], codecId: b.codec.id, romEntry: fb.c7000.boards[radio.id].rom_entry ?? null,
@@ -274,7 +274,7 @@ export class FakeC7000 {
 	constructor({ progmem, dataSize = 0x1000000, board = "DM-1801 Pro", codecId = "dm1801pro-049", stubEntry = true, speed = 1,
 		romWindow = 400, bootTime = 1500, faults = {}, stubSpan = [0x17000, 0x18000], usmart = null, loaderId = null, nand = null,
 		stubWrite = true, variant = "DBB", romEntry = null } = {}) {
-		// a radio the boot ROM starts directly: it runs what the flag at flash 0 names (RadioFoundry's entry: the
+		// a radio the boot ROM starts directly: it runs what the flag at flash 0 names (N2UGS Firmware's entry: the
 		// application area; any other: the original firmware; no flag: nothing), and the flag sector may be written
 		this.romEntry = romEntry;
 		this.stubWrite = stubWrite;		// the universal stub is protocol 7, with op 0x0E (WRITE); false: protocol 6
@@ -285,7 +285,7 @@ export class FakeC7000 {
 		this.loaderId = loaderId;		// the Baofeng updater's ID ("BFUV32-V2"), or null: no such loader
 		this.ram = new Map();			// the console's view of RAM: words written since power-on
 		this.frames = [];			// every console frame received, as text
-		this.stubSpan = stubSpan;		// the RAM span RadioFoundry offers in STUB INFO (the DB25-D's DMR builds: 0x1D000, 0x12000)
+		this.stubSpan = stubSpan;		// the RAM span N2UGS Firmware offers in STUB INFO (the DB25-D's DMR builds: 0x1D000, 0x12000)
 		this.stubCfg = { board: 0, flags: 0 };	// what the universal stub was configured with (CONFIG, op 0x0D)
 		this.configs = [];
 		this.progmem = progmem;
@@ -317,7 +317,7 @@ export class FakeC7000 {
 		this.bootTime = bootTime;
 		// flip: chance per stub frame of a damaged byte; misplace: sector addresses whose record, once, carries the next
 		// sector's data (as a record left over from an earlier request would); silentAfterReset: after the stub's soft
-		// reset RadioFoundry runs but its host link stays silent until a power cycle, as on the real radios (dm32-bringup.md);
+		// reset N2UGS Firmware runs but its host link stays silent until a power cycle, as on the real radios (dm32-bringup.md);
 		// romEcho: the cable sends every byte the host writes to the boot ROM back to it, ahead of the ROM's answer;
 		// romNak: the boot ROM answers the load's frames with something other than its acknowledgement; slowCable: ms the
 		// cable takes to carry what the host writes (longer than romWindow: the answer to the greeting comes too late);
@@ -345,8 +345,8 @@ export class FakeC7000 {
 		const app = this.progmem.subarray(0xC000, 0xE8000);
 		let kind = "stock";
 		if (app.subarray(0, 64).every((b) => b === 0xFF)) kind = "empty";
-		else for (let i = 0; i + RFOUNDRY_MARK.length < app.length; i++)
-			if ([RFOUNDRY_MARK, LEGACY_MARK].some((m) => app[i] === m[0] && m.every((b, k) => app[i + k] === b))) { kind = "rfoundry"; break; }
+		else for (let i = 0; i + N2UGS_MARK.length < app.length; i++)
+			if ([N2UGS_MARK, LEGACY_MARK].some((m) => app[i] === m[0] && m.every((b, k) => app[i + k] === b))) { kind = "rfoundry"; break; }
 		return (this.fwKind = kind);
 	}
 

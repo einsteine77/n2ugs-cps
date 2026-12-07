@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // The AnyRoad (TYT / Baofeng STM32) DFU bootloader over WebUSB. Protocol: docs/spec/hardware-dm1701.md 15.1-15.3, as
-// tools/rfoundry/rfoundry/dfu.py drives it: only the plan's sectors are erased and written, each 1024-byte block
+// tools/n2ugsflash/n2ugsflash/dfu.py drives it: only the plan's sectors are erased and written, each 1024-byte block
 // XORed with the model key (every sector starts a multiple of 1024 bytes after the application base, so each block
 // starts at key index 0). The bootloader can't read flash back (the radios are at read protection level 1).
 
-import { BLOCK, FIRST_BLOCK } from "./plan.js?v=4dc70dac23";
-import * as protect from "./protect.js?v=1c1112e912";
+import { BLOCK, FIRST_BLOCK } from "./plan.js?v=60b41549c4";
+import * as protect from "./protect.js?v=25399c3a60";
 import { hex, le32, sha256, sleep } from "./bytes.js?v=b13dcbcbc9";
 
 export const KEY_LEN = 1024;
@@ -126,7 +126,7 @@ export class Dfu {
 // alt 0 first. A board with a declared bootloader layout (dfu_layout) accepts only that; any other refuses a layout
 // that shows only the bootloader's sectors (from 0x08000000, at most BOOT_AREA bytes), as every original firmware's
 // does. A bootloader shows the application area, so one that listed the whole flash would still pass. The same rule
-// as rfoundry's dfu.normal_mode.
+// as n2ugs-flash's dfu.normal_mode.
 const BOOT_AREA = 0xC000;
 const UNIT = { K: 1024, M: 1024 * 1024 };
 // The first region of a DfuSe interface string ("@name /0xADDR/NN*SSSKg,..."): [start, bytes], null if it has none
@@ -159,7 +159,7 @@ export class NormalModeError extends DfuError {
 
 export const usbSupported = () => typeof navigator !== "undefined" && "usb" in navigator;
 
-// A WebUSB call the radio never answers waits forever, and the page with it (#446). rfoundry gives each control transfer
+// A WebUSB call the radio never answers waits forever, and the page with it (#446). n2ugs-flash gives each control transfer
 // 5 s (dfu.py), a sector erase included; twice that with no reply is a lost connection. errorText reads the "USB
 // transfer" prefix as one
 export const USB_TIMEOUT_MS = 10000;

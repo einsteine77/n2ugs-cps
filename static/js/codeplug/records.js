@@ -10,7 +10,7 @@ import {
 	getFreq, putFreq, getBcdId, putBcdId, getTone, putTone, getName, putName, getCoord, coordBytes, u16, put16,
 } from "./fields.js?v=33f6aa5be1";
 import { decodeArea, getKey, getValue, getRecord, KEYS, RECORD_KEYS } from "./kv.js?v=3b7e2e7f9a";
-import { BOOT_IMAGE_KEY, bootImageValid, decodeBootColor } from "./bootimage.js?v=675d1bf342";
+import { BOOT_IMAGE_KEY, bootImageValid, decodeBootColor } from "./bootimage.js?v=d6cb68dc1a";
 
 export const LIMITS = {
 	channels: 1024, zones: 68, zoneChannels: 80, contacts: 1024, rxLists: 76, rxListContacts: 32,

@@ -39,7 +39,7 @@ function push(e) {
 // A step worth seeing in a report
 export function note(text, data) {
 	push({ t: since(), kind: "note", text: String(text).slice(0, 300), ...(data !== undefined ? { data: plain(data) } : {}) });
-	if (globalThis.console?.debug) console.debug("[rfoundry]", text, ...(data !== undefined ? [data] : []));
+	if (globalThis.console?.debug) console.debug("[n2ugs]", text, ...(data !== undefined ? [data] : []));
 }
 
 // One frame on the wire, as text (command, address, length, result): reports only, not the console
@@ -66,7 +66,7 @@ export function error(stage, e, extra) {
 	errors.push(rec);
 	if (errors.length > ERRORS_MAX) errors.shift();
 	push({ t: rec.t, kind: "error", text: `${stage}: ${rec.message}` });
-	if (globalThis.console?.error) console.error(`[rfoundry] ${stage} failed:`, e, ...(extra !== undefined ? [extra] : []));
+	if (globalThis.console?.error) console.error(`[n2ugs] ${stage} failed:`, e, ...(extra !== undefined ? [extra] : []));
 	try {
 		sink?.(rec, e);
 	} catch {

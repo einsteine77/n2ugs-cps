@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // The radio's original firmware version, read over WebUSB before an install, and the hardware option it settles: a
-// port of tools/rfoundry/rfoundry/origversion.py. A board that declares it (board.toml [flash.original_version],
-// flash-boards.json original_version) has revisions RadioFoundry can't tell apart while it runs, and its original
+// port of tools/n2ugsflash/n2ugsflash/origversion.py. A board that declares it (board.toml [flash.original_version],
+// flash-boards.json original_version) has revisions N2UGS Firmware can't tell apart while it runs, and its original
 // firmware's major version follows the revision. The page reads the version before it asks for the bootloader and
-// stores the choice over the debug link's HWOPT (docs/spec/debuglink.md 3.25) once RadioFoundry runs.
+// stores the choice over the debug link's HWOPT (docs/spec/debuglink.md 3.25) once N2UGS Firmware runs.
 //
 // Read "dfu-info" (docs/spec/hardware-md9600.md 15.1): the original firmware, running normally, is a DFU device with
 // the bootloader's USB IDs. Its interface string (original_version.interface) tells it from the bootloader before
@@ -86,7 +86,7 @@ export async function readDfuInfo(transport, { log = () => {} } = {}) {
 
 // What to do with a choice for the hardware option `name`, given the radio's HWOPT list (link.js hwopts()):
 // { action, option, choice, held }. action: "store" (nothing stored yet), "same" (already held), "mismatch" (another
-// choice held: leave it, tell the user), "missing" (no such option or choice in this RadioFoundry)
+// choice held: leave it, tell the user), "missing" (no such option or choice in this N2UGS Firmware)
 export function hwoptAction(opts, name, choice) {
 	const option = opts.findIndex((o) => o.name === name);
 	if (option < 0) return { action: "missing", option: null, choice: null, held: null };

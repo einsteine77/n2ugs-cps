@@ -2,28 +2,28 @@
 // Copyright (c) 2026 The RadioFoundry Authors
 // Bringing the original firmware's channels over at the end of an install (docs/dev/web-flasher.md "Channels after
 // an install"). A radio installed from its stock firmware still holds the stock codeplug in its memory chip, in a
-// layout RadioFoundry does not read, so the radio would start without channels. The install converts it into the
+// layout N2UGS Firmware does not read, so the radio would start without channels. The install converts it into the
 // open-firmware layout (codeplug/stock_tyt.js, the same conversion as the Codeplug Editor's), writes the sectors that
 // change through the CPS, and reads them back. On an HR_C7000 radio the stock codeplug stays in its own pages, below
-// RadioFoundry's codeplug (codeplug/stock_baofeng.js): the install converts the read its check step took and writes it
+// N2UGS Firmware's codeplug (codeplug/stock_baofeng.js): the install converts the read its check step took and writes it
 // through the codeplug interface (writeConverted).
 
-import { CODEPLUG_SPAN } from "./backup.js?v=2fd03f31cd";
-import { codeplugSectors } from "./restore.js?v=51758cf24d";
-import { classify } from "../codeplug/detect.js?v=050023877a";
-import { STOCK, detectStock, importStock } from "../codeplug/stock_tyt.js?v=a6e34407d5";
-import { empty, encode, decode } from "../codeplug/model.js?v=9ce9441058";
+import { CODEPLUG_SPAN } from "./backup.js?v=31a84ce894";
+import { codeplugSectors } from "./restore.js?v=667f0eea9c";
+import { classify } from "../codeplug/detect.js?v=9c4b506f4b";
+import { STOCK, detectStock, importStock } from "../codeplug/stock_tyt.js?v=000167d6c3";
+import { empty, encode, decode } from "../codeplug/model.js?v=7331c17ffb";
 import { CodeplugImage } from "../codeplug/image.js?v=2a70261a72";
-import { writeRanges, VFOS } from "../codeplug/transport.js?v=bbbb8ab01a";
-import { DM32_STOCK, detectStock as detectPaged, importStock as importPaged } from "../codeplug/stock_baofeng.js?v=78300b44e3";
+import { writeRanges, VFOS } from "../codeplug/transport.js?v=015d0dfea9";
+import { DM32_STOCK, detectStock as detectPaged, importStock as importPaged } from "../codeplug/stock_baofeng.js?v=d5f73d263c";
 
-// The stock family a memory chip read holds, or null (a RadioFoundry codeplug, a blank one, or one not read here)
+// The stock family a memory chip read holds, or null (a N2UGS Firmware codeplug, a blank one, or one not read here)
 export function stockLayoutOf(bytes) {
 	const { layout } = classify(bytes);
 	return STOCK[layout] ? layout : null;
 }
 
-// How much of the memory chip the conversion reads: the codeplug span RadioFoundry writes, and all of the stock tables
+// How much of the memory chip the conversion reads: the codeplug span N2UGS Firmware writes, and all of the stock tables
 export const readSpan = (layout) => Math.max(CODEPLUG_SPAN, layout ? STOCK[layout].size : 0);
 
 // Whether the step reads the radio at all. Not after an update or a move from another open firmware (before: the
@@ -38,7 +38,7 @@ export function channelsWanted({ before, spiSize, saved }) {
 }
 
 // What to convert: the memory chip read from the backup this visit took, when it holds a stock codeplug, else the
-// live read. The backup's read comes first because the backup ends by claiming RadioFoundry's settings area, and on
+// live read. The backup's read comes first because the backup ends by claiming N2UGS Firmware's settings area, and on
 // some families the stock tables (zones on the 256 KB ones) lie inside it: the live read no longer has them.
 // {bytes, layout, from: "backup" | "radio"}; layout null when neither holds a stock codeplug
 export function stockSource(live, saved) {
@@ -62,7 +62,7 @@ export function convertStock(bytes, layout) {
 	return { image: encode(m).bytes.slice(0, CODEPLUG_SPAN), counts, notes };
 }
 
-// What a RadioFoundry codeplug image holds, counted the way convertStock counts
+// What a N2UGS Firmware codeplug image holds, counted the way convertStock counts
 export function imageCounts(bytes) {
 	const m = decode(CodeplugImage.from(bytes.subarray(0, CODEPLUG_SPAN)));
 	return { channels: m.channels.length, contacts: m.contacts.length, rxLists: m.rxLists.length, zones: m.zones.length };
@@ -99,7 +99,7 @@ export function checkMigration(sectors, readBack, want) {
 }
 
 // The stock codeplug in an HR_C7000 radio's data flash read (the install's check step reads it before the write, and
-// RadioFoundry never writes there): {image, counts, notes} as convertStock gives them, or null when it holds none this
+// N2UGS Firmware never writes there): {image, counts, notes} as convertStock gives them, or null when it holds none this
 // page reads
 export function convertPagedStock(bytes) {
 	if (!bytes || detectPaged(bytes) !== DM32_STOCK) return null;

@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // A simulated radio for the tests and the flasher's "simulated radio" mode: the AnyRoad bootloader with a model of
-// the STM32F405 flash (a port of tools/rfoundry/rfoundry/fakedfu.py: erase sets a sector to 0xFF, programming only
-// clears bits), and RadioFoundry's USB serial port answering the debug link and the CPS reads from the same flash and an SPI
-// flash. A synthetic stock firmware file and key stand in for the real ones, which are never part of RadioFoundry. A radio
-// running RadioFoundry also hands over to the STM32F4 stub (debug link STUB, then the stub's protocol, its board record
+// the STM32F405 flash (a port of tools/n2ugsflash/n2ugsflash/fakedfu.py: erase sets a sector to 0xFF, programming only
+// clears bits), and N2UGS Firmware's USB serial port answering the debug link and the CPS reads from the same flash and an SPI
+// flash. A synthetic stock firmware file and key stand in for the real ones, which are never part of N2UGS Firmware. A radio
+// running N2UGS Firmware also hands over to the STM32F4 stub (debug link STUB, then the stub's protocol, its board record
 // (CONFIG) and its interlock as stub/f4stub.py's FakeF4 and docs/spec/stub-stm32f4.md 5.2 have them).
 
-import { BLOCK, FIRST_BLOCK } from "./plan.js?v=4dc70dac23";
+import { BLOCK, FIRST_BLOCK } from "./plan.js?v=60b41549c4";
 import { concat, crc32, equal, fromHex, le32, sha256, u16be, u32le } from "./bytes.js?v=b13dcbcbc9";
-import { frame, parseFrames } from "./link.js?v=032dc87cb8";
-import { STUB_MAGIC } from "./stub.js?v=3b98bfb277";
-import { APP_BASE, F4_MAGIC, f405Sectors } from "./f4stub.js?v=59c4607374";
-import { moveCode, moveBranches, putBl, relocate } from "./codecmap.js?v=4a3e960365";
-import { carve, descriptor, forms, place, placedWindows } from "./stockfw.js?v=754a903463";
+import { frame, parseFrames } from "./link.js?v=876e3dd967";
+import { STUB_MAGIC } from "./stub.js?v=f788a1d1d2";
+import { APP_BASE, F4_MAGIC, f405Sectors } from "./f4stub.js?v=971375d47b";
+import { moveCode, moveBranches, putBl, relocate } from "./codecmap.js?v=34b57bcd1a";
+import { carve, descriptor, forms, place, placedWindows } from "./stockfw.js?v=de02f2c4b3";
 
 const FLASH_BASE = 0x08000000, FLASH_SIZE = 0x100000;
 const sum8 = (b) => b.reduce((a, x) => (a + x) & 0xFF, 0);
@@ -38,7 +38,7 @@ export function randomBytes(r, n) {
 
 // A synthetic stock file shaped like a real profile, the board and profiles made to accept it. Returns
 // {fb, board, key, stock, codecSegments, stockSegments, formerSegments}: fb is a copy of flash-boards.json whose board and
-// profile match the key; codecSegments: the codec as RadioFoundry's merge places it (the profile's placement), stockSegments:
+// profile match the key; codecSegments: the codec as N2UGS Firmware's merge places it (the profile's placement), stockSegments:
 // where the stock firmware keeps it, formerSegments: where an earlier release placed it (the profile's first "former"
 // layout, with its descriptor), or null. Where the profile moves the code, the synthetic codec gets what stockfw.py's
 // build_synthetic_stock plants (a self reference, an island's call into the code) and a codec map for them, and every
@@ -115,18 +115,18 @@ export async function simulation(fbReal, boardId, seed = 1701) {
 
 export class FakeRadio {
 	// state: "stock" (stock firmware: codec in place, no serial port), "rfoundry", "rfoundry-nocodec", "bootloader",
-	// "rfoundry-former" (RadioFoundry with its codec where an earlier release placed it: sim.formerSegments).
-	// stubEntry: RadioFoundry built with CONFIG_STUB_ENTRY; adopt: the stub keeps RadioFoundry's USB device (else the port goes away
+	// "rfoundry-former" (N2UGS Firmware with its codec where an earlier release placed it: sim.formerSegments).
+	// stubEntry: N2UGS Firmware built with CONFIG_STUB_ENTRY; adopt: the stub keeps N2UGS Firmware's USB device (else the port goes away
 	// and serialStream() gives the new one); cutAfter: stub programs before the "cable" is pulled. stubVersion: the
 	// STM32F4 stub's protocol (5: SREAD, the security registers; 4: CONFIG and the record echo; 2 and 3: the DM-1701's
 	// wiring built in); stubConfig: what the stub does with a record it would accept ("ok", "refuse": answers bad
 	// argument, "garble": accepts it but HELLO echoes different bytes). cpsSecurity false: a build whose codeplug
 	// protocol doesn't serve the security registers (area 10). noMap: a memory chip smaller than the board's flash map
-	// needs: RadioFoundry stores nothing (STORAGE answers unavailable) and gives its radio info (area 9) with the chip's
+	// needs: N2UGS Firmware stores nothing (STORAGE answers unavailable) and gives its radio info (area 9) with the chip's
 	// size. radioInfo: the radio info answered on a radio with its map too.
 	// state "openfw": another open firmware runs (installOpenFirmware; await radio.ready before using it), options in openfw.
 	// On a board with original_version (origversion.js): originalVersion, the 4 bytes the original firmware's version read
-	// answers while it runs (null: it stalls the read), and hwoptValue, the choice RadioFoundry's board record holds (-1 none).
+	// answers while it runs (null: it stalls the read), and hwoptValue, the choice N2UGS Firmware's board record holds (-1 none).
 	// hwoptRunning: the choice the radio runs with (a restart applies another; null: whatever is stored), hwoptRefuse:
 	// a choice the radio refuses (as one that can't match what it found on its board)
 	constructor(sim, { state = "stock", spiSize = 0x1000000, stubEntry = true, adopt = true, cutAfter = null, stubVersion = 5, stubConfig = "ok", openfw = {}, flashKb = 1024, cpsSecurity = true, noMap = false, radioInfo = noMap,
@@ -138,11 +138,11 @@ export class FakeRadio {
 		this.flash = new Uint8Array(FLASH_SIZE);
 		const r = rng(380);
 		for (let i = 0; i < FLASH_SIZE; i += 4096) this.flash.set(randomBytes(r, 64), i);	// "stock code"
-		// stock keeps its codec in its stock place; RadioFoundry (with its codec) where the merge put it
+		// stock keeps its codec in its stock place; N2UGS Firmware (with its codec) where the merge put it
 		const placed = state === "stock" || state === "bootloader" ? sim.stockSegments : state === "rfoundry-former" ? sim.formerSegments : sim.codecSegments;
 		for (const [a, d] of placed) this.flash.set(d, a - FLASH_BASE);
 		this.spi = new Uint8Array(spiSize).fill(0xFF);
-		this.spi.set(randomBytes(r, 0x40000), 0);		// a stock codeplug where RadioFoundry's settings go
+		this.spi.set(randomBytes(r, 0x40000), 0);		// a stock codeplug where N2UGS Firmware's settings go
 		this.spi.set(randomBytes(r, 0x5D400), 0x60000);		// stock resources
 		this.flash.set(this.key, 0x2340);		// the bootloader holds its key (anywhere: found by its hash)
 		this.security = randomBytes(r, 0x300);
@@ -192,7 +192,7 @@ export class FakeRadio {
 
 	enterBootloader() { this.mode = "bootloader"; this.resetDfu(); }
 
-	// What RadioFoundry reports: the codec id of the layout the flash holds intact (an earlier release's id for
+	// What N2UGS Firmware reports: the codec id of the layout the flash holds intact (an earlier release's id for
 	// sim.formerSegments), else "absent"
 	codecReport() {
 		if (this.running === "stock") return null;
@@ -340,7 +340,7 @@ export class FakeRadio {
 				if (this.addr !== 0x08000000) throw new Error("exit without set address 0x08000000");
 				this.exited = true;
 				this.mode = "normal";
-				// what boots next: RadioFoundry unless a test says it wrote stock firmware back
+				// what boots next: N2UGS Firmware unless a test says it wrote stock firmware back
 				this.running = this.afterExit || "rfoundry";
 				if (this.running === "rfoundry" && this.codecReport() === "absent") this.running = "rfoundry-nocodec";
 			} else if (data[0] === 0x91 && data.length === 2 && (data[1] === 0x01 || data[1] === 0x31)) {
@@ -380,7 +380,7 @@ export class FakeRadio {
 		return data.length;
 	}
 
-	// ---- RadioFoundry's serial port, as a link.js stream
+	// ---- N2UGS Firmware's serial port, as a link.js stream
 
 	serialStream() {
 		const radio = this;
@@ -696,7 +696,7 @@ export class FakeRadio {
 			return frame(f.cmd | 0x80, f.seq, new Uint8Array([1]));
 		}
 		if (req[0] === 0x52) {
-			// RadioFoundry answers up to 32 KB per read, older builds 2045 bytes (open-firmware-cps.md 2.1)
+			// N2UGS Firmware answers up to 32 KB per read, older builds 2045 bytes (open-firmware-cps.md 2.1)
 			const area = req[1], addr = (req[2] << 24 | req[3] << 16 | req[4] << 8 | req[5]) >>> 0, len = Math.min(u16be(req, 6), this.readMax || 32768);
 			let src = null, a = addr;
 			if (area === 1) src = this.spi;

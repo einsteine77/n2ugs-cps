@@ -145,7 +145,7 @@ details.notice > summary { font-weight: 600; }
 .hero-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: var(--space-6); align-items: center; padding-top: var(--space-5); padding-bottom: var(--space-5); }
 /* the home page's screenshot carousel: a row that scrolls and snaps by itself (touch, trackpad, arrow keys on the
    focused row); site.js adds the buttons and the position. Every screen is one height, whatever its display.
-   Screenshots here and on the radio and Screenshots pages are copies the build scaled up (site/rfoundrysite/shots.py,
+   Screenshots here and on the radio and Screenshots pages are copies the build scaled up (the upstream site build (shots.py),
    which reads the sizes in px below): smooth scaling, no image-rendering. */
 .carousel { --shot-h: 176px; min-width: 0; }
 .carousel-track {

@@ -9,7 +9,7 @@
 //   - a new tab on the radio's own page, SERIAL_MODE_URL (docs/spec/tcp-services.md 5): a navigation is allowed
 //     where a fetch is not. The tab closes itself. Needs the link up (the host routes 12.0.0.0/8 through the radio).
 
-import { RFOUNDRY_NET, RFOUNDRY_USB, serialApi, serialSupported } from "./link.js?v=032dc87cb8";
+import { N2UGS_NET, N2UGS_USB, serialApi, serialSupported } from "./link.js?v=876e3dd967";
 import { sleep } from "./bytes.js?v=b13dcbcbc9";
 
 export const SERIAL_MODE_REQUEST = 0x53;
@@ -22,7 +22,7 @@ export const SERIAL_MODE_URL = "http://12.255.255.254/api/usb?mode=serial";
 // back by then shows up in the chooser as the radio re-enumerates
 export const CLICK_WAIT_MS = 3000;
 
-const isNet = (d) => d.vendorId === RFOUNDRY_NET.vendorId && d.productId === RFOUNDRY_NET.productId;
+const isNet = (d) => d.vendorId === N2UGS_NET.vendorId && d.productId === N2UGS_NET.productId;
 
 // Radios in network mode this page may use over WebUSB (granted before: no prompt)
 export async function grantedNetworkRadios(usb = globalThis.navigator?.usb) {
@@ -61,7 +61,7 @@ export async function serialPortPresent(serial = serialSupported() ? serialApi()
 	try {
 		return (await serial.getPorts()).some((p) => {
 			const i = p.getInfo();
-			return i.usbVendorId === RFOUNDRY_USB.usbVendorId && i.usbProductId === RFOUNDRY_USB.usbProductId;
+			return i.usbVendorId === N2UGS_USB.usbVendorId && i.usbProductId === N2UGS_USB.usbProductId;
 		});
 	} catch {
 		return false;

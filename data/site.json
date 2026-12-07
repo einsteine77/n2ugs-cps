@@ -27,8 +27,8 @@
   "sentry_dsn": ""
  },
  "tool": {
-  "zip": "downloads/rfoundry-tool.zip",
-  "sha256": "c0bb42e4d51f4b4173eaf39e95c0f2e11e2742e1de087a1d7df3459360b19046",
-  "size": 531392
+  "zip": "downloads/n2ugs-flash-tool.zip",
+  "sha256": "dc619b53f03ecd31cca236ae90897354cb4fbf8af25ae7285d23680d9df4449d",
+  "size": 524030
  }
 }

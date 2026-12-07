@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 lyra XE1POC
-// RadioFoundry startup image assets in the codeplug.
+// N2UGS Firmware startup image assets in the codeplug.
 import { crc32 } from "../flasher/bytes.js?v=b13dcbcbc9";
 import { decodeArea, deleteValue, getValue, putArea, setValue } from "./kv.js?v=3b7e2e7f9a";
 export const BOOT_IMAGE_KEY = 0x2000;

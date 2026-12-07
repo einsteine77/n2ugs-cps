@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
-// A simulated RadioFoundry radio as the codeplug editor sees it: the debug link VERSION answer and the open-firmware CPS
+// A simulated N2UGS Firmware radio as the codeplug editor sees it: the debug link VERSION answer and the open-firmware CPS
 // (reads, sector writes, C 5), on a data flash with the codeplug at a base address. Writes outside the codeplug's
 // room are refused as the radio refuses them (cps-protocol.md 2.3). For the tests and the page's #sim mode.
 
 import { concat } from "../flasher/bytes.js?v=b13dcbcbc9";
-import { frame, parseFrames } from "../flasher/link.js?v=032dc87cb8";
+import { frame, parseFrames } from "../flasher/link.js?v=876e3dd967";
 
 export class FakeCpsRadio {
 	// foreign: the settings region still holds another firmware's data until a STORAGE CLAIM (settings-store.md 5).

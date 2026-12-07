@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
-// Sector planning: which flash sectors to erase and write. A port of tools/rfoundry/rfoundry/plan.py (keep, merge),
-// plus one mode rfoundry doesn't have yet:
+// Sector planning: which flash sectors to erase and write. A port of tools/n2ugsflash/n2ugsflash/plan.py (keep, merge),
+// plus one mode n2ugs-flash doesn't have yet:
 //
 //   restore  put back a whole flash image exactly (a backup's internal flash, or a stock application): every
 //            sector the image spans is erased, and written where the image has data. Codec windows may be inside
@@ -13,7 +13,7 @@
 // The tests (site/tests) check keep and merge against plan.py's output for the same inputs.
 
 import { hex } from "./bytes.js?v=b13dcbcbc9";
-import * as protect from "./protect.js?v=1c1112e912";
+import * as protect from "./protect.js?v=25399c3a60";
 
 export const KEEP = "keep", MERGE = "merge", RESTORE = "restore";
 export const BLOCK = 1024, FIRST_BLOCK = 2;

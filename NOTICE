@@ -11,7 +11,8 @@ Website (HTML, CSS, JavaScript, data/, downloads/, tools/)
   lists, personalities, talkgroups and folders, the RadioReference importer, key assignment, display styles, audio),
   Connect Plus and MDC-1200 editing, and the N2UGS branding and theme. Fonts: Barlow and Barlow Condensed
   (SIL Open Font License 1.1, static/fonts/OFL-Barlow.txt).
-  downloads/rfoundry-tool.zip is RadioFoundry's rfoundry command-line tool (MIT) for the flasher's manual install kit.
+  downloads/n2ugs-flash-tool.zip is the N2UGS flash tool (n2ugs-flash) for the flasher's manual install kit: RadioFoundry's
+  rfoundry command-line tool (MIT), renamed, with its flash reports to the RadioFoundry backend turned off.
 
 Firmware image (firmware/dm32/)
   N2UGS firmware: lyra XE1POC's Open25-DM32 P25/NXDN derivative with N2UGS changes (Connect Plus, MDC-1200, zone

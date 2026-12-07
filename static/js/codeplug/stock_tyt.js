@@ -5,7 +5,7 @@
 // fills the editing model (model.js) from it the way a qdmr import does (qdmr.js), with the same note codes.
 
 import { getFreq, getTone } from "./fields.js?v=33f6aa5be1";
-import { LIMITS, POWER_NAMES } from "./records.js?v=7d00c5dd42";
+import { LIMITS, POWER_NAMES } from "./records.js?v=60e19941b4";
 
 const GENERAL = { boot1: 0x2040, boot2: 0x2054, bootLen: 10, dmrId: 0x2084, name: 0x20B0, nameLen: 16 };
 
@@ -23,18 +23,18 @@ export const STOCK = {
 
 const CH = 64, CONTACT = 36, LIST = 96, ZONE = 64, ZONE_EXT = 224;
 
-// RadioFoundry's settings ring and sector journal on these radios (settings-store.md 1): once RadioFoundry has claimed the area, stock
-// records there are gone, and RadioFoundry's own bytes must not read as records
-const RFOUNDRY_AREA = [0x11000, 0x1B000];
+// N2UGS Firmware's settings ring and sector journal on these radios (settings-store.md 1): once N2UGS Firmware has claimed the area, stock
+// records there are gone, and N2UGS Firmware's own bytes must not read as records
+const N2UGS_AREA = [0x11000, 0x1B000];
 const MAGICS = ["OSET", "OJNL", "OJN2"];
 
-export function rfoundryClaimed(b) {
-	if (b.length < RFOUNDRY_AREA[1]) return false;
+export function n2ugsClaimed(b) {
+	if (b.length < N2UGS_AREA[1]) return false;
 	const at = (a) => String.fromCharCode(b[a], b[a + 1], b[a + 2], b[a + 3]);
-	for (let a = RFOUNDRY_AREA[0]; a < 0x19000; a += 256) if (at(a) === "OSET") return true;
+	for (let a = N2UGS_AREA[0]; a < 0x19000; a += 256) if (at(a) === "OSET") return true;
 	return MAGICS.includes(at(0x19000)) || MAGICS.includes(at(0x1A000));
 }
-// The DMR ID in the stock general settings, or 0 when it isn't a valid one (erased, or overwritten by RadioFoundry's codeplug)
+// The DMR ID in the stock general settings, or 0 when it isn't a valid one (erased, or overwritten by N2UGS Firmware's codeplug)
 export function stockDmrId(b) {
 	if (b.length < GENERAL.dmrId + 3) return 0;
 	const id = b[GENERAL.dmrId] | (b[GENERAL.dmrId + 1] << 8) | (b[GENERAL.dmrId + 2] << 16);
@@ -68,7 +68,7 @@ export function utf16(b, off, n) {
 	return { text, ok };
 }
 
-// The text of a valid name; "" for an erased or broken one (RadioFoundry's settings area overlaps the lists and zones, 3.2)
+// The text of a valid name; "" for an erased or broken one (N2UGS Firmware's settings area overlaps the lists and zones, 3.2)
 function okText(b, off, n) {
 	const t = utf16(b, off, n);
 	return t.ok ? t.text : "";
@@ -116,11 +116,11 @@ export function detectStock(bytes) {
 export function readStock(bytes, format) {
 	const b = stockBytes(bytes);
 	const L = STOCK[format];
-	const claimed = rfoundryClaimed(b);
+	const claimed = n2ugsClaimed(b);
 	const rec = (base, size, i) => {
 		const a = base + i * size;
 		if (a + size > b.length) return null;
-		if (claimed && a < RFOUNDRY_AREA[1] && a + size > RFOUNDRY_AREA[0]) return null;
+		if (claimed && a < N2UGS_AREA[1] && a + size > N2UGS_AREA[0]) return null;
 		return b.subarray(a, a + size);
 	};
 	const indexes = (r, off, n) => {
@@ -207,7 +207,7 @@ export function importStock(m, bytes, format) {
 		stockChannels = stockChannels.slice(0, LIMITS.channels);
 	}
 	if (stockChannels.some((c) => c.scanList)) note("scan_lists");
-	// the stock 0 is "off"; RadioFoundry's 0 is the radio's TX timeout
+	// the stock 0 is "off"; N2UGS Firmware's 0 is the radio's TX timeout
 	const totOff = stockChannels.filter((c) => !c.tot).length;
 	if (totOff) note("tot_off", totOff);
 	if (s.claimed) note("settings_area");

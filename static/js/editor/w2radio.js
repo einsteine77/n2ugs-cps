@@ -4,7 +4,7 @@
 // alias and talk confirmation, and the radio's audio settings. All of it lives in the settings area (kv.js KEYS) or the
 // key slots of the general record, so a radio on firmware without these features ignores it
 
-import { decodeKeys, KEY_FNS, KEY_FN_RETIRED, KEY_FN_PRESS_ONLY, KEY_FN_HOLD_ONLY } from "../codeplug/records.js?v=7d00c5dd42";
+import { decodeKeys, KEY_FNS, KEY_FN_RETIRED, KEY_FN_PRESS_ONLY, KEY_FN_HOLD_ONLY } from "../codeplug/records.js?v=60e19941b4";
 import { SIG_STEPS } from "../codeplug/kv.js?v=3b7e2e7f9a";
 import { NXDN_ALIAS_MAX, aliasOk } from "../codeplug/nxdnalias.js?v=8d27893c58";
 

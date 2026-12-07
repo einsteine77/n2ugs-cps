@@ -6,7 +6,7 @@
 // board's profile (CONFIG) after HELLO and checks the echo before any write. Two ways to get the stub running:
 //
 //   boot ROM   radio off, cable in, then switched on: the SoC's serial boot ROM greets the host and takes the stub
-//   from RadioFoundry   a running RadioFoundry built with CONFIG_STUB_ENTRY=y takes it over its debug link (docs/spec/debuglink.md 3.18)
+//   from N2UGS Firmware   a running N2UGS Firmware built with CONFIG_STUB_ENTRY=y takes it over its debug link (docs/spec/debuglink.md 3.18)
 //
 // Then the stub reads both flash chips (every 4 KB sector checked against the radio's own CRC-32) and writes the
 // program flash's application area, 0xC000 up; the bootloader below it is never written, and the boot ROM is in the
@@ -14,8 +14,8 @@
 
 import { be32, concat, crc32, equal, le32, sleep, u32le } from "./bytes.js?v=b13dcbcbc9";
 import { decodeBlock } from "./lz4.js?v=047bf2e6c1";
-import { Link, LinkError } from "./link.js?v=032dc87cb8";
-import * as protect from "./protect.js?v=1c1112e912";
+import { Link, LinkError } from "./link.js?v=876e3dd967";
+import * as protect from "./protect.js?v=25399c3a60";
 
 // USB-serial chips known to take the boot ROM load well (adapter.js names a cable by these)
 const GOOD_CHIPS = ["FTDI", "CP210x", "PL2303"];
@@ -44,7 +44,7 @@ export const WRITE_VERSION = 7;	// the stub has op 0x0E (WRITE): a sector erased
 export const SSI_PROG = 0x04000000, SSI_DATA = 0x140A0000;
 export const QUAD_ENABLE = 0x1100005C, LCSFC_BAUDR = 0x11000030, SYS_SOFT_RSTN = 0x11000000, TIMER2_VALUE = 0x14000018;
 export const WDT_LOCK = 0x14010000, WDT_EN = 0x14010010, WDT_KEY = 0x5ADA7200;
-// RadioFoundry's restart-cause mark (docs/spec/crash-log.md 1.3; stubtool.py CRASH_SOFT_MARK): the reset was asked for
+// N2UGS Firmware's restart-cause mark (docs/spec/crash-log.md 1.3; stubtool.py CRASH_SOFT_MARK): the reset was asked for
 export const CRASH_SOFT_MARK = 0x18007EF4, CRASH_BOOT_SOFT = 0x54464F53;
 export const STUB_MAGIC = 0x42533743, DL_STUB = 0x1A;
 const ROM_HELLO = [0x02, 0x24, 0x00, 0x03], ROM_ACK = [0x02, 0x05, 0x00, 0x03], ROM_REPLY = [0x02, 0x14, 0x00, 0x03];
@@ -391,13 +391,13 @@ export class Stub {
 		await this.helloWithin(3000, "the stub was started but does not answer");
 	}
 
-	// ---- entry from RadioFoundry (debug link STUB, docs/spec/debuglink.md 3.18)
+	// ---- entry from N2UGS Firmware (debug link STUB, docs/spec/debuglink.md 3.18)
 
-	// {load, size, chunk} when the running RadioFoundry offers stub entry, null when it doesn't (built without
+	// {load, size, chunk} when the running N2UGS Firmware offers stub entry, null when it doesn't (built without
 	// CONFIG_STUB_ENTRY: it refuses the command). strict: no answer throws instead of giving null. A port that went
 	// away (the radio switched off or into update mode since it was connected) once read as "built without" on a
 	// build that had stub entry
-	static async rfoundryOffer(link, { strict = false } = {}) {
+	static async n2ugsOffer(link, { strict = false } = {}) {
 		let r;
 		try {
 			r = await link.request(DL_STUB, new Uint8Array([0]));
@@ -409,8 +409,8 @@ export class Stub {
 		return { load: u32le(r, 4), size: u32le(r, 8), chunk: Math.min(r[12] | (r[13] << 8), 59) };
 	}
 
-	// entry: where RadioFoundry jumps (the offered load address unless the stub runs elsewhere, as the STM32F4 one does)
-	async enterFromRFoundry(image, progress = () => {}, { entry = null } = {}) {
+	// entry: where N2UGS Firmware jumps (the offered load address unless the stub runs elsewhere, as the STM32F4 one does)
+	async enterFromN2ugs(image, progress = () => {}, { entry = null } = {}) {
 		const link = new Link(this.s);
 		const dl = async (payload, what) => {
 			let last;
@@ -424,7 +424,7 @@ export class Stub {
 			}
 			throw new StubError(`N2UGS Firmware refused ${what} (${last?.message})`);
 		};
-		const offer = await Stub.rfoundryOffer(link, { strict: true });
+		const offer = await Stub.n2ugsOffer(link, { strict: true });
 		if (!offer) throw new StubError("this N2UGS Firmware build cannot hand over to the loader (built without CONFIG_STUB_ENTRY)");
 		if (image.length > offer.size) throw new StubError(`the stub (${image.length} bytes) does not fit N2UGS Firmware's free RAM (${offer.size} bytes)`);
 		if (entry === null) univFits(image, offer.load, [offer.load, offer.size]);
@@ -498,7 +498,7 @@ export class Stub {
 
 	// Send the board's profile to the universal stub (CONFIG, op 0x0D: clock, power latch and key pins, LEDs, board id,
 	// flags, the UART this request came in on) and check the echo in the next HELLO. Writes wait for this. The clock is
-	// the APB clock, measured (24 MHz under the boot ROM, 36 MHz on the DB25-D, 84 MHz under RadioFoundry on the DM-32UV and
+	// the APB clock, measured (24 MHz under the boot ROM, 36 MHz on the DB25-D, 84 MHz under N2UGS Firmware on the DM-32UV and
 	// DM-1801 Pro). An older stub has no CONFIG. The LED pins: the profile's, else the stub's own.
 	async configure(profile, led = profile?.led || DEFAULT_LED) {
 		if (profile?.protect) this.protect = profile.protect;
@@ -901,9 +901,9 @@ export class Stub {
 	}
 
 	// Soft-reset the SoC: XIP quad off and the reset divider (the soft reset keeps it, and the ROM can't read flash at
-	// RadioFoundry's), then SYS_SOFT_RSTN = 0. The boot ROM runs again and starts the firmware: a power cycle without the cycle.
-	// The watchdog goes off first: RadioFoundry leaves it running while the stub feeds it, a soft reset may keep it, and the
-	// bootloader never feeds it. RadioFoundry starts it again. The restart-cause mark goes first, so RadioFoundry's next start reports a
+	// N2UGS Firmware's), then SYS_SOFT_RSTN = 0. The boot ROM runs again and starts the firmware: a power cycle without the cycle.
+	// The watchdog goes off first: N2UGS Firmware leaves it running while the stub feeds it, a soft reset may keep it, and the
+	// bootloader never feeds it. N2UGS Firmware starts it again. The restart-cause mark goes first, so N2UGS Firmware's next start reports a
 	// software restart, not the watchdog
 	async resetChip() {
 		await this.poke(CRASH_SOFT_MARK, le32(CRASH_BOOT_SOFT));

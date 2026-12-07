@@ -6,7 +6,7 @@
 // problem. The exact message stays for the technical details and the error report. Also what the codec step says about
 // it, and the "current firmware" step's choices. No DOM here, so the host tests check it.
 
-// other-radio  a file for another radio RadioFoundry knows (board names it)
+// other-radio  a file for another radio N2UGS Firmware knows (board names it)
 // wrong-key    a vendor container this radio's bootloader key doesn't open: another model, or a modified build
 // not-vendor   not a vendor firmware file at all: a plain image, another firmware project's build, a zip without one
 // unmapped     this radio's build (or, on a C-SKY radio, a codec no profile describes), but the codec can't be taken
@@ -46,7 +46,7 @@ export function pickProblem(opened, boardId, { need = "codec" } = {}) {
 
 // What the codec can be taken from on boardId, for the "select one of these instead" list: {files, also}. files: stock
 // file names. A C-SKY radio (fb.c7000.boards) lists the profiles that describe a whole stock file first, then any other
-// file its codec sources name; an STM32 radio its codec sources (rfoundry boards.py). also: the sources that aren't a
+// file its codec sources name; an STM32 radio its codec sources (n2ugs-flash boards.py). also: the sources that aren't a
 // file, such as a program flash read of the radio, for a sentence of their own
 const FILE_NAME = /\.[A-Za-z0-9]{2,4}\)?$/;
 export function supportedFiles(fb, boardId) {
@@ -64,7 +64,7 @@ export const foldSupported = (files) => files.length > SUPPORTED_OPEN_MAX;
 
 // What the codec step says when the picked file gives no codec (problem "unmapped") but the install goes on anyway
 // (decide.js decision), as the suffix of its flash.codec.keep_* strings: "none" when the decision keeps a codec it knows
-// is missing (expectCodec false: the radio reported none, or its original firmware never stores it where RadioFoundry
+// is missing (expectCodec false: the radio reported none, or its original firmware never stores it where N2UGS Firmware
 // uses it); "unverified" when the codec already in the radio is kept without being checked, so DMR voice depends on it;
 // "ok" when the radio reported its codec; null when the file isn't the issue (no problem, no decision yet, or the codec
 // comes from elsewhere)

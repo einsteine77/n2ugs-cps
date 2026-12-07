@@ -2,7 +2,7 @@
 // Copyright (c) 2026 The RadioFoundry Authors
 // Restoring a radio from a backup bundle (backup.js). What can be put back depends on what the bundle holds:
 //
-//   target "rfoundry"    the radio as it was when the backup was taken on RadioFoundry: the internal flash image exactly (RadioFoundry and
+//   target "rfoundry"    the radio as it was when the backup was taken on N2UGS Firmware: the internal flash image exactly (N2UGS Firmware and
 //                   its codec, through the bootloader), then the codeplug areas of the SPI flash (through the CPS,
 //                   which only allows the codeplug areas)
 //   target "openfw"   the other open firmware the radio ran before the install (a backup taken over its CPS,
@@ -15,12 +15,12 @@
 //                   it was. Writing the whole SPI flash back needs a firmware command that doesn't exist yet
 //                   (docs/dev/web-flasher.md "Restore"), so the flasher reports what differs instead of guessing.
 
-import { RESTORE, makePlan } from "./plan.js?v=4dc70dac23";
-import { overlapping as protectOverlap } from "./protect.js?v=1c1112e912";
-import { stockApplication } from "./stockfw.js?v=754a903463";
-import { CODEPLUG_SPAN } from "./backup.js?v=2fd03f31cd";
+import { RESTORE, makePlan } from "./plan.js?v=60b41549c4";
+import { overlapping as protectOverlap } from "./protect.js?v=25399c3a60";
+import { stockApplication } from "./stockfw.js?v=de02f2c4b3";
+import { CODEPLUG_SPAN } from "./backup.js?v=31a84ce894";
 import { TFTP_SIZE } from "../codeplug/image.js?v=2a70261a72";
-import { classify } from "../codeplug/detect.js?v=050023877a";
+import { classify } from "../codeplug/detect.js?v=9c4b506f4b";
 
 export class RestoreError extends Error {}
 
@@ -36,8 +36,8 @@ export function targets(bundle) {
 	return out;
 }
 
-// What the backup's codeplug areas hold (codeplug/detect.js): "openfw" for a RadioFoundry codeplug. A backup taken right after
-// a first install still holds the original firmware's codeplug: written back as it is, it would be garbage to RadioFoundry, so
+// What the backup's codeplug areas hold (codeplug/detect.js): "openfw" for a N2UGS Firmware codeplug. A backup taken right after
+// a first install still holds the original firmware's codeplug: written back as it is, it would be garbage to N2UGS Firmware, so
 // only the Codeplug Editor (which converts it) takes it
 export function codeplugLayout(bundle) {
 	const spi = bundle.parts.get("spi-flash");
@@ -57,7 +57,7 @@ export function planStock(stockFile, key, board, fb) {
 }
 
 // The 4 KB sectors of the codeplug areas whose bytes differ between the radio and the backup: [addr, bytes] (emulated
-// EEPROM 0x00000-0x0FFFF and the open-firmware flash image 0x20000-0x11FFFF; never the calibration and RadioFoundry's own areas
+// EEPROM 0x00000-0x0FFFF and the open-firmware flash image 0x20000-0x11FFFF; never the calibration and N2UGS Firmware's own areas
 // at 0x10000-0x1FFFF, which the CPS refuses anyway). protect: the board's protected regions; a sector in one of
 // them (data memory) is left out, so the radio keeps its own bytes there
 export function codeplugSectors(backupSpi, radioSpi, protect = []) {

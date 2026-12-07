@@ -5,7 +5,7 @@
 // nothing may erase or write, the calibration first. Each entry is {mem, start, end, what}: the memory ("progmem",
 // "data", "nand", "secreg") and an offset range in it, progmem from the platform's flash base. A write that overlaps
 // one is refused before anything is erased (check); a restore of a whole memory writes around them (carve). The same
-// rules as tools/rfoundry/rfoundry/protect.py.
+// rules as tools/n2ugsflash/n2ugsflash/protect.py.
 
 export const NAMES = { progmem: "program memory", data: "data memory", nand: "NAND", secreg: "security registers" };
 

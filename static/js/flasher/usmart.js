@@ -6,10 +6,10 @@
 // reads and writes the program flash as on every other HR_C7000 radio. The console writes RAM only, never flash. The
 // stock builds it knows are below (BUILDS); their versions are the board's flash.stock_versions.
 //
-// Once RadioFoundry runs, the radio is reached the way the other HR_C7000 radios are (stub.js, c7000.js).
+// Once N2UGS Firmware runs, the radio is reached the way the other HR_C7000 radios are (stub.js, c7000.js).
 
 import { sleep } from "./bytes.js?v=b13dcbcbc9";
-import { univFits } from "./stub.js?v=3b98bfb277";
+import { univFits } from "./stub.js?v=f788a1d1d2";
 
 export class UsmartError extends Error {}
 

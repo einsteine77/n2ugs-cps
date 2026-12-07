@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
-// The codec read back from a radio that runs RadioFoundry and kept in this browser (IndexedDB), so that a later install needs
+// The codec read back from a radio that runs N2UGS Firmware and kept in this browser (IndexedDB), so that a later install needs
 // no stock file: where an update erases part of it (keep_codec_supported false), where the codec moves to a new layout
 // (a radio whose codec is where an earlier release put it: board.codec.former), and on every radio for when it can't
 // be kept (a radio back on stock firmware, an install that stopped halfway, a radio in its bootloader). Every codec
@@ -9,10 +9,10 @@
 // placed it (stockfw.forms, "former"), a placed window by its SHA-256 or by taking it back to the stock windows'
 // (stockfw.checkForm). It is checked again when loaded. A copy in a stock or former layout is moved to the current one
 // before it is written (codecSegments). The copy is never deleted: it is what lets an install that stopped halfway, at
-// any step, be run again (docs/spec/codec-placement.md, "Moving to a new layout"). The same rules as rfoundry/codecsave.py.
+// any step, be run again (docs/spec/codec-placement.md, "Moving to a new layout"). The same rules as n2ugsflash/codecsave.py.
 
 import { u32le } from "./bytes.js?v=b13dcbcbc9";
-import { checkForm, forms, fromForm, placedWindows } from "./stockfw.js?v=754a903463";
+import { checkForm, forms, fromForm, placedWindows } from "./stockfw.js?v=de02f2c4b3";
 
 // The stock profiles whose codec this board runs
 export const profilesFor = (board, fb) =>
@@ -149,7 +149,7 @@ export async function saveCodec(board, segments, uid = null) {
 // {profile, segments, uid} from a saved copy, checked against the profile, or null. uid: the radio's chip UID, when
 // known: its own copy, else (not strict) one an earlier page saved without a UID. No UID: the copy saved last. A copy
 // saved under an id an earlier release reported (board.codec.former) is found too: the codec is the same, only where
-// it was read (the same rules as rfoundry's codecsave.find)
+// it was read (the same rules as n2ugs-flash's codecsave.find)
 export async function loadCodec(board, fb, { uid = null, strict = false } = {}) {
 	let want = uid ? [uid.toLowerCase(), ...(strict ? [] : [null])] : [null];
 	if (!uid) {

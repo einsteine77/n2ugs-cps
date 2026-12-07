@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
-// A radio that runs another open firmware (one that speaks the open-firmware CPS protocol), read before RadioFoundry is installed: a full backup
+// A radio that runs another open firmware (one that speaks the open-firmware CPS protocol), read before N2UGS Firmware is installed: a full backup
 // over that firmware's own CPS serial protocol (docs/spec/open-firmware-cps.md), and from it the bootloader key and the
 // voice codec, so the install needs no stock firmware file.
 //
@@ -18,10 +18,10 @@
 // known key (family usb-dfu, key_sha256). Everything else about the radio comes from the board data.
 
 import { hex, sha256 } from "./bytes.js?v=b13dcbcbc9";
-import { LinkError, parseRadioInfo, flashBytes, RADIO_INFO_LEN } from "./link.js?v=032dc87cb8";
-import { findKey } from "./bootkey.js?v=f6d3a578e1";
-import { fromFlash, fromMoved } from "./stockfw.js?v=754a903463";
-import { profilesFor } from "./codecsave.js?v=83f320043b";
+import { LinkError, parseRadioInfo, flashBytes, RADIO_INFO_LEN } from "./link.js?v=876e3dd967";
+import { findKey } from "./bootkey.js?v=1768f3855c";
+import { fromFlash, fromMoved } from "./stockfw.js?v=de02f2c4b3";
+import { profilesFor } from "./codecsave.js?v=7540702572";
 
 export const CLIP = 2045;			// the most an R request asks (open-firmware-cps.md 2.1)
 export const VFO = [0x7590, 0x7600];		// area 1's live VFO overlay (2.2)
@@ -173,7 +173,7 @@ export async function keyFromImage(img, board, keyLen) {
 }
 
 // The codec in a read of the MCU flash (img from base): {profile, segments (as the merge writes them), save (what
-// codecsave.js keeps), where}, or null. First the forms stockfw.fromFlash knows (stock addresses, RadioFoundry's
+// codecsave.js keeps), where}, or null. First the forms stockfw.fromFlash knows (stock addresses, N2UGS Firmware's
 // placement); then a copy another firmware moved anywhere (stockfw.fromMoved: the code at any word boundary, the
 // tables at their stock address or moved, the move undone with the codec map, the stock SHA-256s checked), placed as a
 // merge from the stock file places it. Every profile for the radio is tried, a codec from another radio's file too

@@ -3,15 +3,15 @@
 // What layout a codeplug image or SPI flash dump holds (docs/spec/codeplug-stock-tyt.md 2): the open-firmware layout
 // (open-firmware-cps.md 7), a stock TYT-family codeplug, a stock DM-32UV one (dm32-stock-codeplug.md 3), nothing
 // (blank), or something else. Decided from the
-// records each layout marks as in use, so stock bytes RadioFoundry hasn't overwritten yet don't hide a RadioFoundry codeplug.
+// records each layout marks as in use, so stock bytes N2UGS Firmware hasn't overwritten yet don't hide a N2UGS Firmware codeplug.
 
 import {
 	LIMITS, CH_SIZE, bankBitmap, channelAddr, decodeChannel, zoneLayout, ZONE_BITMAP, ZONE_DATA, CONTACTS,
 	CONTACT_SIZE, decodeContact, LIST_COUNTS, LISTS, LIST_SIZE, GENERAL,
-} from "./records.js?v=7d00c5dd42";
+} from "./records.js?v=60e19941b4";
 import { getBcdId } from "./fields.js?v=33f6aa5be1";
-import { STOCK, stockBytes, stockEvidence, stockDmrId, RDT_MD380, RDT_UV380 } from "./stock_tyt.js?v=a6e34407d5";
-import { DM32_STOCK, stockEvidence as dm32Evidence } from "./stock_baofeng.js?v=78300b44e3";
+import { STOCK, stockBytes, stockEvidence, stockDmrId, RDT_MD380, RDT_UV380 } from "./stock_tyt.js?v=000167d6c3";
+import { DM32_STOCK, stockEvidence as dm32Evidence } from "./stock_baofeng.js?v=d5f73d263c";
 
 // A Latin-1 name field: {text, ok}; ok when the text is printable and only 0x00 or 0xFF follow it
 export function latinName(b, off, len) {
@@ -96,9 +96,9 @@ export function classify(bytes) {
 		return st.good && st.bad * 4 <= st.good ? { layout: DM32_STOCK, ...st } : null;
 	};
 	if (ev.good && ev.bad * 4 <= ev.good) {
-		// A radio put back on its stock firmware after RadioFoundry keeps RadioFoundry's records where the stock codeplug
+		// A radio put back on its stock firmware after N2UGS Firmware keeps N2UGS Firmware's records where the stock codeplug
 		// doesn't reach, but both layouts keep their general settings in the chip's first sectors: a stock DMR ID beside
-		// none of RadioFoundry's means the stock software wrote last (spec section 2, step 1)
+		// none of N2UGS Firmware's means the stock software wrote last (spec section 2, step 1)
 		const back = !(bytes.length >= GENERAL + 12 && getBcdId(bytes, GENERAL + 8)) && stockDmrId(sb) ? stock() : null;
 		return back || { layout: "openfw", ...ev };
 	}

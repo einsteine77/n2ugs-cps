@@ -5,8 +5,8 @@
 // is built with an error reporting address (site.json "reports"), errors are also sent automatically with the log's
 // last steps (diag.trail) but no wire log or radio data, and the dialog can send the whole report too. ?reporting=0 turns sending off.
 
-import * as diag from "./diag.js?v=9d12d6e6c4";
-import { h, t, num, ROOT, button, download, stopBars } from "./flasher/dom.js?v=b9c5f1491f";
+import * as diag from "./diag.js?v=0363cffb3c";
+import { h, t, num, ROOT, button, download, stopBars } from "./flasher/dom.js?v=324137b649";
 import { zip } from "./flasher/zip.js?v=1a8b14e683";
 import { reportBody, sendProblemReport, contactOk, practiceFetch } from "./problemreport.js?v=a09a3add8c";
 
@@ -96,7 +96,7 @@ async function startSentry(dsn, tool) {
 	const S = globalThis.Sentry;
 	S.init({
 		dsn,
-		release: site.git ? `rfoundry-site@${site.git}` : undefined,
+		release: site.git ? `n2ugs-cps@${site.git}` : undefined,
 		environment: location.hostname,
 		sendDefaultPii: false,
 		defaultIntegrations: false,		// no console, click or fetch breadcrumbs: only what diag.error hands over
@@ -233,7 +233,7 @@ export function reportDialog() {
 	const d = h("dialog", { class: "confirm report-dialog", "aria-labelledby": "report-title" });
 	const save = button(t("report.download"), async () => {
 		const { files } = await bundle(text.value, picked());
-		download(`rfoundry-bug-report-${diag.report().tool || "web"}-${stamp()}.zip`, await zip(files), "application/zip");
+		download(`n2ugs-bug-report-${diag.report().tool || "web"}-${stamp()}.zip`, await zip(files), "application/zip");
 		result.replaceChildren(h("p", { class: "notice ok" }, t("report.downloaded")));
 	}, { primary: !sentry && !backend });
 	// the project's backend: the report and the checked files, the user's message and address if given
@@ -264,7 +264,7 @@ export function reportDialog() {
 			const id = sentry.withScope((scope) => {
 				for (const f of files) scope.addAttachment({ filename: f.name, data: f.data });
 				scope.setTag("user_report", "yes");
-				scope.setContext("rfoundry", rep.context);
+				scope.setContext("n2ugs", rep.context);
 				const last = rep.errors.at(-1);
 				return sentry.captureMessage(`Bug report: ${(text.value || last?.message || "no description").slice(0, 120)}`, "error");
 			});

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
-// The HR_C7000 radios' program flash, seen from the web flasher: what a read of it holds (RadioFoundry, stock firmware, the
-// codec and where), the codec slot RadioFoundry boots from, and the bytes an install writes. A port of tools/hrc7000_codec.py
+// The HR_C7000 radios' program flash, seen from the web flasher: what a read of it holds (N2UGS Firmware, stock firmware, the
+// codec and where), the codec slot N2UGS Firmware boots from, and the bytes an install writes. A port of tools/hrc7000_codec.py
 // (locate, slot_bytes, parse_slot, the stock-file windows); the layout and the codec profiles come from that file and
 // stub/stubtool.py through data/flash-boards.json ("c7000"), so the two read the same table.
 //
@@ -9,19 +9,19 @@
 //   0x00000 .. 0x0C000   the Baofeng bootloader: never written. On a board the boot ROM starts directly (rom_entry) the
 //                        original firmware starts here, after the boot ROM's flag sector at 0, which an install
 //                        writes last (c7000ui.js installWrite)
-//   0x0C000 .. slot      the application (stock firmware, or RadioFoundry)
-//   slot .. 0x100000     RadioFoundry's codec slot: a 128-byte header, the radio's own stock codec code and tables, and
+//   0x0C000 .. slot      the application (stock firmware, or N2UGS Firmware)
+//   slot .. 0x100000     N2UGS Firmware's codec slot: a 128-byte header, the radio's own stock codec code and tables, and
 //                        the relocation list: the words the firmware moves when it copies the code to its window
 //                        (platform/hrc7000/codec_slot.h, docs/spec/codec-placement.md)
 //
 // The codec is DVSI's and Baofeng's. It only ever moves between the user's radio, files and this browser.
 
 import { concat, crc32, sha256, u32le, le32, startsWith } from "./bytes.js?v=b13dcbcbc9";
-import { byCodeSha, checkWords } from "./codecmap.js?v=4a3e960365";
-import { ECC } from "./stub.js?v=3b98bfb277";
+import { byCodeSha, checkWords } from "./codecmap.js?v=34b57bcd1a";
+import { ECC } from "./stub.js?v=f788a1d1d2";
 
 // code: as stockfw.js StockError's, for the page's explanation (explain.js) and the error report; "image" is a
-// RadioFoundry image the codec slot can't take (the user's own build), not a vendor file
+// N2UGS Firmware image the codec slot can't take (the user's own build), not a vendor file
 export class CodecError extends Error {
 	constructor(message, code = "internal") {
 		super(message);
@@ -87,7 +87,7 @@ export async function locateCodec(progmem, c, boardId) {
 
 // The flash offset of the first codec signature on a word boundary in buf[from, to), or -1. A stock build whose codec
 // is a compile no profile describes (the DB25-D's 020: other code bytes, another RAM address) still starts with it,
-// which tells "a codec RadioFoundry has no recipe for" from "no codec at all". The signature alone never makes a codec usable.
+// which tells "a codec N2UGS Firmware has no recipe for" from "no codec at all". The signature alone never makes a codec usable.
 export function codecSignature(buf, c, from = 0, to = buf.length) {
 	const sig = sigBytes(c);
 	for (let at = find(buf, sig, from); at >= 0 && at + sig.length <= to; at = find(buf, sig, at + 1)) if (at % 4 === 0) return at;
@@ -218,12 +218,12 @@ export async function parseSlot(c, boardId, slot) {
 	return { length: r.end, version: r.version, tag: r.tag, crc: r.crc, codeSha, name: known?.name || null };
 }
 
-const RFOUNDRY_MARK = new TextEncoder().encode("RadioFoundry");
-// Builds flashed before the project was renamed carry the old name in the same place: still RadioFoundry firmware
+const N2UGS_MARK = new TextEncoder().encode("RadioFoundry");
+// Builds flashed before the project was renamed carry the old name in the same place: still N2UGS Firmware firmware
 const LEGACY_MARK = new TextEncoder().encode("OpenDigitalRadio");
 
 // What a program flash read holds: {firmware: "rfoundry" | "stock" | "empty" | "unknown", slot: parseSlot() | null,
-// codec: locateCodec() | null (the stock codec in the application area), otherCodec: whether firmware that isn't RadioFoundry
+// codec: locateCodec() | null (the stock codec in the application area), otherCodec: whether firmware that isn't N2UGS Firmware
 // carries a codec no profile describes (a stock version without a recipe)}
 export async function analyze(progmem, c, boardId) {
 	const app = progmem.subarray(c.app_start, c.boards[boardId].slot[0]);
@@ -234,7 +234,7 @@ export async function analyze(progmem, c, boardId) {
 	// the codec step asks for a stock file as for a codec it doesn't know
 	const codec = found && codecMap(c, found) ? found : null;
 	const firmware = app.subarray(0, 4096).every((b) => b === 0xFF) ? "empty"
-		: find(app, RFOUNDRY_MARK) >= 0 || find(app, LEGACY_MARK) >= 0 ? "rfoundry" : found ? "stock" : "unknown";
+		: find(app, N2UGS_MARK) >= 0 || find(app, LEGACY_MARK) >= 0 ? "rfoundry" : found ? "stock" : "unknown";
 	const otherCodec = (firmware === "unknown" && codecSignature(app, c) >= 0) || (!!found && !codec);
 	return { firmware, slot, slotBytes: slot ? slotRaw.slice(0, slot.length) : null, codec, otherCodec };
 }
@@ -282,7 +282,7 @@ export function progmemFromFile(c, boardId, data, header = undefined) {
 	return progmem;
 }
 
-// A whole program flash read of this radio that holds no codec RadioFoundry knows (a stock build without a profile, a
+// A whole program flash read of this radio that holds no codec N2UGS Firmware knows (a stock build without a profile, a
 // radio already on another firmware): the bootloader's ID string in its first 48 KB names the radio, and the application
 // area holds something. Not a source for the codec, but a restore puts it back as it is, as a backup's program memory
 export function isProgmemDump(data, c, boardId) {

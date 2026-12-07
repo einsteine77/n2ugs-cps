@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // TYT / Baofeng stock firmware files in the browser: container, decryption, codec extraction, key derivation.
-// A port of tools/rfoundry/rfoundry/stockfw.py; the profiles come from that file through data/flash-boards.json, so
+// A port of tools/n2ugsflash/n2ugsflash/stockfw.py; the profiles come from that file through data/flash-boards.json, so
 // both read the same table. The codec and the key are only ever handled on the user's machine.
 
 import { u32le, sha256, startsWith, crc32, hex } from "./bytes.js?v=b13dcbcbc9";
-import { byCodeSha, moveCode, moveBranches, branchesIn, moveWindow, unmoveWindow, tableWindow, relocate, MapError } from "./codecmap.js?v=4a3e960365";
+import { byCodeSha, moveCode, moveBranches, branchesIn, moveWindow, unmoveWindow, tableWindow, relocate, MapError } from "./codecmap.js?v=34b57bcd1a";
 
 // code: what kind of problem it is, for the page's explanation (explain.js) and the error report: "not-vendor" (not a
 // vendor firmware file), "damaged", "other-radio" (a file for another radio; params.board names it), "wrong-key" (it
@@ -250,7 +250,7 @@ export async function extract(data, key, fb, profiles = fb.profiles, boardId = n
 // The codec in a read of a radio's internal flash (stockfw.from_flash; the bytes from base, normally the whole 1 MB):
 // {profile, segments} as the merge writes them, or null. A radio on its stock firmware holds a build's windows plain at
 // their stock addresses (found by their SHA-256), placed here as a merge from the stock file places them; a radio
-// running RadioFoundry holds them placed, and they are taken as they are; one where an earlier release put them (a
+// running N2UGS Firmware holds them placed, and they are taken as they are; one where an earlier release put them (a
 // "former" placement) is taken back to stock and placed again. No key is needed.
 export async function fromFlash(flash, fb, profiles = fb.profiles, base = 0x08000000) {
 	const grab = (wins) => {
@@ -361,7 +361,7 @@ export function stockApplication(data, key, board, fb) {
 }
 
 // Recover the 1024-byte bootloader key from a stock file, checked against its published SHA-256: the same steps and
-// tie orders as rfoundry's stockfw.derive_key, so both give the same key. The payload is plain XOR key[i mod 1024].
+// tie orders as n2ugs-flash's stockfw.derive_key, so both give the same key. The payload is plain XOR key[i mod 1024].
 // The column vote is enough for a DM-1701 image (0x00 dominates every column); the MD-380 image votes about a third of
 // the columns wrong, so a byte-pair model learned from the file itself (refine) re-picks them. A wrong key can't pass
 // the hash check, and no key material is needed or stored.
@@ -435,7 +435,7 @@ async function alternatives(base, cands, order, wantSha, maxAlternatives) {
 	return null;
 }
 
-// Bigram refinement of a voted key (rfoundry stockfw._refine). pairs[j] counts the cipher byte pairs (column j-1,
+// Bigram refinement of a voted key (n2ugs-flash stockfw._refine). pairs[j] counts the cipher byte pairs (column j-1,
 // column j), so a key guess gives the plain pair counts without touching the payload again; even and odd columns keep
 // separate models (Thumb-2 halfwords, little endian words). Round 0 learns only from the seed columns (the clearest
 // votes) and re-picks the others among their vote candidates (strict: only next to a seed column, judged against its

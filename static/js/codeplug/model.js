@@ -13,16 +13,16 @@ import {
 	ZONE_BITMAP, ZONE_DATA, ZONE_RECORD, CONTACTS, CONTACT_SIZE, decodeContact, encodeContact, LIST_COUNTS, LISTS,
 	LIST_SIZE, decodeList, encodeList, DTMF_CONTACTS, decodeDtmf, encodeDtmf, validDtmf, APRS_BASE, APRS_SIZE,
 	decodeAprs, encodeAprs, decodeGeneral, encodeGeneral, VFO, LUCZ,
-} from "./records.js?v=7d00c5dd42";
+} from "./records.js?v=60e19941b4";
 import { parseTone, nameBytes } from "./fields.js?v=33f6aa5be1";
 import { readHeader } from "./iddb.js?v=3b32862a1f";
 import { decodeChannelMdc, mdcDmrId, validateChannelMdc } from "./mdctx.js?v=8d56a2f97e";
 import { decodeMdc, withMdcContacts, encodeMdcTable, encodeMdcIddb, validateMdc } from "./mdcunits.js?v=5789b4f791";
 import { decodeFire, encodeFire, OLD_FIRE_KEYS, validateFire } from "./firetones.js?v=69bf5044f2";
 import { decodeArea, keyValid, KEYS, RECORD_KEYS, recordValid, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=3b7e2e7f9a";
-import { decodeModes, encodeModes, syncModes, setKind, removeModes, validateModes, modeAreaUse, MODE_LIMITS } from "./channelmodes.js?v=cda03d921f";
+import { decodeModes, encodeModes, syncModes, setKind, removeModes, validateModes, modeAreaUse, MODE_LIMITS } from "./channelmodes.js?v=bf38cda182";
 
-import { encodeBootColor } from "./bootimage.js?v=675d1bf342";
+import { encodeBootColor } from "./bootimage.js?v=d6cb68dc1a";
 import { decodeKpg, encodeKpg, syncKpg } from "./kpg.js?v=0d6557b3c6";
 import { decodeContactModes, encodeContactModes, idOutOfRange, decodeContactSystems, encodeContactSystems } from "./contactmodes.js?v=9c34344e19";
 import { decodeNxdnAlias, encodeNxdnAlias } from "./nxdnalias.js?v=8d27893c58";

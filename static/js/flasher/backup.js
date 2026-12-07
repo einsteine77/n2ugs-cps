@@ -19,8 +19,8 @@
 
 import { equal, hex, sha256 } from "./bytes.js?v=b13dcbcbc9";
 import { zip, unzip } from "./zip.js?v=1a8b14e683";
-import { debugLinkReader } from "./readers.js?v=0162e642ab";
-import { parseRadioInfo, flashBytes } from "./link.js?v=032dc87cb8";
+import { debugLinkReader } from "./readers.js?v=c18800b98b";
+import { parseRadioInfo, flashBytes } from "./link.js?v=876e3dd967";
 
 export const FORMAT = "rfoundry-backup/1";
 // Bundles made before the project was renamed: same layout, the old format id and firmware kind
@@ -30,7 +30,7 @@ export const CODEPLUG_SPAN = 0x120000;	// the open-firmware layout: emulated EEP
 
 export class BackupError extends Error {}
 
-// Read a radio that runs RadioFoundry. what: {internal, spi: "full" | "codeplug" | "none", security}. Returns the parts.
+// Read a radio that runs N2UGS Firmware. what: {internal, spi: "full" | "codeplug" | "none", security}. Returns the parts.
 // readers (readers.js): bulk readers to try first, in order, for the two memories; the debug link reads them when
 // none opens. The small parts the codeplug protocol serves (radio info, security registers) come first, before a
 // reader may hand the radio over to a loader. A build may not serve the security registers there: then a reader is
@@ -61,7 +61,7 @@ export async function readRadio(link, board, radio, { what = {}, progress = () =
 		}
 	}
 	// A loader bounds the MCU flash by the chip's own size register, which on some parts reads less than the board's
-	// flash (512 KB on a 1 MB chip whose top sectors hold the codec): the loader refuses the top. RadioFoundry reads
+	// flash (512 KB on a 1 MB chip whose top sectors hold the codec): the loader refuses the top. N2UGS Firmware reads
 	// the board's whole flash in place, so then it reads the internal flash, before any hand-over. A size it didn't
 	// give (no answer twice) is taken as short too: the read in place is slower, but a loader that refuses the top
 	// fails the whole backup (seen in the field)

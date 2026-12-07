@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // The codec decision: keep the codec already in the radio, or write it from the copy this browser saved from the radio
-// or from the user's stock file. The same rules as decide_codec() in tools/rfoundry/rfoundry/cli.py (docs/dev/release.md
+// or from the user's stock file. The same rules as decide_codec() in tools/n2ugsflash/n2ugsflash/cli.py (docs/dev/release.md
 // "Codec handling"): where the radio's codec can't be kept or checked, the saved copy comes before the stock file.
-// Returns {mode, why, risk, expectCodec} or throws DecisionError with what the user can do. why and risk are rfoundry's
+// Returns {mode, why, risk, expectCodec} or throws DecisionError with what the user can do. why and risk are n2ugs-flash's
 // English (the trail and the tests read them); the page shows whyKey and riskKey from its catalog, with args (a value
 // {key, args} is itself a catalog string).
 
-import { KEEP, MERGE } from "./plan.js?v=4dc70dac23";
+import { KEEP, MERGE } from "./plan.js?v=60b41549c4";
 
-// message: the whole sentence (rfoundry's wording); reason: why, without the advice, for a page that gives its own
+// message: the whole sentence (n2ugs-flash's wording); reason: why, without the advice, for a page that gives its own
 // key, args: the reason in the page's catalog; hint: the page adds that a stock file gives the codec
-// Whether the codec a running RadioFoundry reports (VERSION codec=) is one this board can use: the rule of
-// Board.codec_present in tools/rfoundry/rfoundry/boards.py. A board with a codec slot reports "<board>-<build>", the stock
+// Whether the codec a running N2UGS Firmware reports (VERSION codec=) is one this board can use: the rule of
+// Board.codec_present in tools/n2ugsflash/n2ugsflash/boards.py. A board with a codec slot reports "<board>-<build>", the stock
 // build its slot was made from ("<board>-049"), and every build's slot holds a working codec
 export function codecPresent(board, reported) {
 	if (reported === board.codec.id) return true;
@@ -32,7 +32,7 @@ export class DecisionError extends Error {
 
 const W = "flash.codec.why.", R = "flash.codec.risk.", E = "flash.codec.why_not.";
 
-// probe: what a running RadioFoundry radio said (link.probe), or null. stockInstalled: the stock version the user says the
+// probe: what a running N2UGS Firmware radio said (link.probe), or null. stockInstalled: the stock version the user says the
 // radio runs, or null. runsStock: the user says the radio runs its original firmware, version known or not (implied by
 // stockInstalled). haveStock: the user gave a stock file that can be a codec source. haveSaved: the codec read
 // back from this radio (codecsave.js), used where an update can't keep it or the radio's codec can't be checked. savedKept:
@@ -48,7 +48,7 @@ export function decideCodec(board, manifest, { requested = null, haveStock = fal
 		return { mode: MERGE, why: "the codec is taken from your stock file, as selected", whyKey: W + "merge_selected", expectCodec: true };
 	}
 	if (!board.keep_codec_supported) {
-		// RadioFoundry's own layout on this radio, not the radio or what it runs now: the image shares a flash sector with the codec
+		// N2UGS Firmware's own layout on this radio, not the radio or what it runs now: the image shares a flash sector with the codec
 		const why = `On the ${board.name}, every installation overwrites part of the codec, so the codec is written back`;
 		const lower = `${why.charAt(0).toLowerCase()}${why.slice(1)}`;
 		const args = { board: board.name };
@@ -83,7 +83,7 @@ export function decideCodec(board, manifest, { requested = null, haveStock = fal
 		throw new DecisionError(`The radio has no codec (${what}); ${mergeHint}.`, `The radio has no codec (${what}).`, { key: E + "missing", args, hint: true });
 	}
 	if (haveSaved && requested !== KEEP) return { mode: MERGE, source: "saved", why: "the codec is written from the copy saved from your radio, so it does not depend on what the radio holds now", whyKey: W + "saved_first", expectCodec: true };
-	// no version of the original firmware holds the codec where RadioFoundry keeps it, so a kept codec is known to be missing
+	// no version of the original firmware holds the codec where N2UGS Firmware keeps it, so a kept codec is known to be missing
 	if ((runsStock || stockInstalled) && requested === KEEP && !board.codec.installed.length)
 		return { mode: KEEP, why: "the codec is not changed, as selected, although the original firmware never stores it where N2UGS Firmware uses it",
 			whyKey: W + "keep_never_stored", risk: "DMR voice is not available (FM works) until the radio is reinstalled with your stock file", riskKey: R + "no_voice", expectCodec: false };

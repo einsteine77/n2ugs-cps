@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 lyra XE1POC
-"""Point the site at a new DM-32UV firmware image. Takes the image's rfoundry-release/1 manifest (made by
-tools/release.py in the firmware tree, the image next to it), copies both into firmware/dm32/ (removing the old ones)
-and rewrites data/releases.json, the list the flasher installs from, and firmware/dm32/SHA256SUMS.
+"""Point the site at a new DM-32UV firmware image. Takes the image's release manifest (the .json the firmware
+release attaches, the image next to it), copies both into firmware/dm32/ as n2ugs-dm32-<version>.bin/.json (removing
+the old ones) and rewrites data/releases.json, the list the flasher installs from, and firmware/dm32/SHA256SUMS.
 
-    python tools/set_firmware.py path/to/rfoundry-dm32-<version>.json [variant.json ...]
+    python tools/set_firmware.py path/to/<release>.json [variant.json ...]
 
 Refuses a manifest for another radio, one that says it includes the codec, an image that doesn't match it, and an
 image that would reach the codec's flash window: this repository must never carry the AMBE codec.
@@ -28,7 +28,7 @@ def read_release(man_path):
 	with open(man_path, encoding="utf-8") as f:
 		m = json.load(f)
 	if m.get("format") != "rfoundry-release/1" or m.get("board") != "dm32":
-		sys.exit("not a DM-32 rfoundry-release/1 manifest")
+		sys.exit("not a DM-32 release manifest")
 	name = m["image"]["file"]
 	with open(os.path.join(os.path.dirname(os.path.abspath(man_path)), name), "rb") as f:
 		image = f.read()
@@ -38,8 +38,11 @@ def read_release(man_path):
 	end = int(m["ranges"][0]["addr"], 16) + len(image)
 	if m["codec"]["included"] or "codec" in name or any(end > int(w["addr"], 16) for w in m["codec"]["windows"]):
 		sys.exit("refused: %s would carry or reach the codec" % name)
-	base = name[:-len(".bin")]
-	# The same entry shape as site/rfoundrysite/build.py release_list().
+	# the site's own names: n2ugs-dm32[-<variant>]-<version>, whatever the release called them
+	variant = m.get("variant", "full")
+	base = "n2ugs-dm32-%s%s" % ("" if variant == "full" else variant + "-", m["version"])
+	m["image"]["file"] = name = base + ".bin"
+	# The same entry shape as the upstream site build's release list.
 	entry = {"board": "dm32", "variant": m.get("variant", "full"), "version": m["version"], "name": "N2UGS Firmware " + m["version"], "git": m.get("git"),
 		 "git_time": m.get("git_time"), "features": m.get("features", ""), "off": m.get("off"),
 		 "image": "firmware/dm32/" + name, "manifest": "firmware/dm32/%s.json" % base,
@@ -58,7 +61,7 @@ def main(man_paths):
 	if any(m.get("git_full") != releases[0][1].get("git_full") or e["version"] != full["version"] for e, m, _ in releases):
 		sys.exit("all variants must come from the same firmware release")
 	for old in os.listdir(DIR):
-		if old.startswith("rfoundry-dm32-"):
+		if old.startswith(("n2ugs-dm32-", "rfoundry-dm32-")):
 			os.remove(os.path.join(DIR, old))
 	sums = []
 	for entry, m, image in releases:

@@ -6,10 +6,10 @@
 // sent anywhere but RadioID itself.
 
 import { register } from "./extensions.js?v=f1b127df20";
-import * as diag from "../diag.js?v=9d12d6e6c4";
-import { h, button, progressBar, num as fmtNum } from "../flasher/dom.js?v=b9c5f1491f";
-import * as radioid from "../codeplug/sources/radioid.js?v=2aded2eb07";
-import { writeIddb, eraseIddb, convertIddb, addContacts, iddbEnd, iddbSize, iddbRecords } from "../codeplug/sources/output.js?v=a392c945ac";
+import * as diag from "../diag.js?v=0363cffb3c";
+import { h, button, progressBar, num as fmtNum } from "../flasher/dom.js?v=324137b649";
+import * as radioid from "../codeplug/sources/radioid.js?v=24e3fb98b3";
+import { writeIddb, eraseIddb, convertIddb, addContacts, iddbEnd, iddbSize, iddbRecords } from "../codeplug/sources/output.js?v=ca9f56bd8a";
 import { TEXT_LENGTHS } from "../codeplug/iddb.js?v=3b32862a1f";
 
 const PREFS = "rfoundry-editor-radioid";

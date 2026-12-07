@@ -530,7 +530,7 @@
   },
   {
    "name": "MDNS",
-   "title": "mDNS / DNS-SD (rfoundry-<id>.local)",
+   "title": "mDNS / DNS-SD",
    "group": "Network (USB network adapter and IP over DMR)",
    "help": "mDNS / DNS-SD responder on the USB network link: <host>.local and the radio's services (needs DMR_IP_GATEWAY, the IP stack it runs on; core/net/mdns.c, docs/spec/mdns.md)",
    "needs": {
@@ -1229,7 +1229,7 @@
    "name": "RX_EXT_ON",
    "title": "RX_EXT_ON",
    "group": "Other",
-   "help": "the Settings > Advanced > RX past bands switch starts on (a first start, a factory reset): this fork's choice; RadioFoundry's is off. Needs RX_EXT",
+   "help": "the Settings > Advanced > RX past bands switch starts on (a first start, a factory reset): this fork's choice; the upstream default is off. Needs RX_EXT",
    "needs": {
     "all": [],
     "any": []
@@ -1313,7 +1313,7 @@
    "bytes": {
     "DM-1701": "520*"
    },
-   "notes": "Needs a vibration motor (hal_power_t.vibrate): none of these radios has one RadioFoundry drives. On for the DM-1801 Pro. Measured 2026-10-16 with CONFIG_SNMP=n; 236 B with LTO"
+   "notes": "Needs a vibration motor (hal_power_t.vibrate): none of these radios has one the firmware drives. On for the DM-1801 Pro. Measured 2026-10-16 with CONFIG_SNMP=n; 236 B with LTO"
   },
   {
    "name": "GPS",
@@ -1350,7 +1350,7 @@
    "name": "STUB_ENTRY",
    "title": "Loader hand-over (stub entry, command 0x1A)",
    "group": "Host link and USB",
-   "help": "runtime RAM-monitor entry: command 0x1A on the host port loads the host's flash-access stub into free RAM and jumps to it without a power cycle, so updates need no key combo at power-on (the web flasher, stub/stubtool.py, rfoundry; core/stubentry, docs/spec/stub-entry.md). Its own feature: with the debug link off it answers on its own small listener (PING, VERSION, STUB). Needs HOSTLINK (the task that owns the port) and a platform with hal_system_t.enter_stub: the HR_C7000, and the STM32F4 with an 8 KB staging buffer (docs/spec/stub-stm32f4.md). On wherever the host link is; a board leaves it off in its config.mk only for a stated reason",
+   "help": "runtime RAM-monitor entry: command 0x1A on the host port loads the host's flash-access stub into free RAM and jumps to it without a power cycle, so updates need no key combo at power-on (the web flasher, stub/stubtool.py, n2ugs-flash; core/stubentry, docs/spec/stub-entry.md). Its own feature: with the debug link off it answers on its own small listener (PING, VERSION, STUB). Needs HOSTLINK (the task that owns the port) and a platform with hal_system_t.enter_stub: the HR_C7000, and the STM32F4 with an 8 KB staging buffer (docs/spec/stub-stm32f4.md). On wherever the host link is; a board leaves it off in its config.mk only for a stated reason",
    "needs": {
     "all": [
      "HOSTLINK"
@@ -1443,7 +1443,7 @@
    "name": "FAULT_TRACE",
    "title": "Fault trace on the host UART",
    "group": "Host link and USB",
-   "help": "the fault trace: a CPU fault prints its registers on the host UART, three framed lines a second apart, before the restart (core/crash/crash_trace.c, tools/rfoundry_fault_trace.py; docs/spec/crash-log.md 2.3). Only where the host port is a UART the fault handler can drive polled: the HR_C7000 radios (the STM32 radios' config.mk turn it off: USB only). Off: straight to the record and the restart. Needs nothing else",
+   "help": "the fault trace: a CPU fault prints its registers on the host UART, three framed lines a second apart, before the restart (core/crash/crash_trace.c, the fault trace tool; docs/spec/crash-log.md 2.3). Only where the host port is a UART the fault handler can drive polled: the HR_C7000 radios (the STM32 radios' config.mk turn it off: USB only). Off: straight to the record and the restart. Needs nothing else",
    "needs": {
     "all": [],
     "any": []

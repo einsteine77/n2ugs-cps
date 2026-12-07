@@ -2,67 +2,67 @@
 // Copyright (c) 2026 The RadioFoundry Authors
 // The web flasher: a step-by-step page over the modules beside it. Three tasks:
 //
-//   update    a radio that runs RadioFoundry: connect once, keep its build (or edit it), write the current release
-//   install   pick the radio and the build, find out what runs on the radio (backing it up if it runs RadioFoundry), decide
-//             the codec, write through the bootloader (or, on a radio already running RadioFoundry with stub entry, through
+//   update    a radio that runs N2UGS Firmware: connect once, keep its build (or edit it), write the current release
+//   install   pick the radio and the build, find out what runs on the radio (backing it up if it runs N2UGS Firmware), decide
+//             the codec, write through the bootloader (or, on a radio already running N2UGS Firmware with stub entry, through
 //             the STM32F4 loader: f4stub.js), check the result and complete the backup
-//   backup    read everything a radio running RadioFoundry can give into a bundle the user keeps (over the debug link, or
-//             through the STM32F4 loader when RadioFoundry offers it: readers.js)
-//   restore   put a radio back from a bundle: exactly as it was on RadioFoundry, or back on stock firmware
+//   backup    read everything a radio running N2UGS Firmware can give into a bundle the user keeps (over the debug link, or
+//             through the STM32F4 loader when N2UGS Firmware offers it: readers.js)
+//   restore   put a radio back from a bundle: exactly as it was on N2UGS Firmware, or back on stock firmware
 //
 // How a radio is reached (which steps a task takes on it) is its backend's business: backends.js.
 //
 // Everything runs in the page: release images come from this site, custom images from the build API, stock files
 // and backups from the user's disk, which never leave it. Add #sim=<board>-stock to the address for a simulated radio
-// on its stock firmware (no hardware; for trying the flow), #sim=<board> for one that already runs RadioFoundry, #sim for the
+// on its stock firmware (no hardware; for trying the flow), #sim=<board> for one that already runs N2UGS Firmware, #sim for the
 // first radio on stock firmware. The fake is built from the board's data.
 
 import { supportAfterSuccess } from "../support.js?v=10ba9525e4";
 import { hex, sha256, toHex, fromHex, startsWith, sleep } from "./bytes.js?v=b13dcbcbc9";
 import { unzip } from "./zip.js?v=1a8b14e683";
-import * as stockfw from "./stockfw.js?v=754a903463";
-import { openVendorFile, describe as describeVendorFile, analysisCandidate, offerFile, logId, whyNot } from "./vendorfile.js?v=bc9a56ec77";
-import { pickProblem, errorProblem, vendorContext, supportedFiles, foldSupported, keepNote, nowFor, nowChoice, OFFER } from "./explain.js?v=e09d872692";
-import { confirmNoCodec } from "./nocodec.js?v=3563cf1466";
-import { makePlan, KEEP, MERGE } from "./plan.js?v=4dc70dac23";
-import { radioPicture, holdKeys, hasNoScreen } from "./radiotop.js?v=3392e9fa95";
-import { validRef, refShort, defaultRef, firmwareName, betaLink } from "./version.js?v=74058fdb2b";
-import { verify, segments, forDevBuild } from "./manifest.js?v=b64d948e3b";
-import { Dfu, DfuError, NormalModeError, WebUsbTransport, checkKey, usbSupported } from "./dfu.js?v=35b1ba1fb0";
-import { Link, LinkError, CableError, SerialStream, RFOUNDRY_USB, RFOUNDRY_NET, probe, whyNoAnswer, noAnswerKey, serialSupported, serialApi, browserErrorKey, knownRadioPort } from "./link.js?v=032dc87cb8";
-import { readRadio, makeBundle, openBundle, bundleFolder, notBundle, bundleName, describeFirmware, CODEPLUG_SPAN } from "./backup.js?v=2fd03f31cd";
-import { targets, planInternal, planStock, codeplugSectors, writeCodeplug, codeplugLayout } from "./restore.js?v=51758cf24d";
+import * as stockfw from "./stockfw.js?v=de02f2c4b3";
+import { openVendorFile, describe as describeVendorFile, analysisCandidate, offerFile, logId, whyNot } from "./vendorfile.js?v=8e244a194c";
+import { pickProblem, errorProblem, vendorContext, supportedFiles, foldSupported, keepNote, nowFor, nowChoice, OFFER } from "./explain.js?v=92b208abf6";
+import { confirmNoCodec } from "./nocodec.js?v=778f47f8ed";
+import { makePlan, KEEP, MERGE } from "./plan.js?v=60b41549c4";
+import { radioPicture, holdKeys, hasNoScreen } from "./radiotop.js?v=c16ad2fab4";
+import { validRef, refShort, defaultRef, firmwareName, betaLink } from "./version.js?v=7514186121";
+import { verify, segments, forDevBuild } from "./manifest.js?v=304e6dd353";
+import { Dfu, DfuError, NormalModeError, WebUsbTransport, checkKey, usbSupported } from "./dfu.js?v=6af8d2af3e";
+import { Link, LinkError, CableError, SerialStream, N2UGS_USB, N2UGS_NET, probe, whyNoAnswer, noAnswerKey, serialSupported, serialApi, browserErrorKey, knownRadioPort } from "./link.js?v=876e3dd967";
+import { readRadio, makeBundle, openBundle, bundleFolder, notBundle, bundleName, describeFirmware, CODEPLUG_SPAN } from "./backup.js?v=31a84ce894";
+import { targets, planInternal, planStock, codeplugSectors, writeCodeplug, codeplugLayout } from "./restore.js?v=667f0eea9c";
 import { Selection } from "./select.js?v=814aad575e";
-import { codecPresent, decideCodec, DecisionError } from "./decide.js?v=fe950b13ee";
+import { codecPresent, decideCodec, DecisionError } from "./decide.js?v=d28c51b745";
 import { tooBig } from "./buildfit.js?v=1a03787aad";
 import { suggestPack, packCode, startCode, startLanguages, startLanguage, setStartLanguage } from "./langsuggest.js?v=dfcf554486";
-import { readBootKey } from "./bootkey.js?v=f6d3a578e1";
-import { codecSegments, loadCodec, readCodec, saveCodec } from "./codecsave.js?v=83f320043b";
-import { FakeRadio, simulation, randomBytes, rng } from "./fake.js?v=20b8e7b38e";
-import { t, tOr, num, LANG, ROOT, HOME, h, download, filePicker, progressBar, stopBars, logBox, notice, button, spinner, panel, localTime, partNames, barsRunning } from "./dom.js?v=b9c5f1491f";
+import { readBootKey } from "./bootkey.js?v=1768f3855c";
+import { codecSegments, loadCodec, readCodec, saveCodec } from "./codecsave.js?v=7540702572";
+import { FakeRadio, simulation, randomBytes, rng } from "./fake.js?v=1cb376c5d2";
+import { t, tOr, num, LANG, ROOT, HOME, h, download, filePicker, progressBar, stopBars, logBox, notice, button, spinner, panel, localTime, partNames, barsRunning } from "./dom.js?v=324137b649";
 import { stepHistory } from "./stephistory.js?v=f06bcf949c";
-import * as c7ui from "./c7000ui.js?v=d8c93eda99";
-import { variantWarning, variantVerdict } from "./iapui.js?v=5fc440d713";
+import * as c7ui from "./c7000ui.js?v=2898d5a1e0";
+import { variantWarning, variantVerdict } from "./iapui.js?v=6ab323934e";
 import { groups as variantGroups } from "./variant.js?v=aaf5930a92";
-import { FakeC7000, c7000Simulation, fakeC7000Options } from "./fakec7000.js?v=67dea28cbd";
-import { APP_ENTRY } from "./iap.js?v=28d3e9b8dc";
-import { slotBytes, locateCodec } from "./c7000.js?v=2b8f42b9d4";
-import { Stub, StubError } from "./stub.js?v=3b98bfb277";
-import { F4Stub, f4Image, registerShort, withCodec } from "./f4stub.js?v=59c4607374";
-import { f4LoaderReader } from "./readers.js?v=0162e642ab";
-import * as openfw from "./openfw.js?v=68836385b3";
+import { FakeC7000, c7000Simulation, fakeC7000Options } from "./fakec7000.js?v=745a511fa1";
+import { APP_ENTRY } from "./iap.js?v=43e8367ee7";
+import { slotBytes, locateCodec } from "./c7000.js?v=ecf1b0cfbc";
+import { Stub, StubError } from "./stub.js?v=f788a1d1d2";
+import { F4Stub, f4Image, registerShort, withCodec } from "./f4stub.js?v=971375d47b";
+import { f4LoaderReader } from "./readers.js?v=c18800b98b";
+import * as openfw from "./openfw.js?v=6904f94850";
 import { register, backendOf, bundleBackend, allBackends } from "./backends.js?v=baeaadb17d";
-import * as diag from "../diag.js?v=9d12d6e6c4";
-import { initReporting, reportLine, reportingActive, errorNotice, reportButton, setAdapter } from "../report.js?v=24c7185bf3";
-import * as adapter from "./adapter.js?v=5b0c2db381";
-import * as crumbs from "./trail.js?v=5cfaee5f8b";
-import { missingApi, kitPanel, kitLine } from "./manual.js?v=ce5a0308d5";
+import * as diag from "../diag.js?v=0363cffb3c";
+import { initReporting, reportLine, reportingActive, errorNotice, reportButton, setAdapter } from "../report.js?v=44ba5c4d9c";
+import * as adapter from "./adapter.js?v=5cc5c51639";
+import * as crumbs from "./trail.js?v=7760afdee5";
+import { missingApi, kitPanel, kitLine } from "./manual.js?v=fc97157577";
 import { showBetaNotice } from "./beta.js?v=577af8a3f5";
-import { DROP_OK, START_KEEP, currentBuild, planUpdate } from "./update.js?v=b42c8b3b49";
+import { DROP_OK, START_KEEP, currentBuild, planUpdate } from "./update.js?v=68d25d0058";
 import { availableModules, customFirmwareRelease, isStandardPreset, localBuildCommand, moduleEnabled, moduleMissingDependency, moduleOmissions } from "./custommodes.js?v=8d01b5d2f8";
-import { readDfuInfo, choiceFor, hwoptAction, pendingHwopt, majorsFor, runsOriginal, BOOTLOADER } from "./origversion.js?v=f8cb42fcd5";
-import { readOriginal, deviceKind, spiSeconds, Guard } from "./origbackup.js?v=7a73e5cf54";
-import { toSerial, CLICK_WAIT_MS } from "./netmode.js?v=5a268b4df4";
+import { readDfuInfo, choiceFor, hwoptAction, pendingHwopt, majorsFor, runsOriginal, BOOTLOADER } from "./origversion.js?v=dac060c353";
+import { readOriginal, deviceKind, spiSeconds, Guard } from "./origbackup.js?v=e4edab3501";
+import { toSerial, CLICK_WAIT_MS } from "./netmode.js?v=b609664e43";
 
 // ---------------------------------------------------------------------------------------------------------------
 // strings and DOM
@@ -151,11 +151,11 @@ const initialState = () => ({
 const S = initialState();
 
 // Custom builds and the flash log
-const API = "https://api.radiofoundry.org/v1/";
+const API = null;	// N2UGS: no build service, flash log or sample upload: nothing leaves the page
 const N2UGS_NO_REPORTS = true;
-// minimal non-invasive reporting for helping the RadioFoundry project track programming failures; opt out with
+// minimal non-invasive reporting for helping the N2UGS Firmware project track programming failures; opt out with
 // ?reporting=0
-const FLASH_LOG = false;	// Open25-DM32 site: no flash log is sent to the RadioFoundry backend
+const FLASH_LOG = false;	// Open25-DM32 site: no flash log is sent anywhere
 
 // A version link (/flash/?version=<tag, full commit hash or branch name>) builds that version instead of the latest release. The tab keeps
 // it for the session, so a reload or a visit to another page doesn't lose it; ?version= (empty) or the banner drops it.
@@ -210,6 +210,7 @@ function versionBanner() {
 }
 
 async function api(method, path, body) {
+	if (!API) throw new ApiError("no build service on this site");
 	const r = await fetch(new URL(path, API), body ? { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { method });
 	const j = await r.json().catch(() => ({}));
 	if (!r.ok) throw new ApiError(typeof j.detail === "string" ? j.detail : `HTTP ${r.status}`);
@@ -225,7 +226,7 @@ async function api(method, path, body) {
 const analysisOffer = () => null;
 // eslint-disable-next-line no-unused-vars
 function analysisOfferUpstream(cand, boardId, problem = null) {
-	if (!cand || S.sim) return null;
+	if (!API || !cand || S.sim) return null;
 	const internal = problem?.problem === "internal";
 	const dump = problem?.problem === "dump";
 	const status = h("p", { class: "small" });
@@ -295,7 +296,7 @@ function failureNotice(e, file = null) {
 
 // A radio that didn't answer the probe: the message, and what the port gave meanwhile for the report (link.js
 // whyNoAnswer(): nothing, another open firmware that gave its radio info, or another firmware's bytes). written: the
-// manifest of the build just written, so that a RadioFoundry build without the debug link is named as that
+// manifest of the build just written, so that a N2UGS Firmware build without the debug link is named as that
 async function noAnswer(link, { written = null } = {}) {
 	const why = await whyNoAnswer(link, { written });
 	const key = noAnswerKey(why);
@@ -331,9 +332,9 @@ async function noteReadout(data) {
 // Fire and forget: a flash never waits for these or fails because of them. The vendor firmware known by now goes along
 function flashStarted(what) {
 	diag.note("flash started", what);
-	// N2UGS: no flash reports to RadioFoundry's service. This site's firmware isn't theirs, and visitors aren't asked;
+	// N2UGS: no flash reports to N2UGS Firmware's service. This site's firmware isn't theirs, and visitors aren't asked;
 	// the log stays in the page (diag) for a bug report the user chooses to send
-	if (N2UGS_NO_REPORTS) return null;
+	if (N2UGS_NO_REPORTS || !API) return null;
 	const id = useId();
 	if (!id) return null;
 	S.useId = null;
@@ -382,7 +383,7 @@ const STEPS = {
 };
 // An update before the radio is known; its backend then says how it is reached (backends.js)
 STEPS.update = ["update", "write", "done"];
-// A radio running RadioFoundry that updates over the cable has no codec decision to make: the step goes
+// A radio running N2UGS Firmware that updates over the cable has no codec decision to make: the step goes
 const STUB_INSTALL = ["radio", "build", "now", "write", "done"];
 // Installing again from the help task: what runs on the radio is known to be broken, so that question goes
 const RECOVER_INSTALL = ["build", "codec", "write", "done"];
@@ -438,11 +439,11 @@ const fb = () => (S.sim ? S.sim.fb : S.data.fb);
 const available = (r, task) => (!S.sim?.radio || r.id === S.sim.radio) && backendOf(r).available(r, fb(), task);
 
 // The STM32 radios: stock firmware is reached through the AnyRoad bootloader (dfu.js), which takes
-// the key from the stock file; a radio running RadioFoundry with stub entry also updates and backs up through the STM32F4
+// the key from the stock file; a radio running N2UGS Firmware with stub entry also updates and backs up through the STM32F4
 // loader (f4stub.js), and backs up over the debug link without it (backup.js). Stock firmware isn't backed up here.
 register({
 	id: "anyroad-dfu",
-	available: (r, fbd, task) => (task === "backup" ? r.backup.rfoundry === "full" : !!fbd.boards[r.flash.board]?.key_sha256),
+	available: (r, fbd, task) => (task === "backup" ? r.backup.firmware === "full" : !!fbd.boards[r.flash.board]?.key_sha256),
 	// an update writes over the cable when it can, through the bootloader otherwise (its codec decided from the radio)
 	steps: (task, { recovering }) => (task === "update" ? STEPS.update : task !== "install" ? null : recovering ? RECOVER_INSTALL
 		: stubRoute() ? STUB_INSTALL : null),
@@ -450,7 +451,7 @@ register({
 	recovery: { first: "updatemode", stock: "file", reach: null, stockText: "flash.help.fix.stock_text" },
 });
 
-// The STM32F4 loader route (f4stub.js): the radio runs RadioFoundry with stub entry and its codec, the image leaves the codec
+// The STM32F4 loader route (f4stub.js): the radio runs N2UGS Firmware with stub entry and its codec, the image leaves the codec
 // alone, and nobody asked for a bootloader mode. Everything else, a stock radio first of all, uses the bootloader.
 const f4Board = () => fb().f4stub?.boards[S.board?.id];
 // A chip whose flash size register reads less than the firmware's flash: the loader would refuse the top sectors
@@ -469,14 +470,14 @@ const stockGivesCodec = () => !!S.stock && stockfw.profileFor(fb().profiles, S.s
 const stubRoute = () => !!((S.task === "install" || S.task === "update") && f4Board() && S.now?.kind === "rfoundry" && S.now.stubOffer && !S.requested
 	&& (codecPresent(S.board, S.now.probe?.codec) || codecMoves())
 	&& !S.firmware?.manifest.codec?.included && !shortRegister());
-// The loader hand-over RadioFoundry offers now: the one probed before the install, or after a first install (doneView)
+// The loader hand-over N2UGS Firmware offers now: the one probed before the install, or after a first install (doneView)
 // the one the build just written offers, while S.now still says what ran before it
 const loaderOffer = () => (!f4Board() ? null : S.now?.kind === "rfoundry" ? S.now.stubOffer : S.now?.afterOffer || null);
 let f4Json = null;
 const f4StubJson = async () => (f4Json ||= await (await fetch(`${ROOT}data/f4-stub.json`)).json());
 
 // Build options (radios.json flash.build_options, such as the MD-380's band): all chosen, and the value a radio
-// running RadioFoundry reports by its debug link name
+// running N2UGS Firmware reports by its debug link name
 const buildOptions = () => S.radio?.flash.build_options || [];
 const optionsChosen = () => buildOptions().every((o) => S.buildOptions?.[o.name]);
 function optionsFromProbe(p) {
@@ -497,23 +498,23 @@ function optionMismatch(p) {
 // ---------------------------------------------------------------------------------------------------------------
 // connections (real or simulated)
 
-// What runs on the radio, once it answered as RadioFoundry: on the STM32 radios also whether it offers the loader hand-over
+// What runs on the radio, once it answered as N2UGS Firmware: on the STM32 radios also whether it offers the loader hand-over
 // flashKb: the chip's flash size register (INFO_CHIP) on a loader board, null when the radio didn't say: the loader is
 // bounded by it, and some chips read less than the board's flash (f4stub.js registerShort). storage: its settings
 // region (link.js storageInfo), "none" on a memory chip too small to store anything. uid: the chip UID (INFO_CHIP), which
 // names the radio's codec copy in this browser (codecsave.js), null when the radio didn't say
-async function rfoundryNow(link, p) {
+async function n2ugsNow(link, p) {
 	const storage = await link.storageInfo().catch(() => null);
 	if (storage?.region === "nomap") diag.note("no storage region", { flash: await link.flashSize() });
 	const chip = await Promise.resolve().then(() => link.chip()).catch(() => null);
 	const uid = chip?.uid || null;
 	if (!f4Board()) return { kind: "rfoundry", probe: p, stubOffer: null, storage, uid };
-	return { kind: "rfoundry", probe: p, stubOffer: await Stub.rfoundryOffer(link), flashKb: chip?.flashKb ?? null, storage, uid };
+	return { kind: "rfoundry", probe: p, stubOffer: await Stub.n2ugsOffer(link), flashKb: chip?.flashKb ?? null, storage, uid };
 }
 
-const grantedRFoundryPorts = async () => (await serialApi().getPorts()).filter((p) => {
+const grantedN2ugsPorts = async () => (await serialApi().getPorts()).filter((p) => {
 	const i = p.getInfo();
-	return i.usbVendorId === RFOUNDRY_USB.usbVendorId && i.usbProductId === RFOUNDRY_USB.usbProductId;
+	return i.usbVendorId === N2UGS_USB.usbVendorId && i.usbProductId === N2UGS_USB.usbProductId;
 });
 
 async function connectSerial() {
@@ -525,7 +526,7 @@ async function connectSerial() {
 	else {
 		if (!serialSupported()) throw new Error(t("flash.err.no_serial"));
 		if (await networkModeSeen() && !(await leaveNetworkMode())) throw new NetworkModeError();
-		const granted = await grantedRFoundryPorts();
+		const granted = await grantedN2ugsPorts();
 		stream = granted.length ? await SerialStream.open(granted[0]) : await SerialStream.request();
 		useAdapter(adapter.fromSerialInfo(stream.port?.getInfo?.()));
 	}
@@ -535,21 +536,21 @@ async function connectSerial() {
 
 // The loader's port after it enumerated again: the same USB IDs and serial number, so the browser lists it as granted
 // (no prompt). Throws until it is back.
-async function reopenRFoundryPort() {
+async function reopenN2ugsPort() {
 	if (S.fakeRadio) return S.fakeRadio.serialStream();
-	const ports = await grantedRFoundryPorts();
+	const ports = await grantedN2ugsPorts();
 	if (!ports.length) throw new Error("not back yet");
 	return SerialStream.open(ports[ports.length - 1]);
 }
 
-// After the loader's restart: RadioFoundry answering on its port again (S.link set), within ms. false: it hasn't come back
-async function waitForRFoundry(ms = 20000) {
+// After the loader's restart: N2UGS Firmware answering on its port again (S.link set), within ms. false: it hasn't come back
+async function waitForN2ugs(ms = 20000) {
 	const end = Date.now() + ms;
 	while (Date.now() < end) {
 		await sleep(S.fakeRadio ? 10 : 1000);
 		let stream = null;
 		try {
-			stream = await reopenRFoundryPort();
+			stream = await reopenN2ugsPort();
 			const link = new Link(stream);
 			if (await probe(link)) {
 				S.link = link;
@@ -583,7 +584,7 @@ function switchedToSerial() {
 async function networkModeSeen() {
 	if (!usbSupported()) return false;
 	try {
-		return (await navigator.usb.getDevices()).some((d) => d.vendorId === RFOUNDRY_NET.vendorId && d.productId === RFOUNDRY_NET.productId);
+		return (await navigator.usb.getDevices()).some((d) => d.vendorId === N2UGS_NET.vendorId && d.productId === N2UGS_NET.productId);
 	} catch (e) {
 		return false;
 	}
@@ -607,7 +608,7 @@ function serialHelp() {
 		if (S.fakeRadio) return;
 		if (!usbSupported()) return out.replaceChildren(notice(t("flash.err.no_usb"), "bad"));
 		try {
-			await navigator.usb.requestDevice({ filters: [RFOUNDRY_NET] });
+			await navigator.usb.requestDevice({ filters: [N2UGS_NET] });
 			out.replaceChildren(networkModeHelp());
 		} catch (err) {
 			out.replaceChildren(notice(err?.name === "NotFoundError" ? t("flash.net.none") : errorText(err)));
@@ -708,7 +709,7 @@ function savedKey(board) {
 	}
 }
 
-// A radio that runs RadioFoundry hands over its bootloader key (bootkey.js), so updating it needs no stock file. Quiet when it
+// A radio that runs N2UGS Firmware hands over its bootloader key (bootkey.js), so updating it needs no stock file. Quiet when it
 // can't: the stock file still works.
 async function keyFromRadio(link) {
 	if (S.key || !S.board?.key_sha256) return;
@@ -721,7 +722,7 @@ async function keyFromRadio(link) {
 	if (!S.sim) try { localStorage.setItem(KEY_STORE(S.board.id), toHex(key)); } catch (e) { /* not remembered */ }
 }
 
-// A radio running RadioFoundry with its codec hands it over (codecsave.js), and this browser keeps a copy, one per radio
+// A radio running N2UGS Firmware with its codec hands it over (codecsave.js), and this browser keeps a copy, one per radio
 // (its chip UID): where an update erases the codec (keep_codec_supported false) or moves it (a codec where an earlier
 // release kept it, codecMoves()), read again before anything is erased; elsewhere once, for an install that can't keep
 // it (a radio back on stock firmware, an interrupted install, a radio in its bootloader). A move the radio can't be
@@ -932,7 +933,7 @@ function startView() {
 			: simLinks()));
 }
 
-// The practice links: the first radio, and the first one flashed through the C7 stub on stock firmware and on RadioFoundry
+// The practice links: the first radio, and the first one flashed through the C7 stub on stock firmware and on N2UGS Firmware
 function simLinks() {
 	const link = (hash, text) => h("a", { href: hash, onclick: () => setTimeout(() => location.reload(), 0) }, text);
 	const c7 = S.data.radios.find((r) => r.flash.backend === "c7000-stub");
@@ -944,14 +945,14 @@ function simLinks() {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// update: a radio that runs RadioFoundry, reached once, its build kept
+// update: a radio that runs N2UGS Firmware, reached once, its build kept
 
 // The newest release of the radio (or the version link's): what the update installs
 const updateVersion = () => S.firmwarePreset === "custom"
 	? S.firmware?.manifest.version || selectedFirmwareRelease()?.version || t("flash.preset.custom")
 	: VERSION_REF ? versionShort() : selectedFirmwareRelease()?.version || defaultRef(S.data.site.branch);
 
-// One port chooser for every radio: RadioFoundry's USB port or a programming cable. Whatever answers names the radio, and
+// One port chooser for every radio: N2UGS Firmware's USB port or a programming cable. Whatever answers names the radio, and
 // the radio's backend takes the connection from there (c7000ui.js adoptCable: no second chooser)
 async function connectForUpdate(status) {
 	let stream = null, link;
@@ -960,9 +961,9 @@ async function connectForUpdate(status) {
 	else {
 		if (!serialSupported()) throw new Error(t("flash.err.no_serial"));
 		if (await networkModeSeen() && !(await leaveNetworkMode())) throw new NetworkModeError();
-		// a port granted before where RadioFoundry answers needs no chooser
-		const known = await knownRadioPort([RFOUNDRY_USB, ...c7ui.CABLES]);
-		stream = known?.stream || await SerialStream.open(await serialApi().requestPort({ filters: [RFOUNDRY_USB, ...c7ui.CABLES] }));
+		// a port granted before where N2UGS Firmware answers needs no chooser
+		const known = await knownRadioPort([N2UGS_USB, ...c7ui.CABLES]);
+		stream = known?.stream || await SerialStream.open(await serialApi().requestPort({ filters: [N2UGS_USB, ...c7ui.CABLES] }));
 		link = new Link(stream, { timeout: 1200 });
 	}
 	status.replaceChildren(h("p", { class: "muted" }, t("flash.now.connecting")));
@@ -988,7 +989,7 @@ async function connectForUpdate(status) {
 			S.link = new Link(stream);
 			useAdapter(adapter.fromSerialInfo(stream.port?.getInfo?.()));
 		}
-		S.now = await rfoundryNow(S.link, p);
+		S.now = await n2ugsNow(S.link, p);
 		await keyFromRadio(S.link);
 		await codecFromRadio(S.link, p, status);
 	}
@@ -1014,7 +1015,7 @@ async function connectForUpdate(status) {
 // or when the service doesn't answer in time: the update then goes by off= alone
 async function buildRecord(p, r) {
 	const v = p.version || {};
-	if (S.sim || v.preset !== "custom" || v.off === undefined || !p.git) return null;
+	if (!API || S.sim || v.preset !== "custom" || v.off === undefined || !p.git) return null;
 	const q = new URLSearchParams({ board: r.id, git: p.git, off: v.off,
 		options: Object.entries(S.buildOptions || {}).map(([k, x]) => `${k}=${x}`).sort().join(",") });
 	try {
@@ -1166,7 +1167,7 @@ function radioView() {
 			if (!r) throw new Error(t("flash.err.unknown_board", { board: p.board }));
 			selectRadio(r);
 			optionsFromProbe(p);
-			S.now = await rfoundryNow(link, p);
+			S.now = await n2ugsNow(link, p);
 			await keyFromRadio(link);
 			await codecFromRadio(link, p, status);
 			next();
@@ -1418,7 +1419,7 @@ const buildErrorNotice = (err) => (err.el ||= err.fit ? notice(err.text, "bad") 
 async function loadOwnImage(f, redraw) {
 	const request = S.ownImageRequest = Symbol();
 	const manifest = S.ownManifest;
-	// The radio's original firmware file, picked where the RadioFoundry image goes (OPENDIGITALRADIO-15: a backup's
+	// The radio's original firmware file, picked where the N2UGS Firmware image goes (OPENDIGITALRADIO-15: a backup's
 	// stock-firmware.bin): not an error but the codec step's file. One for this radio is kept for that step; either way
 	// the user is told to choose a build here
 	if (startsWith(f.data, fb().magic)) {
@@ -1449,10 +1450,10 @@ async function ensureFirmware() {
 	if (S.firmware) return S.firmware;
 	if (S.sim) {
 		const img = randomBytes(rng(99), 200 * 1024);
-		img.set(new TextEncoder().encode("RadioFoundry"), 0x1000);	// what a C7000 read recognizes RadioFoundry by
+		img.set(new TextEncoder().encode("RadioFoundry"), 0x1000);	// what a C7000 read recognizes N2UGS Firmware by
 		img.set([0xFC, 0xFF, 0x01, 0x20], 0);	// a RAM stack pointer, as the STM32 loader checks
 		const fs = S.radio?.flash.first_stage;
-		if (fs) {	// an install image with a first stage: its signature, then RadioFoundry's reset handler after it
+		if (fs) {	// an install image with a first stage: its signature, then N2UGS Firmware's reset handler after it
 			img.set(fromHex(fs.head), 0);
 			img.set(APP_ENTRY, fs.size);
 			img.set(new TextEncoder().encode("RadioFoundry"), fs.size + 0x100);
@@ -1479,7 +1480,7 @@ function nowView() {
 		const choice = (id, onclick) => h("button", { class: "choice", type: "button", "aria-pressed": String(nowChoice(S.now) === id), onclick },
 			h("strong", {}, t(`flash.now.${id}`)), h("span", { class: "small muted" }, t(`flash.now.${id}_text`)));
 		const pick = (id) => () => { S.now = nowFor(id); draw(); };
-		const opts = h("div", { class: "choice-grid" }, choice("rfoundry", checkRFoundry), choice("stock", pick("stock")),
+		const opts = h("div", { class: "choice-grid" }, choice("rfoundry", checkN2ugs), choice("stock", pick("stock")),
 			choice("openfw", pick("openfw")), choice("unknown", pick("unknown")));
 		const detail = h("div");
 		if (S.now?.kind === "rfoundry" && S.now.probe) {
@@ -1498,7 +1499,7 @@ function nowView() {
 					versions.map((v) => h("option", { value: v, selected: S.now.version === v }, v)))),
 			notice(t(S.radio.backup.stock === "none" ? "flash.now.stock_backup_later" : "flash.now.stock_backup_planned"), "info"));
 		} else if (openfwShown()) {
-			detail.append(openfwDetail({ draw, check: checkRFoundry, setRun: (b) => { runBackup = b; } }));
+			detail.append(openfwDetail({ draw, check: checkN2ugs, setRun: (b) => { runBackup = b; } }));
 		}
 		if (S.board.original_version && openfwShown()) {
 			// another open firmware: no original version to read, so the revision may be a question after the install
@@ -1509,14 +1510,14 @@ function nowView() {
 			detail.append(originalVersionPanel());
 		}
 		out.replaceChildren(panel(t("flash.now.title"), opts, detail, status));
-		// on RadioFoundry the backup comes first: saving it is the main action, skipping it the quiet one beside it
+		// on N2UGS Firmware the backup comes first: saving it is the main action, skipping it the quiet one beside it
 		const skip = (S.now?.kind === "rfoundry" || openfwRecognizedNow()) && !S.backupDone && runBackup;
 		if (S.now) render.stepper?.();	// the steps change when the radio turns out to update over the cable
 		forward(skip ? [button(t("flash.nav.skip_backup"), next, { quiet: true }), runBackup]
 			: button(t("flash.nav.to_codec"), next, { primary: true, disabled: !S.now || (S.now.kind === "rfoundry" && !S.now.probe) }));
 	};
 	const status = h("div");
-	async function checkRFoundry() {
+	async function checkN2ugs() {
 		status.replaceChildren(h("p", { class: "muted" }, t("flash.now.connecting")));
 		try {
 			const link = await connectSerial();
@@ -1525,14 +1526,14 @@ function nowView() {
 			if (!S.board.debuglink_names.includes(p.board)) throw new Error(t("flash.err.wrong_board", { board: p.board, name: S.board.name }));
 			const odd = optionMismatch(p);
 			if (odd) throw new Error(t("flash.err.wrong_option", { board: p.board, option: odd[0].title.toLowerCase(), value: odd[1].title }));
-			S.now = await rfoundryNow(link, p);
+			S.now = await n2ugsNow(link, p);
 			await keyFromRadio(link);
 			await codecFromRadio(link, p, status);
 			status.replaceChildren();
 		} catch (e) {
 			await dropSerial();
 			if (openfwRecognized(e, status, draw)) return;
-			// another open firmware (or RadioFoundry without the debug link): the "Another open firmware" choice is what
+			// another open firmware (or N2UGS Firmware without the debug link): the "Another open firmware" choice is what
 			// this radio needs, one click away
 			const other = ANSWERED.has(e.params?.kind) ? h("p", {}, t("flash.now.openfw_switch"), " ",
 				button(t("flash.now.openfw_use"), () => { S.now = nowFor("openfw"); status.replaceChildren(); draw(); })) : null;
@@ -1750,7 +1751,7 @@ async function hwoptPrompt(link) {
 // What the radio's codec report means to a user
 const codecText = (c) => (codecPresent(S.board, c) ? t("flash.now.codec_ok") : !c || c === "absent" ? t("flash.now.codec_none") : c);
 
-// The backup panel used on a RadioFoundry radio (before an update, the backup task, after a first install)
+// The backup panel used on a N2UGS Firmware radio (before an update, the backup task, after a first install)
 // actions(run): where the "save a backup" button goes (the nav bar); without it, in the panel
 function backupNow({ when = "task", onDone = null, actions = null } = {}) {
 	const box = h("div", { class: "panel" });
@@ -1786,7 +1787,7 @@ function backupNow({ when = "task", onDone = null, actions = null } = {}) {
 			// the backup task is a use of its own; the backups around an install belong to the install
 			if (S.task === "backup") started = flashStarted({ task: "backup", source: pick, radio: S.board.id, firmware: p.git || "", features: p.features || "" });
 			const t0 = performance.now();
-			bulk = viaLoader() ? f4LoaderReader(link, { stubJson: f4StubJson, reopen: reopenRFoundryPort, board: f4Board(), onHandOver: () => { S.link = null; } }) : null;
+			bulk = viaLoader() ? f4LoaderReader(link, { stubJson: f4StubJson, reopen: reopenN2ugsPort, board: f4Board(), onHandOver: () => { S.link = null; } }) : null;
 			S.backupParts = await readRadio(link, S.board, S.radio, {
 				what: choices[pick].what, readers: bulk ? [bulk] : [], progress: (part, d, total) => prog.set(d, total, t(`flash.backup.part.${part}`)) });
 			// only a read long enough to time says how fast the memory reads: the calibration is mostly round trips. The
@@ -1817,20 +1818,20 @@ function backupNow({ when = "task", onDone = null, actions = null } = {}) {
 			if (incomplete.length) status.append(notice(t("flash.backup.incomplete", { files: incomplete.join(", ") })));
 			if (noCal) status.append(notice(t("flash.backup.no_security"), pick === "calibration" ? "bad" : ""));
 			if (bulk?.used) {
-				// the next step talks to RadioFoundry again: it has to be back first
+				// the next step talks to N2UGS Firmware again: it has to be back first
 				prog.set(0, 1, t("flash.backup.restarting"));
-				if (!await waitForRFoundry()) {
+				if (!await waitForN2ugs()) {
 					status.append(notice(t(noScreen() ? "flash.backup.not_back_noscreen" : "flash.backup.not_back"), "action"));
 					return;
 				}
 				prog.el.remove();
 			}
-			// the backup holds the whole memory chip now, so the original firmware's data in RadioFoundry's settings area can go
+			// the backup holds the whole memory chip now, so the original firmware's data in N2UGS Firmware's settings area can go
 			if (pick === "all") await prepareStorage(status);
 			onDone?.();
 		} catch (e) {
 			flashFinished(started, e);
-			if (bulk?.used) await waitForRFoundry();	// readRadio restarted the radio
+			if (bulk?.used) await waitForN2ugs();	// readRadio restarted the radio
 			await dropSerial();	// the next try opens the port afresh
 			status.replaceChildren(errorNotice(t("flash.backup.failed", { error: errorText(e) }),
 				{ next: t(`flash.backup.${pick === "calibration" ? "retry_how_small" : "retry_how"}${noScreen() ? "_noscreen" : ""}`), retry: run }));
@@ -1863,7 +1864,7 @@ function backupNow({ when = "task", onDone = null, actions = null } = {}) {
 
 // The step's detail for it: before connecting, the offer to check the radio; once recognized, the backup
 // The "Another open firmware" choice (explain.js nowFor) on a board this page backs up from; "Other / Not sure" doesn't
-// offer it: its route is the stock file, and a probe from the RadioFoundry choice still recognizes the radio
+// offer it: its route is the stock file, and a probe from the N2UGS Firmware choice still recognizes the radio
 const openfwShown = () => nowChoice(S.now) === "openfw" && openfw.supported(S.board);
 
 // That choice once a probe recognized the radio: its radio type and revision are kept on it
@@ -1910,7 +1911,7 @@ const openfwFound = () => (!S.openfwFound ? [] : [
 	notice(t(S.openfwFound.codec ? "flash.openfw.codec_found" : "flash.openfw.codec_missing"), S.openfwFound.codec ? "ok" : "warn")]);
 
 // The backup of a radio on another open firmware, before the install (openfw.js): everything, over that firmware's
-// CPS, read only. From it the bootloader key and the codec, kept as if read from a RadioFoundry radio, so the codec step
+// CPS, read only. From it the bootloader key and the codec, kept as if read from a N2UGS Firmware radio, so the codec step
 // merges the saved copy and needs no stock file. A radio that stops answering keeps what was read: after a power cycle
 // the same button continues; what was read can be saved meanwhile
 function openfwBackupNow({ onDone = null, actions = null } = {}) {
@@ -2005,7 +2006,7 @@ function openfwBackupNow({ onDone = null, actions = null } = {}) {
 	return box;
 }
 
-// A radio fresh from its original firmware still holds that firmware's data where RadioFoundry keeps its settings and journal:
+// A radio fresh from its original firmware still holds that firmware's data where N2UGS Firmware keeps its settings and journal:
 // until that area is claimed the radio keeps no settings and refuses every codeplug write (settings-store.md 5)
 async function prepareStorage(box) {
 	try {
@@ -2313,7 +2314,7 @@ function writeView() {
 }
 
 // The segments the loader writes: the build, and where the radio's codec moves (codecMoves) the codec too, from the copy
-// read back from the radio and kept in this browser, else from the stock file (as rfoundry's stub_codec_move), placed
+// read back from the radio and kept in this browser, else from the stock file (as n2ugs-flash's stub_codec_move), placed
 // where this build keeps it: the loader writes the codec's sectors whole from it (f4stub.js withCodec). Made before
 // the radio is handed to the loader, so a move with no source is refused with the radio as it was. The loader erases
 // sector 3 first, so a radio that stops halfway starts in its bootloader, and the bootloader route finishes the move
@@ -2330,7 +2331,7 @@ async function stubSegments(fw, log) {
 	return withCodec(segs, codec, f4Board().codec);
 }
 
-// Install through the STM32F4 loader on a radio running RadioFoundry (f4stub.js). fallback: the bootloader route's details,
+// Install through the STM32F4 loader on a radio running N2UGS Firmware (f4stub.js). fallback: the bootloader route's details,
 // opened when the loader can't finish
 function stubPanel(fallback, onDone, what) {
 	const box = h("section", { class: "panel" });
@@ -2444,9 +2445,9 @@ function stubPanel(fallback, onDone, what) {
 		try {
 			const link = await connectSerial();
 			const json = await f4StubJson();
-			stub = new F4Stub(link.s, { log: log.add, reopen: reopenRFoundryPort, board: f4Board() });
+			stub = new F4Stub(link.s, { log: log.add, reopen: reopenN2ugsPort, board: f4Board() });
 			S.link = null;		// the port belongs to the loader from here
-			await stub.enterFromRFoundry(f4Image(json), (d, n) => prog.set(d, n, t("flash.f4.sending")), { entry: json.run });
+			await stub.enterFromN2ugs(f4Image(json), (d, n) => prog.set(d, n, t("flash.f4.sending")), { entry: json.run });
 		} catch (e) {
 			if (stub?.jumped && !S.fakeRadio) return repick();
 			await dropSerial();
@@ -2516,11 +2517,11 @@ function doneView() {
 			const channels = () => bringChannels(status, { finish });
 			if (!S.backupDone) {
 				S.now = { ...S.now, probe: S.now?.kind === "rfoundry" ? p : S.now?.probe, after: p,
-					afterOffer: f4Board() ? await Stub.rfoundryOffer(link) : null };
+					afterOffer: f4Board() ? await Stub.n2ugsOffer(link) : null };
 				status.append(backupNow({ when: "after", onDone: channels,
 					actions: (b) => S.forward([button(t("flash.nav.finish_no_backup"), channels, { quiet: true }), b]) }));
 			} else {
-				// the other open firmware's backup holds the whole memory chip: its data in RadioFoundry's settings area can go
+				// the other open firmware's backup holds the whole memory chip: its data in N2UGS Firmware's settings area can go
 				if (openfwRecognizedNow() && openfw.complete(S.openfwRead)) await prepareStorage(status);
 				await channels();
 			}
@@ -2546,13 +2547,13 @@ function doneView() {
 // backup, read before the settings area was claimed) holds a stock codeplug this page converts, convert it, prepare the
 // settings area, write the sectors that change and read them back. With a backup from this visit that holds the
 // original codeplug it runs at once; without one it waits for the user, since on some radios the write replaces the
-// original bytes. Any failure stops the step and leaves the radio as RadioFoundry, without channels. An update, a move
+// original bytes. Any failure stops the step and leaves the radio as N2UGS Firmware, without channels. An update, a move
 // from another open firmware and a radio whose backup shows no stock codeplug skip it (channelsWanted)
 async function bringChannels(status, { finish }) {
 	const saved = S.backupDone ? S.backupParts?.find((x) => x.what === "spi-flash")?.data : null;
 	let m;
 	try {
-		m = await import("./migrate.js?v=9b4bf19de1");
+		m = await import("./migrate.js?v=75f4b5c1c8");
 	} catch (e) {
 		diag.error("flash/channels load", e);
 	}
@@ -2569,7 +2570,7 @@ async function bringChannels(status, { finish }) {
 	let link, read, src = { layout: null };
 	try {
 		link = await connectSerial();
-		// a memory chip too small for the board's flash map: RadioFoundry stores nothing there, so no channels to bring
+		// a memory chip too small for the board's flash map: N2UGS Firmware stores nothing there, so no channels to bring
 		if ((await link.storageInfo().catch(() => null))?.region === "nomap") {
 			say(notice(t("flash.channels.no_storage"), "info"));
 			S.forward(finish());
@@ -2582,7 +2583,7 @@ async function bringChannels(status, { finish }) {
 		read = await link.cpsDump(1, 0, Math.min(m.readSpan(null), await link.flashSize() || Infinity), { progress: reading });
 		if (!read.complete) throw new Error(`memory chip read stopped at ${read.data.length}`);
 		src = m.stockSource(read.data, saved);
-		// the stock tables reach past RadioFoundry's codeplug span on some families
+		// the stock tables reach past N2UGS Firmware's codeplug span on some families
 		if (src.from === "radio" && src.layout && m.readSpan(src.layout) > read.data.length) {
 			const more = await link.cpsDump(1, read.data.length, m.readSpan(src.layout) - read.data.length, { progress: reading });
 			if (!more.complete) throw new Error("memory chip read stopped past the codeplug span");
@@ -2629,7 +2630,7 @@ async function bringChannels(status, { finish }) {
 		try {
 			const radio = read.data.subarray(0, m.readSpan(null));
 			const sectors = m.migrationSectors(conv.image, radio, S.board?.protect);
-			await prepareStorage(box);	// the radio refuses every codeplug write until its settings area is RadioFoundry's
+			await prepareStorage(box);	// the radio refuses every codeplug write until its settings area is N2UGS Firmware's
 			const refused = await writeCodeplug(link, sectors, (d, n) => prog.set(d, n, t("flash.channels.writing")));
 			const back = await link.cpsDump(1, 0, m.readSpan(null), { progress: (d, n) => prog.set(d, n, t("flash.channels.checking")) });
 			const check = m.checkMigration(sectors, back.data, conv.counts);
@@ -2675,7 +2676,7 @@ function backupView() {
 			const p = await probe(link);
 			if (!p) throw await noAnswer(link);
 			if (!S.board.debuglink_names.includes(p.board)) throw new Error(t("flash.err.wrong_board", { board: p.board, name: S.board.name }));
-			S.now = await rfoundryNow(link, p);
+			S.now = await n2ugsNow(link, p);
 			status.replaceChildren(h("dl", { class: "kv-list" }, h("dt", {}, t("flash.now.firmware")), h("dd", {}, firmwareName(p)),
 				h("dt", {}, t("flash.now.codec")), h("dd", {}, p.codec || "?")),
 			h("details", { class: "small" }, h("summary", {}, t("flash.backup.add_stock")),
@@ -2717,7 +2718,7 @@ function backupView() {
 			const link = await connectSerial();
 			const p = await probe(link);
 			if (!p) throw await noAnswer(link);
-			// the debug link answered: this is RadioFoundry, not another open firmware
+			// the debug link answered: this is N2UGS Firmware, not another open firmware
 			await dropSerial();
 			status.replaceChildren(notice(t("flash.backup.is_rfoundry"), "info"));
 		} catch (e) {
@@ -2875,7 +2876,7 @@ function afterRestore() {
 			const spi = S.bundle.parts.get("spi-flash");
 			const now = await link.cpsDump(1, 0, Math.min(spi.data.length, 0x120000), { progress: (d, n) => prog.set(d, n, t("flash.restore.comparing")) });
 			const sectors = codeplugSectors(spi.data, now.data, S.board?.protect);
-			await prepareStorage(status);	// the radio refuses every codeplug write until its settings area is RadioFoundry's
+			await prepareStorage(status);	// the radio refuses every codeplug write until its settings area is N2UGS Firmware's
 			const refused = await writeCodeplug(link, sectors, (d, n) => prog.set(d, n, t("flash.restore.writing_codeplug")));
 			status.append(notice(refused.length ? t("flash.restore.codeplug_refused", { n: refused.length, total: sectors.length })
 				: t("flash.restore.codeplug_done", { n: sectors.length }), refused.length ? "" : "ok"));
@@ -3172,7 +3173,7 @@ function kitStock() {
 const kitArgs = () => ({ radio: S.radio, board: S.board, firmware: S.firmware, stock: kitStock(), site: S.data.site, root: ROOT,
 	url: new URL(ROOT || "./", location.href).href });
 
-// Under a failed install (also c7000ui.js): the kit, for a radio rfoundry installs. Never in practice mode, whose image
+// Under a failed install (also c7000ui.js): the kit, for a radio n2ugs-flash installs. Never in practice mode, whose image
 // is random bytes
 function manualKitLine() {
 	return S.sim || !S.radio ? null : kitLine(kitArgs);
@@ -3208,7 +3209,7 @@ async function main() {
 	}
 	c7ui.init({ S, next, render, reset, helpLink, manualKitLine, fb, flashStarted, flashFinished, flashMark, noteReadout, errorText, analysisOffer, problemNotice, failureNotice, useAdapter,
 		stubJson: () => fetch(`${ROOT}data/c7000-stub.json`).then((r) => r.json()) });
-	// #sim=<board>[-stock|-romfail|-slowcable|-deafcable|-openfw|-openfw-nocodec]: that board, running RadioFoundry, its stock firmware or another
+	// #sim=<board>[-stock|-romfail|-slowcable|-deafcable|-openfw|-openfw-nocodec]: that board, running N2UGS Firmware, its stock firmware or another
 	// open firmware (a board the page backs up from one: openfw.js; -nocodec: one without the codec, for the stock-file
 	// fallback); -romfail: an HR_C7000 radio on stock firmware whose boot ROM refuses the load, for the factory update
 	// mode; -slowcable: one on a cable too slow for the boot ROM's answer window, which the answer sent ahead gets through;
@@ -3219,7 +3220,7 @@ async function main() {
 	const simOpen = !!simAsk?.[2]?.startsWith("-openfw") && openfw.supported(S.data.fb.boards[simRadio?.flash.board]);
 	const simStock = !!simAsk && (!simAsk[1] || (!!simAsk[2] && !simOpen));
 	if (simRadio && c7ui.isC7000(simRadio, S.data.fb)) {
-		// on its cable: stock firmware (a stock console answers if the board has one), or RadioFoundry with the stub hand-over
+		// on its cable: stock firmware (a stock console answers if the board has one), or N2UGS Firmware with the stub hand-over
 		const board = simRadio.id;
 		const sim = await c7000Simulation(S.data.fb.c7000, board, 7000, simRadio);
 		S.sim = { fb: { ...S.data.fb, c7000: sim.c }, radio: simRadio.id };

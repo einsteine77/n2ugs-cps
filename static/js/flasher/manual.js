@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // The manual install kit: when the page can't install (a browser without WebUSB or Web Serial, an install that keeps
-// failing), a zip with what the user needs to install from the command line: rfoundry from the site's own commit
-// (downloads/rfoundry-tool.zip, checked against site.json "tool"), the firmware built here with its manifest, the
+// failing), a zip with what the user needs to install from the command line: n2ugs-flash from the site's own commit
+// (downloads/n2ugs-flash-tool.zip, checked against site.json "tool"), the firmware built here with its manifest, the
 // stock file the user gave, and a README.txt with this radio's commands, file names filled in. The README is English,
-// as rfoundry's own output is. docs/dev/web-flasher.md "The manual install kit".
+// as n2ugs-flash's own output is. docs/dev/web-flasher.md "The manual install kit".
 
 import { sha256 } from "./bytes.js?v=b13dcbcbc9";
 import { zip, unzip } from "./zip.js?v=1a8b14e683";
-import { h, t, button, download, filePicker } from "./dom.js?v=b9c5f1491f";
+import { h, t, button, download, filePicker } from "./dom.js?v=324137b649";
 
 export class KitError extends Error {}
 
-// How rfoundry installs a radio (registry.json family): "dfu" over USB, "serial" over the programming cable, null where
-// rfoundry has no install (a radio installed through the RAM stub: the web flasher or stub/stubtool.py)
+// How n2ugs-flash installs a radio (registry.json family): "dfu" over USB, "serial" over the programming cable, null where
+// n2ugs-flash has no install (a radio installed through the RAM stub: the web flasher or stub/stubtool.py)
 export function kitRoute(radio) {
 	return { "usb-dfu": "dfu", "serial-loader": "serial" }[radio?.flash?.family] || null;
 }
@@ -28,10 +28,10 @@ export function missingApi(radio, task, step, { usb, serial, stub = false }) {
 	return null;
 }
 
-// The image's file name without .bin: the manifest's, else rfoundry_<board> (a local build's manifest says "local")
+// The image's file name without .bin: the manifest's, else the build's <board> image (a local build's manifest says "local")
 export function kitBase(manifest, boardId) {
 	const f = manifest?.image?.file || "";
-	return /^[\w.+-]+\.bin$/.test(f) ? f.slice(0, -4) : `rfoundry_${boardId}`;
+	return /^[\w.+-]+\.bin$/.test(f) ? f.slice(0, -4) : `n2ugs_${boardId}`;
 }
 
 const day = (d) => d.toISOString().slice(0, 10);
@@ -44,7 +44,7 @@ const q = (p) => `"${p}"`;
 // The stock files the radio's codec comes from, as the codec step names them; a program flash read is not one
 const stockFiles = (board) => (board?.codec?.sources || []).filter((s) => /\.bin$/i.test(s));
 
-// rfoundry's Python and packages (tools/rfoundry/pyproject.toml requires-python and dependencies; the tool zip's
+// n2ugs-flash's Python and packages (tools/n2ugsflash/pyproject.toml requires-python and dependencies; the tool zip's
 // requirements.txt lists the same, site/tests/manual.test.mjs checks both)
 export const PYTHON_MIN = "3.8";
 export const PACKAGES = [["pyserial", "the programming cable and the radio's serial port"], ["pyusb", "the bootloader over USB"],
@@ -60,7 +60,7 @@ export function kitSetup(route, board) {
 	const usbId = `${hex4(vid)}:${hex4(pid)}`;
 	const pip = (py) => [`      ${py} -m venv venv`, `      ${py === "py" ? "venv\\Scripts\\python" : "venv/bin/python"} -m pip install -r requirements.txt`];
 	const L = [
-		`rfoundry needs Python ${PYTHON_MIN} or later and these packages (requirements.txt). pip installs them from the`,
+		`n2ugs-flash needs Python ${PYTHON_MIN} or later and these packages (requirements.txt). pip installs them from the`,
 		"internet into a folder of their own (venv) inside this one, so nothing else on the computer changes:",
 		...PACKAGES.map(([n, why]) => `  ${n.padEnd(16)} ${why}`), "",
 		"Unpack the zip into a folder and open a terminal in it. Then follow your system.", "",
@@ -92,7 +92,7 @@ export function kitSetup(route, board) {
 		"      python3 --version", ...pip("python3"));
 	if (route === "dfu") L.push(
 		`  - Let your user reach the bootloader (${usbId.toLowerCase()}), once:`,
-		`      echo 'SUBSYSTEM=="usb", ATTRS{idVendor}=="${hex4(vid).toLowerCase()}", ATTRS{idProduct}=="${hex4(pid).toLowerCase()}", MODE="0666"' | sudo tee /etc/udev/rules.d/50-rfoundry-dfu.rules`,
+		`      echo 'SUBSYSTEM=="usb", ATTRS{idVendor}=="${hex4(vid).toLowerCase()}", ATTRS{idProduct}=="${hex4(pid).toLowerCase()}", MODE="0666"' | sudo tee /etc/udev/rules.d/50-n2ugs-dfu.rules`,
 		"      sudo udevadm control --reload-rules && sudo udevadm trigger");
 	L.push("  - Join the dialout group for the serial port, then log out and in again:",
 		"      sudo usermod -aG dialout $USER");
@@ -105,29 +105,28 @@ export function kitSetup(route, board) {
 // page's address, ending in /), repo, community (site.json's), git, date}
 export function kitReadme(o) {
 	const route = kitRoute(o.radio);
-	if (!route) throw new KitError(`rfoundry does not install the ${o.radio.name}`);
+	if (!route) throw new KitError(`the N2UGS flash tool does not install the ${o.radio.name}`);
 	const name = o.radio.name, m = o.manifest || {};
 	const img = `firmware/${o.base}.bin`;
 	const files = stockFiles(o.board);
 	const readout = route === "serial" && !files.length;	// the codec comes from the radio's own program flash
 	const stock = o.stock ? `stock/${o.stock}` : readout ? "stock/progmem.bin" : null;
-	const docs = (page, anchor = "") => `${o.site}docs/user/${page}.html${anchor ? "#" + anchor : ""}`;
 	const L = [];
 	const add = (...lines) => L.push(...lines);
 	const both = (args) => [`  Windows:        venv\\Scripts\\python ${args}`, `  macOS, Linux:   venv/bin/python ${args}`];
 
 	add(`N2UGS Firmware for the ${name}: manual install kit`, "",
 		`Made ${o.date} by ${o.site}flash/ (N2UGS Firmware ${o.git || "?"}).`,
-		"This kit installs N2UGS Firmware from the command line with rfoundry, the tool the web installer is built on.",
+		"This kit installs N2UGS Firmware from the command line with n2ugs-flash, the tool the web installer is built on.",
 		"Use it where the web installer can't: a browser without WebUSB or Web Serial (Safari, Firefox), or an install",
 		"that keeps failing.", "",
 		"WHAT'S INSIDE", "",
 		`  ${img.padEnd(40)} the firmware you chose (${[m.version, m.variant].filter(Boolean).join(", ") || "N2UGS Firmware"})`,
-		`  ${`firmware/${o.base}.json`.padEnd(40)} its manifest: rfoundry checks the image against it`);
+		`  ${`firmware/${o.base}.json`.padEnd(40)} its manifest: n2ugs-flash checks the image against it`);
 	if (o.stock) add(`  ${stock.padEnd(40)} your stock firmware file: ${route === "dfu" ? "the codec and the bootloader key" : "the codec"}`);
-	add(`  ${"rfoundry.py".padEnd(40)} starts rfoundry from this folder, nothing to install`,
-		`  ${"tools/, stub/".padEnd(40)} rfoundry and the tools it uses`,
-		`  ${"requirements.txt".padEnd(40)} the Python packages rfoundry needs`,
+	add(`  ${"n2ugs-flash.py".padEnd(40)} starts n2ugs-flash from this folder, nothing to install`,
+		`  ${"tools/, stub/".padEnd(40)} n2ugs-flash and the tools it uses`,
+		`  ${"requirements.txt".padEnd(40)} the Python packages n2ugs-flash needs`,
 		`  ${"LICENSE".padEnd(40)} MIT`, "",
 		"Nothing here writes the radio's bootloader, so the radio's own update mode always stays available.", "");
 
@@ -151,46 +150,45 @@ export function kitReadme(o) {
 	}
 	const stockArg = ` --stock ${q(stock || `stock/${files[0] || "STOCK.bin"}`)}`;
 	const port = route === "serial" ? " --port PORT" : "";
-	const cmd = `rfoundry.py flash ${q(img)}${stockArg}${port}`;
+	const cmd = `n2ugs-flash.py flash ${q(img)}${stockArg}${port}`;
 
 	add(`${n++}. CHECK FIRST (WRITES NOTHING)`, "", ...both(`${cmd} --dry-run`), "",
-		"rfoundry checks the image against its manifest and prints exactly what it would erase and write.");
-	if (route === "serial") add("Only one USB-serial cable plugged in? rfoundry finds it: you can leave out --port PORT.",
+		"n2ugs-flash checks the image against its manifest and prints exactly what it would erase and write.");
+	if (route === "serial") add("Only one USB-serial cable plugged in? n2ugs-flash finds it: you can leave out --port PORT.",
 		"List the ports: venv/bin/python -m serial.tools.list_ports (Windows: venv\\Scripts\\python ...).");
 	add("");
 
 	const steps = o.radio.flash.bootloader || [];
 	add(`${n++}. INSTALL`, "", ...both(cmd), "");
 	if (route === "dfu") add(
-		"Leave the radio as it is when you start: if it runs N2UGS Firmware, rfoundry asks it about its codec first.",
-		"Then rfoundry asks you to put the radio in its bootloader:");
+		"Leave the radio as it is when you start: if it runs N2UGS Firmware, n2ugs-flash asks it about its codec first.",
+		"Then n2ugs-flash asks you to put the radio in its bootloader:");
 	else add(
-		"A radio that runs N2UGS Firmware stays on: rfoundry installs over the cable with no keys to hold.",
-		"Any other radio: rfoundry asks you to put it in update mode:");
+		"A radio that runs N2UGS Firmware stays on: n2ugs-flash installs over the cable with no keys to hold.",
+		"Any other radio: n2ugs-flash asks you to put it in update mode:");
 	if (steps.length) steps.forEach((s, i) => add(`  ${i + 1}. ${s}`));
-	else add(`  rfoundry names the keys to hold. Your radio's section: ${docs("23-radios")}`);
-	add("", "rfoundry writes, waits for the radio to restart and checks what it reports. Keep the cable in until it",
+	else add("  n2ugs-flash names the keys to hold.");
+	add("", "n2ugs-flash writes, waits for the radio to restart and checks what it reports. Keep the cable in until it",
 		"says it is done.", "");
 
 	add("IF IT FAILS", "",
 		"  - Run the same command again. The radio's update mode is never written, so it can always be reached.",
-		`  - Command line troubleshooting: ${docs("20-troubleshooting", "command-line-installs-advanced")}`,
-		`  - rfoundry on the command line: ${docs("02-installing", "advanced-rfoundry-on-the-command-line")}`);
+		"  - n2ugs-flash on the command line: tools/n2ugsflash/README.md in this kit");
 	if (o.community) add(`  - Ask the community: ${o.community}`);
-	if (o.repo) add(`  - Report a bug: ${o.repo}/issues (paste what rfoundry printed)`);
+	if (o.repo) add(`  - Report a bug: ${o.repo}/issues (paste what n2ugs-flash printed)`);
 	return L.join("\n") + "\n";
 }
 
-// rfoundry from this site: downloads/rfoundry-tool.zip, refused unless its size and SHA-256 are site.json's (a
+// n2ugs-flash from this site: downloads/n2ugs-flash-tool.zip, refused unless its size and SHA-256 are site.json's (a
 // cached or damaged copy of another build would refuse this firmware's manifest, or worse, accept a wrong board)
 export async function toolEntries(site, root = "", fetchFn = globalThis.fetch) {
 	const tool = site?.tool;
-	if (!tool?.zip) throw new KitError("this site was built without the rfoundry tool (site.json has no \"tool\")");
+	if (!tool?.zip) throw new KitError("this site was built without the N2UGS flash tool (site.json has no \"tool\")");
 	const r = await fetchFn(`${root}${tool.zip}`);
-	if (!r.ok) throw new KitError(`could not download the rfoundry tool (${r.status || "network error"})`);
+	if (!r.ok) throw new KitError(`could not download the N2UGS flash tool (${r.status || "network error"})`);
 	const data = new Uint8Array(await r.arrayBuffer());
 	if (data.length !== tool.size || await sha256(data) !== tool.sha256)
-		throw new KitError("the rfoundry tool download does not match this page (size or SHA-256): reload the page and try again");
+		throw new KitError("the N2UGS flash tool download does not match this page (size or SHA-256): reload the page and try again");
 	return unzip(data);
 }
 
@@ -240,7 +238,7 @@ export function kitButton(args, { primary = false, label = t("flash.kit.download
 
 // A step the browser can't run (missingApi): what is missing, and the kit in its place. args(): makeKit's o;
 // pickStock(f): takes the user's stock file (app.js pickedStock) and redraws. Returns {el, action}: the panel, and the
-// download button for the nav bar (null where rfoundry can't install the radio)
+// download button for the nav bar (null where n2ugs-flash can't install the radio)
 export function kitPanel(args, api, { pickStock = null } = {}) {
 	const o = args();
 	const route = kitRoute(o.radio);
@@ -269,7 +267,7 @@ export function kitPanel(args, api, { pickStock = null } = {}) {
 	return { el, action: kitButton(args, { primary: true, status }) };
 }
 
-// Under a failed install: one line offering the kit. null where rfoundry can't install the radio or there is no
+// Under a failed install: one line offering the kit. null where n2ugs-flash can't install the radio or there is no
 // firmware to put in it
 export function kitLine(args) {
 	const o = args();

@@ -4,10 +4,10 @@
 // CRC-32 and moved as LZ4 streams. transport.js uses it when the radio lists CPS_FAST; the open-firmware CPS stays the
 // way for everything else. Addresses are image addresses, as in transport.js: the radio adds its base.
 
-import { frame, parseFrames } from "../flasher/link.js?v=032dc87cb8";
+import { frame, parseFrames } from "../flasher/link.js?v=876e3dd967";
 import { decodeBlock, encodeBlock } from "../flasher/lz4.js?v=047bf2e6c1";
 import { concat, crc32, le32, sleep, u16le, u32le } from "../flasher/bytes.js?v=b13dcbcbc9";
-import { note } from "../diag.js?v=9d12d6e6c4";
+import { note } from "../diag.js?v=0363cffb3c";
 
 export const BLOCK = 4096;
 const CMD = 0x1C;

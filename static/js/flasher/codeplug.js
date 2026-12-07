@@ -4,12 +4,12 @@
 // recognize a file; a converter turns one format into another. Converters with status "planned" are listed so users
 // see what's coming; only "ready" ones run. Adding a conversion is adding an entry here with a convert() function.
 
-import { openBundle, CODEPLUG_SPAN } from "./backup.js?v=2fd03f31cd";
+import { openBundle, CODEPLUG_SPAN } from "./backup.js?v=31a84ce894";
 import { startsWith } from "./bytes.js?v=b13dcbcbc9";
-import { classify } from "../codeplug/detect.js?v=050023877a";
+import { classify } from "../codeplug/detect.js?v=9c4b506f4b";
 import { CodeplugImage, TFTP_SIZE } from "../codeplug/image.js?v=2a70261a72";
-import { STOCK, RDT_MD380, RDT_UV380 } from "../codeplug/stock_tyt.js?v=a6e34407d5";
-import { DM32_STOCK } from "../codeplug/stock_baofeng.js?v=78300b44e3";
+import { STOCK, RDT_MD380, RDT_UV380 } from "../codeplug/stock_tyt.js?v=000167d6c3";
+import { DM32_STOCK } from "../codeplug/stock_baofeng.js?v=d5f73d263c";
 
 // A stock TYT-family codeplug in a dump or memory image (docs/spec/codeplug-stock-tyt.md): its family, or null
 const stockLayout = (b) => {
@@ -51,7 +51,7 @@ export const CONVERTERS = [
 			if (!spi || spi.data.length < TFTP_SIZE) throw fail("no_spi", "this backup has no SPI flash read covering the codeplug");
 			const name = `codeplug-${meta.radio.board}.bin`;
 			const { layout } = classify(spi.data);
-			// a backup taken right after RadioFoundry replaced the stock firmware still holds the stock codeplug
+			// a backup taken right after N2UGS Firmware replaced the stock firmware still holds the stock codeplug
 			if (STOCK[layout]) return { name, data: await fromStock(spi.data, layout) };
 			if (layout === "unknown") throw fail("unknown_layout", "the codeplug in this backup is in a layout this page cannot read");
 			return { name, data: CodeplugImage.from(spi.data.subarray(0, CODEPLUG_SPAN)).bytes };
@@ -61,14 +61,14 @@ export const CONVERTERS = [
 		id: "stock-to-rfoundry", from: "tyt-stock", to: "openfw-image", status: "ready",
 		name: "Stock codeplug to an N2UGS Firmware codeplug image (open-firmware layout)",
 		async convert(bytes, name) {
-			return { name: `${base(name)}-rfoundry.bin`, data: await fromStock(bytes, stockLayout(bytes)) };
+			return { name: `${base(name)}-n2ugs.bin`, data: await fromStock(bytes, stockLayout(bytes)) };
 		},
 	},
 	{
 		id: "stock-to-yaml", from: "tyt-stock", to: "yaml", status: "ready",
 		name: "Stock codeplug to qdmr YAML (through the N2UGS Firmware layout)",
 		async convert(bytes, name) {
-			const { exportQdmr } = await import("../codeplug/qdmr.js?v=3ff4137fd0");
+			const { exportQdmr } = await import("../codeplug/qdmr.js?v=c263ef9863");
 			const { decode, CodeplugImage } = await codeplugModules();
 			const data = await fromStock(bytes, stockLayout(bytes));
 			const { text } = exportQdmr(decode(CodeplugImage.from(data)));
@@ -78,27 +78,27 @@ export const CONVERTERS = [
 	{
 		id: "rdt-to-rfoundry", from: "tyt-rdt", to: "openfw-image", status: "ready", name: "TYT MD-380 CPS file to an N2UGS Firmware codeplug image",
 		async convert(bytes, name) {
-			return { name: `${base(name)}-rfoundry.bin`, data: await fromStock(bytes, "tyt-md380") };
+			return { name: `${base(name)}-n2ugs.bin`, data: await fromStock(bytes, "tyt-md380") };
 		},
 	},
 	{
 		id: "raw-to-rfoundry", from: "tyt-raw", to: "openfw-image", status: "ready", name: "TYT MD-380 memory image to an N2UGS Firmware codeplug image",
 		async convert(bytes, name) {
-			return { name: `${base(name)}-rfoundry.bin`, data: await fromStock(bytes, "tyt-md380") };
+			return { name: `${base(name)}-n2ugs.bin`, data: await fromStock(bytes, "tyt-md380") };
 		},
 	},
 	{
 		id: "dm32-stock-to-rfoundry", from: "dm32-stock", to: "openfw-image", status: "ready",
 		name: "Stock DM-32UV codeplug to an N2UGS Firmware codeplug image (open-firmware layout)",
 		async convert(bytes, name) {
-			return { name: `${base(name)}-rfoundry.bin`, data: await fromDm32(bytes) };
+			return { name: `${base(name)}-n2ugs.bin`, data: await fromDm32(bytes) };
 		},
 	},
 	{
 		id: "dm32-stock-to-yaml", from: "dm32-stock", to: "yaml", status: "ready",
 		name: "Stock DM-32UV codeplug to qdmr YAML (through the N2UGS Firmware layout)",
 		async convert(bytes, name) {
-			const { exportQdmr } = await import("../codeplug/qdmr.js?v=3ff4137fd0");
+			const { exportQdmr } = await import("../codeplug/qdmr.js?v=c263ef9863");
 			const { decode, CodeplugImage } = await codeplugModules();
 			const { text } = exportQdmr(decode(CodeplugImage.from(await fromDm32(bytes))));
 			return { name: `${base(name)}.yaml`, data: new TextEncoder().encode(text) };
@@ -110,8 +110,8 @@ export const CONVERTERS = [
 		name: "qdmr YAML to an N2UGS Firmware codeplug image (open-firmware layout)",
 		async convert(bytes, name) {
 			// the codeplug modules load only when a conversion runs
-			const { importQdmr } = await import("../codeplug/qdmr.js?v=3ff4137fd0");
-			const { empty, encode } = await import("../codeplug/model.js?v=9ce9441058");
+			const { importQdmr } = await import("../codeplug/qdmr.js?v=c263ef9863");
+			const { empty, encode } = await import("../codeplug/model.js?v=7331c17ffb");
 			const m = empty();
 			try {
 				importQdmr(m, new TextDecoder().decode(bytes));
@@ -126,8 +126,8 @@ export const CONVERTERS = [
 		id: "rfoundry-to-yaml", from: "openfw-image", to: "yaml", status: "ready",
 		name: "N2UGS Firmware codeplug image to qdmr YAML",
 		async convert(bytes, name) {
-			const { exportQdmr } = await import("../codeplug/qdmr.js?v=3ff4137fd0");
-			const { decode } = await import("../codeplug/model.js?v=9ce9441058");
+			const { exportQdmr } = await import("../codeplug/qdmr.js?v=c263ef9863");
+			const { decode } = await import("../codeplug/model.js?v=7331c17ffb");
 			const { CodeplugImage } = await import("../codeplug/image.js?v=2a70261a72");
 			const { text } = exportQdmr(decode(CodeplugImage.from(bytes.subarray(0, CODEPLUG_SPAN))));
 			return { name: `${base(name)}.yaml`, data: new TextEncoder().encode(text) };
@@ -136,8 +136,8 @@ export const CONVERTERS = [
 ];
 
 async function codeplugModules() {
-	const { empty, encode, decode } = await import("../codeplug/model.js?v=9ce9441058");
-	const { importStock, detectStock } = await import("../codeplug/stock_tyt.js?v=a6e34407d5");
+	const { empty, encode, decode } = await import("../codeplug/model.js?v=7331c17ffb");
+	const { importStock, detectStock } = await import("../codeplug/stock_tyt.js?v=000167d6c3");
 	const { CodeplugImage } = await import("../codeplug/image.js?v=2a70261a72");
 	return { empty, encode, decode, importStock, detectStock, CodeplugImage };
 }
@@ -154,7 +154,7 @@ async function fromStock(bytes, layout) {
 // An open-firmware codeplug image converted from a stock DM-32UV one
 async function fromDm32(bytes) {
 	const { empty, encode } = await codeplugModules();
-	const { detectStock, importStock } = await import("../codeplug/stock_baofeng.js?v=78300b44e3");
+	const { detectStock, importStock } = await import("../codeplug/stock_baofeng.js?v=d5f73d263c");
 	if (detectStock(bytes) !== DM32_STOCK) throw fail("no_stock", "this file holds no stock codeplug this page can read");
 	const m = empty();
 	importStock(m, bytes);

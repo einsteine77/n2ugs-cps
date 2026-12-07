@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Release manifests (rfoundry-release/1): checking one against its image and the radio. A port of verify() in
-// tools/rfoundry/rfoundry/manifest.py; the format is described in docs/dev/release.md.
+// tools/n2ugsflash/n2ugsflash/manifest.py; the format is described in docs/dev/release.md.
 
 import { hex, sha256, startsWith } from "./bytes.js?v=b13dcbcbc9";
-import { codecSectors } from "./plan.js?v=4dc70dac23";
+import { codecSectors } from "./plan.js?v=60b41549c4";
 
 export class ManifestError extends Error {}
 
@@ -59,7 +59,7 @@ export async function verify(m, image, fb, boardId = null) {
 	return board;
 }
 
-// A manifest for a local build (developers: build/<board>/rfoundry_<board>.bin)
+// A manifest for a local build (developers: build/<board>/the build's <board> image.bin)
 export async function forDevBuild(board, image) {
 	return {
 		format: "rfoundry-release/1", board: board.id, board_name: board.name, version: "dev", git: "unknown", dev_build: true,

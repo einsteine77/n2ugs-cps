@@ -3,11 +3,11 @@
 // The flasher's steps for the HR_C7000 radios, which install through the C7 stub over the
 // programming cable instead of a bootloader (stub.js, c7000.js):
 //
-//   connect   choose the cable; the page finds what answers: a stub left running, RadioFoundry (which hands over to the stub, no
+//   connect   choose the cable; the page finds what answers: a stub left running, N2UGS Firmware (which hands over to the stub, no
 //             buttons), or nothing, and then asks for the radio to be switched off and on to meet its boot ROM
 //   check     back up the program memory (and the data memory), find out what the radio runs, decide the codec
 //   write     write only the sectors that differ, each read back by CRC; the first sector last
-//   done      restart the radio and ask RadioFoundry on it for its version and codec
+//   done      restart the radio and ask N2UGS Firmware on it for its version and codec
 //
 // Redundancy, in order: the boot ROM is in the chip and the bootloader is never written (on a board the boot ROM starts
 // directly only its flag sector, last), so the radio can always be loaded again; before a first install the whole
@@ -15,34 +15,34 @@
 // it is written, and a second pass checks them all; a failed or interrupted install is resumed by running it again
 // (only what still differs is written).
 
-import { h, t, notice, button, panel, progressBar, logBox, download, filePicker, localTime, partNames } from "./dom.js?v=b9c5f1491f";
+import { h, t, notice, button, panel, progressBar, logBox, download, filePicker, localTime, partNames } from "./dom.js?v=324137b649";
 import { hex, sha256, sleep } from "./bytes.js?v=b13dcbcbc9";
-import { SerialStream, Link, CableError, probe, serialSupported, serialApi, knownRadioPort, grantedPorts } from "./link.js?v=032dc87cb8";
-import { Stub, stubImages, univForBoard, StubError, DONE_LED, MEM, ROM_REPEAT, hasRomFlag } from "./stub.js?v=3b98bfb277";
-import * as c7 from "./c7000.js?v=2b8f42b9d4";
-import { openVendorFile, describe as describeVendorFile, analysisCandidate, whyNot } from "./vendorfile.js?v=bc9a56ec77";
-import { pickProblem } from "./explain.js?v=e09d872692";
-import { upgradeSlot } from "./c7000v1.js?v=3f19fa0c81";
-import { radioTop, hasNoScreen } from "./radiotop.js?v=3392e9fa95";
-import { putBlob, getBlob } from "./codecsave.js?v=83f320043b";
-import { makeBundle, describeFirmware, bundleName } from "./backup.js?v=2fd03f31cd";
+import { SerialStream, Link, CableError, probe, serialSupported, serialApi, knownRadioPort, grantedPorts } from "./link.js?v=876e3dd967";
+import { Stub, stubImages, univForBoard, StubError, DONE_LED, MEM, ROM_REPEAT, hasRomFlag } from "./stub.js?v=f788a1d1d2";
+import * as c7 from "./c7000.js?v=ecf1b0cfbc";
+import { openVendorFile, describe as describeVendorFile, analysisCandidate, whyNot } from "./vendorfile.js?v=8e244a194c";
+import { pickProblem } from "./explain.js?v=92b208abf6";
+import { upgradeSlot } from "./c7000v1.js?v=7f1776771f";
+import { radioTop, hasNoScreen } from "./radiotop.js?v=c16ad2fab4";
+import { putBlob, getBlob } from "./codecsave.js?v=7540702572";
+import { makeBundle, describeFirmware, bundleName } from "./backup.js?v=31a84ce894";
 import { register } from "./backends.js?v=baeaadb17d";
-import { makeStockRoutes, variantVerdict, noCodecNotice } from "./iapui.js?v=5fc440d713";
-import { confirmNoCodec } from "./nocodec.js?v=3563cf1466";
+import { makeStockRoutes, variantVerdict, noCodecNotice } from "./iapui.js?v=6ab323934e";
+import { confirmNoCodec } from "./nocodec.js?v=778f47f8ed";
 import { versionText, writable } from "./variant.js?v=aaf5930a92";
-import { Usmart, stockVersion, stockName } from "./usmart.js?v=c08519aa72";
-import { Iap, checkInstallImage } from "./iap.js?v=28d3e9b8dc";
-import { BfLoader } from "./bfloader.js?v=328e1d52ba";
-import { errorNotice, reportLine, reportButton } from "../report.js?v=24c7185bf3";
-import * as diag from "../diag.js?v=9d12d6e6c4";
-import { fromSerialInfo, isCh340 } from "./adapter.js?v=5b0c2db381";
-import * as crumbs from "./trail.js?v=5cfaee5f8b";
+import { Usmart, stockVersion, stockName } from "./usmart.js?v=e66af1c5a7";
+import { Iap, checkInstallImage } from "./iap.js?v=43e8367ee7";
+import { BfLoader } from "./bfloader.js?v=b2c3541dc8";
+import { errorNotice, reportLine, reportButton } from "../report.js?v=44ba5c4d9c";
+import * as diag from "../diag.js?v=0363cffb3c";
+import { fromSerialInfo, isCh340 } from "./adapter.js?v=5cc5c51639";
+import * as crumbs from "./trail.js?v=7760afdee5";
 
 // USB-serial chips found in programming cables (tools/serial_loader.py USB_SERIAL), for the port chooser
 export const CABLES = [0x0403, 0x1A86, 0x10C4, 0x067B].map((usbVendorId) => ({ usbVendorId }));
 const CH340 = 0x1A86;
 const ROM_WAIT = 180000;		// how long the page listens for the boot ROM per try
-const BOOT_MS = 9000;			// a soft reset to RadioFoundry answering its debug link (bench 2026-10-15: 8-9 s)
+const BOOT_MS = 9000;			// a soft reset to N2UGS Firmware answering its debug link (bench 2026-10-15: 8-9 s)
 
 let ctx = null;				// from app.js: {S, next, render, fb, flashStarted, flashFinished, flashMark, errorText, analysisOffer,
 					// problemNotice, failureNotice, stubJson}
@@ -79,7 +79,7 @@ const stuckMode = () => !!LOADERS[flash().update_mode]?.stuck;
 const iap = (c) => LOADERS[flash().update_mode].make(c);
 const progSize = () => c7.totalSize(C(), boardId());
 const viaIap = () => session().how === "iap";
-// What the radio's screen shows while the stub runs: RadioFoundry's loader screen, whatever the original firmware last drew, or
+// What the radio's screen shows while the stub runs: N2UGS Firmware's loader screen, whatever the original firmware last drew, or
 // nothing after a boot ROM load
 // A radio without a display: what the page tells the user to look at can't be its screen
 const noScreen = () => hasNoScreen(S().radio);
@@ -169,7 +169,7 @@ async function openCable(any = false) {
 	if (c.stream) return c.stream;
 	if (S().fakeC7) return (c.stream = S().fakeC7.stream);
 	if (!serialSupported()) throw new Error(t("flash.err.no_serial"));
-	// no chooser for a cable granted before: the one where this radio answers as RadioFoundry, else the only one plugged
+	// no chooser for a cable granted before: the one where this radio answers as N2UGS Firmware, else the only one plugged
 	// in (the radio may be off or on its original firmware: the connect step finds out)
 	const known = any ? null : await knownRadioPort(CABLES, (p) => S().board.debuglink_names.includes(p.board));
 	const granted = any || known ? [] : await grantedPorts(CABLES);
@@ -180,7 +180,7 @@ async function openCable(any = false) {
 	return c.stream;
 }
 
-// The update task's connection: the cable it opened and RadioFoundry's answer on it. The connect step goes on from there
+// The update task's connection: the cable it opened and N2UGS Firmware's answer on it. The connect step goes on from there
 // without asking for the port again
 export function adoptCable(stream, portInfo, probe) {
 	const c = session();
@@ -315,7 +315,7 @@ function connectPanel(onReady, { onUpdateMode = null, restart = false } = {}) {
 		return trouble ? cableFaulty(trouble) : otherwise();
 	};
 
-	// a stub from an earlier run, then RadioFoundry, then the boot ROM
+	// a stub from an earlier run, then N2UGS Firmware, then the boot ROM
 	const find = async () => {
 		show({ led: "off", screen: "any", note: t("flash.c7.visual.cable") }, h("p", { class: "muted c7-big" }, t("flash.c7.connect.looking")));
 		try {
@@ -330,9 +330,9 @@ function connectPanel(onReady, { onUpdateMode = null, restart = false } = {}) {
 				c.rfoundry = p;
 				if (!S().board.debuglink_names.includes(p.board))
 					return cableStep({ text: t("flash.err.wrong_board", { board: p.board, name: S().board.name }) });
-				const offer = await Stub.rfoundryOffer(link);
-				if (offer) return fromRFoundry(offer);
-				return await restartRFoundry();
+				const offer = await Stub.n2ugsOffer(link);
+				if (offer) return fromN2ugs(offer);
+				return await restartN2ugs();
 			}
 			// nothing answered. A cable fault is the reason then, not a radio that is off: asking for a power cycle
 			// through such a cable only fails later, with less to go on
@@ -346,8 +346,8 @@ function connectPanel(onReady, { onUpdateMode = null, restart = false } = {}) {
 		}
 	};
 
-	// A radio with a stock console or an update mode that is not RadioFoundry: the original firmware answers its debug console
-	// (the stub goes in through it), or nothing answers (update mode, or the first stage's power-on window for a RadioFoundry
+	// A radio with a stock console or an update mode that is not N2UGS Firmware: the original firmware answers its debug console
+	// (the stub goes in through it), or nothing answers (update mode, or the first stage's power-on window for a N2UGS Firmware
 	// that does not answer)
 	const toIap = onUpdateMode && updateMode() && (() => {
 		c.how = "iap";
@@ -372,7 +372,7 @@ function connectPanel(onReady, { onUpdateMode = null, restart = false } = {}) {
 		routes.nothing({ show, act, onAgain: () => find(), onPowerOn: () => powerCycle(), onUpdateMode: toIap });
 	};
 
-	// The console started the stub: meet it as RadioFoundry's hand-over does
+	// The console started the stub: meet it as N2UGS Firmware's hand-over does
 	const fromStock = async () => {
 		const stub = mkStub();
 		try {
@@ -386,13 +386,13 @@ function connectPanel(onReady, { onUpdateMode = null, restart = false } = {}) {
 		await ready(t("flash.usmart.found_stub"), stub);
 	};
 
-	const fromRFoundry = async (offer) => {
+	const fromN2ugs = async (offer) => {
 		const prog = progressBar();
 		show({ led: "off", screen: "rfoundry" }, h("p", { class: "c7-big" }, h("b", {}, t("flash.c7.connect.rfoundry_found", { git: c.rfoundry.git }))),
 			h("p", {}, t(noScreen() ? "flash.c7.connect.rfoundry_loading_noscreen" : "flash.c7.connect.rfoundry_loading")), prog.el);
 		try {
 			const stub = mkStub();
-			await stub.enterFromRFoundry(await boardStub(), (d, n) => prog.set(d, n, t("flash.c7.connect.loader")));
+			await stub.enterFromN2ugs(await boardStub(), (d, n) => prog.set(d, n, t("flash.c7.connect.loader")));
 			c.how = "rfoundry";
 			await ready(t("flash.c7.connect.found_rfoundry_stub"), stub);
 		} catch (e) {
@@ -403,9 +403,9 @@ function connectPanel(onReady, { onUpdateMode = null, restart = false } = {}) {
 		}
 	};
 
-	// RadioFoundry without the stub hand-over: its CPS reboot (C 0, C 6 1) is a soft reset, and a soft reset runs the boot ROM,
+	// N2UGS Firmware without the stub hand-over: its CPS reboot (C 0, C 6 1) is a soft reset, and a soft reset runs the boot ROM,
 	// so the page can meet the ROM without a power cycle. Falls back to the power cycle if the ROM doesn't show.
-	const restartRFoundry = async () => {
+	const restartN2ugs = async () => {
 		show({ led: "off", screen: "rfoundry" }, h("p", { class: "c7-big" }, h("b", {}, t("flash.c7.connect.rfoundry_found", { git: c.rfoundry.git }))),
 			h("p", {}, t("flash.c7.connect.rfoundry_restart")));
 		const stub = mkStub();
@@ -427,7 +427,7 @@ function connectPanel(onReady, { onUpdateMode = null, restart = false } = {}) {
 
 	// Wait for the boot ROM while the user switches the radio off and on. The boot ROM waits only about 48 ms for the
 	// answer to its greeting, and a slow cable or USB hub can take longer than that, so the page sends the answer every
-	// ROM_REPEAT ms all along (stub.js waitForRom repeat). The firmware of a radio still on gets it too: RadioFoundry
+	// ROM_REPEAT ms all along (stub.js waitForRom repeat). The firmware of a radio still on gets it too: N2UGS Firmware
 	// ignores it (hardware-dm32.md 13.3), other firmware might not, so on any other radio the sending starts only once
 	// the user says the radio is off
 	const powerCycle = (why = null) => (c.rfoundry ? listen(why, true) : turnOff(why));
@@ -567,7 +567,7 @@ function connectPanel(onReady, { onUpdateMode = null, restart = false } = {}) {
 			await st.configure({ ...C().boards[boardId()].stub_board, protect: C().boards[boardId()].protect || [] }, led);
 			await st.setupLed(led.red, led.green);
 			c.jedec = { progmem: await st.checkId("progmem"), [dataMem()]: await st.checkId(dataMem()) };
-			// RadioFoundry named the radio already; otherwise the bootloader's ID string does (48 KB, a few seconds). A radio
+			// N2UGS Firmware named the radio already; otherwise the bootloader's ID string does (48 KB, a few seconds). A radio
 			// whose loader has no ID string is the one the page was told
 			c.model = c.rfoundry || !C().boards[boardId()].bootloader_id ? boardId()
 				: c7.bootloaderModel(C(), c.progmem || (await st.dump("progmem", 0, C().app_start)));
@@ -610,7 +610,7 @@ function connectPanel(onReady, { onUpdateMode = null, restart = false } = {}) {
 		const st = c.stub;
 		c.leaveRead?.abort();	// Back from the check step while it reads: that read stops first
 		Promise.resolve(c.readDone).then(() => quiet(c)).then(() => st.attach()).then((ok) => (ok ? ready(t("flash.c7.connect.still"), st) : cableStep()), () => cableStep());
-	} else if (c.stream) find();	// the update task opened the cable and met RadioFoundry already (adoptCable)
+	} else if (c.stream) find();	// the update task opened the cable and met N2UGS Firmware already (adoptCable)
 	else {
 		cableStep(c.dropped ? { text: t("flash.c7.connect.lost") } : null);
 		c.dropped = false;
@@ -719,7 +719,7 @@ function backupOptions(want, { firstInstall = false, text = (k) => t(`flash.c7.b
 }
 
 // What the install's first step reads unless the user changes it: on a first install the program memory (required) and
-// the calibration, on a RadioFoundry update only what it needs (the codec slot) and the calibration. All channels and
+// the calibration, on a N2UGS Firmware update only what it needs (the codec slot) and the calibration. All channels and
 // settings only when asked: the whole data memory at 115200 baud can take many minutes.
 export const backupChoices = (firstInstall, cal) => ({ progmem: firstInstall, cal, q128: false });
 
@@ -911,7 +911,7 @@ export function checkView() {
 
 			// what runs on the radio, and its codec
 			const slotInfo = await c7.parseSlot(C(), boardId(), c.slot);
-			// without the program memory: RadioFoundry (an update), or a first install whose codec comes from the stock file
+			// without the program memory: N2UGS Firmware (an update), or a first install whose codec comes from the stock file
 			c.analysis = c.progmem ? await c7.analyze(c.progmem, C(), boardId())
 				: { firmware: c.rfoundry ? "rfoundry" : "unknown", notRead: !c.rfoundry, slot: slotInfo, codec: null };
 			const fw = c.analysis.firmware;
@@ -1285,7 +1285,7 @@ export function writeView() {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// done: the radio restarts; RadioFoundry on it says what it runs
+// done: the radio restarts; N2UGS Firmware on it says what it runs
 
 export function doneView() {
 	const c = session();
@@ -1306,10 +1306,10 @@ export function doneView() {
 		S().forward(null);
 		top.set({ led: "off", screen: "off" });
 		fill(status, h("p", { class: "muted c7-big" }, t("flash.c7.done.restarting")));
-		// After the stub's reset RadioFoundry boots, but its host link often stays silent until a power cycle (DM-32UV every
+		// After the stub's reset N2UGS Firmware boots, but its host link often stays silent until a power cycle (DM-32UV every
 		// time, DM-1801 Pro most times; dm32-bringup.md open items). So the first check waits only a little past the
 		// boot and then asks for the power cycle; a check after one allows for the boot it starts. After the Baofeng
-		// updater's end of transfer the radio starts RadioFoundry by itself with its link up (DM-32UV, hardware-dm32.md
+		// updater's end of transfer the radio starts N2UGS Firmware by itself with its link up (DM-32UV, hardware-dm32.md
 		// 13.2), so the first check there waits as long, and the power cycle is only the fallback.
 		await sleep(Math.max(0, (c.resetAt || 0) + (S().fakeC7 ? 1500 : BOOT_MS) - Date.now()));
 		const restartsItself = viaIap() && flash().update_mode === "baofeng";
@@ -1337,9 +1337,9 @@ export function doneView() {
 		fill(status, 
 			h("dl", { class: "kv-list" }, h("dt", {}, t("flash.now.firmware")), h("dd", {}, p.git)),
 			notice(good ? t("flash.c7.done.ready") : t("flash.c7.done.no_codec"), good ? "ok" : "bad"), good ? null : ctx.helpLink(), good ? null : reportLine(),
-			// a backup taken from a radio that ran RadioFoundry holds that RadioFoundry build, not the original firmware
+			// a backup taken from a radio that ran N2UGS Firmware holds that N2UGS Firmware build, not the original firmware
 			c.backupSaved ? h("p", { class: "small muted" }, t(c.rfoundry ? "flash.c7.done.backup_kept_rfoundry" : "flash.c7.done.backup_kept")) : null,
-			// not asked of the radio: any STUB command parks RadioFoundry's codec until the next restart (platform stub_region, core/stubentry)
+			// not asked of the radio: any STUB command parks N2UGS Firmware's codec until the next restart (platform stub_region, core/stubentry)
 			h("p", { class: "small muted" }, t(hasStubEntry() ? "flash.c7.done.next_time" : "flash.c7.done.next_time_power")));
 		if (good) await bringChannels(c, status, left);
 		if (left()) return;
@@ -1351,9 +1351,9 @@ export function doneView() {
 }
 
 // After an install over the stock firmware, its channels (migrate.js convertPagedStock, writeConverted): the stock
-// codeplug from the area this visit's check step read, else read from the radio now (RadioFoundry never writes there),
+// codeplug from the area this visit's check step read, else read from the radio now (N2UGS Firmware never writes there),
 // converted and written through the codeplug interface. A radio whose codeplug has channels already is asked first.
-// A failure leaves RadioFoundry running as it was, and the stock codeplug where it is
+// A failure leaves N2UGS Firmware running as it was, and the stock codeplug where it is
 async function bringChannels(c, status, left) {
 	const lay = calLayout();
 	if (S().task !== "install" || c.rfoundry || !lay?.area || !S().radio.codeplug || !c.stream) return;
@@ -1363,8 +1363,8 @@ async function bringChannels(c, status, left) {
 	let m, tr, conv;
 	const from = c.calArea ? "backup" : "radio";
 	try {
-		m = await import("./migrate.js?v=9b4bf19de1");
-		const { CpsSerial } = await import("../codeplug/transport.js?v=bbbb8ab01a");
+		m = await import("./migrate.js?v=75f4b5c1c8");
+		const { CpsSerial } = await import("../codeplug/transport.js?v=015d0dfea9");
 		tr = new CpsSerial(c.stream, { cable: true });
 		let stock = c.calArea;
 		if (!stock) {
@@ -1443,7 +1443,7 @@ function untriedOffer(c) {
 }
 
 // The backup is saved and the radio restarted: the task ends here, with the ways on (Update only for a radio that runs
-// RadioFoundry). The next task starts with a new session, as from the start page: its check step reads the radio again.
+// N2UGS Firmware). The next task starts with a new session, as from the start page: its check step reads the radio again.
 // The backup's reads can't stand in for that one: they set no codec slot and keep no copy in this browser before a write
 function backupDoneView() {
 	const c = session();
@@ -1654,7 +1654,7 @@ const INSTALL = ["radio", "build", "connect", "check", "write", "done"], RECOVER
 const UPDATE = ["update", "connect", "check", "write", "done"];
 register({
 	id: "c7000-stub",
-	available: (radio, fb) => isC7000(radio, fb),		// install and backup, stock firmware or RadioFoundry
+	available: (radio, fb) => isC7000(radio, fb),		// install and backup, stock firmware or N2UGS Firmware
 	steps: (task, { recovering }) => (task === "install" ? (recovering ? RECOVER : INSTALL) : task === "update" ? UPDATE : null),
 	stepLabel: (step, task) => (task !== "backup" && step === "done" ? "c7_done" : step),
 	views: { restart: restartView, connect: connectView, check: checkView, write: writeView, done: doneView, backup: backupView, restore: restoreView },

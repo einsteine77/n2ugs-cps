@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
-// Talking to a radio that runs RadioFoundry, over its USB serial port (WebSerial): the debug link (docs/spec/debuglink.md:
+// Talking to a radio that runs N2UGS Firmware, over its USB serial port (WebSerial): the debug link (docs/spec/debuglink.md:
 // VERSION, INFO_CHIP, READ_MEM) and the open-firmware CPS reads (docs/spec/open-firmware-cps.md 2.1 and 3: area 1 the
 // SPI flash, 5 the MCU flash, 9 the radio info, 10 the flash security registers). Read only, apart from the CPS
 // codeplug writes restore uses (X 1-3), which the radio limits to the codeplug areas, and HWOPT SET for a hardware
 // option an install learned (origversion.js).
 
 import { be32, concat, le32, sleep, u16be, u16le, u32le, toHex } from "./bytes.js?v=b13dcbcbc9";
-import { wire, note } from "../diag.js?v=9d12d6e6c4";
+import { wire, note } from "../diag.js?v=0363cffb3c";
 import { serialApi, usbSerialNeeded, UsbSerialPort } from "./usbserial.js?v=b6a387503f";
-import { usbSerialChip } from "./adapter.js?v=5b0c2db381";
+import { usbSerialChip } from "./adapter.js?v=5cc5c51639";
 
 export { serialApi };
 
-export const RFOUNDRY_USB = { usbVendorId: 0x1FC9, usbProductId: 0x0094 };
+export const N2UGS_USB = { usbVendorId: 0x1FC9, usbProductId: 0x0094 };
 // The same radio as a USB network adapter (CDC-NCM, docs/spec/usb-network.md 1): no serial port, and the OS network
 // driver owns the interfaces, so a page can only see that it is there (WebUSB lists it without claiming it) and ask
 // it for the serial port (netmode.js)
-export const RFOUNDRY_NET = { vendorId: 0x1FC9, productId: 0x0096 };
+export const N2UGS_NET = { vendorId: 0x1FC9, productId: 0x0096 };
 const SOF1 = 0xA5, SOF2 = 0x5A;
 export const CMD = { PING: 0x01, VERSION: 0x02, INFO_CHIP: 0x0B, READ_MEM: 0x0C, STORAGE: 0x0F, HWOPT: 0x21 };
 // The status a command not built in, or with nothing to act on, answers (debuglink.md 2)
@@ -159,7 +159,7 @@ export class SerialStream {
 	}
 
 	static async request() {
-		const port = await serialApi().requestPort({ filters: [RFOUNDRY_USB] });
+		const port = await serialApi().requestPort({ filters: [N2UGS_USB] });
 		return SerialStream.open(port);
 	}
 
@@ -466,7 +466,7 @@ export class Link {
 		}
 	}
 
-	// Read [addr, addr + size) of an area in pieces; stops early (and says so) when the radio refuses. RadioFoundry answers up
+	// Read [addr, addr + size) of an area in pieces; stops early (and says so) when the radio refuses. N2UGS Firmware answers up
 	// to 32 KB per read, older builds 2045 bytes (open-firmware-cps.md 2.1): each read takes what comes back.
 	async cpsDump(area, addr, size, { chunk = 32768, progress = () => {}, signal } = {}) {
 		const out = new Uint8Array(size);
@@ -522,7 +522,7 @@ export class Link {
 	}
 }
 
-// Ask a running RadioFoundry radio what it is. Returns null when nothing answers.
+// Ask a running N2UGS Firmware radio what it is. Returns null when nothing answers.
 export async function probe(link) {
 	try {
 		const v = await link.version();
@@ -570,7 +570,7 @@ export async function knownRadioPort(filters, want = () => true) {
 
 // Why a probe got no answer, for the message and the error report: what failed, and what the port gave meanwhile.
 // kind "silent": nothing at all (the wrong port, a radio that is off, a cable not plugged in fully); "link": debug
-// link frames that weren't the reply (RadioFoundry, but the exchange failed); "other": bytes that aren't the debug
+// link frames that weren't the reply (N2UGS Firmware, but the exchange failed); "other": bytes that aren't the debug
 // link, so something else answers there, most often a radio still on its original firmware
 export function silence(link) {
 	const s = link.s || {};
@@ -612,7 +612,7 @@ export function parseRadioInfo(b) {
 // A radio whose port refused the debug link probe with the open-firmware CPS's "-" (open-firmware-cps.md 2: the reply to
 // any request it doesn't know) is asked for its radio info, a read that changes nothing on the radio; never a C control
 // command (some save settings or restart the radio). The info, or null when the port isn't that protocol. A
-// RadioFoundry build with the CPS shim but without the debug link (CONFIG_DEBUGLINK=n) answers the same way
+// N2UGS Firmware build with the CPS shim but without the debug link (CONFIG_DEBUGLINK=n) answers the same way
 export async function openFirmwareInfo(link) {
 	const first = link.s?.first;
 	if (silence(link).kind !== "other" || first?.[0] !== 0x2D) return null;
@@ -623,7 +623,7 @@ export async function openFirmwareInfo(link) {
 	}
 }
 
-// Whether a radio that answers like another open firmware runs the RadioFoundry build just written (manifest: its
+// Whether a radio that answers like another open firmware runs the N2UGS Firmware build just written (manifest: its
 // manifest), so without the debug link: the build's feature list leaves DEBUGLINK out. A build with DEBUGLINK answers
 // over the debug link, so a radio that doesn't runs something else. Only when the features aren't known (a local image:
 // "") does the revision decide: the radio info carries the version the Makefile stamps (8 hex digits and maybe
@@ -638,7 +638,7 @@ export function writtenWithoutLink(info, manifest) {
 }
 
 // silence(), told apart further where the port can be asked: kind "openfw" for a radio on another open firmware (one that
-// answers the open-firmware CPS protocol), with its radio type and revision. A RadioFoundry build without the debug link
+// answers the open-firmware CPS protocol), with its radio type and revision. A N2UGS Firmware build without the debug link
 // answers the same way; written: the manifest of the build just written, so that it is told apart (kind
 // "rfoundry-nodebug") right after installing it
 export async function whyNoAnswer(link, { written = null } = {}) {

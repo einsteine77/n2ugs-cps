@@ -29,7 +29,7 @@ export function defaultRef(siteBranch) {
 	return siteBranch && siteBranch !== "main" && siteBranch !== "master" && isBranch(siteBranch) ? siteBranch : "main";
 }
 
-// What a radio running RadioFoundry says it runs (its VERSION reply): the release name and the commit, or the commit
+// What a radio running N2UGS Firmware says it runs (its VERSION reply): the release name and the commit, or the commit
 export function firmwareName(version) {
 	return version.release ? `${version.release} (${version.git})` : version.git;
 }

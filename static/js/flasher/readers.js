@@ -12,14 +12,14 @@
 //   read(mem, addr, n, {progress, signal}) -> {data, complete}   addr in the memory's own addresses (the MCU flash
 //                              from 0x08000000, the SPI flash from 0); complete false when the radio stopped early
 //   spiSize                    the SPI flash's size as the reader found it once open, null when it doesn't know
-//   close()                    give the radio back (restart it into RadioFoundry, end the session)
+//   close()                    give the radio back (restart it into N2UGS Firmware, end the session)
 //   abort()                    the same after a failure, best effort
 
-import { F4Stub, f4Image, MEM_INTERNAL, MEM_SPI } from "./f4stub.js?v=59c4607374";
+import { F4Stub, f4Image, MEM_INTERNAL, MEM_SPI } from "./f4stub.js?v=971375d47b";
 
 const CPS_SPI = 1, CPS_MCU = 5, MCU_BASE = 0x08000000;
 
-// RadioFoundry's open-firmware CPS over the debug link (open-firmware-cps.md 3): every RadioFoundry build
+// N2UGS Firmware's open-firmware CPS over the debug link (open-firmware-cps.md 3): every N2UGS Firmware build
 export function debugLinkReader(link) {
 	return {
 		id: "debuglink",
@@ -34,12 +34,12 @@ export function debugLinkReader(link) {
 	};
 }
 
-// The STM32F4 loader (f4stub.js, docs/spec/stub-stm32f4.md), on a radio whose RadioFoundry offers the hand-over: both memories
-// at the loader's speed, every 4 KB block checked against the radio's CRC, then a restart into RadioFoundry. A loader that did
-// not start leaves RadioFoundry as it was (open gives false). stubJson: async () => data/f4-stub.json; reopen: the port after
+// The STM32F4 loader (f4stub.js, docs/spec/stub-stm32f4.md), on a radio whose N2UGS Firmware offers the hand-over: both memories
+// at the loader's speed, every 4 KB block checked against the radio's CRC, then a restart into N2UGS Firmware. A loader that did
+// not start leaves N2UGS Firmware as it was (open gives false). stubJson: async () => data/f4-stub.json; reopen: the port after
 // a fresh enumeration; onHandOver: the debug link's port now belongs to the loader; board: the radio's f4stub entry of
 // data/flash-boards.json, whose record the loader needs before it reaches the SPI flash. A loader that refuses the
-// record is restarted into RadioFoundry before the error goes up.
+// record is restarted into N2UGS Firmware before the error goes up.
 export function f4LoaderReader(link, { stubJson, reopen, board, log = () => {}, onHandOver = () => {} }) {
 	let stub = null, holding = false;
 	return {
@@ -50,7 +50,7 @@ export function f4LoaderReader(link, { stubJson, reopen, board, log = () => {}, 
 			try {
 				const json = await stubJson();
 				stub = new F4Stub(link.s, { log, reopen, board });
-				await stub.enterFromRFoundry(f4Image(json), progress, { entry: json.run });
+				await stub.enterFromN2ugs(f4Image(json), progress, { entry: json.run });
 			} catch (e) {
 				if (!stub?.jumped) {
 					log(`the loader did not start (${e.message}); reading over the debug link`);

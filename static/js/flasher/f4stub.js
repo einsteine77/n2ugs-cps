@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
-// The STM32F4 stub over WebSerial: updating an STM32F4 radio that already runs RadioFoundry without its
+// The STM32F4 stub over WebSerial: updating an STM32F4 radio that already runs N2UGS Firmware without its
 // bootloader, ported from stub/f4stub.py (its protocol, its write order, its checks; docs/spec/stub-stm32f4.md). A
-// running RadioFoundry built with CONFIG_STUB_ENTRY=y takes the stub over its debug link and jumps to it; the stub then reads
+// running N2UGS Firmware built with CONFIG_STUB_ENTRY=y takes the stub over its debug link and jumps to it; the stub then reads
 // and writes the internal flash from the application base (0x0800C000) up and the SPI flash. The bootloader's sectors
 // 0 to 2 are never written, so the bootloader route (dfu.js) always works afterwards, and a stock radio still needs it
 // first.
@@ -16,8 +16,8 @@
 // in DFU at power-on, so an update cut short leaves a radio the bootloader route finishes.
 
 import { be32, concat, crc32, equal, fromHex, sleep, toHex, u32le } from "./bytes.js?v=b13dcbcbc9";
-import { FrameError, OK, Stub, StubError, unpack } from "./stub.js?v=3b98bfb277";
-import * as protect from "./protect.js?v=1c1112e912";
+import { FrameError, OK, Stub, StubError, unpack } from "./stub.js?v=f788a1d1d2";
+import * as protect from "./protect.js?v=25399c3a60";
 
 export const BLOCK = 4096, FLASH_BASE = 0x08000000, APP_BASE = 0x0800C000, STUB_RUN = 0x20000000;
 export const F4_MAGIC = 0x46345342;	// 'F4SB': ERASE, XERASE and RESET carry it
@@ -39,7 +39,7 @@ export function f4Image(json) {
 	return Uint8Array.from(atob(json.data), (c) => c.charCodeAt(0));
 }
 
-// The image header (stub/stm32f4/f4stub_header.h): 16 bytes at 0x10, little endian. A watchdog build of RadioFoundry enters
+// The image header (stub/stm32f4/f4stub_header.h): 16 bytes at 0x10, little endian. A watchdog build of N2UGS Firmware enters
 // only a stub whose header has the magic, a version of at least 3 and the feed flag. null: no header (before version 3)
 export const HDR = { OFFSET: 0x10, MAGIC: 0x48533446, LAYOUT: 1, SIZE: 16, VERSION_FEEDS_IWDG: 3, FLAG_FEEDS_IWDG: 0x1 };
 export function f4StubHeader(image) {
@@ -95,10 +95,10 @@ export class F4Stub extends Stub {
 		this.erased = false;		// writeImage erased sector 3: a restart now starts the bootloader
 	}
 
-	async enterFromRFoundry(image, progress = () => {}, opts = {}) {
+	async enterFromN2ugs(image, progress = () => {}, opts = {}) {
 		const h = f4StubHeader(image);
 		this.log(h ? `STM32F4 stub image v${h.version}${h.feedsIwdg ? ", feeds the watchdog" : ""}` : "STM32F4 stub image without a header (older than version 3)");
-		return super.enterFromRFoundry(image, progress, opts);
+		return super.enterFromN2ugs(image, progress, opts);
 	}
 
 	// Status 0x11 is the stub's own refusal of a write before a board record; the rest stay the generic error
@@ -174,7 +174,7 @@ export class F4Stub extends Stub {
 		if (!this.configured) throw new StubError(`the loader is not configured for ${this.board ? `the ${this.board.name}` : "this radio"}: nothing was written`);
 	}
 
-	// After the jump the stub either adopted RadioFoundry's USB device (the same port answers at once) or enumerated again (the
+	// After the jump the stub either adopted N2UGS Firmware's USB device (the same port answers at once) or enumerated again (the
 	// port goes away and comes back with the same serial number)
 	async afterJump() {
 		const until = Date.now() + 2000;

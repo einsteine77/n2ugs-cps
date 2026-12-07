@@ -7,8 +7,8 @@
 // included, before it takes the first block, and never writes itself, so update mode stays whatever is written.
 
 import { sleep } from "./bytes.js?v=b13dcbcbc9";
-import { crc16 } from "./link.js?v=032dc87cb8";
-import * as protect from "./protect.js?v=1c1112e912";
+import { crc16 } from "./link.js?v=876e3dd967";
+import * as protect from "./protect.js?v=25399c3a60";
 
 export class BfError extends Error {}
 
@@ -161,7 +161,7 @@ export class BfLoader {
 
 	// Steps 4-9: the erase, every block, the end. onPage(i, total); onPhase("erase" | "write"). The loader acknowledges
 	// each block by its CRC; there is no checksum over the whole image to compare. Returns the blocks written.
-	async write(raw, { name = "rfoundry.bin", onPage = () => {}, onPhase = () => {}, signal } = {}) {
+	async write(raw, { name = "n2ugs.bin", onPage = () => {}, onPhase = () => {}, signal } = {}) {
 		checkImage(raw, this.appMax);
 		try {	// step 7 erases the whole application area, whatever the image's size
 			protect.check(this.protect, "progmem", this.appStart, this.appStart + this.appMax, "let the loader erase");

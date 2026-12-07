@@ -1,31 +1,31 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
-// The flasher's stock-side steps for an HR_C7000 radio that does not run RadioFoundry yet, as its radios.json flash data names
-// them (the DB25-D PRO's: docs/spec/hardware-db25d.md 7). The radio is otherwise handled by c7000ui.js (RadioFoundry's stub
+// The flasher's stock-side steps for an HR_C7000 radio that does not run N2UGS Firmware yet, as its radios.json flash data names
+// them (the DB25-D PRO's: docs/spec/hardware-db25d.md 7). The radio is otherwise handled by c7000ui.js (N2UGS Firmware's stub
 // hand-over, the first stage's power-on window). Two things are added:
 //
 //   stock    flash.stock_console: the radio runs its original firmware, and the universal stub goes into its RAM
 //            through the stock debug console (usmart.js) and starts there. From then on the radio is handled as any
 //            HR_C7000 radio with the stub running: the backup, the install and a restore all go through the stub
 //   update   flash.update_mode: the radio's own factory update mode, entered at power-on, takes an install image
-//            (RadioFoundry and the codec slot; through "iap", iap.js, the first stage too) or a backup's application
+//            (N2UGS Firmware and the codec slot; through "iap", iap.js, the first stage too) or a backup's application
 //            area. "baofeng" (bfloader.js) is the Baofeng updater, which erases the whole application area first. The
-//            recovery route, for a radio that answers neither the console, RadioFoundry, the first stage's power-on
+//            recovery route, for a radio that answers neither the console, N2UGS Firmware, the first stage's power-on
 //            window nor the boot ROM. Nothing is read from the radio this way, so the codec comes from a file
 //
 // Neither ever writes the vendor loader, so update mode always remains.
 
-import { h, t, notice, button, panel, progressBar } from "./dom.js?v=b9c5f1491f";
+import { h, t, notice, button, panel, progressBar } from "./dom.js?v=324137b649";
 import { sleep } from "./bytes.js?v=b13dcbcbc9";
-import * as c7 from "./c7000.js?v=2b8f42b9d4";
-import { Usmart, stockName, BUILDS, UNKNOWN_BUILD } from "./usmart.js?v=c08519aa72";
-import { trimTail } from "./iap.js?v=28d3e9b8dc";
+import * as c7 from "./c7000.js?v=ecf1b0cfbc";
+import { Usmart, stockName, BUILDS, UNKNOWN_BUILD } from "./usmart.js?v=e66af1c5a7";
+import { trimTail } from "./iap.js?v=43e8367ee7";
 import { variantCode, verdict, writable, groups } from "./variant.js?v=aaf5930a92";
-import * as diag from "../diag.js?v=9d12d6e6c4";
-import { CodecError } from "./c7000.js?v=2b8f42b9d4";
-import { errorNotice, reportLine } from "../report.js?v=24c7185bf3";
-import { radioPicture, holdKeys } from "./radiotop.js?v=3392e9fa95";
-import { confirmNoCodec } from "./nocodec.js?v=3563cf1466";
+import * as diag from "../diag.js?v=0363cffb3c";
+import { CodecError } from "./c7000.js?v=ecf1b0cfbc";
+import { errorNotice, reportLine } from "../report.js?v=44ba5c4d9c";
+import { radioPicture, holdKeys } from "./radiotop.js?v=c16ad2fab4";
+import { confirmNoCodec } from "./nocodec.js?v=778f47f8ed";
 
 const LISTEN_MS = 180000;	// how long the page waits for update mode
 
@@ -111,7 +111,7 @@ export function makeStockRoutes(host) {
 		return h("div", {}, notice(text, "bad"), h("p", {}, t("flash.variant.nothing_written")), howToCheck(), reportLine());
 	}
 
-	// How to read the variant on the radio, and which ones RadioFoundry runs on
+	// How to read the variant on the radio, and which ones N2UGS Firmware runs on
 	function howToCheck(open = false) {
 		const radio = S().radio;
 		if (!radio.variants?.length) return null;
@@ -298,7 +298,7 @@ export function makeStockRoutes(host) {
 		act(button(t("flash.iap.none.again"), onAgain, { primary: true }), onUpdateMode && button(t("flash.iap.none.update_mode"), onUpdateMode, { quiet: true }));
 	}
 
-	// Nothing on the cable answered: the radio is off, in update mode already, or runs RadioFoundry with a silent link
+	// Nothing on the cable answered: the radio is off, in update mode already, or runs N2UGS Firmware with a silent link
 	function nothing({ show, act, onUpdateMode, onPowerOn, onAgain }) {
 		show({ led: "off", screen: "any" },
 			notice(t("flash.iap.none.lead"), "info"),
@@ -349,7 +349,7 @@ export function makeStockRoutes(host) {
 			rows: [[t("flash.c7.write.firmware"), `${fw.source} (${Math.round(fw.image.length / 1024)} KB)`], [t("flash.c7.write.codec"), what]],
 			report: { task: "install", source: fw.origin || "", radio: boardId(), firmware: String(fw.manifest.version || ""),
 				variant: fw.variant || fw.manifest.variant || (fw.manifest.dev_build ? "dev" : ""), features: fw.manifest.features || "", build: fw.build || null },
-			done: t(TEXTS[protocol()].ok), name: `rfoundry_${boardId()}.bin`, onDone: () => ctx.next() });
+			done: t(TEXTS[protocol()].ok), name: `n2ugs_${boardId()}.bin`, onDone: () => ctx.next() });
 	}
 
 	// The restore task through update mode: the backup's application area and codec slot, exactly (c7.restoreTarget).

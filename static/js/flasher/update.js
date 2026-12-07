@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
-// Updating a radio that runs RadioFoundry: which build it runs (the debug link's preset= and off=, or on older firmware
+// Updating a radio that runs N2UGS Firmware: which build it runs (the debug link's preset= and off=, or on older firmware
 // its features= list matched against the releases), the build the update installs, and the features that came after it.
 //
 //   currentBuild(probe, radio, releases, reported, match)   what runs: {kind: "preset" | "custom" | "unknown", ...}
