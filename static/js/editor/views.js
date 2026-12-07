@@ -4,16 +4,16 @@
 // membership editor for zones and RX group lists. Setters parse what was typed and return an error text, or
 // nothing when the value was taken.
 
-import { unitHex } from "../codeplug/mdcunits.js?v=5789b4f791";
+import { unitHex } from "../codeplug/mdcunits.js?v=19b917003e";
 import { mdcHex, parseMdcId } from "../codeplug/mdctx.js?v=8d56a2f97e";
-import { FIRE_NAME, FIRE_HZ_MIN, FIRE_HZ_MAX, FIRE_S_MAX, FIRE_PER_CHANNEL } from "../codeplug/firetones.js?v=69bf5044f2";
+import { FIRE_NAME, FIRE_HZ_MIN, FIRE_HZ_MAX, FIRE_S_MAX, FIRE_PER_CHANNEL } from "../codeplug/firetones.js?v=2b21935c4a";
 import { h, button } from "../flasher/dom.js?v=324137b649";
 import { parseFreq, parseTone, mhz } from "../codeplug/fields.js?v=33f6aa5be1";
-import { LIMITS, POWER_NAMES, DMR_PRIV, FM_SQUELCH_OPEN } from "../codeplug/records.js?v=60e19941b4";
-import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=7331c17ffb";
-import { keyValid } from "../codeplug/kv.js?v=3b7e2e7f9a";
-import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js?v=ff372df55f";
-import { KEY_ALGS, validKeyHex, setKind } from "../codeplug/channelmodes.js?v=bf38cda182";
+import { LIMITS, POWER_NAMES, DMR_PRIV, FM_SQUELCH_OPEN } from "../codeplug/records.js?v=5d4a4375fc";
+import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=f405e33757";
+import { keyValid } from "../codeplug/kv.js?v=f416006cbf";
+import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js?v=e524962997";
+import { KEY_ALGS, validKeyHex, setKind } from "../codeplug/channelmodes.js?v=58695942f3";
 import { specField } from "./modefields.js?v=de323eb434";
 
 // --- Parsers shared by the columns and the forms ---

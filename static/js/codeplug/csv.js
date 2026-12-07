@@ -6,14 +6,14 @@
 // their references cleared. A file may hold only some columns: the others keep their values. Problems come back as
 // {row, column, code, params}, and the page words them.
 
-import { unitHex } from "./mdcunits.js?v=5789b4f791";
+import { unitHex } from "./mdcunits.js?v=19b917003e";
 import { mdcHex, parseMdcId } from "./mdctx.js?v=8d56a2f97e";
 import { parseFreq, parseTone, mhz } from "./fields.js?v=33f6aa5be1";
-import { LIMITS, POWER_NAMES, CALL_TYPES, validDtmf, FM_SQUELCH_OPEN } from "./records.js?v=60e19941b4";
-import { newChannel, newContact, remove, assignNumbers, applyLowFm } from "./model.js?v=7331c17ffb";
-import { setKind } from "./channelmodes.js?v=bf38cda182";
+import { LIMITS, POWER_NAMES, CALL_TYPES, validDtmf, FM_SQUELCH_OPEN } from "./records.js?v=5d4a4375fc";
+import { newChannel, newContact, remove, assignNumbers, applyLowFm } from "./model.js?v=f405e33757";
+import { setKind } from "./channelmodes.js?v=58695942f3";
 import { dstarCallValid } from "./mode_dstar.js?v=be167b4ff5";
-import { kindName } from "./modes.js?v=ff372df55f";
+import { kindName } from "./modes.js?v=e524962997";
 import { callOk } from "./mode_m17.js?v=26a460e50d";
 import { SCRAMBLER_KIND } from "./mode_nxdn.js?v=7492ae3cf5";
 

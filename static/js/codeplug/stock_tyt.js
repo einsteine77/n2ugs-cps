@@ -5,7 +5,7 @@
 // fills the editing model (model.js) from it the way a qdmr import does (qdmr.js), with the same note codes.
 
 import { getFreq, getTone } from "./fields.js?v=33f6aa5be1";
-import { LIMITS, POWER_NAMES } from "./records.js?v=60e19941b4";
+import { LIMITS, POWER_NAMES } from "./records.js?v=5d4a4375fc";
 
 const GENERAL = { boot1: 0x2040, boot2: 0x2054, bootLen: 10, dmrId: 0x2084, name: 0x20B0, nameLen: 16 };
 

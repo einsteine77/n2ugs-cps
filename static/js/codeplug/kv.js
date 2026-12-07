@@ -41,7 +41,7 @@ export const KEYS = [
 	{ name: "scanResume", key: 0x8023, type: "uint", size: 1, min: 0, max: 60 },
 	{ name: "scanShow", key: 0x8024, type: "enum", size: 1, min: 0, max: 1 },
 	{ name: "talkConfirm", key: 0x8027, type: "enum", size: 1, min: 0, max: 2 },
-	{ name: "displayStyle", key: 0x8029, type: "enum", size: 1, min: 0, max: 2 },
+	{ name: "displayStyle", key: 0x8029, type: "enum", size: 1, min: 0, max: 3 },	// 3: WaveX (N2UGS)
 	{ name: "displayMode", key: 0x802A, type: "enum", size: 1, min: 0, max: 1 },
 	{ name: "utcOffset", key: 0x802B, type: "int", size: 1, min: -12, max: 14 },
 	{ name: "styleExtras", key: 0x802C, type: "enum", size: 1, min: 0, max: 7 },

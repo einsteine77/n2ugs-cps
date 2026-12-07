@@ -4,9 +4,9 @@
 // alias and talk confirmation, and the radio's audio settings. All of it lives in the settings area (kv.js KEYS) or the
 // key slots of the general record, so a radio on firmware without these features ignores it
 
-import { decodeKeys, KEY_FNS, KEY_FN_RETIRED, KEY_FN_PRESS_ONLY, KEY_FN_HOLD_ONLY } from "../codeplug/records.js?v=60e19941b4";
-import { SIG_STEPS } from "../codeplug/kv.js?v=3b7e2e7f9a";
-import { NXDN_ALIAS_MAX, aliasOk } from "../codeplug/nxdnalias.js?v=8d27893c58";
+import { decodeKeys, KEY_FNS, KEY_FN_RETIRED, KEY_FN_PRESS_ONLY, KEY_FN_HOLD_ONLY } from "../codeplug/records.js?v=5d4a4375fc";
+import { SIG_STEPS } from "../codeplug/kv.js?v=f416006cbf";
+import { NXDN_ALIAS_MAX, aliasOk } from "../codeplug/nxdnalias.js?v=f45f26c0f2";
 
 const EQ_STYLES = ["flat", "clear", "bright", "bass", "warm", "lowcut"];
 const KEY_ROLE_NAMES = {
@@ -131,7 +131,7 @@ export function w2RadioPart({ g, S, t, h, change, field }) {
 					};
 					return [
 						h("div", { class: "form-row" }, h("label", { for: "g-displayStyle" }, t("editor.w2.style")),
-							pick("displayStyle", [[0, t("editor.w2.style0")], [1, t("editor.w2.style1")], [2, t("editor.w2.style2")]]),
+							pick("displayStyle", [[0, t("editor.w2.style0")], [1, t("editor.w2.style1")], [2, t("editor.w2.style2")], [3, t("editor.w2.style3")]]),
 							h("span", { class: "small muted" }, t("editor.w2.style_help"))),
 						h("div", { class: "form-row" }, h("label", { for: "g-displayMode" }, t("editor.w2.mode")),
 							pick("displayMode", [[0, t("editor.w2.mode0")], [1, t("editor.w2.mode1")]]),

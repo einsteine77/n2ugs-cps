@@ -10,7 +10,7 @@
 // In the model: m.scanLists [{number, name, channels: [channel objects], p1: {kind, ch}, p2: {kind, ch}, revert,
 // dwell, dropout, lookback, lookbackB}], and each zone's z.scanList (a list, or null for its own channels)
 
-import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=3b7e2e7f9a";
+import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=f416006cbf";
 
 export const KEY_SCANLIST = 0x8012, KEY_ZONE_SCAN = 0x8022;
 export const LISTS_MAX = 16;		// lists the key family holds

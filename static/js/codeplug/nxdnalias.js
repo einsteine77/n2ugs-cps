@@ -5,7 +5,7 @@
 //   0x8026 the alias's characters, printable ASCII, at most 14, no terminator; absent: no alias sent
 // In the model: general.nxdnAlias, a string, or null when absent
 
-import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=3b7e2e7f9a";
+import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=f416006cbf";
 
 export const KEY_NXDN_ALIAS = 0x8026;
 export const NXDN_ALIAS_MAX = 14;

@@ -10,12 +10,12 @@ import { recordSize, extent, convert, readHeader } from "../codeplug/iddb.js?v=3
 import { openBundle, bundleFolder } from "../flasher/backup.js?v=31a84ce894";
 import { unzip } from "../flasher/zip.js?v=1a8b14e683";
 import { equal, startsWith, toHex } from "../flasher/bytes.js?v=b13dcbcbc9";
-import { classify } from "../codeplug/detect.js?v=9c4b506f4b";
-import { importStock, STOCK, RDT_MD380 } from "../codeplug/stock_tyt.js?v=000167d6c3";
-import { DM32_STOCK, importStock as importDm32 } from "../codeplug/stock_baofeng.js?v=d5f73d263c";
-import { empty, encode } from "../codeplug/model.js?v=7331c17ffb";
-import { KEY_BASE, KEY_MAX, withoutSecrets } from "../codeplug/channelmodes.js?v=bf38cda182";
-import { areaForWrite, decodeArea, putArea, KV_ADDR, KV_SIZE } from "../codeplug/kv.js?v=3b7e2e7f9a";
+import { classify } from "../codeplug/detect.js?v=9c7b349b92";
+import { importStock, STOCK, RDT_MD380 } from "../codeplug/stock_tyt.js?v=2ccbd2b8cc";
+import { DM32_STOCK, importStock as importDm32 } from "../codeplug/stock_baofeng.js?v=77b18616e3";
+import { empty, encode } from "../codeplug/model.js?v=f405e33757";
+import { KEY_BASE, KEY_MAX, withoutSecrets } from "../codeplug/channelmodes.js?v=58695942f3";
+import { areaForWrite, decodeArea, putArea, KV_ADDR, KV_SIZE } from "../codeplug/kv.js?v=f416006cbf";
 
 // code: the editor.err.* text; params: what the file was, for the error report (never its contents)
 export class FileError extends Error {
