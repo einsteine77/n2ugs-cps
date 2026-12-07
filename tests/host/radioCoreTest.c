@@ -5822,12 +5822,27 @@ static void test_w2_style_keys(void)
 	ui_svc_keys_poll();
 	storage_job_poll();
 	CHECK(kv_style_writes == 1);
+	// N2UGS: WaveX (3) set on the radio is kept and written back, not turned into Standard
+	CHECK(ui_svc_setting_set(UI_SET_W2_STYLE, 3));
+	CHECK(ui_svc_setting_get(UI_SET_W2_STYLE) == 3);
+	ui_svc_keys_poll();
+	storage_job_poll();
+	CHECK(kv_style_writes == 2 && kv_w2s[0] == 3);
+	// ... and a codeplug that holds it (the CPS) sets it
+	kv_w2s[0] = 0;
+	cp_serial++;
+	ui_svc_keys_poll();
+	CHECK(ui_svc_setting_get(UI_SET_W2_STYLE) == 0);
+	kv_w2s[0] = 3;
+	cp_serial++;
+	ui_svc_keys_poll();
+	CHECK(ui_svc_setting_get(UI_SET_W2_STYLE) == 3 && kv_style_writes == 2);
 	memset(kv_w2s, 0xFF, sizeof kv_w2s);
 	CHECK(ui_svc_setting_set(UI_SET_THEME, 0));
 	cp_serial++;
 	ui_svc_keys_poll();
 	(void)ui_svc_w2_take();
-	CHECK(ui_svc_setting_get(UI_SET_W2_STYLE) == 0 && kv_style_writes == 1);
+	CHECK(ui_svc_setting_get(UI_SET_W2_STYLE) == 0 && kv_style_writes == 2);
 }
 #endif
 

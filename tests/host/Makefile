@@ -369,6 +369,13 @@ radioCoreTestMonitor: $(RCORE) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/
 		-DCONFIG_MONITOR_SCAN=1 -o $@ $(RCORE) -lm
 endif
 
+# N2UGS: the display styles' settings (test_w2_style_keys): no other build of the test has CONFIG_W2_STYLES
+TESTS += radioCoreTestW2
+radioCoreTestW2: $(RCORE) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/call/*.h) $(CORE)/dmr/dmrDataService.h \
+               $(CORE)/ui/ui_svc.h
+	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
+		-DCONFIG_W2_STYLES=1 -o $@ $(RCORE) -lm
+
 TESTS += radioCoreTestCw
 RCCW := $(RCORE) $(CORE)/radio/cw_rx.c
 radioCoreTestCw: $(RCCW) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/call/*.h) $(CORE)/ui/ui_svc.h

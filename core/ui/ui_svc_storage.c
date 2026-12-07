@@ -162,6 +162,8 @@ static uint8_t w2_home;		// W2WFP: UI_SET_W2_HOME, RAM only, the codeplug is its
 static uint8_t w2_tg;		// W2WFP: UI_SET_W2_TG, the same
 #if CONFIG_W2_STYLES
 static uint8_t w2_style;	// W2WFP: UI_SET_W2_STYLE and UI_SET_W2_UTC_OFF, the same (w2wfp.md 30)
+// The display styles' count: Standard, Tactical, Modern, WaveX (N2UGS: ui_screens.h UI_W2_STYLE_*)
+#define W2_STYLE_MAX	3
 static bool w2_style_dirty;	// set on the radio, not yet in the codeplug (style_write_job)
 static int8_t w2_utc_off;
 #endif
@@ -521,11 +523,11 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 	}
 #if CONFIG_W2_STYLES
 	if (id == UI_SET_W2_STYLE) {
-		w2_style = (uint8_t)(value >= 0 && value <= 2 ? value : 0);
+		w2_style = (uint8_t)(value >= 0 && value <= W2_STYLE_MAX ? value : 0);
 		// Chosen on the radio (Settings > Display): written back to the codeplug's key, so the CPS reads it and a
 		// power cycle keeps it. A codeplug landing sets the value it holds, which needs no write
 		uint8_t stored = 0;
-		if (codeplug_kv_get(CODEPLUG_KEY_W2_STYLE, &stored, 1) < 1 || stored > 2)
+		if (codeplug_kv_get(CODEPLUG_KEY_W2_STYLE, &stored, 1) < 1 || stored > W2_STYLE_MAX)
 			stored = 0;	// absent or out of range: Standard, as w2_ui_keys reads it
 		w2_style_dirty = stored != w2_style;
 		return true;
@@ -1941,7 +1943,7 @@ static const codeplug_key_row_t w2_ui_rows[] = {
 	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_NIGHT_LEVEL, CODEPLUG_T_UINT, 1, w2_ui_keys_t, night_level, 1, 100),
 	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_SCAN_SHOW, CODEPLUG_T_ENUM, 1, w2_ui_keys_t, scan_show, 0, 1),
 #if CONFIG_W2_STYLES
-	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_STYLE, CODEPLUG_T_ENUM, 1, w2_ui_keys_t, style, 0, 2),
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_STYLE, CODEPLUG_T_ENUM, 1, w2_ui_keys_t, style, 0, W2_STYLE_MAX),
 	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_MODE, CODEPLUG_T_ENUM, 1, w2_ui_keys_t, mode, 0, 1),
 	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_UTC_OFF, CODEPLUG_T_INT, 1, w2_ui_keys_t, utc_off, -12, 14),
 	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_STYLE_EXTRA, CODEPLUG_T_ENUM, 1, w2_ui_keys_t, extra, 0, 7),
