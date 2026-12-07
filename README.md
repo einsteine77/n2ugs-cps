@@ -84,6 +84,7 @@ only stay receive-only for a reason.
 
 Built on the work of:
 
+- [RadioFoundry](https://github.com/radiofoundry/radiofoundry): the original web flasher and codeplug editor (MIT)
 - [Open25-DM32](https://github.com/tylerwatt12/Open25-DM32): the firmware base (GPL-3.0)
 - [DM32-nxdn-p25](https://github.com/donttellmeimcute/DM32-nxdn-p25) by lyra XE1POC: P25, NXDN and the site this
   one grew from
