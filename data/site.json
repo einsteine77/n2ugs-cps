@@ -25,7 +25,7 @@
  "default_language": "en",
  "reports": {
   "sentry_dsn": "",
-  "api": ""
+  "api": "https://n2ugs-stats.greyline.pro/v1/"
  },
  "tool": {
   "zip": "downloads/n2ugs-flash-tool.zip",
