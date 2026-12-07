@@ -1617,8 +1617,8 @@ static const flow_t flows_w2[] = {
 	  "screen=hub shows=PT shows=BAT_84% hides=IDLE", 1, false },
 	{ "W2 Modern menus: a call's chip in the strip", "theme:light style:modern " W2_P25, "p25rx:3101234,101 ok",
 	  "screen=hub shows=RX hides=IDLE", 1, false },
-	{ "W2 menus: Display style set on the radio", "theme:light style:modern " W2_P25, "ok 7 2 up up ok",
-	  "shows=Display_style shows=Standard shows=IDLE", 6, false },
+	{ "W2 menus: Display style set on the radio", "theme:light style:modern " W2_P25, "ok 7 2 up up ok ok",	// Modern, WaveX, Standard
+	  "shows=Display_style shows=Standard shows=IDLE", 7, false },
 	{ "W2 Modern Home: the mode beside the power", W2_DARK "style:modern " W2_P25, "",
 	  "screen=home shows=P25", 0, false },
 	{ "W2 Modern Home: a long name scaled whole", W2_DARK "style:modern p25 chkind:3,p25,NC_LE_Dispatch_2 dlpos:3 dlmode:p25 wait:300 ", "",

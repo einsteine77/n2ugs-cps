@@ -277,7 +277,7 @@ static void tx_fill(void *ctx)
 	}
 }
 
-static const air_session_ops_t ops = { tx_fill, NULL };
+static const air_session_ops_t ops = { .tx_fill = tx_fill };	// tx_done, rx_chunk: none
 
 bool m17_engine_begin(m17_engine_t *e, const hal_air_t *air, const m17_engine_cfg_t *cfg,
 		      const m17_engine_hooks_t *hooks, void *ctx)

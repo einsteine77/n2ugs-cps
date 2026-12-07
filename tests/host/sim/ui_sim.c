@@ -3878,7 +3878,7 @@ static bool run_token(char *t, char *err, size_t len)
 #if CONFIG_W2_STYLES
 	if (strcmp(t, "style") == 0 && arg != NULL) {	// W2WFP: the display style (w2wfp.md 30): standard, tactical, modern
 		int v = strcmp(arg, "tactical") == 0 ? UI_W2_STYLE_TACTICAL : strcmp(arg, "modern") == 0 ?
-			UI_W2_STYLE_MODERN : UI_W2_STYLE_STANDARD;
+			UI_W2_STYLE_MODERN : strcmp(arg, "wavex") == 0 ? UI_W2_STYLE_WAVEX : UI_W2_STYLE_STANDARD;
 		(void)ui_svc_setting_set(UI_SET_W2_STYLE, v);
 		ui_apply_setting(UI_SET_W2_STYLE, v);
 		return true;

@@ -512,7 +512,7 @@ static void tx_fill(void *ctx)
 	}
 }
 
-static const air_session_ops_t ops = { tx_fill, NULL };
+static const air_session_ops_t ops = { .tx_fill = tx_fill };	// tx_done, rx_chunk: none
 
 // The sequence builder's config follows the engine's: CS announces all three
 // callsign blocks, SQL/VoIP are 0 (RF, DG-ID squelch on), cycles is 1 (the

@@ -51,6 +51,7 @@
 #define ENTRY_TIMEOUT_MS	10000
 #define BANNER_MS		8000
 #define FIRE_BANNER_MS		60000	// a fire tone page stays a minute, or until any key
+#define FIRE_BANNER_WAVEX_MS	15000	// N2UGS: the WaveX Home shows it in its status card for 15 s
 #define REFRESH_MS		1000
 #define REFRESH_FAST_MS		250
 #define UI_EVENTS		4
@@ -608,7 +609,12 @@ static void banner(uint8_t kind, bool warn, uint32_t id, const char *title, cons
 	b->warn = warn;
 	b->id = id;
 	b->hold = kind == UI_BANNER_ZONE_OFFER;	// the offer is the user's to answer, not to miss
-	b->until_ms = now + (kind == UI_BANNER_FIRE ? FIRE_BANNER_MS : BANNER_MS);
+	uint32_t fire_ms = FIRE_BANNER_MS;
+#if CONFIG_W2_STYLES
+	if (ui_st.w2_style == UI_W2_STYLE_WAVEX)
+		fire_ms = FIRE_BANNER_WAVEX_MS;
+#endif
+	b->until_ms = now + (kind == UI_BANNER_FIRE ? fire_ms : BANNER_MS);
 	strncpy(b->title, title, sizeof b->title - 1);
 	b->title[sizeof b->title - 1] = 0;
 	strncpy(b->text, text != NULL ? text : "", sizeof b->text - 1);
@@ -3098,8 +3104,10 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 	static uint16_t fire_seen;
 	if (v->fire.seq != fire_seen) {
 		fire_seen = v->fire.seq;
-		banner(UI_BANNER_FIRE, true, 0, TR(FIRE_BANNER_TITLE, "Fire/EMS PAGE"), v->fire.name);
-		vibrate(UI_VIBE_CALL);
+		if (v->fire.last_ms != 0 && v->fire.name[0] != '\0') {	// cleared, not paged: no banner
+			banner(UI_BANNER_FIRE, true, 0, TR(FIRE_BANNER_TITLE, "Fire/EMS PAGE"), v->fire.name);
+			vibrate(UI_VIBE_CALL);
+		}
 	}
 #endif
 	if (ui_st.banner.kind != UI_BANNER_NONE && !ui_st.banner.hold && (int32_t)(now - ui_st.banner.until_ms) >= 0) {

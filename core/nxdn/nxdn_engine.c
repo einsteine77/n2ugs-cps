@@ -182,7 +182,7 @@ static void tx_fill(void *ctx)
 	}
 }
 
-static const air_session_ops_t ops = { tx_fill, NULL };
+static const air_session_ops_t ops = { .tx_fill = tx_fill };	// tx_done, rx_chunk: none
 
 // A TX destination of 0 is no destination: the layer-3 admission rule passes a VCALL with dst 0 nowhere, so
 // Kenwood and Icom radios ignore the call (issues #21, #23; legacy 333739d). A channel with no talkgroup — the

@@ -47,7 +47,7 @@
 #define CODEPLUG_KEY_W2_CONTACT_MODE	0x8025u	// bytes: W2WFP contact n's mode in bits 2(n-1)..+1: 0 any, 1 DMR, 2 NXDN, 3 P25
 #define CODEPLUG_KEY_W2_NXDN_ALIAS	0x8026u	// string: W2WFP NXDN alias sent with our calls, Kenwood format, up to 14 characters
 #define CODEPLUG_KEY_W2_TALK_CONFIRM	0x8027u	// enum: W2WFP NXDN talk confirmation, 0 off, else on: the LED, the screen outside simple mode (absent: on)
-#define CODEPLUG_KEY_W2_STYLE	0x8029u	// enum: W2WFP display style, 0 Standard, 1 Tactical, 2 Modern (w2wfp.md 30)
+#define CODEPLUG_KEY_W2_STYLE	0x8029u	// enum: W2WFP display style, 0 Standard, 1 Tactical, 2 Modern, 3 WaveX (N2UGS)
 #define CODEPLUG_KEY_W2_MODE	0x802Au	// enum: W2WFP Bright mode / Dark mode, 0 bright (the light theme), 1 dark (absent: the radio's)
 #define CODEPLUG_KEY_W2_UTC_OFF	0x802Bu	// int: W2WFP the clock's hours from UTC, -12..14 (absent: 0)
 #define CODEPLUG_KEY_W2_STYLE_EXTRA	0x802Cu	// enum: W2WFP style extras, bit 0 Modern's LAST line, 1 its protocol line, 2 Tactical simple's LAST line

@@ -317,7 +317,7 @@ void ui_theme_set(uint8_t theme)
 #if CONFIG_W2_STYLES
 void ui_style_set(uint8_t style)
 {
-	ui_menu_style = style;
+	ui_menu_style = style == UI_W2_STYLE_WAVEX ? UI_W2_STYLE_STANDARD : style;	// N2UGS: WaveX styles Home only
 	ui_theme_set(ui_theme);
 }
 #endif
@@ -3737,6 +3737,11 @@ static void draw_w2_nxdn_diag(const radio_view_t *v, const ui_state_t *s)
 
 static void draw_home(const radio_view_t *v, const ui_state_t *s)
 {
+#if CONFIG_W2_STYLES
+	// N2UGS: WaveX draws the VFO and dual watch too; typed entry, APRS and the hotspot keep the standard Home
+	if (s->w2_style == UI_W2_STYLE_WAVEX && !s->entry && !v->aprs_tx && !v->hotspot && ui_w2_style_home(v, s))
+		return;
+#endif
 #if CONFIG_DUAL_WATCH
 	if (s->dual.on) {
 		ui_draw_home_dual(v, s);

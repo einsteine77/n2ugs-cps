@@ -787,7 +787,7 @@ msgctxt "ZONE_TOAST_WAS_DELETED"
 msgid "That zone was deleted"
 msgstr "Quella zona è stata eliminata"
 
-#: core/ui/ui_app.c
+#: core/ui/ui_app.c core/ui/ui_w2_styles.c
 msgctxt "FIRE_BANNER_TITLE"
 msgid "Fire/EMS PAGE"
 msgstr ""
@@ -4217,6 +4217,11 @@ msgctxt "SET_VALUE_STYLE_MODERN"
 msgid "Modern"
 msgstr ""
 
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_STYLE_WAVEX"
+msgid "WaveX"
+msgstr ""
+
 #: core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "VALUE_DEFAULT"
 msgid "Default"
@@ -6335,4 +6340,84 @@ msgstr ""
 #: core/ui/ui_w2_styles.c
 msgctxt "W2_STYLE_PRESET"
 msgid "PRESET "
+msgstr ""
+
+#: core/ui/ui_w2_styles.c
+msgctxt "WX_JUST_NOW"
+msgid "just now"
+msgstr ""
+
+#: core/ui/ui_w2_styles.c
+msgctxt "WX_SEC_AGO"
+msgid " s ago"
+msgstr ""
+
+#: core/ui/ui_w2_styles.c
+msgctxt "WX_MIN_AGO"
+msgid " min ago"
+msgstr ""
+
+#: core/ui/ui_w2_styles.c
+msgctxt "WX_LOCKED"
+msgid "LOCKED"
+msgstr ""
+
+#: core/ui/ui_w2_styles.c
+msgctxt "WX_SIDE_B"
+msgid "SIDE B"
+msgstr ""
+
+#: core/ui/ui_w2_styles.c
+msgctxt "WX_SIDE_A"
+msgid "SIDE A"
+msgstr ""
+
+#: core/ui/ui_w2_styles.c
+msgctxt "WX_TRANSMITTING"
+msgid "TRANSMITTING"
+msgstr ""
+
+#: core/ui/ui_w2_styles.c
+msgctxt "WX_MDC_SENT"
+msgid "MDC-1200 ID sent"
+msgstr ""
+
+#: core/ui/ui_w2_styles.c
+msgctxt "WX_UNIT"
+msgid "Unit "
+msgstr ""
+
+#: core/ui/ui_w2_styles.c
+msgctxt "WX_RECEIVING"
+msgid "RECEIVING"
+msgstr ""
+
+#: core/ui/ui_w2_styles.c
+msgctxt "WX_ZONE"
+msgid "ZONE"
+msgstr ""
+
+#: core/ui/ui_w2_styles.c
+msgctxt "WX_TONE"
+msgid "Tone "
+msgstr ""
+
+#: core/ui/ui_w2_styles.c
+msgctxt "WX_LAST"
+msgid "Last "
+msgstr ""
+
+#: core/ui/ui_w2_styles.c
+msgctxt "WX_GPS_FIX"
+msgid "GPS fix"
+msgstr ""
+
+#: core/ui/ui_w2_styles.c
+msgctxt "WX_GPS_SEARCHING"
+msgid "GPS searching"
+msgstr ""
+
+#: core/ui/ui_w2_styles.c
+msgctxt "WX_GPS_OFF"
+msgid "GPS off"
 msgstr ""

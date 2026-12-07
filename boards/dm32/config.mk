@@ -9,7 +9,8 @@
 # channel name; text is anti-aliased, and lists and labels are one size up (9x18)
 CONFIG_DSTAR ?= y
 CONFIG_FONT_XL ?= y
-CONFIG_UI_KAWAII ?= y
+# N2UGS: the pink (kawaii) theme is left out for space
+CONFIG_UI_KAWAII ?= n
 CONFIG_DMR_REPLAY ?= $(CONFIG_DMR)
 # The default image omits the single-frequency repeater to save main RAM.
 CONFIG_SFR ?= n

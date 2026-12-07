@@ -315,7 +315,9 @@ const char *ui_title(const radio_view_t *v);
 #if CONFIG_W2_STYLES
 // W2WFP display styles (docs/spec/w2wfp.md 30): Home drawn as a one-channel radio of another kind, in the light
 // (Bright mode) or dark (Dark mode) theme. Standard is the Home above, untouched
-enum { UI_W2_STYLE_STANDARD, UI_W2_STYLE_TACTICAL, UI_W2_STYLE_MODERN, UI_W2_STYLE_COUNT };
+// N2UGS: WaveX, a phone-style Home (rounded cards on black: the channel and its frequency large, chips, a segment
+// meter, a second card and a status card); its other screens are Standard's
+enum { UI_W2_STYLE_STANDARD, UI_W2_STYLE_TACTICAL, UI_W2_STYLE_MODERN, UI_W2_STYLE_WAVEX, UI_W2_STYLE_COUNT };
 // What a style's Home shows, gathered from the view the way the standard screens read it (ui_screens.c)
 typedef struct {
 	const char *proto;		// "FM", "DMR", "P25", "NXDN"
