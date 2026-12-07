@@ -761,8 +761,37 @@ static void wx_status(const radio_view_t *v, const ui_state_t *s, const ui_w2_fa
 		sb_str(&b, "--:--");
 	}
 	gfx_text(L->small, 8, 2, buf, p->text);
+	int lx = 8 + gfx_text_width(L->small, buf) + 8;
+	// The trunked system's control channel (P25 trunking, DMR Tier III): a tower and SITE, green and steady once
+	// locked, gray and blinking while the radio hunts for it
+	if (f->cc != UI_CC_NONE) {
+		if (ui_cc_shown(f->cc, s->now_ms)) {
+			color_t c = f->cc == UI_CC_LOCKED ? WX_GREEN : p->dim;
+			// A lattice mast: a beacon on top, legs spreading to the ground, a brace, and two waves each side
+			int tx = lx + 8, ty = 2;
+			wx_round(tx - 1, ty + 3, 3, 3, 1, c);
+			for (int i = 0; i < 10; i++) {
+				int d = i * 4 / 9;
+				gfx_hline(tx - d, ty + 6 + i, 1, c);
+				gfx_hline(tx + d, ty + 6 + i, 1, c);
+			}
+			gfx_hline(tx - 2, ty + 11, 5, c);
+			gfx_hline(tx - 4, ty + 15, 9, c);
+			static const int8_t in_w[] = { 1, 0, 0, 1 }, out_w[] = { 2, 1, 0, 0, 1, 2 };
+			for (int i = 0; i < 4; i++) {			// the inner waves, around the beacon
+				gfx_hline(tx - 4 + in_w[i], ty + 2 + i, 1, c);
+				gfx_hline(tx + 4 - in_w[i], ty + 2 + i, 1, c);
+			}
+			for (int i = 0; i < 6; i++) {			// the outer ones
+				gfx_hline(tx - 7 + out_w[i], ty + 1 + i, 1, c);
+				gfx_hline(tx + 7 - out_w[i], ty + 1 + i, 1, c);
+			}
+			gfx_text(L->small, lx + 18, 2, "SITE", c);
+		}
+		lx += 18 + gfx_text_width(L->small, "SITE") + 8;
+	}
 	if (s->locked)
-		gfx_text(L->tiny, 8 + gfx_text_width(L->small, buf) + 8, 5, TR(WX_LOCKED, "LOCKED"), WX_ORANGE);
+		gfx_text(L->tiny, lx, 5, TR(WX_LOCKED, "LOCKED"), WX_ORANGE);
 	int rx = w - 6;
 	if (!s->no_battery) {
 		rx -= 28;
