@@ -727,24 +727,6 @@ static void sb_mdc_hex(sbuf_t *b, uint16_t id)
 }
 #endif
 
-#if CONFIG_FIRE_TONES
-// How long ago: "just now", "45 s ago", "3 min ago"
-static void wx_age(sbuf_t *b, uint32_t ms)
-{
-	uint32_t sec = ms / 1000u;
-	if (sec < 5) {
-		sb_str(b, TR(WX_JUST_NOW, "just now"));
-		return;
-	}
-	if (sec < 60) {
-		sb_u32(b, sec, 1);
-		sb_str(b, TR(WX_SEC_AGO, " s ago"));
-		return;
-	}
-	sb_u32(b, sec / 60u, 1);
-	sb_str(b, TR(WX_MIN_AGO, " min ago"));
-}
-#endif
 
 // The status row: the clock, the lock, the GPS pin, four bars and the battery
 static void wx_status(const radio_view_t *v, const ui_state_t *s, const ui_w2_facts_t *f, const wx_pal_t *p)
@@ -960,12 +942,6 @@ static void wx_home(const radio_view_t *v, const ui_state_t *s, const wx_pal_t *
 	}
 	mdc_hold = !mdc_rx && mdc_until != 0;
 #endif
-	// A fire tone page on this channel in the last 10 minutes (N2UGS): the department and how long ago
-	bool fire = false;
-#if CONFIG_FIRE_TONES
-	fire = v->fire.last_ms != 0 && !v->vfo && v->channel_number == v->fire.channel &&
-	       s->now_ms - v->fire.last_ms < 600000u && s->banner.kind != UI_BANNER_FIRE;
-#endif
 #if CONFIG_DUAL_WATCH
 	if (s->dual.on) {
 		uint8_t o = s->dual.sel ? 0 : 1;
@@ -1055,16 +1031,6 @@ static void wx_home(const radio_view_t *v, const ui_state_t *s, const wx_pal_t *
 		lc = WX_GREEN;
 		line = f.who;
 		sub = f.target;
-	} else if (fire) {
-#if CONFIG_FIRE_TONES
-		label = TR(FIRE_BANNER_TITLE, "Fire/EMS PAGE");
-		lc = WX_RED;
-		line = v->fire.name;
-		sbuf_t u;
-		sb_init(&u, sb2, sizeof sb2);
-		wx_age(&u, s->now_ms - v->fire.last_ms);
-		sub = sb2;
-#endif
 	} else {
 		label = f.scan && f.scan_name != NULL ? TR(TOP_CHIP_SCAN, "SCAN") : TR(WX_ZONE, "ZONE");
 		line = f.scan && f.scan_name != NULL ? f.scan_name : v->zone_name;

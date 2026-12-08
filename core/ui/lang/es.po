@@ -787,7 +787,7 @@ msgctxt "ZONE_TOAST_WAS_DELETED"
 msgid "That zone was deleted"
 msgstr "Esa zona fue borrada"
 
-#: core/ui/ui_app.c core/ui/ui_w2_styles.c
+#: core/ui/ui_app.c
 msgctxt "FIRE_BANNER_TITLE"
 msgid "Fire/EMS PAGE"
 msgstr "AVISO Bomberos/EMS"
@@ -6341,21 +6341,6 @@ msgstr ""
 msgctxt "W2_STYLE_PRESET"
 msgid "PRESET "
 msgstr ""
-
-#: core/ui/ui_w2_styles.c
-msgctxt "WX_JUST_NOW"
-msgid "just now"
-msgstr "ahora mismo"
-
-#: core/ui/ui_w2_styles.c
-msgctxt "WX_SEC_AGO"
-msgid " s ago"
-msgstr " s atrás"
-
-#: core/ui/ui_w2_styles.c
-msgctxt "WX_MIN_AGO"
-msgid " min ago"
-msgstr " min atrás"
 
 #: core/ui/ui_w2_styles.c
 msgctxt "WX_LOCKED"
