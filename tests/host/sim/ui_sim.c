@@ -3530,7 +3530,17 @@ static bool run_token(char *t, char *err, size_t len)
 	}
 #if CONFIG_MDC1200
 	// an FM channel that decodes MDC-1200 IDs: idle (unit 0644 heard 2 s ago), rx (its ID heard in this reception),
-	// quiet (nothing heard yet)
+	// quiet (nothing heard yet), end (the reception with the ID ends)
+	if (strcmp(t, "mdc") == 0 && arg != NULL && strcmp(arg, "end") == 0) {
+		// end: the reception with the ID ends as end_reception does (the caller cleared, last_source kept)
+		view.state = RS_IDLE;
+		view.mdc.source = 0;
+		view.mdc.name[0] = '\0';
+		view.last_rx_ms = now_ms;
+		changed();
+		advance(TICK_MS);
+		return true;
+	}
 	if (strcmp(t, "mdc") == 0 && arg != NULL) {
 		view.ch.mode = RADIO_MODE_FM;
 		strcpy(view.ch.name, "Dispatch");

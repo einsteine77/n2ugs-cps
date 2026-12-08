@@ -653,6 +653,7 @@ static const wx_pal_t wx_bright = { RGB565(242, 242, 247), RGB565(255, 255, 255)
 #define WX_PINK		RGB565(255, 55, 95)
 #define WX_CYAN		RGB565(46, 183, 255)
 #define WX_WHITE	RGB565(255, 255, 255)
+#define WX_MDC_HOLD_MS	3000u	// the MDC-1200 card after the transmission ends
 
 static int wx_isqrt(int n)
 {
@@ -933,9 +934,31 @@ static void wx_home(const radio_view_t *v, const ui_state_t *s, const wx_pal_t *
 	color_t lc = p->dim;
 	char lab[24], sb2[32];
 	(void)sb2;
-	bool mdc_rx = false;
+	bool mdc_rx = false, mdc_hold = false;
 #if CONFIG_MDC1200
 	mdc_rx = f.rx && v->ch.mode == RADIO_MODE_FM && v->mdc.source != 0;
+	// The MDC-1200 card stays 3 s after the transmission ends (the radio clears the caller at once); another call,
+	// our own transmission or another channel ends it sooner
+	static uint32_t mdc_until, mdc_hz;
+	static uint16_t mdc_unit, mdc_ch;
+	static char mdc_who[sizeof f.who];
+	static bool mdc_named;
+	if (mdc_rx) {
+		mdc_until = s->now_ms + WX_MDC_HOLD_MS;
+		if (mdc_until == 0)
+			mdc_until = 1;
+		mdc_unit = v->mdc.source;
+		mdc_named = v->mdc.name[0] != '\0';
+		mdc_ch = v->channel_number;
+		mdc_hz = v->ch.rx_hz;
+		memcpy(mdc_who, f.who, sizeof mdc_who);
+	} else if (mdc_until != 0) {
+		// A new reception (with an ID or without), our transmission, another channel, or the 3 s are up
+		if (f.rx || tx || v->state == RS_RX || v->channel_number != mdc_ch || v->ch.rx_hz != mdc_hz ||
+		    (int32_t)(mdc_until - s->now_ms) <= 0)
+			mdc_until = 0;
+	}
+	mdc_hold = !mdc_rx && mdc_until != 0;
 #endif
 	// A fire tone page on this channel in the last 10 minutes (N2UGS): the department and how long ago
 	bool fire = false;
@@ -1003,6 +1026,19 @@ static void wx_home(const radio_view_t *v, const ui_state_t *s, const wx_pal_t *
 			sb_init(&u, sb2, sizeof sb2);
 			sb_str(&u, TR(WX_UNIT, "Unit "));
 			sb_mdc_hex(&u, v->mdc.source);
+			sub = sb2;
+		}
+#endif
+	} else if (mdc_hold) {
+#if CONFIG_MDC1200
+		label = "MDC-1200";
+		lc = WX_GREEN;
+		line = mdc_who;
+		if (mdc_named) {
+			sbuf_t u;
+			sb_init(&u, sb2, sizeof sb2);
+			sb_str(&u, TR(WX_UNIT, "Unit "));
+			sb_mdc_hex(&u, mdc_unit);
 			sub = sb2;
 		}
 #endif
