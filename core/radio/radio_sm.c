@@ -4873,13 +4873,6 @@ typedef struct {
 	char name[CODEPLUG_NAME_LEN + 1];
 } scan_list_t;
 
-// The scan list zone zi names (key 0x8022), 0 for its own channels
-static uint8_t scan_list_of_zone(uint16_t zi)
-{
-	uint8_t v = 0;
-	return codeplug_kv_get_at(CODEPLUG_KEY_W2_ZONE_SCAN, zi, &v, 1) < 0 ? 0 : v;
-}
-
 // A list's header from the settings area (key 0x8012 + n). False when it isn't there or holds less than a header
 static bool scan_list_read(uint8_t n, scan_list_t *l)
 {
@@ -5566,15 +5559,51 @@ static void scan_config(const radio_sm_t *sm, uint8_t kind, scan_cfg_t *cfg)
 	}
 }
 
-// The scan list the zone names, read when the scan starts: its header, and the timing that holds over the radio's own
-// settings (w2wfp.md 18.5). False when the zone scans its own channels: no list, or one that isn't there or is empty
+// List n (0-based, its header read) names channel ch among its entries
+static bool scan_list_has(uint8_t n, const scan_list_t *l, uint16_t ch)
+{
+	uint8_t buf[32];
+	for (uint16_t i = 0; i < l->nch; i += sizeof buf / 2u) {
+		uint16_t off = (uint16_t)(SCAN_LIST_HDR + l->name_len + 2u * i);
+		int len = codeplug_kv_get_at((uint16_t)(CODEPLUG_KEY_W2_SCANLIST + n), off, buf, sizeof buf);
+		if (len < 2) {
+			return false;
+		}
+		for (int k = 0; k + 1 < len && i + (uint16_t)(k / 2) < l->nch; k += 2) {
+			if ((uint16_t)(buf[k] | (buf[k + 1] << 8)) == ch) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+// N2UGS: the first scan list (by number) that names channel ch, 1-based; 0 when none does. The scan and the screen's
+// "Scanning ..." both go by it; the per-zone list (key 0x8022) is no longer used
+uint8_t radio_sm_scan_list_of(uint16_t ch)
+{
+	scan_list_t l;
+	for (uint8_t n = 0; ch != 0 && n < SCAN_LISTS_MAX; n++) {
+		if (scan_list_read(n, &l) && l.nch != 0 && scan_list_has(n, &l, ch)) {
+			return (uint8_t)(n + 1u);
+		}
+	}
+	return 0;
+}
+
+// The scan list a zone scan from here uses, read when the scan starts: its header, and the timing that holds over
+// the radio's own settings (w2wfp.md 18.5). False (the whole zone) for a channel in no list, the VFO and the user's
+// zone-only scan
 static bool scan_list_head(radio_sm_t *sm, scan_list_t *l, uint8_t *list)
 {
-	uint8_t sel = sm->w2_zone_only ? 0 : scan_list_of_zone(sm->view.zone_index);	// the user's zone-only scan
-	if (sel == 0 || sel > SCAN_LISTS_MAX || !scan_list_read((uint8_t)(sel - 1), l) || l->nch == 0) {
+	if (sm->w2_zone_only || sm->view.vfo) {
 		return false;
 	}
-	*list = sel;
+	uint8_t n = radio_sm_scan_list_of(sm->view.channel_number);
+	if (n == 0 || !scan_list_read((uint8_t)(n - 1u), l)) {
+		return false;
+	}
+	*list = n;
 	return true;
 }
 
@@ -7226,9 +7255,9 @@ static uint16_t mdc_radio_id(const radio_sm_t *sm)
 static uint16_t mdc_tx_id(const radio_sm_t *sm, uint8_t when)
 {
 	const channel_t *ch = &sm->view.ch;
-	if (ch->mode != RADIO_MODE_FM || sm->host_audio || sm->hotspot || board.afsk == NULL ||
+	if (sm->set.mdc_tx_off || ch->mode != RADIO_MODE_FM || sm->host_audio || sm->hotspot || board.afsk == NULL ||
 	    board.afsk->tx_start == NULL)
-		return 0;
+		return 0;	// N2UGS: Settings > Sound > MDC TX off sends nothing
 	bool roger = when == CODEPLUG_ANI_POST && sig_out(sm, SIG_EV_END) == SIG_OUT_DEFAULT &&
 		     sm->set.roger_beep == RADIO_FM_ROGER_MDC;
 	bool send = ch->ani_type == CODEPLUG_ANI_MDC1200 && (ch->ani_opts & when) != 0;
@@ -7299,17 +7328,30 @@ _Static_assert(sizeof(mdc1200_dec_t) <= sizeof(afsk_demod_t), "the decoder fits 
 _Static_assert(_Alignof(mdc1200_dec_t) <= _Alignof(afsk_demod_t), "the decoder is aligned as the APRS demodulator's memory");
 
 // The channel decodes MDC-1200 IDs
+// Not scanning, or the scan stopped on a signal (held, its hang time, paused): MDC-1200 IDs and fire tones can be
+// heard there. A moving scan stays a poll on each channel, too short for a burst, and loads nothing for it
+static bool scan_settled(const radio_sm_t *sm)
+{
+#if CONFIG_SCAN
+	return !scan_on(&sm->scan) || sm->scan.phase == SCAN_PH_HOLD || sm->scan.phase == SCAN_PH_RESUME ||
+	       sm->scan.phase == SCAN_PH_PAUSED;
+#else
+	(void)sm;
+	return true;
+#endif
+}
+
 static bool mdc_decodes(const radio_sm_t *sm)
 {
 	return sm->view.ch.ani_type == CODEPLUG_ANI_MDC1200 && (sm->view.ch.ani_opts & CODEPLUG_ANI_DECODE) != 0;
 }
 
-// The channel listens for fire tone departments (N2UGS): its table is loaded when the channel changes, from the
-// codeplug's settings area in 16-byte pieces (the radio task's stack is short)
+// The channel listens for fire tone departments (N2UGS): its table is loaded when the channel changes (fire_refresh),
+// so a table loaded for another channel (a scan moving on) doesn't count
 static bool fire_watching(const radio_sm_t *sm)
 {
 #if CONFIG_FIRE_TONES
-	return sm->fire_on;
+	return sm->fire_on && sm->fire_ch == (sm->view.vfo ? 0 : sm->view.channel_number);
 #else
 	(void)sm;
 	return false;
@@ -7330,18 +7372,33 @@ static bool fire_read(void *ctx, uint32_t off, void *buf, uint32_t len)
 	return ok;
 }
 
+// The channel's departments, loaded when the channel changes. The area's CRC is checked once per codeplug
+// (codeplug_serial()); a scan that is moving loads nothing (it stops on a signal first: scan_settled)
 static void fire_refresh(radio_sm_t *sm)
 {
 	uint16_t ch = sm->view.vfo ? 0 : sm->view.channel_number;
-	if (ch == sm->fire_ch) {
-		return;
+	uint32_t serial = codeplug_serial();
+	static uint32_t loaded_serial;
+	if (ch == sm->fire_ch && serial == loaded_serial) {
+		return;	// N2UGS: a new codeplug (the CPS wrote it) loads the departments again, on the same channel too
 	}
 	sm->fire_ch = ch;
+	loaded_serial = serial;
 	firetone_init(&sm->fire, board.afsk != NULL ? board.afsk->rx_rate_hz : MDC1200_DEC_RATE);
 	const hal_flash_map_t *map = storage_map();
 	uint32_t base = map != NULL ? map->openfw_eeprom + FIRETONE_AREA : 0;
-	sm->fire_on = map != NULL && base + FIRETONE_AREA_BYTES <= board.flash->size &&
-		      firetone_area_load(&sm->fire, fire_read, &base, ch) != 0;
+	if (map == NULL || base + FIRETONE_AREA_BYTES > board.flash->size) {
+		sm->fire_on = false;
+		return;
+	}
+	static uint32_t checked_serial;
+	static bool checked, area_ok;
+	if (!checked || serial != checked_serial) {
+		area_ok = firetone_area_ok(fire_read, &base);
+		checked_serial = serial;
+		checked = true;
+	}
+	sm->fire_on = area_ok && firetone_area_load(&sm->fire, fire_read, &base, ch, true) != 0;
 }
 
 // A page: its department on the view (the UI raises the banner), and the alert once
@@ -7371,11 +7428,9 @@ static bool mdc_rx_wanted(const radio_sm_t *sm)
 	    h->rx_rate_hz != MDC1200_DEC_RATE) {
 		return false;
 	}
-#if CONFIG_SCAN
-	if (scan_on(&sm->scan)) {
+	if (!scan_settled(sm)) {
 		return false;	// the receiver hops: no burst would be whole
 	}
-#endif
 	return !aprs_rx_claims(ch->rx_hz);
 }
 
@@ -7444,7 +7499,9 @@ static void mdc_name(const radio_sm_t *sm, uint16_t unit, char out[CODEPLUG_NAME
 static void mdc_rx_service(radio_sm_t *sm, uint32_t now_ms)
 {
 #if CONFIG_FIRE_TONES
-	fire_refresh(sm);
+	if (scan_settled(sm)) {
+		fire_refresh(sm);	// not at every stop of a moving scan: each would read flash
+	}
 #endif
 	if (!mdc_rx_wanted(sm)) {
 		mdc_rx_stop(sm);
@@ -9904,6 +9961,7 @@ static void settings_to_radio(const settings_t *st, radio_settings_t *s)
 	s->roger_beep = st->rs_fm_roger_mdc == 1 ? RADIO_FM_ROGER_MDC :
 		(st->rs_flags & SETTINGS_RS_ROGER_BEEP) != 0 ? RADIO_FM_ROGER_CLASSIC : RADIO_FM_ROGER_OFF;
 	s->fm_roger_mdc_id = st->rs_fm_roger_mdc_id;
+	s->mdc_tx_off = st->rs_mdc_tx_off == 1;
 	s->dmr_roger = (st->rs_flags & SETTINGS_RS_DMR_ROGER) != 0;
 	s->tx_inhibit = (st->rs_flags & SETTINGS_RS_TX_INHIBIT) != 0;
 	s->scan_priority = (st->rs_flags & SETTINGS_RS_SCAN_PRIORITY) != 0;
@@ -9953,6 +10011,7 @@ static void radio_to_settings(const radio_settings_t *s, uint32_t now_ms)
 	st->rs_permit_style = s->permit_style;
 	st->rs_fm_roger_mdc = s->roger_beep == RADIO_FM_ROGER_MDC;
 	st->rs_fm_roger_mdc_id = s->fm_roger_mdc_id;
+	st->rs_mdc_tx_off = s->mdc_tx_off ? 1u : 0u;
 	st->rs_vox = s->vox;
 	st->rs_vox_level = s->vox_level;
 	st->rs_vox_tail_ms = s->vox_tail_ms;

@@ -84,17 +84,6 @@ uint8_t firetone_ready(firetone_t *f)
 	return f->mask != 0 ? f->count : 0;
 }
 
-uint8_t firetone_load(firetone_t *f, const uint8_t *table, int len, uint32_t mask)
-{
-	firetone_clear(f, mask);
-	for (int at = 0; table != NULL && at + (int)FIRETONE_ENTRY_BYTES <= len; at += FIRETONE_ENTRY_BYTES) {
-		if (!firetone_add(f, table + at)) {
-			break;
-		}
-	}
-	return firetone_ready(f);
-}
-
 uint32_t firetone_crc32(uint32_t crc, const uint8_t *p, uint32_t n)
 {
 	crc = ~crc;
@@ -107,18 +96,28 @@ uint32_t firetone_crc32(uint32_t crc, const uint8_t *p, uint32_t n)
 	return ~crc;
 }
 
-uint8_t firetone_area_load(firetone_t *f, firetone_read_t read, void *ctx, uint16_t channel)
+// The header's counts, when they are sane
+static bool area_header(firetone_read_t read, void *ctx, uint16_t *tones, uint16_t *watching, uint32_t *crc,
+			uint32_t *len)
 {
 	uint8_t h[FIRETONE_HEADER_BYTES];
-	firetone_clear(f, 0);
-	if (channel == 0 || !read(ctx, 0, h, sizeof h) || get32(h) != FIRETONE_MAGIC) {
-		return 0;
+	if (!read(ctx, 0, h, sizeof h) || get32(h) != FIRETONE_MAGIC) {
+		return false;
 	}
-	uint16_t tones = get16(h + 4), watching = get16(h + 6);
-	uint32_t crc = get32(h + 8), len = get32(h + 12);
-	if (tones == 0 || tones > FIRETONE_TABLE_MAX || len > FIRETONE_AREA_BYTES - FIRETONE_HEADER_BYTES ||
-	    (uint32_t)tones * FIRETONE_ENTRY_BYTES > len) {
-		return 0;
+	*tones = get16(h + 4);
+	*watching = get16(h + 6);
+	*crc = get32(h + 8);
+	*len = get32(h + 12);
+	return *tones != 0 && *tones <= FIRETONE_TABLE_MAX && *len <= FIRETONE_AREA_BYTES - FIRETONE_HEADER_BYTES &&
+	       (uint32_t)*tones * FIRETONE_ENTRY_BYTES <= *len;
+}
+
+bool firetone_area_ok(firetone_read_t read, void *ctx)
+{
+	uint16_t tones, watching;
+	uint32_t crc, len;
+	if (!area_header(read, ctx, &tones, &watching, &crc, &len)) {
+		return false;
 	}
 	// The whole area checked: a half-written one (a write cut off) listens for nothing
 	uint8_t buf[64];
@@ -126,11 +125,20 @@ uint8_t firetone_area_load(firetone_t *f, firetone_read_t read, void *ctx, uint1
 	for (uint32_t at = 0; at < len; at += sizeof buf) {
 		uint32_t n = len - at < sizeof buf ? len - at : (uint32_t)sizeof buf;
 		if (!read(ctx, FIRETONE_HEADER_BYTES + at, buf, n)) {
-			return 0;
+			return false;
 		}
 		c = firetone_crc32(c, buf, n);
 	}
-	if (c != crc) {
+	return c == crc;
+}
+
+uint8_t firetone_area_load(firetone_t *f, firetone_read_t read, void *ctx, uint16_t channel, bool checked)
+{
+	uint16_t tones, watching;
+	uint32_t crc, len;
+	firetone_clear(f, 0);
+	if (channel == 0 || !area_header(read, ctx, &tones, &watching, &crc, &len) ||
+	    (!checked && !firetone_area_ok(read, ctx))) {
 		return 0;
 	}
 	uint32_t at = FIRETONE_HEADER_BYTES + (uint32_t)tones * FIRETONE_ENTRY_BYTES, end = FIRETONE_HEADER_BYTES + len;

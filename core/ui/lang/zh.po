@@ -381,7 +381,7 @@ msgstr "扫描：本区信道"
 
 #: core/ui/ui_app.c
 msgctxt "W2_SCAN_TOAST_LIST"
-msgid "Scan: the zone's scan list"
+msgid "Scan: the channel's scan list"
 msgstr "扫描：本区扫描列表"
 
 #: core/ui/ui_app.c
@@ -4493,6 +4493,11 @@ msgstr "FM 结束提示音"
 msgctxt "SET_LABEL_FM_ROGER_MDC_ID"
 msgid "MDC roger ID"
 msgstr "MDC 结束提示 ID"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_MDC_TX"
+msgid "MDC TX"
+msgstr ""
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_DMR_ROGER"

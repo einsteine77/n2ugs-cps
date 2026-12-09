@@ -1157,9 +1157,9 @@ void ui_scan_toggle(void)
 		ui_toast(!on ? TR(SCAN_TOAST_STOPPED, "Scan stopped") : TR(SCAN_TOAST_SCANNING_BAND, "Scanning the band"));
 		return;
 	}
-	// W2WFP (w2wfp.md 19): what is scanned, by name: the zone's scan list, else the zone
+	// What is scanned, by name: the first scan list naming this channel, else the zone (N2UGS)
 	static char text[24 + CODEPLUG_NAME_LEN];
-	uint8_t list = scan_zone_only ? 0 : ui_svc_zone_scan_list(view->zone_index);
+	uint8_t list = scan_zone_only ? 0 : ui_svc_scan_list_for(view->channel_number);
 	const char *name = list != 0 ? ui_svc_scan_list_name(list) : view->zone_name;
 	if (name[0] == '\0') {
 		ui_toast(TR(SCAN_TOAST_SCANNING_ZONE, "Scanning this zone"));
@@ -1182,7 +1182,7 @@ static void scan_mode_key(void)
 		ui_svc_scan(true);
 	}
 	ui_toast(scan_zone_only ? TR(W2_SCAN_TOAST_ZONE_ONLY, "Scan: the zone's channels") :
-		TR(W2_SCAN_TOAST_LIST, "Scan: the zone's scan list"));
+		TR(W2_SCAN_TOAST_LIST, "Scan: the channel's scan list"));
 }
 
 #if CONFIG_DMR

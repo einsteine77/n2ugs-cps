@@ -556,6 +556,13 @@ TESTS   += aprsRadioMdcTest
 aprsRadioMdcTest: $(APRSRT) $(CORE)/mdc/mdc1200.c $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/aprs/*.h) $(wildcard $(CORE)/mdc/*.h)
 	$(CC) $(CFLAGS) $(CORE_HAL) -I. $(FMONLY) -DCONFIG_MDC1200=1 -o $@ $(APRSRT) $(CORE)/mdc/mdc1200.c -lm
 
+# N2UGS: fire tones through the radio core (the area read once per codeplug, nothing at a moving scan's stops)
+TESTS   += aprsRadioFireTest
+aprsRadioFireTest: $(APRSRT) $(CORE)/mdc/mdc1200.c $(CORE)/mdc/firetone.c $(wildcard $(CORE)/radio/*.h) \
+		   $(wildcard $(CORE)/aprs/*.h) $(wildcard $(CORE)/mdc/*.h)
+	$(CC) $(CFLAGS) $(CORE_HAL) -I. $(FMONLY) -DCONFIG_MDC1200=1 -DCONFIG_FIRE_TONES=1 -o $@ $(APRSRT) \
+		$(CORE)/mdc/mdc1200.c $(CORE)/mdc/firetone.c -lm
+
 # Air band AM receive through the radio core (docs/spec/airband-and-broadcast.md 3), a fake board with CAP_AM_RX
 TESTS   += radioListenBandsTest
 AMTEST  := radioListenBandsTest.c $(filter-out radioFeaturesTest.c,$(RFTEST))
@@ -908,7 +915,7 @@ UI_GALLERY_COLORS ?= $(shell sed -n 's/^ *UI_GALLERY_COLORS: *"\([^"]*\)".*/\1/p
 
 # W2WFP: the simulator with P25, P25 trunking and NXDN, for the DM-32UV's modes
 uiSimMm: uiSim.c $(UIDEPS) $(CJK)
-	$(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_W2_STYLES=1 -o $@ uiSim.c $(UIAPP) $(CJK) -lz
+	$(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_W2_STYLES=1 -o $@ uiSim.c $(UIAPP) $(CJK) -lz -lm
 
 ui-gallery: uiSim
 	rm -rf $(ROOT)/docs/ux/screens/*/

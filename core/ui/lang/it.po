@@ -379,7 +379,7 @@ msgstr "Scansione: canali della zona"
 
 #: core/ui/ui_app.c
 msgctxt "W2_SCAN_TOAST_LIST"
-msgid "Scan: the zone's scan list"
+msgid "Scan: the channel's scan list"
 msgstr "Scansione: lista della zona"
 
 #: core/ui/ui_app.c
@@ -4491,6 +4491,11 @@ msgstr "Bip finale FM"
 msgctxt "SET_LABEL_FM_ROGER_MDC_ID"
 msgid "MDC roger ID"
 msgstr "ID MDC del roger"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_MDC_TX"
+msgid "MDC TX"
+msgstr ""
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_DMR_ROGER"

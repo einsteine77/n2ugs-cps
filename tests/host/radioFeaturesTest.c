@@ -378,7 +378,6 @@ static sig_rec_t kv_sig[SIG_EV_COUNT];
 #define KV_LIST_MAX	96
 static uint8_t kv_list[KV_LISTS][KV_LIST_MAX];
 static int16_t kv_list_len[KV_LISTS] = { -1, -1, -1, -1 };
-static uint8_t kv_zone_scan[4];	// byte i is zone i's list + 1
 
 // A byte-string key of the fake area: its value and length, or NULL when it isn't there
 static const uint8_t *kv_bytes(uint16_t key, int *len)
@@ -387,10 +386,6 @@ static const uint8_t *kv_bytes(uint16_t key, int *len)
 		int i = key - CODEPLUG_KEY_W2_SCANLIST;
 		*len = kv_list_len[i];
 		return *len < 0 ? NULL : kv_list[i];
-	}
-	if (key == CODEPLUG_KEY_W2_ZONE_SCAN) {
-		*len = sizeof kv_zone_scan;
-		return kv_zone_scan;
 	}
 	*len = -1;
 	return NULL;
@@ -519,7 +514,6 @@ static void setup_codeplug(void)
 	chans[7].tot_s = 30;
 	nzones = 1;
 	memset(kv_list_len, 0xFF, sizeof(kv_list_len));	// W2WFP: no scan list (w2wfp.md 18)
-	memset(kv_zone_scan, 0, sizeof(kv_zone_scan));
 	memset(&zone, 0, sizeof(zone));
 	strcpy(zone.name, "Z");
 	zone.count = 7;
@@ -1427,6 +1421,23 @@ static void kv_scanlist(uint8_t n, const uint16_t *nums, uint8_t nch, uint8_t p1
 	kv_list_len[n] = (int16_t)(17 + len + 2 * nch);
 }
 
+// N2UGS: list n (0-based) alone is in the codeplug; KV_LISTS or more for none
+static void kv_only(uint8_t n)
+{
+	for (uint8_t i = 0; i < KV_LISTS; i++) {
+		if (i != n) {
+			kv_list_len[i] = -1;
+		}
+	}
+}
+
+// N2UGS: the selected channel, by number (zone position = number - 1 in the test zone)
+static void on_ch(uint16_t ch)
+{
+	req(RREQ_ZONE_POS, ch - 1);
+	CHECK(sm.view.channel_number == ch);
+}
+
 // W2WFP (docs/spec/w2wfp.md 19): PTT pauses a zone scan and the scan resumes once the conversation is over; a reply
 // restarts the wait, moving the radio cancels it; and a zone-only scan leaves the zone's list alone
 static void test_w2_scan_resume(void)
@@ -1472,27 +1483,30 @@ static void test_w2_scan_resume(void)
 	// zone only: the zone's list is passed over
 	const uint16_t three[] = { 5, 2, 7 };
 	kv_scanlist(0, three, 3, 0, 0, 0, 0, SCAN_REVERT_SELECTED, 150, 0, 0, 0, "County");
-	kv_zone_scan[0] = 1;
+	kv_only(0);
+	on_ch(5);
 	req2(RREQ_SCAN, RSCAN_ZONE, 1);
 	CHECK(sm.view.scan == SCAN_ZONE && sm.view.scan_list == 0);
 	req(RREQ_SCAN, RSCAN_STOP);
+	on_ch(5);
 	req2(RREQ_SCAN, RSCAN_TOGGLE, 0);
 	CHECK(sm.view.scan == SCAN_ZONE && sm.view.scan_list == 1);
 	req(RREQ_SCAN, RSCAN_STOP);
-	kv_zone_scan[0] = 0;
+	kv_only(KV_LISTS);
 }
 
 static void test_scan_list(void)
 {
 	start();
-	// Ch 5, 2, 7 only: 1, 3 (scan skip), 4 (empty) and 6 (not in the list) are not stops
+	// Ch 5, 2, 7 only: 1, 3 (scan skip), 4 (empty) and 6 (not in the list) are not stops. N2UGS: the list is the
+	// one that names the selected channel (7)
 	const uint16_t three[] = { 5, 2, 7 };
 	kv_scanlist(0, three, 3, 0, 0, 0, 0, SCAN_REVERT_SELECTED, 150, 0, 3000, 0, "County");
-	kv_zone_scan[0] = 1;
+	on_ch(7);
 	req(RREQ_SCAN, RSCAN_ZONE);
 	CHECK(sm.view.scan == SCAN_ZONE && sm.view.scan_list == 1);
 	CHECK(sm.scan.list == 1 && sm.scan.list_n == 3 && sm.scan.lookback_ms == 3000);
-	// The list's first entry: the channel the scan started on (1) isn't in the list
+	// The sweep goes on from the channel's place in the list (7, the last): its first entry
 	CHECK(sm.view.channel_number == 5);
 	uint16_t seen[8];
 	int n = 0;
@@ -1507,11 +1521,12 @@ static void test_scan_list(void)
 	CHECK(seen[0] == 5 && seen[1] == 2 && seen[2] == 7 && seen[3] == 5 && seen[4] == 2 && seen[5] == 7);
 	// CANCEL: back to the channel the scan started on, and the list's name goes with the scan
 	req(RREQ_SCAN, RSCAN_CANCEL);
-	CHECK(sm.view.scan == SCAN_OFF && sm.view.channel_number == 1 && sm.view.scan_list == 0);
+	CHECK(sm.view.scan == SCAN_OFF && sm.view.channel_number == 7 && sm.view.scan_list == 0);
 
 	// The look-back: priority 1 (7, outside the sweep) is checked every 400 ms, and the scan goes back to where it was
 	const uint16_t two[] = { 5, 2 };
 	kv_scanlist(0, two, 2, 1, 7, 0, 0, SCAN_REVERT_PRIORITY, 150, 0, 400, 0, "County");
+	on_ch(2);
 	req(RREQ_SCAN, RSCAN_ZONE);
 	bool checked = false;
 	for (int i = 0; i < 120 && !checked; i++) {
@@ -1566,7 +1581,10 @@ static void test_scan_list(void)
 	nzones = 2;
 	const uint16_t cross[] = { 8, 2 };
 	kv_scanlist(1, cross, 2, 0, 0, 0, 0, SCAN_REVERT_SELECTED, 150, 0, 0, 0, "Cross");
-	kv_zone_scan[0] = 2;
+	req(RREQ_SCAN, RSCAN_STOP);
+	on_ch(2);
+	CHECK(radio_sm_scan_list_of(2) == 1);	// list 1 (County) names ch 2 first ...
+	kv_only(1);			// ... gone, Cross is the one
 	req(RREQ_SCAN, RSCAN_ZONE);
 	CHECK(sm.view.channel_number == 8 && sm.view.zone_index == 1 && sm.scan.list == 2);
 	for (int i = 0; i < 40 && sm.view.channel_number != 2; i++) {
@@ -1574,17 +1592,17 @@ static void test_scan_list(void)
 	}
 	CHECK(sm.view.channel_number == 2 && sm.view.zone_index == 0);
 	req(RREQ_SCAN, RSCAN_CANCEL);
-	CHECK(sm.view.scan == SCAN_OFF && sm.view.channel_number == 5 && sm.view.zone_index == 0);
+	CHECK(sm.view.scan == SCAN_OFF && sm.view.channel_number == 2 && sm.view.zone_index == 0);
 	nzones = 1;
-	// No list for the zone: the zone's own channels, as before
-	kv_zone_scan[0] = 0;
+	// No list names the channel: the zone's own channels, as before
+	kv_only(KV_LISTS);
 	req(RREQ_SCAN, RSCAN_ZONE);
 	CHECK(sm.view.scan == SCAN_ZONE && sm.view.scan_list == 0 && sm.scan.list == 0 && sm.scan.pri[0] == 0);
 	req(RREQ_SCAN, RSCAN_CANCEL);
 
 	// A check is a short listen for a carrier, not a stop: with a 500 ms dwell it is over in about 100 ms
 	kv_scanlist(0, two, 2, 1, 7, 0, 0, SCAN_REVERT_SELECTED, 500, 0, 300, 0, "Short");
-	kv_zone_scan[0] = 1;
+	kv_only(0);
 	req(RREQ_SCAN, RSCAN_ZONE);
 	CHECK(sm.scan.lookback_ms == 300 && sm.scan.lookback2_ms == 0);
 	bool checking = false;
@@ -1602,14 +1620,14 @@ static void test_scan_list(void)
 
 	// A list that names a priority channel and no look-back: the usual 2000 ms
 	kv_scanlist(2, two, 2, 1, 7, 0, 0, SCAN_REVERT_SELECTED, 150, 0, 0, 0, "Blank");
-	kv_zone_scan[0] = 3;
+	kv_only(2);
 	req(RREQ_SCAN, RSCAN_ZONE);
 	CHECK(sm.scan.lookback_ms == SCAN_LOOKBACK_MS && SCAN_LOOKBACK_MS == 2000);
 	req(RREQ_SCAN, RSCAN_CANCEL);
 
 	// Holding a call, Look-back B 0: the priority channel is not checked while the call lasts
 	kv_scanlist(3, two, 2, 1, 7, 0, 0, SCAN_REVERT_SELECTED, 150, 0, 150, 0, "Hold");
-	kv_zone_scan[0] = 4;
+	kv_only(3);
 	signal_on(0, 145500000, 40, no_tone);	// Other: ch 5
 	req(RREQ_SCAN, RSCAN_ZONE);
 	for (int i = 0; i < 200 && !(sm.view.channel_number == 5 && sm.view.scan_phase == SCAN_PH_HOLD); i++) {
@@ -1647,7 +1665,7 @@ static void test_scan_list(void)
 	// sweep reached it
 	const uint16_t orphan[] = { 5, 8, 2 };
 	kv_scanlist(0, orphan, 3, 0, 0, 0, 0, SCAN_REVERT_SELECTED, 150, 0, 0, 0, "Orphan");
-	kv_zone_scan[0] = 1;
+	kv_only(0);
 	req(RREQ_SCAN, RSCAN_ZONE);
 	CHECK(sm.view.scan == SCAN_ZONE);
 	bool on8 = false;
@@ -1664,7 +1682,27 @@ static void test_scan_list(void)
 	}
 	CHECK(moves == 4 && !on8 && sm.view.scan == SCAN_ZONE && sm.scan.skipped == 0);
 	req(RREQ_SCAN, RSCAN_CANCEL);
-	kv_zone_scan[0] = 0;
+	kv_only(KV_LISTS);
+}
+
+// N2UGS: a zone scan scans the first list (by number) that names the selected channel, whatever zone the list was
+// given to; a channel no list names scans its zone
+static void test_scan_list_member(void)
+{
+	start();
+	const uint16_t a[] = { 2, 5 }, b[] = { 5, 7 };
+	kv_scanlist(1, a, 2, 0, 0, 0, 0, SCAN_REVERT_SELECTED, 150, 0, 0, 0, "A");
+	kv_scanlist(2, b, 2, 0, 0, 0, 0, SCAN_REVERT_SELECTED, 150, 0, 0, 0, "B");
+	struct { uint16_t ch; uint8_t list; } want[] = { { 5, 2 }, { 7, 3 }, { 2, 2 }, { 1, 0 } };
+	for (unsigned i = 0; i < sizeof want / sizeof want[0]; i++) {
+		on_ch(want[i].ch);
+		req(RREQ_SCAN, RSCAN_ZONE);
+		CHECK(sm.view.scan == SCAN_ZONE && sm.view.scan_list == want[i].list && sm.scan.list == want[i].list);
+		CHECK(radio_sm_scan_list_of(want[i].ch) == want[i].list);
+		req(RREQ_SCAN, RSCAN_CANCEL);
+		CHECK(sm.view.scan == SCAN_OFF && sm.view.channel_number == want[i].ch);
+	}
+	kv_only(KV_LISTS);
 }
 
 // W2WFP (w2wfp.md 36): receive sensitivity on FM. With the squelch set, a carrier under the level's floor doesn't open
@@ -4352,6 +4390,23 @@ static void test_battery_save(void)
 	req(RREQ_ZONE_POS, 5);
 	run(10000);
 	CHECK(hw.sleeps == s2);
+	// N2UGS: back on an FM channel it saves again; a zone scan (here a list's: it names ch 1) keeps the receiver
+	// awake, and the saving comes back once the scan ends and the radio has been idle
+	on_ch(1);
+	run(12000);
+	CHECK(hw.sleeps > s2);
+	const uint16_t list[] = { 1, 2, 5 };
+	kv_scanlist(0, list, 3, 0, 0, 0, 0, SCAN_REVERT_SELECTED, 150, 0, 0, 0, "Save");
+	req(RREQ_SCAN, RSCAN_ZONE);
+	CHECK(sm.view.scan == SCAN_ZONE && sm.scan.list == 1 && !sm.view.rx_sleeping);
+	int s3 = hw.sleeps;
+	run(15000);
+	CHECK(hw.sleeps == s3 && sm.view.scan == SCAN_ZONE);
+	req(RREQ_SCAN, RSCAN_CANCEL);
+	CHECK(sm.view.scan == SCAN_OFF && sm.view.channel_number == 1);
+	run(12000);
+	CHECK(hw.sleeps > s3);
+	kv_only(KV_LISTS);
 }
 
 static void test_dmr_roger(void)
@@ -5502,6 +5557,7 @@ int main(void)
 	test_vibe_module();
 	test_zone_scan();
 	test_scan_list();
+	test_scan_list_member();
 	test_w2_scan_resume();
 	test_scan_ptt_and_modes();
 	test_zone_scan_dwell_setting();

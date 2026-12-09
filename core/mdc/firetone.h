@@ -70,16 +70,18 @@ typedef struct {
 
 // Ready for a new channel: no departments, nothing heard
 void firetone_init(firetone_t *f, uint32_t rate);
-// The departments from the codeplug's table (CODEPLUG_KEY_FIRE_TONES) and this channel's selection; 0 when none
-uint8_t firetone_load(firetone_t *f, const uint8_t *table, int len, uint32_t mask);
-// The same a department at a time (the radio reads the table in pieces): clear, add each 16-byte entry, then ready
+// The departments a 16-byte entry at a time (the radio reads the area in pieces): clear with the channel's selection,
+// add each, then ready (0 when none is left)
 void firetone_clear(firetone_t *f, uint32_t mask);
 bool firetone_add(firetone_t *f, const uint8_t *entry);
 uint8_t firetone_ready(firetone_t *f);
 // The codeplug area (above) through read(ctx, offset, buf, len) -> bool: the departments channel listens for loaded
-// into f (firetone_init first). Returns how many, 0 when the channel listens for none or the area isn't valid
+// into f (firetone_init first). Returns how many, 0 when the channel listens for none or the area isn't valid.
+// checked: the area's CRC already passed for this codeplug (firetone_area_ok), so it isn't read through again
 typedef bool (*firetone_read_t)(void *ctx, uint32_t offset, void *buf, uint32_t len);
-uint8_t firetone_area_load(firetone_t *f, firetone_read_t read, void *ctx, uint16_t channel);
+uint8_t firetone_area_load(firetone_t *f, firetone_read_t read, void *ctx, uint16_t channel, bool checked);
+// The area's header and CRC: true when it is whole (a half-written one listens for nothing)
+bool firetone_area_ok(firetone_read_t read, void *ctx);
 uint32_t firetone_crc32(uint32_t crc, const uint8_t *p, uint32_t n);
 // The receive audio. A department paged: its index + 1 (once per page), else 0
 uint8_t firetone_feed(firetone_t *f, const int16_t *pcm, size_t n);

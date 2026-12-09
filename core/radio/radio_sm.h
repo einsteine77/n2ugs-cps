@@ -714,6 +714,7 @@ extern radio_t3_view_t radio_t3v;
 void radio_sm_t3_brief(radio_sm_t *sm);
 #endif
 void radio_sm_init(radio_sm_t *sm, uint32_t now_ms);
+uint8_t radio_sm_scan_list_of(uint16_t ch);	// N2UGS: the first scan list naming ch (1-based), 0 none
 void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms);
 #if CONFIG_CW
 void radio_sm_cw_text(radio_sm_t *sm, const char *text, uint8_t len, uint32_t control);

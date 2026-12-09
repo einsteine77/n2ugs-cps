@@ -63,7 +63,7 @@
 #define CODEPLUG_KEY_W2_CZONE		0x8036u	// bytes: byte n - 1 is contact n's zone + 1 (the editor's)
 #define CODEPLUG_KEY_W2_CH_CLIST	0x8037u	// bytes: byte n - 1 is channel n's contact list + 1 in bits 0-6, bit 7 private calls
 #define CODEPLUG_KEY_W2_CONTACT_SYS	0x8028u	// bytes: W2WFP contact n's trunked system, byte n-1: the system's number (1-255), 0 none
-#define CODEPLUG_KEY_W2_ZONE_SCAN	0x8022u	// bytes: byte i is zone i's scan list + 1 (0: the zone's own channels)
+#define CODEPLUG_KEY_W2_ZONE_SCAN	0x8022u	// W2WFP zone list map: no longer read (the list follows the channel)
 #define CODEPLUG_KEY_W2_BW	0x800Eu	// bytes: the editor's per-system analog bandwidth (w2wfp.md 15), the radio doesn't read it
 #define CODEPLUG_KEY_W2_SCANLISTS	0x800Bu	// bytes: the editor's per-system Group ID Scan list, an RX group list number per system
 #define CODEPLUG_KEY_W2_LINKS	0x800Au	// bytes: the editor's linked copies, copy and personality channel numbers (u16 each)

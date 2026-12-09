@@ -114,9 +114,11 @@ static bool r_tone(uint16_t hz)
 	hw.tone_hz = hz;
 	return true;
 }
+static int rx_sleeps;	// N2UGS: receiver power save naps (radio_settings_t.rx_save, off unless a test sets it)
+static void r_sleep(bool on) { rx_sleeps += on; }
 static const hal_radio_t fake_radio = {
 	.init = r_init, .set_mode = r_set_mode, .rx = r_rx, .tx = r_tx, .tx_off = r_tx_off, .status = r_status,
-	.audio = r_audio, .tx_tone = r_tone,
+	.audio = r_audio, .tx_tone = r_tone, .rx_sleep = r_sleep,
 };
 
 static void p_led(uint8_t which, bool on) { (void)which; (void)on; }
@@ -249,6 +251,46 @@ static const char *const power_names[] = { "L", "H" };
 // A module that is always there and always on (hal_gps_t with no hooks)
 static const hal_gps_t fake_gps = { 0 };
 
+#if CONFIG_FIRE_TONES
+// A flash holding the open-firmware EEPROM image at 0 with a fire tone area (mdc/firetone.h): one department, ENGINE 1,
+// watched on channels 1 and 2. Reads are counted, to see when the radio reads the area
+static uint8_t flash_mem[0x10000];
+static uint32_t flash_reads;
+static bool f_read(uint32_t a, void *buf, uint32_t len)
+{
+	flash_reads++;
+	if (a + len > sizeof flash_mem) {
+		return false;
+	}
+	memcpy(buf, flash_mem + a, len);
+	return true;
+}
+static const hal_flash_map_t flash_map = { .openfw_eeprom = 0 };
+static const hal_flash_t fake_flash = { .size = sizeof flash_mem, .erase_size = 0x1000, .read = f_read,
+	.map = &flash_map };
+
+static void fire_area(void)
+{
+	memset(flash_mem, 0xFF, sizeof flash_mem);
+	uint8_t *t = flash_mem + FIRETONE_AREA + FIRETONE_HEADER_BYTES;
+	memset(t, 0, FIRETONE_ENTRY_BYTES);
+	t[0] = 3490 & 0xFF;
+	t[1] = 3490 >> 8;
+	t[2] = 6009 & 0xFF;
+	t[3] = 6009 >> 8;
+	t[4] = 10;
+	t[5] = 30;
+	memcpy(t + 6, "ENGINE 1", 8);
+	const uint8_t recs[] = { 1, 0, 1, 0, 0, 2, 0, 1, 0, 0 };	// channels 1 and 2: department 0
+	memcpy(t + FIRETONE_ENTRY_BYTES, recs, sizeof recs);
+	uint32_t len = FIRETONE_ENTRY_BYTES + sizeof recs;
+	uint32_t crc = firetone_crc32(0, t, len);
+	uint8_t h[FIRETONE_HEADER_BYTES] = { 'F', 'T', 'N', '1', 1, 0, 2, 0, (uint8_t)crc, (uint8_t)(crc >> 8),
+		(uint8_t)(crc >> 16), (uint8_t)(crc >> 24), (uint8_t)len, (uint8_t)(len >> 8), 0, 0 };
+	memcpy(flash_mem + FIRETONE_AREA, h, sizeof h);
+}
+#endif
+
 const board_t board = {
 	.name = "fake",
 	.caps = CAP_GPS | CAP_BCAST_FM,
@@ -263,6 +305,9 @@ const board_t board = {
 	.battery_low_mv = 6400,
 	.battery_critical_mv = 6000,
 	.afsk = &fake_afsk,
+#if CONFIG_FIRE_TONES
+	.flash = &fake_flash,
+#endif
 	.audio = &fake_audio,
 	.audio_tap = &fake_tap,
 	.bcast = &fake_bcast,
@@ -2314,6 +2359,27 @@ static void test_mdc_radio_id(void)
 	req(RREQ_PTT, 0);
 	run(300);
 	CHECK(hw.starts == 0 && sm.view.state == RS_IDLE);
+	// N2UGS: Settings > Sound > MDC TX off: a channel with its own ID sends nothing either way, and still talks
+	mdc_channel(CODEPLUG_ANI_PRE | CODEPLUG_ANI_POST, 0x1357);
+	radio_settings_t off = sm.set;
+	off.mdc_tx_off = true;
+	radio_sm_set_settings(&sm, &off, now);
+	req(RREQ_PTT, 1);
+	run(250);
+	CHECK(hw.starts == 0 && sm.view.state == RS_TX);
+	req(RREQ_PTT, 0);
+	run(300);
+	CHECK(hw.starts == 0 && sm.view.state == RS_IDLE);
+	// ... and on again, as before
+	off.mdc_tx_off = false;
+	radio_sm_set_settings(&sm, &off, now);
+	mdc_channel(CODEPLUG_ANI_PRE, 0x1357);
+	req(RREQ_PTT, 1);
+	run(100);
+	CHECK(hw.starts == 1 && mdc_sent(MDC1200_ARG_PTT_PRE, 0x1357));
+	run(300);
+	req(RREQ_PTT, 0);
+	run(300);
 }
 
 static void test_mdc_ptt_id(void)
@@ -2646,8 +2712,78 @@ static void test_mdc_decode(void)
 #endif
 #endif
 
+#if CONFIG_FIRE_TONES
+// Fire tones and the scan (N2UGS): the area's CRC is read through once per codeplug, a moving scan reads nothing at
+// its stops, and a scan stopped on a signal listens there
+static void test_fire_scan(void)
+{
+	hal_afsk_t saved = fake_afsk;
+	fake_afsk.rx_rate_hz = 8000;
+	fake_afsk.rx_start = b_rx_start;
+	fake_afsk.rx_read = b_rx_read;
+	fake_afsk.rx_stop = b_rx_stop;
+	memset(&brx, 0, sizeof(brx));
+	reset();
+	fire_area();
+	zone.count = 2;
+	zone.channels[1] = 2;
+	radio_sm_init(&sm, now);
+	flash_reads = 0;
+	run(100);
+	uint32_t first = flash_reads;
+	CHECK(sm.fire_on && sm.fire_ch == 1 && first > 0);
+	// Another channel, the same codeplug: the departments without the CRC pass
+	flash_reads = 0;
+	req(RREQ_ZONE_POS, 1);
+	run(100);
+	CHECK(sm.fire_on && sm.fire_ch == 2 && flash_reads > 0 && flash_reads < first);
+	// A new codeplug: the CRC pass again
+	cp_serial++;
+	flash_reads = 0;
+	req(RREQ_ZONE_POS, 0);
+	run(100);
+	CHECK(sm.fire_on && sm.fire_ch == 1 && flash_reads == first);
+	// A zone scan moving over empty channels reads nothing at its stops, nor listens
+	flash_reads = 0;
+	brx.starts = 0;
+	req(RREQ_SCAN, RSCAN_ZONE);
+	run(3000);
+	CHECK(sm.scan.kind == SCAN_ZONE && sm.scan.steps > 20 && flash_reads == 0 && brx.starts == 0);
+	// A signal stops it: the channel's departments load and the receiver listens for a page there
+	hw.noise_on_ch = 30;
+	run(500);
+	CHECK(sm.scan.phase == SCAN_PH_HOLD);
+	CHECK(sm.fire_on && sm.fire_ch == sm.view.channel_number);
+	CHECK(brx.starts > 0);
+	hw.noise_on_ch = 0;
+	req(RREQ_SCAN, RSCAN_STOP);
+	run(200);
+	// Power save: a channel that listens for pages keeps its receiver awake (a nap would miss the tones) ...
+	radio_settings_t rs = sm.set;
+	rs.rx_save = 1;
+	rs.rx_save_idle_s = 2;
+	radio_sm_set_settings(&sm, &rs, now);
+	req(RREQ_ZONE_POS, 0);
+	rx_sleeps = 0;
+	run(8000);
+	CHECK(sm.fire_on && sm.mdc_rx && rx_sleeps == 0);
+	memset(flash_mem, 0xFF, sizeof flash_mem);	// the tests after this have no fire tones
+	cp_serial++;
+	// ... and one that doesn't naps as before
+	run(8000);
+	CHECK(!sm.fire_on && !sm.mdc_rx && rx_sleeps > 0);
+	rs.rx_save = 0;
+	radio_sm_set_settings(&sm, &rs, now);
+	run(200);
+	fake_afsk = saved;
+}
+#endif
+
 int main(void)
 {
+#if CONFIG_FIRE_TONES
+	test_fire_scan();
+#endif
 #if CONFIG_MDC1200
 	test_mdc_ptt_id();
 	test_mdc_radio_id();

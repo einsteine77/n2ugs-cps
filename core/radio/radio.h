@@ -68,6 +68,7 @@ typedef struct {
 	bool dmr_roger;		// local DMR voice end tone
 	uint8_t roger_beep;	// RADIO_FM_ROGER_*: off, transmit a tone pair, or send an MDC-1200 end ID
 	uint16_t fm_roger_mdc_id;	// fallback unit ID for the FM roger, 0 = unset
+	bool mdc_tx_off;	// N2UGS: send no MDC-1200 (PTT IDs and the MDC roger); receive is unchanged
 	bool tx_inhibit;	// refuse every transmission
 	// Scan (CONFIG_SCAN)
 	uint8_t scan_resume;	// scan_resume_t (radio/scan.h): 0 time, 1 carrier, 2 stop

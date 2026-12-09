@@ -3388,14 +3388,18 @@ static void test_persist(void)
 	rs.key_beep = false;
 	rs.roger_beep = true;
 	rs.vox_level = 99;			// clamped to 10
+	CHECK(!rs.mdc_tx_off);			// N2UGS: MDC TX on by default
+	rs.mdc_tx_off = true;
 	radio_sm_set_settings(&sm, &rs, now);
 	settings_t cur;
 	settings_read(&cur);
+	CHECK(cur.rs_mdc_tx_off == 1);
 	CHECK(cur.rs_stored == 1 && cur.rs_tot_s == 45 && cur.rs_vox_level == 10 &&
 	      (cur.rs_flags & SETTINGS_RS_SCAN_DWELL_SET) && cur.zone_scan_dwell_25ms == 1);
 	boot();
 	CHECK(sm.set.tot_s == 45 && !sm.set.key_beep && sm.set.roger_beep && sm.set.vox_level == 10 &&
 	      sm.set.zone_scan_dwell_ms == RADIO_ZONE_SCAN_DWELL_MS);
+	CHECK(sm.set.mdc_tx_off);	// N2UGS: kept over a reboot
 	// Preserve a saved 50 ms zone option when reloading
 	st = settings_begin();
 	st->zone_scan_dwell_25ms = 2;

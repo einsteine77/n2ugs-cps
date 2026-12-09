@@ -272,7 +272,8 @@ typedef struct {
 	uint8_t cps_read_verifier[8];
 	uint16_t rs_fm_roger_mdc_id;	// fallback MDC-1200 unit ID, zero when unset
 	uint8_t rs_fm_roger_mdc;	// one selects the MDC roger instead of the legacy tone pair
-	uint8_t reserved_fm_roger;
+	uint8_t rs_mdc_tx_off;	// N2UGS: one stops MDC-1200 transmit (PTT IDs, the MDC roger); was reserved_fm_roger, so
+				// an older record keeps it on
 } settings_t;
 
 // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size

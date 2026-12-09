@@ -418,7 +418,8 @@ Two settings-area keys ([codeplug-settings.md](codeplug-settings.md) 3):
 
 - **0x8012 + n**, n = 0..15: scan list n + 1, a byte string: a 17-byte header, the name (UTF-8, at most 16 bytes, its
   stored length in the header), then the channels, u16 each.
-- **0x8022**: byte i is zone i's scan list + 1; 0, or no byte, for a zone that scans its own channels.
+- **0x8022**: byte i was zone i's scan list + 1 (W2WFP). N2UGS: no longer read; the editor removes it on its next
+  write. Which list a scan uses follows the channel (18.3).
 
 | Offset | Bytes | Field |
 |---|---|---|
@@ -436,17 +437,20 @@ Two settings-area keys ([codeplug-settings.md](codeplug-settings.md) 3):
 | 17 | n | the name |
 | 17 + n | 2 × entries | the channels |
 
-The editor writes both keys (`site/static/js/codeplug/scanlists.js`); a list it removes takes its entry with it, and
-zone map bytes after the last zone that names a list are cut. The radio reads a list when a scan starts and its
+The editor writes the list keys (`site/static/js/codeplug/scanlists.js`); a list it removes takes its entry with it. The radio reads a list when a scan starts and its
 entries a chunk of 16 at a time (`codeplug_kv_get_at`), so a list is never held whole (18.6).
 
 ### 18.3 A scan of a list
+
+N2UGS: which list. A zone scan uses the first list, by number, whose entries hold the channel the radio is on
+(`radio_sm_scan_list_of`); a channel in no list, the VFO and the zone-only choice below scan the zone. No zone names a
+list.
 
 A list's entries take the place of zone positions: the sweep, the start's position and the nuisance bitmap are indices
 into the list, and the core maps an entry to its channel's number, tuning it in whichever zone holds it. So a stop in
 another zone, CANCEL and a nuisance skip work as they do inside a zone.
 
-- The scan starts at the channel it is on when that channel is in the list, else at the list's first entry. A list with
+- The sweep goes on from the channel's place in the list. A list with
   one entry is nothing to scan, as a zone of one channel is.
 - The radio's own priority revisit (`scan_priority`) is off for a list scan: the list's own priority channels replace
   it (18.4).
@@ -510,15 +514,15 @@ Problems).
   UI while the radio isn't scanning, `ui_app_scan_view`), with the strip's scan chip; a stop holding a call shows as it
   is. The radio core's view is never changed: the UI's copy is.
 - **List or zone, on the radio.** The key function "Scan: list / zone" (`KEYFN_SCAN_MODE` 21, `ACT_SCAN_MODE`) picks
-  what the next scan covers: the zone's list (the default) or its own channels. RAM only. A scan running starts
+  what the next scan covers: the channel's list (the default) or the zone. RAM only. A scan running starts
   again with the new choice. It reaches the core as `radio_req_scan_w2(cmd, zone_only)` (RREQ_SCAN's arg2).
-- **The pop-up names it.** "Scanning <list>" or "Scanning <zone>" (the zone's list from key 0x8022 through
-  `ui_svc_zone_scan_list`), "Scanning this zone" only for a zone without a name.
+- **The pop-up names it.** "Scanning <list>" or "Scanning <zone>" (the channel's list through
+  `ui_svc_scan_list_for`), "Scanning this zone" only for a zone without a name.
 - **Lighter traffic.** An FM stop without a tone that hears a carrier the squelch hasn't opened on yet probes it for
   250 ms (`RADIO_SCAN_FM_CARRIER_MS`) instead of moving on at once: a weak or just-keyed signal gets the time to open
   the squelch. A new scan list's dwell is 250 ms in the editor (the radio's own stays 150).
-- **Editor:** the Scan tab's "Every scan" box (resume, display); the Zone tab's list shows each zone's scan (its list's
-  name or Own); undo covers scan lists.
+- **Editor:** the Scan tab's "Every scan" box (resume, display); the Scan tab says which list scans (the first holding the
+  channel); undo covers scan lists.
 
 ## 20. Contact modes
 

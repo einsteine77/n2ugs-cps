@@ -94,8 +94,11 @@ static void add(double a, double b, double a_s, double b_s, const char *name)
 static firetone_t ft;
 
 // The buffer through the decoder in the board's chunks: the departments paged, as a bit set; *times the hits
+static uint32_t area_reads;	// reads of the area, to see the checked load skip the CRC pass
+
 static bool area_read(void *ctx, uint32_t off, void *buf, uint32_t len)
 {
+	area_reads++;
 	if (off + len > FIRETONE_AREA_BYTES)
 		return false;
 	memcpy(buf, (const uint8_t *)ctx + off, len);
@@ -105,7 +108,11 @@ static bool area_read(void *ctx, uint32_t off, void *buf, uint32_t len)
 static uint32_t run(uint32_t mask, int *times)
 {
 	firetone_init(&ft, RATE);
-	(void)firetone_load(&ft, table, table_len, mask);
+	firetone_clear(&ft, mask);
+	for (int at = 0; at + (int)FIRETONE_ENTRY_BYTES <= table_len; at += FIRETONE_ENTRY_BYTES) {
+		(void)firetone_add(&ft, table + at);
+	}
+	(void)firetone_ready(&ft);
 	uint32_t got = 0;
 	int n = 0;
 	for (size_t at = 0; at < len; at += 160) {
@@ -218,12 +225,21 @@ int main(void)
 		memcpy(area, h, sizeof h);
 		firetone_t g;
 		firetone_init(&g, RATE);
-		CHECK(firetone_area_load(&g, area_read, area, 12) == 2);
+		CHECK(firetone_area_ok(area_read, area));
+		CHECK(firetone_area_load(&g, area_read, area, 12, false) == 2);
 		CHECK(strcmp(g.e[0].name, "THREE") == 0 && strcmp(g.e[1].name, "ONE") == 0 && g.e[1].a_dhz == 3490);
-		CHECK(firetone_area_load(&g, area_read, area, 300) == 1 && strcmp(g.e[0].name, "TWO") == 0);
-		CHECK(firetone_area_load(&g, area_read, area, 13) == 0);
+		CHECK(firetone_area_load(&g, area_read, area, 300, false) == 1 && strcmp(g.e[0].name, "TWO") == 0);
+		CHECK(firetone_area_load(&g, area_read, area, 13, false) == 0);
+		// checked (the CRC passed once for this codeplug): the same departments without reading the area through
+		area_reads = 0;
+		CHECK(firetone_area_load(&g, area_read, area, 12, true) == 2 && strcmp(g.e[0].name, "THREE") == 0);
+		uint32_t fast = area_reads;
+		area_reads = 0;
+		CHECK(firetone_area_load(&g, area_read, area, 12, false) == 2);
+		CHECK(fast < area_reads);
 		area[FIRETONE_HEADER_BYTES + 7] ^= 1;
-		CHECK(firetone_area_load(&g, area_read, area, 12) == 0);
+		CHECK(!firetone_area_ok(area_read, area));
+		CHECK(firetone_area_load(&g, area_read, area, 12, false) == 0);
 		CHECK(firetone_crc32(0, (const uint8_t *)"123456789", 9) == 0xCBF43926u);	// zlib's
 	}
 	// The WNY list's lengths (A 1.5 s, B 2 s): a Plectron page (A 2.5 s, B 4 s) and a Quick Call II one (1 s, 3 s)

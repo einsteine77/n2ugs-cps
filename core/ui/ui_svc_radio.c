@@ -7,6 +7,7 @@
 #include "ui_svc.h"
 #include "board.h"
 #include "radio/radio.h"
+#include "radio/radio_sm.h"	// radio_sm_scan_list_of
 #include "radio/beep.h"
 #include "radio/vibe.h"
 #include "radio/mic_gain.h"
@@ -480,11 +481,10 @@ bool ui_svc_scan_skip(void)
 }
 #endif
 
-// W2WFP (w2wfp.md 19): the scan list zone index names (key 0x8022), 0 for its own channels
-uint8_t ui_svc_zone_scan_list(uint16_t zone)
+// N2UGS: the scan list a zone scan from this channel uses (radio_sm_scan_list_of); 0: the zone's channels
+uint8_t ui_svc_scan_list_for(uint16_t channel)
 {
-	uint8_t v = 0;
-	return codeplug_kv_get_at(CODEPLUG_KEY_W2_ZONE_SCAN, zone, &v, 1) > 0 ? v : 0;
+	return radio_sm_scan_list_of(channel);
 }
 
 // The strip's scan list name (w2wfp.md 18.6). Reading it walks the flash, and the strip asks on every draw, so the one
@@ -705,6 +705,9 @@ void ui_svc_apply(uint8_t id, int32_t value)
 		break;
 	case UI_SET_FM_ROGER_MDC_ID:
 		rs.fm_roger_mdc_id = v16;
+		break;
+	case UI_SET_MDC_TX:
+		rs.mdc_tx_off = value == 0;
 		break;
 	case UI_SET_DMR_ROGER:
 		rs.dmr_roger = value != 0;

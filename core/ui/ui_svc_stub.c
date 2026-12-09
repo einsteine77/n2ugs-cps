@@ -67,7 +67,7 @@ WEAK bool ui_svc_save_talk_target(uint32_t id, bool private_call) { (void)id; (v
 WEAK bool ui_svc_scan(bool on) { (void)on; return false; }
 WEAK const char *ui_svc_scan_list_name(uint8_t list) { (void)list; return ""; }
 WEAK void ui_svc_scan_zone_only(bool zone_only) { (void)zone_only; }
-WEAK uint8_t ui_svc_zone_scan_list(uint16_t zone) { (void)zone; return 0; }
+WEAK uint8_t ui_svc_scan_list_for(uint16_t channel) { (void)channel; return 0; }
 WEAK uint8_t ui_svc_w2_scan_show(void) { return 0; }
 WEAK bool ui_svc_roam(uint8_t cmd) { (void)cmd; return false; }
 #if CONFIG_DMR_TRUNK

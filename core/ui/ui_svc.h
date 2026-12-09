@@ -180,7 +180,7 @@ const char *ui_svc_scan_list_name(uint8_t list);
 // W2WFP (w2wfp.md 19): the next scan scans the zone's own channels (zone_only) or the list the codeplug gives the zone;
 // the list zone index names (0: its own channels); and the scan display, 0 static (the start channel), 1 each channel
 void ui_svc_scan_zone_only(bool zone_only);
-uint8_t ui_svc_zone_scan_list(uint16_t zone);
+uint8_t ui_svc_scan_list_for(uint16_t channel);	// N2UGS: the first list naming it, 0 none
 uint8_t ui_svc_w2_scan_show(void);
 // Dual watch (docs/ux/dual-watch.md): two channels, each a channel of any zone or the VFO. ref[sel] is the selected
 // one: PTT transmits on it (and the watch goes on after), keys and quick settings act on it. NULL refs stop the
@@ -493,6 +493,7 @@ typedef enum {
 	// numbered tests name): Mic sensitivity MIC_SENS_*, Receive
 	// sensitivity RX_SENS_*, the speaker's and the microphone's EQ styles VOICE_EQ_* (radio/voice_audio.h)
 	UI_SET_W2_MIC_SENS, UI_SET_W2_RX_SENS, UI_SET_W2_EQ_RX, UI_SET_W2_EQ_TX,
+	UI_SET_MDC_TX,	// N2UGS: MDC-1200 transmit on (1) or off (radio_settings_t.mdc_tx_off)
 	UI_SET_COUNT
 } ui_setting_t;
 
