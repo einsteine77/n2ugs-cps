@@ -13,7 +13,7 @@ import { equal, startsWith, toHex } from "../flasher/bytes.js?v=b13dcbcbc9";
 import { classify } from "../codeplug/detect.js?v=9c7b349b92";
 import { importStock, STOCK, RDT_MD380 } from "../codeplug/stock_tyt.js?v=2ccbd2b8cc";
 import { DM32_STOCK, importStock as importDm32 } from "../codeplug/stock_baofeng.js?v=77b18616e3";
-import { empty, encode } from "../codeplug/model.js?v=f405e33757";
+import { empty, encode } from "../codeplug/model.js?v=b736fd6fd8";
 import { KEY_BASE, KEY_MAX, withoutSecrets } from "../codeplug/channelmodes.js?v=58695942f3";
 import { areaForWrite, decodeArea, putArea, KV_ADDR, KV_SIZE } from "../codeplug/kv.js?v=f416006cbf";
 

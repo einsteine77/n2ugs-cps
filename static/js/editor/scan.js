@@ -4,10 +4,11 @@
 //   The Scan List table (add, delete, rename); the selected list's Channel List (add, delete, move); and the list's
 //   settings: Priority 1 and Priority 2 (None, a channel, or the selected channel), the Revert channel PTT transmits on
 //   during a scan, and the timing: dwell, dropout delay and look-back time.
-//   Which list a zone scans is set in Zone/Channel (its Channel Information box).
+//   N2UGS: no zone names a list. A zone scan uses the first list (by number) that holds the channel the radio is on;
+//   a channel in no list scans its zone.
 // ctx: { model, t, h, button, change, refresh }
 import { LIMITS } from "../codeplug/records.js?v=5d4a4375fc";
-import { LISTS_MAX, CHANNELS_MAX, PRI, REVERT, newScanList } from "../codeplug/scanlists.js?v=ec1839f40a";
+import { LISTS_MAX, CHANNELS_MAX, PRI, REVERT, newScanList } from "../codeplug/scanlists.js?v=4699b52c77";
 
 const sel = { list: 0 };
 const revertKey = (r) => "editor.w2s.revert_" + r;
@@ -43,10 +44,7 @@ export function scanTab(ctx) {
 		lists.push(newScanList({ name: `${t("editor.w2s.list")} ${n}`, dwell: 250 }));	// W2WFP: a little longer than the radio's 150 ms, for light traffic
 		sel.list = lists.length - 1;
 	});
-	const delList = () => l && edit(() => {
-		for (const z of m.zones) if (z.scanList === l) z.scanList = null;	// the zones go back to their own channels
-		lists.splice(sel.list, 1);
-	});
+	const delList = () => l && edit(() => { lists.splice(sel.list, 1); });
 	const nameIn = h("input", { type: "text", value: l?.name ?? "", maxlength: 16, disabled: !l });
 	nameIn.addEventListener("change", () => l && edit(() => { l.name = nameIn.value.trim() || l.name; }));
 
@@ -70,6 +68,7 @@ export function scanTab(ctx) {
 
 	const left = h("div", { class: "w2-col w2-narrow" },
 		h("h3", {}, t("editor.w2s.list_title")),
+		h("p", { class: "small muted" }, t("editor.w2s.rule_help")),
 		table(h, [t("editor.w2k.no"), t("editor.w2s.name"), t("editor.w2k.ch")],
 			lists.map((x, i) => [String(i + 1), x.name, String(x.channels.length)]), sel.list, (i) => { sel.list = i; redraw(); }),
 		h("div", { class: "form-row" }, h("label", {}, t("editor.w2s.name")), nameIn),

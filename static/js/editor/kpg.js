@@ -10,15 +10,15 @@
 //     An entry that differs from its personality (its own name or Scan Add) is a linked copy (codeplug/kpg.js).
 // ctx: { model, t, h, button, change, openChannel }
 
-import { contactListEdit } from "./talkgroups.js?v=7502a36d0b";
-import { newChannel, newContact, remove, numberAll } from "../codeplug/model.js?v=f405e33757";
+import { contactListEdit } from "./talkgroups.js?v=8820bf8778";
+import { newChannel, newContact, remove, numberAll } from "../codeplug/model.js?v=b736fd6fd8";
 import { setKind, newSystem, syncModes } from "../codeplug/channelmodes.js?v=58695942f3";
 import { typeRow } from "../codeplug/modes.js?v=e524962997";
 import { LIMITS } from "../codeplug/records.js?v=5d4a4375fc";
 import { PROTOS, TRUNK, LINKED, SYSTEMS_MAX, followPersonality, fits, protoFor } from "../codeplug/kpg.js?v=21fd6e70f2";
-import { systemDialog } from "./modesview.js?v=62d7e04b99";
-import { powerOptions } from "./views.js?v=bf0b25f1d4";
-import { openRrImport } from "./rrpart.js?v=5ce816562e";
+import { systemDialog } from "./modesview.js?v=c2f91306f3";
+import { powerOptions } from "./views.js?v=70c59fa777";
+import { openRrImport } from "./rrpart.js?v=f2ea68610e";
 
 const KIND = { nxdn: 4, p25: 2, p25t: 3, dmrt: 1 };
 const LETTER = { fm: "A", dmr: "D", nxdn: "N", p25: "P", p25t: "PT", dmrt: "DT", mixed: "M" };
@@ -523,25 +523,12 @@ export function zoneChannelTab(ctx) {
 	const zoneName = h("input", { type: "text", value: z?.name ?? "", maxlength: 16, disabled: !z });
 	zoneName.addEventListener("change", () => z && edit(() => { z.name = zoneName.value.trim() || z.name; }));
 
-	// W2WFP (docs/spec/w2wfp.md 18.3): which scan list the zone scans: its own channels, or one of the lists. It is the
-	// zone's setting, so it sits with the zone, where it shows without a channel selected
-	m.scanLists ??= [];
-	if (z && z.scanList && !m.scanLists.includes(z.scanList)) z.scanList = null;
-	const scanListSel = h("select", { disabled: !z }, h("option", { value: "" }, t("editor.w2s.own_channels")),
-		...m.scanLists.map((l2, i) => h("option", { value: String(i) }, l2.name)));
-	scanListSel.value = z?.scanList ? String(m.scanLists.indexOf(z.scanList)) : "";
-	scanListSel.addEventListener("change", () => z && edit(() => {
-		z.scanList = scanListSel.value === "" ? null : m.scanLists[Number(scanListSel.value)];
-	}));
-
 	const left = h("div", { class: "w2-col w2-narrow" },
 		h("h3", {}, t("editor.w2k.zone_list")),
-		// W2WFP: each zone's scan, its own channels or a list's name (w2wfp.md 19)
-		listTable(h, [t("editor.w2k.no"), t("editor.w2k.zone_name"), t("editor.w2k.ch"), t("editor.w2s.scan_col")],
-			zones.map((x, i) => [String(i + 1), x.name, String(x.channels.length),
-				x.scanList && (m.scanLists ?? []).includes(x.scanList) ? x.scanList.name : t("editor.w2s.own_short")]), sel.zone, (i) => { sel.zone = i; sel.entry = 0; redraw(); }),
+		listTable(h, [t("editor.w2k.no"), t("editor.w2k.zone_name"), t("editor.w2k.ch")],
+			zones.map((x, i) => [String(i + 1), x.name, String(x.channels.length)]), sel.zone, (i) => { sel.zone = i; sel.entry = 0; redraw(); }),
 		h("div", { class: "form-row" }, h("label", {}, t("editor.w2k.zone_name")), zoneName),
-		h("div", { class: "form-row" }, h("label", {}, t("editor.w2s.scan_list")), scanListSel),
+		// N2UGS: a zone scan follows the channel, not the zone (the Scan tab)
 		h("p", { class: "small muted" }, t("editor.w2s.zone_pick_help")),
 		h("div", { class: "w2-btns" }, button(t("editor.w2k.add"), addZone), button(t("editor.w2k.delete"), delZone, { disabled: !z }),
 			button("↑", () => moveZone(-1), { disabled: !z }), button("↓", () => moveZone(1), { disabled: !z }),

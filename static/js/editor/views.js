@@ -10,7 +10,7 @@ import { FIRE_NAME, FIRE_HZ_MIN, FIRE_HZ_MAX, FIRE_S_MAX, FIRE_PER_CHANNEL } fro
 import { h, button } from "../flasher/dom.js?v=324137b649";
 import { parseFreq, parseTone, mhz } from "../codeplug/fields.js?v=33f6aa5be1";
 import { LIMITS, POWER_NAMES, DMR_PRIV, FM_SQUELCH_OPEN } from "../codeplug/records.js?v=5d4a4375fc";
-import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=f405e33757";
+import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=b736fd6fd8";
 import { keyValid } from "../codeplug/kv.js?v=f416006cbf";
 import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js?v=e524962997";
 import { KEY_ALGS, validKeyHex, setKind } from "../codeplug/channelmodes.js?v=58695942f3";

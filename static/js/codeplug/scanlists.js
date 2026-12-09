@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // W2WFP (docs/spec/w2wfp.md 18): scan lists in the Codeplug Editor. A list is a named set of channels from any zone,
-// with priority channels, a revert channel (what PTT transmits on during a scan) and its timing; a zone names the list
-// it scans. Kept in the settings area so it reads back from the radio:
+// with priority channels, a revert channel (what PTT transmits on during a scan) and its timing. N2UGS: a zone scan
+// uses the first list (by number) that holds the selected channel; a channel in no list scans its zone. Kept in the
+// settings area so it reads back from the radio:
 //   0x8012 + n list n (16 of them): entries (u8), priority 1 kind (u8) and channel (u16), priority 2 the same, revert
 //              (u8), dwell, dropout, look-back and look-back while holding (u16, ms), name length (u8), name (UTF-8, at
 //              most 16 bytes), then the channels (u16 each)
-//   0x8022     byte i is zone i's scan list number + 1 (0: the zone scans its own channels), cut after the last set
+//   0x8022     the old per-zone list map (W2WFP): the radio no longer reads it, and the next write removes it
 // In the model: m.scanLists [{number, name, channels: [channel objects], p1: {kind, ch}, p2: {kind, ch}, revert,
-// dwell, dropout, lookback, lookbackB}], and each zone's z.scanList (a list, or null for its own channels)
+// dwell, dropout, lookback, lookbackB}]
 
 import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=f416006cbf";
 
@@ -39,7 +40,6 @@ const find = (list, n) => list.find((x) => x.number === n) || n;
 
 export function decodeScans(m, b) {
 	const e = decodeArea(b).entries;
-	const zv = getValue(e, KEY_ZONE_SCAN);
 	m.scanLists = [];
 	for (let n = 0; n < LISTS_MAX; n++) {
 		const v = getValue(e, KEY_SCANLIST + n);
@@ -58,15 +58,10 @@ export function decodeScans(m, b) {
 			dwell: u16(v, 8) || null, dropout: u16(v, 10) || null, lookback: u16(v, 12) || null, lookbackB: u16(v, 14) || null,
 		});
 	}
-	const byNumber = new Map(m.scanLists.map((l) => [l.number, l]));
-	for (const z of m.zones) {
-		const n = z.slot !== undefined && zv && z.slot < zv.length ? zv[z.slot] : 0;
-		z.scanList = byNumber.get(n) ?? null;
-	}
 }
 
-// The keys the lists and the zone map take: 16 list values, null for a list that isn't there, and the zone map cut
-// after the last zone that names one. After the channels have their numbers (a list's channels are numbers)
+// The keys the lists take: 16 list values, null for a list that isn't there. After the channels have their numbers
+// (a list's channels are numbers)
 function scanValues(m) {
 	const lists = (m.scanLists ?? []).filter((l) => l.number).sort((a, b2) => a.number - b2.number).slice(0, LISTS_MAX);
 	const byNumber = new Map(lists.map((l) => [l.number, l]));
@@ -75,21 +70,13 @@ function scanValues(m) {
 		const l = byNumber.get(n + 1);
 		values.push(l ? listValue(l) : null);
 	}
-	const map = new Uint8Array(256);
-	let hi = 0;
-	m.zones.forEach((z, slot) => {
-		const num = z.scanList && byNumber.has(z.scanList.number) ? z.scanList.number : 0;
-		if (slot >= map.length) return;
-		map[slot] = num;
-		if (num) hi = Math.max(hi, slot + 1);
-	});
-	return { values, zoneMap: hi ? map.slice(0, hi) : null };
+	return values;
 }
 
 // The area's entries with the scan lists applied. encodeScans writes them, and model.validate measures the area with
 // them, so the size the Problems page reports is the size the write gives
 export function scanEntries(m, entries) {
-	const { values, zoneMap } = scanValues(m);
+	const values = scanValues(m);
 	let out = dedupe(entries);
 	const apply = (key, val) => {
 		const have = getValue(out, key);
@@ -98,7 +85,7 @@ export function scanEntries(m, entries) {
 		out = val == null ? deleteValue(out, key) : setValue(out, key, val);
 	};
 	values.forEach((val, n) => apply(KEY_SCANLIST + n, val));
-	apply(KEY_ZONE_SCAN, zoneMap);
+	apply(KEY_ZONE_SCAN, null);	// N2UGS: the old zone map goes
 	return out;
 }
 
@@ -129,7 +116,7 @@ function listValue(l) {
 }
 
 // Written only when something named changed, so a save of an unrelated edit leaves the area's bytes (and its CRC) alone
-// After the channels have numbers: a list's channels follow its name, and a zone's list is its number in the map
+// After the channels have numbers: a list's channels follow its name
 export function encodeScans(m, b) {
 	const area = decodeArea(b);
 	if (area.state === "newer") return;

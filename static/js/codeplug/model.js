@@ -27,7 +27,7 @@ import { decodeKpg, encodeKpg, syncKpg } from "./kpg.js?v=21fd6e70f2";
 import { decodeContactModes, encodeContactModes, idOutOfRange, decodeContactSystems, encodeContactSystems } from "./contactmodes.js?v=80c66ec739";
 import { decodeNxdnAlias, encodeNxdnAlias } from "./nxdnalias.js?v=f45f26c0f2";
 import { decodeFolders, encodeFolders } from "./contactfolders.js?v=664e1f6d94";
-import { decodeScans, encodeScans, scanEntries, tidyScanLists, LISTS_MAX as SCAN_LISTS_MAX, CHANNELS_MAX as SCAN_CHANNELS_MAX } from "./scanlists.js?v=ec1839f40a";
+import { decodeScans, encodeScans, scanEntries, tidyScanLists, LISTS_MAX as SCAN_LISTS_MAX, CHANNELS_MAX as SCAN_CHANNELS_MAX } from "./scanlists.js?v=4699b52c77";
 
 const REFS = ["contact", "rxList", "aprs"];
 
@@ -459,7 +459,6 @@ export function validate(m, { bands = null, features = null } = {}) {
 		}
 	}
 	for (const z of m.zones) {
-		if (z.scanList && !(m.scanLists ?? []).includes(z.scanList)) err("zones", z, "scanList", "scan_list_gone");
 	}
 	validateFire(m, err, warn);	// N2UGS
 	validateModes(m, err, warn, { features, baseNames: () => (m.base ? channelNames(m.base.bytes) : new Map()) });

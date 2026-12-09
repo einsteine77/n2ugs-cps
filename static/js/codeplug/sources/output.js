@@ -6,7 +6,7 @@
 
 import * as iddb from "../iddb.js?v=3b32862a1f";
 import { LIMITS } from "../records.js?v=5d4a4375fc";
-import { newContact } from "../model.js?v=f405e33757";
+import { newContact } from "../model.js?v=b736fd6fd8";
 import { format } from "./radioid.js?v=24e3fb98b3";
 import { foldLetters } from "../fields.js?v=33f6aa5be1";
 
