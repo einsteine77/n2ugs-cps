@@ -7219,9 +7219,14 @@ enum { MDC_OFF = 0, MDC_PRE_WAIT, MDC_PRE, MDC_POST };	// radio_sm_t.mdc_phase
 #define RADIO_MDC_PRETIME_MS		100u
 #define RADIO_MDC_PRETIME_TONE_MS	300u
 #define RADIO_MDC_SEND_MAX_MS		600u	// a burst is 173 ms: a sender still busy by now is stuck
-// hal_afsk_t level: about 3 kHz peak on a 25 kHz channel, half that on 12.5 kHz
-#define RADIO_MDC_LEVEL_25K		50u
-#define RADIO_MDC_LEVEL_12K5		25u
+// hal_afsk_t level (50: the board's nominal 3 kHz peak at 25 kHz): N2UGS, Settings > Sound > MDC level, 10 per step
+// on a 25 kHz channel and half that on 12.5 kHz. The old fixed 50 and 25 were too quiet on the air
+static uint8_t mdc_level(const radio_sm_t *sm)
+{
+	uint8_t step = sm->set.mdc_level >= 1 && sm->set.mdc_level <= RADIO_MDC_LEVEL_MAX ? sm->set.mdc_level :
+		       RADIO_MDC_LEVEL_DEFAULT;
+	return (uint8_t)(sm->view.ch.bw == RADIO_BW_25K ? step * 10u : step * 5u);
+}
 
 static void fm_released(radio_sm_t *sm, bool roger, bool keyed, uint32_t now_ms);
 
@@ -7278,8 +7283,7 @@ static bool mdc_send(radio_sm_t *sm, uint8_t when, uint8_t phase, uint32_t now_m
 	uint8_t arg = when == CODEPLUG_ANI_POST ? MDC1200_ARG_PTT_POST : MDC1200_ARG_PTT_PRE;
 	uint8_t *tones = mdc_tone_buf();
 	uint16_t n = mdc1200_tones(MDC1200_OP_PTT_ID, arg, id, tones);
-	uint8_t level = sm->view.ch.bw == RADIO_BW_25K ? RADIO_MDC_LEVEL_25K : RADIO_MDC_LEVEL_12K5;
-	if (!board.afsk->tx_start(tones, n, MDC1200_BAUD, MDC1200_MARK_HZ, MDC1200_SPACE_HZ, level)) {
+	if (!board.afsk->tx_start(tones, n, MDC1200_BAUD, MDC1200_MARK_HZ, MDC1200_SPACE_HZ, mdc_level(sm))) {
 		sm->mdc_phase = MDC_OFF;
 		return false;
 	}
@@ -7295,7 +7299,10 @@ static void mdc_cancel(radio_sm_t *sm)
 		board.afsk->tx_stop();
 	}
 	sm->mdc_phase = MDC_OFF;
+	sm->mdc_release = false;
 }
+
+static void ptt_release(radio_sm_t *sm, bool roger, uint32_t now_ms);
 
 // Every poll while transmitting with an ID on its way
 static void mdc_poll(radio_sm_t *sm, uint32_t now_ms)
@@ -7311,9 +7318,13 @@ static void mdc_poll(radio_sm_t *sm, uint32_t now_ms)
 		return;
 	}
 	bool post = sm->mdc_phase == MDC_POST;
+	bool release = sm->mdc_release, roger = sm->mdc_release_roger;
 	mdc_cancel(sm);
 	if (post) {
 		fm_released(sm, true, false, now_ms);	// the roger beep and the tail, as if PTT were let go now
+	} else if (release && !sm->ptt) {
+		sm->ptt = true;		// N2UGS: the release that waited for the start ID, now
+		ptt_release(sm, roger, now_ms);
 	}
 }
 #endif
@@ -8828,6 +8839,11 @@ static void ptt_down(radio_sm_t *sm, uint32_t now_ms)
 	}
 #endif
 #if CONFIG_MDC1200
+	if (sm->mdc_release && sm->view.state == RS_TX) {
+		sm->mdc_release = false;	// N2UGS: pressed again before the start ID finished: nothing was let go
+		sm->ptt = true;
+		return;
+	}
 	if (sm->mdc_phase == MDC_POST && sm->view.state == RS_TX) {
 		mdc_cancel(sm);		// pressed again during the ID at the end: the transmission goes on
 		sm->ptt = true;
@@ -9034,6 +9050,15 @@ static void ptt_release(radio_sm_t *sm, bool roger, uint32_t now_ms)
 	bool keyed = sm->dmr_keyed;	// the DMR keying stays armed until the stack lets go (dmr_follow)
 #else
 	bool keyed = false;
+#endif
+#if CONFIG_MDC1200
+	// N2UGS: let go while the start ID is on the air: it finishes first (mdc_poll), so a blip on the PTT line or a
+	// bounce doesn't cut it to a chirp. PTT down again meanwhile and the transmission just goes on (ptt_down)
+	if (sm->mdc_phase == MDC_PRE && !keyed && sm->view.state == RS_TX) {
+		sm->mdc_release = true;
+		sm->mdc_release_roger = roger;
+		return;
+	}
 #endif
 	dtmf_cancel(sm, now_ms);	// before the roger beep: the board never mixes the two
 #if CONFIG_FM_TX_TONES
@@ -9952,6 +9977,8 @@ static void settings_to_radio(const settings_t *st, radio_settings_t *s)
 	s->scan_hi_hz = st->rs_scan_hi_hz;
 	s->permit_style = st->rs_permit_style <= RADIO_PERMIT_TRIPLE ? st->rs_permit_style : RADIO_PERMIT_DEFAULT;
 	s->tones_off = settings_tones_off(st) & RADIO_TONES_MASK;	// 0, all on, in a record from before it
+	s->mdc_level = st->rs_mdc_level >= 1 && st->rs_mdc_level <= RADIO_MDC_LEVEL_MAX ? st->rs_mdc_level :
+		       RADIO_MDC_LEVEL_DEFAULT;
 	if (st->rs_stored != 1) {
 		return;
 	}
@@ -10012,6 +10039,7 @@ static void radio_to_settings(const radio_settings_t *s, uint32_t now_ms)
 	st->rs_fm_roger_mdc = s->roger_beep == RADIO_FM_ROGER_MDC;
 	st->rs_fm_roger_mdc_id = s->fm_roger_mdc_id;
 	st->rs_mdc_tx_off = s->mdc_tx_off ? 1u : 0u;
+	st->rs_mdc_level = s->mdc_level;
 	st->rs_vox = s->vox;
 	st->rs_vox_level = s->vox_level;
 	st->rs_vox_tail_ms = s->vox_tail_ms;

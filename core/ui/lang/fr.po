@@ -4498,6 +4498,11 @@ msgid "MDC TX"
 msgstr ""
 
 #: core/ui/ui_menus.c
+msgctxt "SET_LABEL_MDC_LEVEL"
+msgid "MDC level"
+msgstr ""
+
+#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_DMR_ROGER"
 msgid "DMR Motorola roger"
 msgstr "Roger Motorola DMR"

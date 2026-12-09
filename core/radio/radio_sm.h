@@ -518,6 +518,8 @@ typedef struct {
 #if CONFIG_MDC1200
 	uint32_t mdc_ms;		// the MDC-1200 burst on the air started
 	uint8_t mdc_phase;		// the channel's MDC-1200 ID (radio_sm.c MDC_*), 0 = none on its way
+	bool mdc_release;		// N2UGS: PTT let go during the start ID: acted on once the ID has finished
+	bool mdc_release_roger;		// ... with the roger beep (ptt_release's roger)
 	bool mdc_rx;			// the MDC-1200 decoder has the board's receive audio (RADIO_MDC_RX)
 	bool mdc_mute;			// the speaker off for a burst's data (GPL fork, N2UGS): only its chirp is heard
 #endif

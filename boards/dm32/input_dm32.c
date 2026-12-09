@@ -154,3 +154,9 @@ uint32_t dm32_input_ptt_ignored(void)
 {
 	return ptt_gate.ignored;
 }
+
+// Held presses the shared-line gate ended at a character on the line (noise or data, not the key), up to 255
+uint32_t dm32_input_ptt_noise(void)
+{
+	return ptt_gate.noise_releases;
+}

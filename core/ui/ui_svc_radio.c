@@ -709,6 +709,10 @@ void ui_svc_apply(uint8_t id, int32_t value)
 	case UI_SET_MDC_TX:
 		rs.mdc_tx_off = value == 0;
 		break;
+	case UI_SET_MDC_LEVEL:
+		rs.mdc_level = value >= 1 && value <= (int32_t)RADIO_MDC_LEVEL_MAX ? (uint8_t)value :
+			       RADIO_MDC_LEVEL_DEFAULT;
+		break;
 	case UI_SET_DMR_ROGER:
 		rs.dmr_roger = value != 0;
 		break;

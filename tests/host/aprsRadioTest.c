@@ -2399,7 +2399,7 @@ static void test_mdc_ptt_id(void)
 	run(75);
 	CHECK(hw.starts == 0);
 	run(25);
-	CHECK(hw.starts == 1 && mdc_sent(MDC1200_ARG_PTT_PRE, 0x1A2B) && hw.level == 50 && hw.stops == 0);
+	CHECK(hw.starts == 1 && mdc_sent(MDC1200_ARG_PTT_PRE, 0x1A2B) && hw.level == 80 && hw.stops == 0);
 	run(150);
 	CHECK(hw.stops == 0);		// 173 ms on the air
 	run(50);
@@ -2418,9 +2418,68 @@ static void test_mdc_ptt_id(void)
 	run(275);
 	CHECK(hw.starts == 0);
 	run(25);
-	CHECK(hw.starts == 1 && mdc_sent(MDC1200_ARG_PTT_PRE, 0x0001) && hw.level == 25);
-	req(RREQ_PTT, 0);		// let go during the burst: it is cut, the transmission ends
+	CHECK(hw.starts == 1 && mdc_sent(MDC1200_ARG_PTT_PRE, 0x0001) && hw.level == 40);
+	req(RREQ_PTT, 0);		// N2UGS: let go during the burst: it finishes, then the transmission ends
+	CHECK(hw.stops == 0 && sm.view.state == RS_TX);
+	run(250);
 	CHECK(hw.stops == 1 && sm.view.state == RS_IDLE);
+	// N2UGS: Settings > Sound > MDC level, 5 per step at 12.5 kHz (10 at 25 kHz); out of range is the default
+	radio_settings_t lv = sm.set;
+	CHECK(lv.mdc_level == RADIO_MDC_LEVEL_DEFAULT);
+	lv.mdc_level = RADIO_MDC_LEVEL_MAX;
+	radio_sm_set_settings(&sm, &lv, now);
+	mdc_channel(CODEPLUG_ANI_PRE, 0x0001);
+	chan.bw = RADIO_BW_12K5;
+	radio_sm_init(&sm, now);
+	radio_sm_set_settings(&sm, &lv, now);
+	req(RREQ_PTT, 1);
+	run(300);
+	CHECK(hw.starts == 1 && hw.level == 100);
+	req(RREQ_PTT, 0);
+	lv.mdc_level = 0;
+	mdc_channel(CODEPLUG_ANI_PRE, 0x0001);
+	chan.bw = RADIO_BW_12K5;
+	radio_sm_init(&sm, now);
+	radio_sm_set_settings(&sm, &lv, now);
+	req(RREQ_PTT, 1);
+	run(300);
+	CHECK(hw.starts == 1 && hw.level == 40);
+	req(RREQ_PTT, 0);
+	lv.mdc_level = RADIO_MDC_LEVEL_DEFAULT;
+	radio_sm_set_settings(&sm, &lv, now);
+
+	// N2UGS: PTT up for a moment and down again while the start ID is on the air (a blip on the shared PTT line, a
+	// bounce) with a roger beep that keeps the carrier up: the ID is sent whole, not cut to a chirp, and the
+	// transmission goes on
+	mdc_channel(CODEPLUG_ANI_PRE, 0x1A2B);
+	radio_settings_t rb = sm.set;
+	rb.roger_beep = RADIO_FM_ROGER_CLASSIC;
+	radio_sm_set_settings(&sm, &rb, now);
+	req(RREQ_PTT, 1);
+	run(120);
+	CHECK(hw.starts == 1 && hw.afsk_busy);
+	req(RREQ_PTT, 0);
+	run(30);
+	CHECK(hw.afsk_busy && hw.stops == 0 && sm.view.state == RS_TX);
+	req(RREQ_PTT, 1);
+	run(200);
+	CHECK(hw.stops == 1 && !hw.afsk_busy && sm.view.state == RS_TX && hw.keyed && hw.starts == 1);
+	run(1000);
+	CHECK(sm.view.state == RS_TX && hw.keyed);
+	req(RREQ_PTT, 0);
+	run(1000);
+	CHECK(sm.view.state == RS_IDLE && !hw.keyed);
+	// Let go for good during the start ID: it finishes, then the roger beep and the carrier off
+	req(RREQ_PTT, 1);
+	run(120);
+	CHECK(hw.starts == 2 && hw.afsk_busy);
+	req(RREQ_PTT, 0);
+	run(30);
+	CHECK(hw.afsk_busy && sm.view.state == RS_TX);
+	run(1000);
+	CHECK(hw.stops == 2 && sm.view.state == RS_IDLE && !hw.keyed);
+	rb.roger_beep = RADIO_FM_ROGER_OFF;
+	radio_sm_set_settings(&sm, &rb, now);
 
 	// PTT let go before the burst started: none
 	mdc_channel(CODEPLUG_ANI_PRE, 0x1A2B);
@@ -2458,12 +2517,14 @@ static void test_mdc_ptt_id(void)
 	run(250);
 	CHECK(sm.view.state == RS_IDLE && hw.starts == 3 && hw.stops == 3);
 
-	// Let go during the burst at the start: it is cut and the one at the end goes out
+	// Let go during the burst at the start: N2UGS, it finishes, then the one at the end goes out
 	mdc_channel(CODEPLUG_ANI_PRE | CODEPLUG_ANI_POST, 0x1A2B);
 	req(RREQ_PTT, 1);
 	run(150);
 	CHECK(hw.starts == 1 && hw.stops == 0);
 	req(RREQ_PTT, 0);
+	CHECK(hw.stops == 0 && hw.starts == 1 && sm.view.state == RS_TX);
+	run(150);
 	CHECK(hw.stops == 1 && hw.starts == 2 && mdc_sent(MDC1200_ARG_PTT_POST, 0x1A2B) && sm.view.state == RS_TX);
 	run(250);
 	CHECK(sm.view.state == RS_IDLE);

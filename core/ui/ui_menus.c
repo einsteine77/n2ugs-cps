@@ -8588,6 +8588,8 @@ static const set_item_t s_sound[] = {
 	NUMBER(TRN(SET_LABEL_FM_ROGER_MDC_ID, "MDC roger ID"), "FM roger unit ID decimal",
 	       UI_SET_FM_ROGER_MDC_ID, 0, INT16_MAX, 1, NULL),
 	TOGGLE(TRN(SET_LABEL_MDC_TX, "MDC TX"), "MDC-1200 PTT ID send transmit", UI_SET_MDC_TX),
+	NUMBER(TRN(SET_LABEL_MDC_LEVEL, "MDC level"), "MDC-1200 volume deviation loud", UI_SET_MDC_LEVEL, 1,
+	       RADIO_MDC_LEVEL_MAX, 1, NULL),
 #else
 	TOGGLE(TRN(SET_LABEL_ROGER_BEEP, "FM roger beep"), "transmit end tone", UI_SET_ROGER_BEEP),
 #endif

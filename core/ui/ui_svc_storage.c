@@ -370,6 +370,9 @@ int32_t ui_svc_setting_get(uint8_t id)
 	case UI_SET_MDC_TX:
 		radio_get_settings(&rs);
 		return !rs.mdc_tx_off;
+	case UI_SET_MDC_LEVEL:
+		radio_get_settings(&rs);
+		return rs.mdc_level;
 	case UI_SET_VFO_SCAN_LOW:
 	case UI_SET_VFO_SCAN_HIGH:
 		radio_get_settings(&rs);
@@ -559,6 +562,7 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 	case UI_SET_ROGER_BEEP:
 	case UI_SET_FM_ROGER_MDC_ID:
 	case UI_SET_MDC_TX:
+	case UI_SET_MDC_LEVEL:
 	case UI_SET_VFO_SCAN_LOW:
 	case UI_SET_VFO_SCAN_HIGH:
 	case UI_SET_ZONE_SCAN_DWELL:

@@ -52,6 +52,8 @@ typedef enum { RADIO_VOX_OFF, RADIO_VOX_CHANNEL, RADIO_VOX_ALL } radio_vox_t;
 // Zone scan has its own settle and empty-channel dwell: speeding them up does not shorten VFO or dual-watch visits.
 // Other scans still get SCAN_SETTLE_MS; 500 ms is the slowest choice offered by Tools > Zone scan speed
 #define RADIO_ZONE_SCAN_DWELL_MIN_MS	25u
+#define RADIO_MDC_LEVEL_DEFAULT	8u	// N2UGS: hal_afsk_t level 80 at 25 kHz, 40 at 12.5 kHz (was 50 and 25)
+#define RADIO_MDC_LEVEL_MAX	20u
 #define RADIO_ZONE_SCAN_DWELL_MS	RADIO_ZONE_SCAN_DWELL_MIN_MS
 #define RADIO_ZONE_SCAN_DWELL_MAX_MS	500u
 
@@ -69,6 +71,7 @@ typedef struct {
 	uint8_t roger_beep;	// RADIO_FM_ROGER_*: off, transmit a tone pair, or send an MDC-1200 end ID
 	uint16_t fm_roger_mdc_id;	// fallback unit ID for the FM roger, 0 = unset
 	bool mdc_tx_off;	// N2UGS: send no MDC-1200 (PTT IDs and the MDC roger); receive is unchanged
+	uint8_t mdc_level;	// N2UGS: the burst's level, 1-20 (RADIO_MDC_LEVEL_DEFAULT); 25 kHz sends 10 per step
 	bool tx_inhibit;	// refuse every transmission
 	// Scan (CONFIG_SCAN)
 	uint8_t scan_resume;	// scan_resume_t (radio/scan.h): 0 time, 1 carrier, 2 stop

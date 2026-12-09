@@ -151,6 +151,8 @@ bool dm32_diag_line(uint8_t i, char *buf, uint8_t len)
 	case 9:	// key scans with the PTT pin low taken for host serial data (hardware-dm32.md 6.2)
 		put(&o, "ptt ign ");
 		put_u(&o, dm32_input_ptt_ignored());
+		put(&o, " nz ");	// N2UGS: presses ended by noise on the line
+		put_u(&o, dm32_input_ptt_noise());
 		break;
 #if CONFIG_DMR
 	case 10: {
