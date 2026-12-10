@@ -16,12 +16,12 @@
 // control channels make a trunked system, and its talkgroup tables that system's receive-only talkgroup channels, a
 // zone per category. DMR and other trunking are recognized and refused.
 
-import { parse as parseCsv, stringify as toCsv, detect as detectTable, importTable } from "./csv.js?v=280f5c3846";
+import { parse as parseCsv, stringify as toCsv, detect as detectTable, importTable } from "./csv.js?v=c6e0f40c1d";
 import { parseTone } from "./fields.js?v=33f6aa5be1";
-import { LIMITS } from "./records.js?v=6f09cf7774";
-import { encode, newChannel, newContact, numberAll } from "./model.js?v=ed9f1b06af";
+import { LIMITS } from "./records.js?v=33a41e9d75";
+import { encode, newChannel, newContact, numberAll } from "./model.js?v=774650d519";
 import { decodeArea, KV_HDR, KV_SIZE } from "./kv.js?v=4217a3fb1e";
-import { MODE_LIMITS, newSystem, setKind, syncModes } from "./channelmodes.js?v=f69bcc2aa0";
+import { MODE_LIMITS, newSystem, setKind, syncModes } from "./channelmodes.js?v=09e3addf86";
 import { NAC_ANY } from "./mode_p25.js?v=cb26d9ea3d";
 import { fits, protoFor, SYSTEMS_MAX, TRUNK } from "./kpg.js?v=80eb835bbb";
 

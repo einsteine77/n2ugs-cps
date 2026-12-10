@@ -6,15 +6,15 @@
 
 import { unitHex } from "../codeplug/mdcunits.js?v=ac7b2835aa";
 import { mdcHex, parseMdcId } from "../codeplug/mdctx.js?v=8d56a2f97e";
-import { FIRE_NAME, FIRE_HZ_MIN, FIRE_HZ_MAX, FIRE_S_MAX, FIRE_PER_CHANNEL } from "../codeplug/firetones.js?v=09e87e44fc";
-import { ID_RANGE_NAME, ID_MAX, idRangeSize } from "../codeplug/idranges.js?v=747f2585c3";
+import { FIRE_NAME, FIRE_HZ_MIN, FIRE_HZ_MAX, FIRE_S_MAX, FIRE_PER_CHANNEL } from "../codeplug/firetones.js?v=8641bd74ec";
+import { ID_RANGE_NAME, ID_MAX, idRangeSize } from "../codeplug/idranges.js?v=f1121f8a35";
 import { h, button } from "../flasher/dom.js?v=324137b649";
 import { parseFreq, parseTone, mhz } from "../codeplug/fields.js?v=33f6aa5be1";
-import { LIMITS, POWER_NAMES, DMR_PRIV, FM_SQUELCH_OPEN } from "../codeplug/records.js?v=6f09cf7774";
-import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=ed9f1b06af";
+import { LIMITS, POWER_NAMES, DMR_PRIV, FM_SQUELCH_OPEN } from "../codeplug/records.js?v=33a41e9d75";
+import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=774650d519";
 import { keyValid } from "../codeplug/kv.js?v=4217a3fb1e";
 import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js?v=d63ac4f198";
-import { KEY_ALGS, validKeyHex, setKind } from "../codeplug/channelmodes.js?v=f69bcc2aa0";
+import { KEY_ALGS, validKeyHex, setKind } from "../codeplug/channelmodes.js?v=09e3addf86";
 import { specField } from "./modefields.js?v=de323eb434";
 
 // --- Parsers shared by the columns and the forms ---

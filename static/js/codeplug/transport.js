@@ -12,15 +12,14 @@
 
 import { CodeplugImage, EDITOR_REGIONS, IDDB_HEADER, CODEPLUG_SPAN } from "./image.js?v=703fd88836";
 import { readHeader, extent, AREA1, AREA1_SIZE, AREA2 } from "./iddb.js?v=acc878c452";
-import { GENERAL, BOOT_TEXT } from "./records.js?v=6f09cf7774";
+import { GENERAL, BOOT_TEXT } from "./records.js?v=33a41e9d75";
 import { Link, probe, whyNoAnswer } from "../flasher/link.js?v=876e3dd967";
 import { crc32, sleep } from "../flasher/bytes.js?v=b13dcbcbc9";
 import { encodeBlock } from "../flasher/lz4.js?v=047bf2e6c1";
 import { FastLink, FastError, BLOCK, REASON } from "./fastlink.js?v=6edb4f663a";
 import { note } from "../diag.js?v=0363cffb3c";
 
-import { BOOT_COLOR_AREA } from "./bootimage.js?v=79e55e5779";
-import { FIRE_AREA } from "./firetones.js?v=09e87e44fc";
+import { FIRE_AREA } from "./firetones.js?v=8641bd74ec";
 
 export class TransportError extends Error {
 	constructor(code, params = {}) {
@@ -159,7 +158,6 @@ export class CpsSerial {
 		this.probe = p;
 		const features = String(p.features || "").split(",");
 		this.compact = features.includes("IDDB_COMPACT");
-		this.colorSplash = features.includes("SPLASH_COLOR");
 		this.fireTones = features.includes("FIRE_TONES");	// N2UGS: the boot image's area holds the fire tones
 		this.fast = null;
 		if (p.version?.programming_locked === "1") {
@@ -226,7 +224,7 @@ export class CpsSerial {
 	}
 
 	get regions() {
-		const extra = this.fireTones ? [FIRE_AREA] : this.colorSplash ? [BOOT_COLOR_AREA] : [];
+		const extra = this.fireTones ? [FIRE_AREA] : [];	// N2UGS: no color boot image (its area is the fire tones')
 		return [...EDITOR_REGIONS, ...extra].sort((x, y) => x[0] - y[0]);
 	}
 

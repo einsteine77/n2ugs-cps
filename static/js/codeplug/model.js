@@ -13,17 +13,16 @@ import {
 	ZONE_BITMAP, ZONE_DATA, ZONE_RECORD, CONTACTS, CONTACT_SIZE, decodeContact, encodeContact, LIST_COUNTS, LISTS,
 	LIST_SIZE, decodeList, encodeList, DTMF_CONTACTS, decodeDtmf, encodeDtmf, validDtmf, APRS_BASE, APRS_SIZE,
 	decodeAprs, encodeAprs, decodeGeneral, encodeGeneral, VFO, LUCZ,
-} from "./records.js?v=6f09cf7774";
+} from "./records.js?v=33a41e9d75";
 import { parseTone, nameBytes } from "./fields.js?v=33f6aa5be1";
 import { readHeader } from "./iddb.js?v=acc878c452";
 import { decodeChannelMdc, mdcDmrId, validateChannelMdc } from "./mdctx.js?v=8d56a2f97e";
 import { decodeMdc, withMdcContacts, encodeMdcTable, encodeMdcIddb, validateMdc } from "./mdcunits.js?v=ac7b2835aa";
-import { decodeFire, encodeFire, OLD_FIRE_KEYS, validateFire } from "./firetones.js?v=09e87e44fc";
-import { decodeIdRanges, encodeIdRanges, validateIdRanges } from "./idranges.js?v=747f2585c3";
+import { decodeFire, encodeFire, OLD_FIRE_KEYS, validateFire } from "./firetones.js?v=8641bd74ec";
+import { decodeIdRanges, encodeIdRanges, validateIdRanges } from "./idranges.js?v=f1121f8a35";
 import { decodeArea, keyValid, KEYS, RECORD_KEYS, recordValid, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=4217a3fb1e";
-import { decodeModes, encodeModes, syncModes, setKind, removeModes, validateModes, modeAreaUse, MODE_LIMITS } from "./channelmodes.js?v=f69bcc2aa0";
+import { decodeModes, encodeModes, syncModes, setKind, removeModes, validateModes, modeAreaUse, MODE_LIMITS } from "./channelmodes.js?v=09e3addf86";
 
-import { encodeBootColor } from "./bootimage.js?v=79e55e5779";
 import { decodeKpg, encodeKpg, syncKpg } from "./kpg.js?v=80eb835bbb";
 import { decodeContactModes, encodeContactModes, idOutOfRange, decodeContactSystems, encodeContactSystems } from "./contactmodes.js?v=2fb97fcd24";
 import { decodeNxdnAlias, encodeNxdnAlias } from "./nxdnalias.js?v=680e409728";
@@ -276,8 +275,7 @@ function encodeAll(m) {
 	encodeGeneral(m.general, b);
 	// the modes' records after the records they name (channel-modes.md 2.4: the record first, then its tag)
 	encodeModes(m, b, () => channelNames(m.base.bytes));
-	encodeBootColor(b, m.general.bootColor, m.general.bootImage);
-	encodeFire(m, b);	// N2UGS: the boot image's area holds the fire tones (after it, and after the channels' numbers)
+	encodeFire(m, b);	// N2UGS: the old color boot image's area holds the fire tones (after the channels' numbers)
 	encodeIdRanges(m, b);	// N2UGS
 	fixLucz(b, m);
 	return img;

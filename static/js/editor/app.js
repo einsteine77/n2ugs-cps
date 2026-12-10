@@ -5,40 +5,40 @@
 // written back to the radio. Everything runs in the page; the codeplug never leaves it unless the user puts it in a
 // bug report (report.js). The working codeplug is kept in this browser (IndexedDB) so a reload doesn't lose edits.
 
-import { openRrImport } from "./rrpart.js?v=8ff42ef426";
-import { w2RadioPart } from "./w2radio.js?v=0161099736";
-import { personalityTab } from "./kpg.js?v=98f1f2e5f5";
-import { scanTab } from "./scan.js?v=775d11eeaf";
-import { talkgroupsTab } from "./talkgroups.js?v=7d8a2a1119";
+import { openRrImport } from "./rrpart.js?v=342c7fd736";
+import { w2RadioPart } from "./w2radio.js?v=d9d80354ac";
+import { personalityTab } from "./kpg.js?v=a5763dd26e";
+import { scanTab } from "./scan.js?v=82992a8cb2";
+import { talkgroupsTab } from "./talkgroups.js?v=5e3455f335";
 import { isTalkgroup } from "../codeplug/contactfolders.js?v=350075d87d";
 import { supportAfterSuccess } from "../support.js?v=10ba9525e4";
 import { h, t, ROOT, HOME, button, notice, download, progressBar, num as fmtNum, date as fmtDate } from "../flasher/dom.js?v=324137b649";
 import { equal } from "../flasher/bytes.js?v=b13dcbcbc9";
 import { SerialStream, serialSupported, serialApi, N2UGS_USB, browserErrorKey, knownRadioPort } from "../flasher/link.js?v=876e3dd967";
 import { CodeplugImage, IDDB_HEADER, EDITOR_REGIONS } from "../codeplug/image.js?v=703fd88836";
-import { decode, encode, empty, remove, validate, newChannel, newContact, numberAll, assignNumbers } from "../codeplug/model.js?v=ed9f1b06af";
-import { LIMITS, decodeGeneral } from "../codeplug/records.js?v=6f09cf7774";
-import { BOOT_IMAGE_EDGE, packBootImage, BOOT_COLOR_EDGE, packBootColor, bootColorForWrite } from "../codeplug/bootimage.js?v=79e55e5779";
-import { CpsSerial, TransportError, estimate, keepIdentity, IDENTITY, iddbRanges } from "../codeplug/transport.js?v=fca5f98abc";
+import { decode, encode, empty, remove, validate, newChannel, newContact, numberAll, assignNumbers } from "../codeplug/model.js?v=774650d519";
+import { LIMITS, decodeGeneral } from "../codeplug/records.js?v=33a41e9d75";
+import { BOOT_IMAGE_EDGE, packBootImage } from "../codeplug/bootimage.js?v=6e2dafd957";
+import { CpsSerial, TransportError, estimate, keepIdentity, IDENTITY, iddbRanges } from "../codeplug/transport.js?v=33c244f242";
 import { FastError } from "../codeplug/fastlink.js?v=6edb4f663a";
 import { areaForWrite, KEYS, RECORD_KEYS, SIG_STEPS, SIG_HZ_MAX, SIG_HZ_UNIT, SIG_MS_MAX, recordValid, sameRecord } from "../codeplug/kv.js?v=4217a3fb1e";
 import { toSerial, CLICK_WAIT_MS } from "../flasher/netmode.js?v=b609664e43";
 import { convert as convertDb, readHeader as dbHeader } from "../codeplug/iddb.js?v=acc878c452";
-import { convertIddb, iddbEnd } from "../codeplug/sources/output.js?v=258c236972";
+import { convertIddb, iddbEnd } from "../codeplug/sources/output.js?v=8c00c52ea6";
 import { FakeCpsRadio } from "../codeplug/fakecps.js?v=96fe220db6";
 import { Grid } from "./grid.js?v=77fe694e63";
 import { History } from "./undo.js?v=15572a7b77";
 import { unitHex, mdcIddbChanged } from "../codeplug/mdcunits.js?v=ac7b2835aa";
 import { mdcHex, parseMdcId } from "../codeplug/mdctx.js?v=8d56a2f97e";
-import { FIRE_MAX, QC2_GROUPS, newFireTone, playFire } from "../codeplug/firetones.js?v=09e87e44fc";
-import { ID_RANGE_MAX, newIdRange } from "../codeplug/idranges.js?v=747f2585c3";
-import { bulkColumns, columns, channelForm, formDialog, membersDialog, refLabel, parseAreaKey } from "./views.js?v=6d63fb0972";
-import { systemsTab, systemsShown, modeSettingsPart, keyringPart } from "./modesview.js?v=05e2397d9e";
-import { drawBootPreview, BOOT_PREVIEW_WIDTH, BOOT_PREVIEW_HEIGHT } from "./bootpreview.js?v=d443ddc521";
-import { syncModes, withoutSecrets, MODE_KEY } from "../codeplug/channelmodes.js?v=f69bcc2aa0";
-import { openFile, saveBytes, secretFreeBytes, stockAesAreaForWrite, tftpBytes, datedName, FileError, imageFrom, saveDraft, loadDraft, clearDraft } from "./files.js?v=b07588a90c";
+import { FIRE_MAX, QC2_GROUPS, newFireTone, playFire } from "../codeplug/firetones.js?v=8641bd74ec";
+import { ID_RANGE_MAX, newIdRange } from "../codeplug/idranges.js?v=f1121f8a35";
+import { bulkColumns, columns, channelForm, formDialog, membersDialog, refLabel, parseAreaKey } from "./views.js?v=1274b7c84c";
+import { systemsTab, systemsShown, modeSettingsPart, keyringPart } from "./modesview.js?v=e23c2ed67c";
+import { drawBootPreview, BOOT_PREVIEW_WIDTH, BOOT_PREVIEW_HEIGHT } from "./bootpreview.js?v=68ddc1886b";
+import { syncModes, withoutSecrets, MODE_KEY } from "../codeplug/channelmodes.js?v=09e3addf86";
+import { openFile, saveBytes, secretFreeBytes, stockAesAreaForWrite, tftpBytes, datedName, FileError, imageFrom, saveDraft, loadDraft, clearDraft } from "./files.js?v=36a6143b8f";
 import { extensions } from "./extensions.js?v=f1b127df20";
-import "./parts.js?v=0184b031f3";
+import "./parts.js?v=a25f70df04";
 import * as diag from "../diag.js?v=0363cffb3c";
 import { initReporting, reportedLine } from "../report.js?v=44ba5c4d9c";
 import { updateFor } from "../flasher/version.js?v=7514186121";
@@ -537,8 +537,9 @@ function openRecord(tab, r) {
 function bootImageField(g) {
 	const current = S.model;
 	const err = h("span", { class: "small ed-err", "aria-live": "polite" });
-	const setImage = (bootImage, bootColor) => change(t("editor.undo.edit"), () => {
-		S.model.general = { ...S.model.general, bootImage, bootColor };
+	// N2UGS: four shades only. The 16-color image's area (EEPROM image 0xB000) holds the fire tones
+	const setImage = (bootImage) => change(t("editor.undo.edit"), () => {
+		S.model.general = { ...S.model.general, bootImage };
 	});
 	const input = h("input", { id: "g-boot-image", type: "file", accept: "image/png,image/jpeg,image/webp" });
 	input.addEventListener("change", async () => {
@@ -557,7 +558,7 @@ function bootImageField(g) {
 					return ctx.getImageData(0, 0, edge, edge).data;
 				};
 				if (S.model === current && input.files[0] === file)
-					setImage(packBootImage(fit(BOOT_IMAGE_EDGE)), packBootColor(fit(BOOT_COLOR_EDGE)));
+					setImage(packBootImage(fit(BOOT_IMAGE_EDGE)));
 			} finally {
 				image.close();
 			}
@@ -567,7 +568,7 @@ function bootImageField(g) {
 		}
 	});
 	return h("div", { class: "form-row" }, h("label", { for: "g-boot-image" }, t("editor.general.boot_image")),
-		input, g.bootImage ? button(t("editor.general.boot_image_reset"), () => setImage(null, null), { quiet: true }) : null,
+		input, g.bootImage ? button(t("editor.general.boot_image_reset"), () => setImage(null), { quiet: true }) : null,
 		h("span", { class: "small muted" }, t("editor.general.boot_image_help")), err);
 }
 
@@ -637,7 +638,7 @@ function radioTab() {
 	if (pctx) {
 		drawBootPreview(pctx, { line1: g.bootLine1 ?? "", line2: g.bootLine2 ?? "",
 			model: S.conn?.radio?.name ?? "DM-32UV", version: S.conn?.probe?.git ?? "",
-			photoLabel: t("editor.general.boot_preview_photo"), bootImage: g.bootImage, bootColor: g.bootColor, splash: g.splash });
+			photoLabel: t("editor.general.boot_preview_photo"), bootImage: g.bootImage, splash: g.splash });
 	}
 	const modeRows = modeSettingsPart(api(), features());
 	const keyRows = keyringPart(api(), features());
@@ -1330,7 +1331,6 @@ async function planWrite() {
 			// not the radio's. Only a codeplug read from this radio merges onto the radio's area
 			areaForWrite(file.bytes, c.image.bytes, S.fromRadio ? S.model.base?.bytes : null, { forceKeys });
 		}
-		if (c.transport.colorSplash) bootColorForWrite(file.bytes, c.image.bytes, S.model.base?.bytes, S.model.general, !S.fromRadio);
 		const kept = keepIdentity(file, c.image);
 		const differs = IDENTITY.some(([a, b]) => kept.bytes.subarray(a, b).some((x, i) => x !== file.bytes[a + i]));
 		const plans = { file: await c.transport.plan(file, c.image, { iddb }) };

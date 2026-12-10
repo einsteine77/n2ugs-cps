@@ -7,8 +7,8 @@
 // photo card 192x192 at (14, 35), the boot lines centred from y = 35 + 192 + 12, and the board and version in
 // tiny type along the bottom. Colours are the same rose paper/card/ink family, as shown on the panel.
 
-import { N2UGS_SPLASH_EDGE, N2UGS_SPLASH_PAL, N2UGS_SPLASH_RLE } from "./n2ugssplash.js?v=9ad1a602aa";
-import { BOOT_IMAGE_EDGE, bootImageValid, BOOT_COLOR_EDGE, bootColorValid, bootColorPalette, bootColorIndex } from "../codeplug/bootimage.js?v=79e55e5779";
+import { N2UGS_SPLASH_EDGE, N2UGS_SPLASH_PAL, N2UGS_SPLASH_RLE } from "./n2ugssplash.js?v=b49075f79e";
+import { BOOT_IMAGE_EDGE, bootImageValid } from "../codeplug/bootimage.js?v=6e2dafd957";
 
 export const BOOT_PREVIEW_WIDTH = 220;
 export const BOOT_PREVIEW_HEIGHT = 310;
@@ -20,21 +20,19 @@ const PHOTO_EDGE = "#c9a3ad";
 const INK = "#33252a";
 const MUTED = "#7a5560";
 
-export function drawBootPreview(ctx, { line1 = "", line2 = "", model = "DM-32UV", version = "", photoLabel = "Factory photo", bootImage = null, bootColor = null, splash = null } = {}) {
+export function drawBootPreview(ctx, { line1 = "", line2 = "", model = "DM-32UV", version = "", photoLabel = "Factory photo", bootImage = null, splash = null } = {}) {
 	const W = BOOT_PREVIEW_WIDTH, H = BOOT_PREVIEW_HEIGHT;
 	const side = 192, x = (W - side) / 2, y = 35;
-	const color = bootColorValid(bootColor);
-	const palette = color ? bootColorPalette(bootColor).map((rgb) => `rgb(${rgb.join(",")})`)
-		: [PAPER, "#b8abb5", "#786869", INK];
+	const palette = [PAPER, "#b8abb5", "#786869", INK];
 	ctx.fillStyle = palette[0];
 	ctx.fillRect(0, 0, W, H);
-	if (color || bootImageValid(bootImage)) {
-		const edge = color ? BOOT_COLOR_EDGE : BOOT_IMAGE_EDGE;
+	if (bootImageValid(bootImage)) {
+		const edge = BOOT_IMAGE_EDGE;
 		const top = Math.floor((H - W) / 2);
 		for (let y = 0; y < edge; y++) {
 			for (let x = 0; x < edge; x++) {
 				const i = y * edge + x;
-				const index = color ? bootColorIndex(bootColor, i) : (bootImage[i >> 2] >> (6 - 2 * (i & 3))) & 3;
+				const index = (bootImage[i >> 2] >> (6 - 2 * (i & 3))) & 3;
 				if (!index) continue;
 				ctx.fillStyle = palette[index];
 				const left = Math.ceil(x * W / edge), right = Math.ceil((x + 1) * W / edge);

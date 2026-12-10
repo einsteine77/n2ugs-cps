@@ -158,12 +158,12 @@ export function fireAreaUse(m) {
 	}
 }
 
-// After the boot image (encodeBootColor), which shares the area: the departments win
+// The area was the color boot image's (bootimage.js, "RFB1"); the CPS no longer makes one, and one left over goes
 export function encodeFire(m, bytes) {
 	const area = bytes.subarray(FIRE_AREA[0], FIRE_AREA[1]);
 	const want = fireArea(m);
 	if (want) area.set(want);
-	else if (u32(area, 0) === MAGIC) area.fill(0xFF);
+	else if (u32(area, 0) === MAGIC || u32(area, 0) === 0x31424652) area.fill(0xFF);
 	// the settings area's leftovers go
 	const kv = decodeArea(bytes);
 	if (kv.state === "newer" || !OLD_KEYS.some((k) => getValue(kv.entries, k) != null)) return;
