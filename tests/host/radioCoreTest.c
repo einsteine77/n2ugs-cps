@@ -45,6 +45,7 @@
 #include "radio/radio_trunk.h"
 #include "codeplug/codeplug_tag.h"
 #include "codeplug/codeplug_records.h"
+#include "codeplug/id_ranges.h"	// N2UGS
 #include "dmr/fec/dmrCach.h"
 #include "dmr/trunk/t3_pdu.h"
 #include "dmr/trunk/t3_sys.h"
@@ -6526,6 +6527,115 @@ static const hal_flash_map_t reset_map = {
 	.calibration_addr = 0x10000u, .calibration_size = 0x200u,
 	.native_addr = 0x30000u, .native_size = 0x4000u,
 };
+
+// N2UGS ID ranges: an area of records at EEPROM image + IDRANGE_AREA
+static uint32_t ir_crc(const uint8_t *p, uint32_t n)
+{
+	uint32_t c = 0xFFFFFFFFu;
+	while (n--) {
+		c ^= *p++;
+		for (int k = 0; k < 8; k++) {
+			c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+		}
+	}
+	return ~c;
+}
+
+static void ir_put32(uint8_t *p, uint32_t v)
+{
+	for (int i = 0; i < 4; i++) {
+		p[i] = (uint8_t)(v >> (8 * i));
+	}
+}
+
+struct ir_rec {
+	uint32_t lo, hi;
+	const char *name;
+};
+
+static uint16_t ir_build(uint8_t *a, const struct ir_rec *r, uint16_t n)
+{
+	memset(a, 0xFF, IDRANGE_AREA_BYTES);
+	memcpy(a, "RFIR", 4);
+	a[4] = 1;
+	a[5] = IDRANGE_REC;
+	a[6] = (uint8_t)n;
+	a[7] = (uint8_t)(n >> 8);
+	for (uint16_t i = 0; i < n; i++) {
+		uint8_t *q = &a[IDRANGE_HDR + i * IDRANGE_REC];
+		ir_put32(q, r[i].lo);
+		ir_put32(q + 4, r[i].hi);
+		memset(q + 8, 0, IDRANGE_NAME);
+		memcpy(q + 8, r[i].name, strlen(r[i].name));
+	}
+	ir_put32(&a[8], ir_crc(&a[IDRANGE_HDR], (uint32_t)n * IDRANGE_REC));
+	return n;
+}
+
+static bool ir_mem_read(void *ctx, uint32_t off, void *buf, uint32_t len)
+{
+	if (off + len > IDRANGE_AREA_BYTES) {
+		return false;
+	}
+	memcpy(buf, (const uint8_t *)ctx + off, len);
+	return true;
+}
+
+static void test_id_ranges_area(void)
+{
+	static uint8_t a[IDRANGE_AREA_BYTES];
+	static const struct ir_rec r[] = {
+		{ 111500, 111599, "APD Portable" }, { 111500, 111509, "APD Sgt" }, { 200000, 200000, "One" },
+		{ 300, 200, "Backward" }, { 0, 10, "Zero" }, { 5000000, 5000099, "A sixteen chars!" },
+	};
+	uint16_t n = ir_build(a, r, 6);
+	char name[IDRANGE_NAME + 1];
+	CHECK(idrange_check(ir_mem_read, a) == n);
+	CHECK(idrange_name(ir_mem_read, a, n, 111523, name) && strcmp(name, "APD Portable") == 0);
+	CHECK(idrange_name(ir_mem_read, a, n, 111500, name) && strcmp(name, "APD Sgt") == 0);	// the narrowest
+	CHECK(idrange_name(ir_mem_read, a, n, 111509, name) && strcmp(name, "APD Sgt") == 0);
+	CHECK(idrange_name(ir_mem_read, a, n, 111599, name) && strcmp(name, "APD Portable") == 0);
+	CHECK(!idrange_name(ir_mem_read, a, n, 111600, name) && name[0] == '\0');
+	CHECK(idrange_name(ir_mem_read, a, n, 200000, name) && strcmp(name, "One") == 0);
+	CHECK(!idrange_name(ir_mem_read, a, n, 250, name));			// a backward record is skipped
+	CHECK(!idrange_name(ir_mem_read, a, n, 5, name) && !idrange_name(ir_mem_read, a, n, 0, name));
+	CHECK(idrange_name(ir_mem_read, a, n, 5000050, name) && strcmp(name, "A sixteen chars!") == 0);
+	a[IDRANGE_HDR + 9] ^= 1;						// a damaged record: no ranges
+	CHECK(idrange_check(ir_mem_read, a) == 0);
+	memset(a, 0xFF, sizeof a);						// erased: none
+	CHECK(idrange_check(ir_mem_read, a) == 0);
+}
+
+// Through the radio: a private DMR call from an ID no contact names shows its range's name, ahead of the ID database
+static void test_id_ranges_call(void)
+{
+	static const struct ir_rec r[] = { { 9995500, 9995599, "APD Portable" } };
+	uint8_t a[IDRANGE_AREA_BYTES];
+	ir_build(a, r, 1);
+	sim_flash_create(0x40000u, &reset_map);
+	CHECK(storage_init());
+	settings_init();
+	CHECK(sim_flash.write(reset_map.openfw_eeprom + IDRANGE_AREA, a, sizeof a));
+	dmr_start(true);
+	const radio_dmr_view_t *d = &sm.view.dmr;
+	uint8_t lc[9];
+	mk_lc(lc, false, 9996543, 9995555);
+	for (int h = 0; h < 3; h++) {
+		burst_lc(lc, 2, false);
+		run(60);
+	}
+	for (int i = 0; i < 6; i++) {
+		burst_voice((uint8_t)i, 2, i == 5 ? lc : NULL);
+		run(60);
+	}
+	CHECK(d->state == RDMR_RX && !d->call.group && strcmp(d->call.src_name, "APD Portable") == 0);
+	burst_lc(lc, 2, true);
+	run(400);
+	sim_flash.map = NULL;
+	storage_init();			// back to no flash for anything after
+	settings_init();
+	sim_flash_free();
+}
 
 static void test_factory_reset(void)
 {
@@ -13679,6 +13789,8 @@ int main(int argc, char **argv)
 #endif
 	test_dmr_data_glue();	// (last: the data service's state carries over)
 	test_factory_reset();
+	test_id_ranges_area();
+	test_id_ranges_call();
 	test_volume_step_of();
 #if CONFIG_YSF
 	test_ysf_vfo_tx();

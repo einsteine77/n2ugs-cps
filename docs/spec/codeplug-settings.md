@@ -342,6 +342,25 @@ to a radio it sends (`areaForWrite`):
 | The edit changed keys and the radio has a valid area | The radio's area with only those keys set or removed. Every other key keeps the radio's value |
 | The edit changed keys and the radio has no valid area | The file's area |
 
+## 7.1 ID ranges (N2UGS)
+
+A name for a span of digital unit IDs (`core/codeplug/id_ranges.h`). It lives outside this area, at EEPROM image
+0x6060-0x74FF: the gap between the two parts qdmr transfers, so qdmr neither reads nor overwrites it.
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | `RFIR` |
+| 4 | 1 | version, 1 |
+| 5 | 1 | record length, 24 |
+| 6 | 2 | records (1-219) |
+| 8 | 4 | CRC-32 of the records |
+| 12 | 4 | reserved, 0xFF |
+| 16 | 24 each | first ID (u32), last ID (u32), name (16 bytes, NUL padded) |
+
+A private call (DMR, P25, NXDN) whose ID no contact names shows the narrowest range holding it (the first of equal
+ones). An exact contact wins; a range beats the DMR ID database. Talk groups and MDC-1200 are not looked up. A bad
+magic, version, count or CRC is no ranges. The radio checks the CRC once per codeplug.
+
 ## 8. The native codeplug
 
 The native codeplug ([codeplug-native.md](codeplug-native.md) 4) carries these keys, with the same numbers, value

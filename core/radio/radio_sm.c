@@ -16,6 +16,8 @@
 #include "hal_dtmf.h"
 #include "codeplug/codeplug_modes.h"	// channel kinds (docs/spec/channel-modes.md): parked channels, in every build
 #include "codeplug/codeplug_tag.h"	// CODEPLUG_SYSTEM_NONE
+#include "codeplug/id_ranges.h"	// N2UGS: ID ranges
+#include "storage/storage.h"	// storage_map, storage_lock (the ID ranges area)
 #if CONFIG_ZONE_WRITE
 #include "codeplug/zone_edit.h"
 #define ZONE_WRITE_BUSY()	zone_edit_busy()
@@ -189,6 +191,48 @@ static bool w2_contact_find(uint32_t id, bool group, uint8_t mode, contact_t *ou
 		}
 	}
 	return best != 0 && codeplug_contact(best, out);
+}
+#endif
+
+#if CONFIG_DMR || CONFIG_AIR
+// N2UGS (codeplug/id_ranges.h): the area at EEPROM image + IDRANGE_AREA, its CRC checked once per codeplug
+static bool idrange_read(void *ctx, uint32_t off, void *buf, uint32_t len)
+{
+	uint32_t base = *(const uint32_t *)ctx;
+	if (off + len > IDRANGE_AREA_BYTES) {
+		return false;
+	}
+	storage_lock();
+	bool ok = board.flash->read(base + off, buf, len);
+	storage_unlock();
+	return ok;
+}
+
+// A private ID's name from the ID ranges (the narrowest range holding it), "" and false when none does
+static bool id_range_name(uint32_t id, char out[CODEPLUG_NAME_LEN + 1])
+{
+	static uint32_t checked_serial;
+	static bool checked;
+	static uint16_t count;
+	out[0] = '\0';
+	const hal_flash_map_t *map = storage_map();
+	uint32_t base = map != NULL ? map->openfw_eeprom + IDRANGE_AREA : 0;
+	if (map == NULL || board.flash == NULL || base + IDRANGE_AREA_BYTES > board.flash->size) {
+		return false;
+	}
+	uint32_t serial = codeplug_serial();
+	if (!checked || serial != checked_serial) {
+		count = idrange_check(idrange_read, &base);
+		checked_serial = serial;
+		checked = true;
+	}
+	char name[IDRANGE_NAME + 1];
+	if (count == 0 || !idrange_name(idrange_read, &base, count, id, name)) {
+		return false;
+	}
+	memcpy(out, name, CODEPLUG_NAME_LEN);
+	out[CODEPLUG_NAME_LEN] = '\0';
+	return true;
 }
 #endif
 
@@ -2066,6 +2110,8 @@ static void find_name_in(radio_sm_t *sm, uint32_t id, bool group, bool no_db, ch
 	w2_call_sys = w2_sys_of(&sm->view.ch);	// W2WFP (w2wfp.md 28): a trunked system's contacts name its calls only
 	if (w2_contact_find(id, group, 1u, &c)) {	// W2WFP: a DMR call names a DMR contact or one of any mode (1: DMR)
 		memcpy(n->name, c.name, sizeof(n->name));
+	} else if (!group && id_range_name(id, n->name)) {
+		// N2UGS: the user's ID range names it, before the DMR ID database
 	} else if (!group && !no_db) {
 		char text[DMR_IDDB_TEXT_MAX + 1];
 		if (dmr_iddb_lookup(id, text, sizeof(text))) {
@@ -8513,6 +8559,8 @@ static bool w2_lookup(uint32_t id, bool group, uint8_t mode, uint32_t *have, cha
 	if (id != 0 && w2_contact_find(id, group, mode, &c)) {
 		memcpy(name, c.name, CODEPLUG_NAME_LEN);
 		name[CODEPLUG_NAME_LEN] = '\0';
+	} else if (id != 0 && !group) {
+		(void)id_range_name(id, name);	// N2UGS: a unit no contact names: its ID range's name
 	}
 	return true;
 }
