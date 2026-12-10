@@ -391,12 +391,6 @@ also appears in the startup screen preview. Diagnostics and firmware update
 screens retain their own banners. The editor stores or removes it with the
 rest of the settings area, preserving unrelated entries.
 
-The DM-32UV also stores a 128 × 128 indexed color splash at EEPROM image
-offset `0xB000`, outside the settings sector and the qdmr transfer ranges.
-The record starts with `RFB1`, the CRC-32 of the legacy 1,024-byte image,
-and the CRC-32 of the color payload (both little-endian). The payload is
-16 little-endian RGB565 palette entries and 8,192 pixel bytes, in row order
-with the higher nibble first. The first palette entry fills the letterbox.
-The radio uses the legacy image if either CRC fails, including after a partial
-write or a legacy CPS change. The CPS transfers the color record only when the
-radio advertises `SPLASH_COLOR`. Full CPS file exports include both records.
+N2UGS: there is no 16-color startup image. Its area (EEPROM image `0xB000`) holds the fire tone table, the radio
+draws only the four-shade record, it no longer advertises `SPLASH_COLOR`, and the CPS removes an old `RFB1` record
+on the next write.

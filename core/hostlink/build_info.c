@@ -222,9 +222,7 @@ static const char features[] =
 	"CPS_FAST,"
 #endif
 #if CONFIG_FIRE_TONES
-	"FIRE_TONES,"	// the color boot image's area holds the fire tone table (mdc/firetone.h)
-#elif CONFIG_SPLASH_IMAGE
-	"SPLASH_COLOR,"
+	"FIRE_TONES,"	// the old color boot image's area holds the fire tone table (mdc/firetone.h); no SPLASH_COLOR
 #endif
 #if CONFIG_USB
 	"USB,"
