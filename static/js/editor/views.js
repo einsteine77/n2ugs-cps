@@ -4,16 +4,17 @@
 // membership editor for zones and RX group lists. Setters parse what was typed and return an error text, or
 // nothing when the value was taken.
 
-import { unitHex } from "../codeplug/mdcunits.js?v=19b917003e";
+import { unitHex } from "../codeplug/mdcunits.js?v=ac7b2835aa";
 import { mdcHex, parseMdcId } from "../codeplug/mdctx.js?v=8d56a2f97e";
-import { FIRE_NAME, FIRE_HZ_MIN, FIRE_HZ_MAX, FIRE_S_MAX, FIRE_PER_CHANNEL } from "../codeplug/firetones.js?v=2b21935c4a";
+import { FIRE_NAME, FIRE_HZ_MIN, FIRE_HZ_MAX, FIRE_S_MAX, FIRE_PER_CHANNEL } from "../codeplug/firetones.js?v=09e87e44fc";
+import { ID_RANGE_NAME, ID_MAX, idRangeSize } from "../codeplug/idranges.js?v=747f2585c3";
 import { h, button } from "../flasher/dom.js?v=324137b649";
 import { parseFreq, parseTone, mhz } from "../codeplug/fields.js?v=33f6aa5be1";
-import { LIMITS, POWER_NAMES, DMR_PRIV, FM_SQUELCH_OPEN } from "../codeplug/records.js?v=5d4a4375fc";
-import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=b736fd6fd8";
-import { keyValid } from "../codeplug/kv.js?v=f416006cbf";
-import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js?v=e524962997";
-import { KEY_ALGS, validKeyHex, setKind } from "../codeplug/channelmodes.js?v=58695942f3";
+import { LIMITS, POWER_NAMES, DMR_PRIV, FM_SQUELCH_OPEN } from "../codeplug/records.js?v=6f09cf7774";
+import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=ed9f1b06af";
+import { keyValid } from "../codeplug/kv.js?v=4217a3fb1e";
+import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js?v=d63ac4f198";
+import { KEY_ALGS, validKeyHex, setKind } from "../codeplug/channelmodes.js?v=f69bcc2aa0";
 import { specField } from "./modefields.js?v=de323eb434";
 
 // --- Parsers shared by the columns and the forms ---
@@ -309,6 +310,25 @@ export function columns(table, m, t, { features = null } = {}) {
 				get: (r) => (r.b ? t("editor.fire.two") : t("editor.fire.long_type")) },
 			{ key: "watch", label: t("editor.col.fire_watch"), type: "number", readOnly: true, width: "7rem",
 				get: (r) => m.channels.filter((c) => c.mode === "fm" && !c.kind && c.fire?.includes(r)).length },
+		];
+	}
+	case "idRanges": {
+		// N2UGS: a name for a span of unit IDs; the narrowest range holding an ID names it
+		const id = (r, k, v) => {
+			const n = Number(String(v ?? "").trim());
+			if (!Number.isInteger(n) || n < 1 || n > ID_MAX) return t("editor.err.id_range_id", { max: ID_MAX });
+			r[k] = n;
+			if (k === "lo" && !(r.hi >= n)) r.hi = n;
+		};
+		const inside = (r) => (m.idRanges || []).filter((o) => o !== r && o.lo <= r.hi && r.lo <= o.hi)
+			.map((o) => o.name).join(", ");
+		return [
+			{ ...num, get: (r) => m.idRanges.indexOf(r) + 1 },
+			col("name", "editor.col.name", "text", name(ID_RANGE_NAME)(t)),
+			col("lo", "editor.col.id_first", "text", id, { numeric: true, mono: true }),
+			col("hi", "editor.col.id_last", "text", id, { numeric: true, mono: true }),
+			{ key: "size", label: t("editor.col.id_count"), type: "number", readOnly: true, width: "7rem", get: (r) => idRangeSize(r) },
+			{ key: "overlap", label: t("editor.col.id_overlap"), type: "text", readOnly: true, get: inside },
 		];
 	}
 	case "zones":

@@ -6,8 +6,8 @@
 // pasted makes (or updates) that trunked system: its identity, sites, control channels and talkgroups.
 
 import { register } from "./extensions.js?v=f1b127df20";
-import { parseRr, importRr, previewRr, parseRrSystem, previewRrSystem, importRrSystem, parseSheet, importSheet, RrError } from "../codeplug/rr.js?v=909455c885";
-import { TRUNK } from "../codeplug/kpg.js?v=21fd6e70f2";
+import { parseRr, importRr, previewRr, parseRrSystem, previewRrSystem, importRrSystem, parseSheet, importSheet, RrError } from "../codeplug/rr.js?v=ca4979455f";
+import { TRUNK } from "../codeplug/kpg.js?v=80eb835bbb";
 
 // A CSV that is a RadioReference table (and not one of the editor's own tables or a CHIRP file): RadioReference's
 // "Alpha Tag" column, and a table parseRr reads

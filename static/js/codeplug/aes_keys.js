@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
-import { EE } from "./image.js?v=2a70261a72";
+import { EE } from "./image.js?v=703fd88836";
 const BASE = EE + 0x7C00, ENTRY = 96, SLOTS = 4;
 const magic = [68, 86, 65, 69, 83, 49, 0, 0];
 const hex = (b) => Array.from(b, (n) => n.toString(16).padStart(2, "0")).join("").toUpperCase();

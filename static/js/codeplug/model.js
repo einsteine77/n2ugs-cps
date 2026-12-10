@@ -7,27 +7,28 @@
 // the image it came from and touches only records whose fields changed, so an unedited codeplug round-trips byte for
 // byte.
 
-import { CodeplugImage } from "./image.js?v=2a70261a72";
+import { CodeplugImage } from "./image.js?v=703fd88836";
 import {
 	LIMITS, CH_SIZE, DMR_PRIV, bankBitmap, channelAddr, decodeChannel, encodeChannel, zoneLayout, decodeZone, encodeZone,
 	ZONE_BITMAP, ZONE_DATA, ZONE_RECORD, CONTACTS, CONTACT_SIZE, decodeContact, encodeContact, LIST_COUNTS, LISTS,
 	LIST_SIZE, decodeList, encodeList, DTMF_CONTACTS, decodeDtmf, encodeDtmf, validDtmf, APRS_BASE, APRS_SIZE,
 	decodeAprs, encodeAprs, decodeGeneral, encodeGeneral, VFO, LUCZ,
-} from "./records.js?v=5d4a4375fc";
+} from "./records.js?v=6f09cf7774";
 import { parseTone, nameBytes } from "./fields.js?v=33f6aa5be1";
-import { readHeader } from "./iddb.js?v=3b32862a1f";
+import { readHeader } from "./iddb.js?v=acc878c452";
 import { decodeChannelMdc, mdcDmrId, validateChannelMdc } from "./mdctx.js?v=8d56a2f97e";
-import { decodeMdc, withMdcContacts, encodeMdcTable, encodeMdcIddb, validateMdc } from "./mdcunits.js?v=19b917003e";
-import { decodeFire, encodeFire, OLD_FIRE_KEYS, validateFire } from "./firetones.js?v=2b21935c4a";
-import { decodeArea, keyValid, KEYS, RECORD_KEYS, recordValid, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=f416006cbf";
-import { decodeModes, encodeModes, syncModes, setKind, removeModes, validateModes, modeAreaUse, MODE_LIMITS } from "./channelmodes.js?v=58695942f3";
+import { decodeMdc, withMdcContacts, encodeMdcTable, encodeMdcIddb, validateMdc } from "./mdcunits.js?v=ac7b2835aa";
+import { decodeFire, encodeFire, OLD_FIRE_KEYS, validateFire } from "./firetones.js?v=09e87e44fc";
+import { decodeIdRanges, encodeIdRanges, validateIdRanges } from "./idranges.js?v=747f2585c3";
+import { decodeArea, keyValid, KEYS, RECORD_KEYS, recordValid, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=4217a3fb1e";
+import { decodeModes, encodeModes, syncModes, setKind, removeModes, validateModes, modeAreaUse, MODE_LIMITS } from "./channelmodes.js?v=f69bcc2aa0";
 
-import { encodeBootColor } from "./bootimage.js?v=d0388c2470";
-import { decodeKpg, encodeKpg, syncKpg } from "./kpg.js?v=21fd6e70f2";
-import { decodeContactModes, encodeContactModes, idOutOfRange, decodeContactSystems, encodeContactSystems } from "./contactmodes.js?v=80c66ec739";
-import { decodeNxdnAlias, encodeNxdnAlias } from "./nxdnalias.js?v=f45f26c0f2";
-import { decodeFolders, encodeFolders } from "./contactfolders.js?v=664e1f6d94";
-import { decodeScans, encodeScans, scanEntries, tidyScanLists, LISTS_MAX as SCAN_LISTS_MAX, CHANNELS_MAX as SCAN_CHANNELS_MAX } from "./scanlists.js?v=4699b52c77";
+import { encodeBootColor } from "./bootimage.js?v=79e55e5779";
+import { decodeKpg, encodeKpg, syncKpg } from "./kpg.js?v=80eb835bbb";
+import { decodeContactModes, encodeContactModes, idOutOfRange, decodeContactSystems, encodeContactSystems } from "./contactmodes.js?v=2fb97fcd24";
+import { decodeNxdnAlias, encodeNxdnAlias } from "./nxdnalias.js?v=680e409728";
+import { decodeFolders, encodeFolders } from "./contactfolders.js?v=350075d87d";
+import { decodeScans, encodeScans, scanEntries, tidyScanLists, LISTS_MAX as SCAN_LISTS_MAX, CHANNELS_MAX as SCAN_CHANNELS_MAX } from "./scanlists.js?v=4a4be4f068";
 
 const REFS = ["contact", "rxList", "aprs"];
 
@@ -79,6 +80,7 @@ export function decode(image) {
 	}
 	decodeHideTg(m, b);	// W2WFP
 	decodeFire(m, b);	// N2UGS: fire tone departments and the channels that watch them
+	decodeIdRanges(m, b);	// N2UGS: names for spans of unit IDs
 	decodeKpg(m, b);	// W2WFP: systems, personalities, linked copies
 	decodeScans(m, b);	// W2WFP: scan lists, and the list each zone scans
 	decodeContactModes(m, b);	// W2WFP: each contact's mode
@@ -276,6 +278,7 @@ function encodeAll(m) {
 	encodeModes(m, b, () => channelNames(m.base.bytes));
 	encodeBootColor(b, m.general.bootColor, m.general.bootImage);
 	encodeFire(m, b);	// N2UGS: the boot image's area holds the fire tones (after it, and after the channels' numbers)
+	encodeIdRanges(m, b);	// N2UGS
 	fixLucz(b, m);
 	return img;
 }
@@ -461,6 +464,7 @@ export function validate(m, { bands = null, features = null } = {}) {
 	for (const z of m.zones) {
 	}
 	validateFire(m, err, warn);	// N2UGS
+	validateIdRanges(m, err, warn);	// N2UGS
 	validateModes(m, err, warn, { features, baseNames: () => (m.base ? channelNames(m.base.bytes) : new Map()) });
 	// The settings area's size (kv.js encodeArea throws "codeplug settings area full"): the lists' keys are counted with
 	// every other family's, so a codeplug that grew past its sector is a Problem before the save fails

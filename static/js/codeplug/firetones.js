@@ -12,8 +12,8 @@
 // In the model: m.fireTones = [{ name, group, a, b, aS, bS }] (Hz and seconds; b 0 for a long tone), and each
 // channel's c.fire, the departments it listens for (references into m.fireTones, so a reorder keeps them).
 
-import { EE } from "./image.js?v=2a70261a72";
-import { decodeArea, getValue, deleteValue, dedupe, putArea } from "./kv.js?v=f416006cbf";
+import { EE } from "./image.js?v=703fd88836";
+import { decodeArea, getValue, deleteValue, dedupe, putArea } from "./kv.js?v=4217a3fb1e";
 
 export const FIRE_AREA = [EE + 0xB000, EE + 0xE000];
 const AREA_BYTES = FIRE_AREA[1] - FIRE_AREA[0];
