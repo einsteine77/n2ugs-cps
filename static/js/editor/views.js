@@ -10,11 +10,11 @@ import { FIRE_NAME, FIRE_HZ_MIN, FIRE_HZ_MAX, FIRE_S_MAX, FIRE_PER_CHANNEL } fro
 import { ID_RANGE_NAME, ID_MAX, idRangeSize } from "../codeplug/idranges.js?v=f1121f8a35";
 import { h, button } from "../flasher/dom.js?v=324137b649";
 import { parseFreq, parseTone, mhz } from "../codeplug/fields.js?v=33f6aa5be1";
-import { LIMITS, POWER_NAMES, DMR_PRIV, FM_SQUELCH_OPEN } from "../codeplug/records.js?v=33a41e9d75";
-import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=774650d519";
+import { LIMITS, POWER_NAMES, DMR_PRIV, FM_SQUELCH_OPEN } from "../codeplug/records.js?v=4afcd01af9";
+import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=5c84a43a7e";
 import { keyValid } from "../codeplug/kv.js?v=4217a3fb1e";
 import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js?v=d63ac4f198";
-import { KEY_ALGS, validKeyHex, setKind } from "../codeplug/channelmodes.js?v=09e3addf86";
+import { KEY_ALGS, validKeyHex, setKind } from "../codeplug/channelmodes.js?v=777a3d0fcc";
 import { specField } from "./modefields.js?v=de323eb434";
 
 // --- Parsers shared by the columns and the forms ---

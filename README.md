@@ -1,12 +1,16 @@
-# N2UGS CPS — firmware and programming software for the Baofeng DM-32UV
+# N2UGS CPS — free Baofeng DM-32UV firmware and programming software (CPS)
 
 **Open it in your browser: <https://einsteine77.github.io/n2ugs-cps/>**
 
-A free flasher and codeplug editor for the **Baofeng DM-32UV**, and the **N2UGS firmware** it installs. Everything
-runs in the browser (Chrome or Edge, over the radio's USB programming cable). Your radio's data, backups and files never
-leave your computer.
+A free, open-source **web flasher and codeplug editor for the Baofeng DM-32UV** (also sold as the **DM-32**), and
+the **N2UGS firmware** it installs: P25 and DMR trunking, NXDN, D-STAR, M17, YSF, AM airband and an APRS street map
+on the radio. Everything runs in Chrome or Edge on Windows, macOS, Linux or ChromeOS, over the radio's USB programming
+cable, with nothing to install. Your radio's data, backups and files never leave your computer.
 
-![The codeplug editor](.github/screenshots/editor-dark.png)
+**Latest firmware: N2UGS Firmware 2026.12.12-cp28-n2ugs** — APRS Map, WaveX-style menus and trunked talkgroup
+picking. The site shows what changed in a *What's new* window after each release.
+
+![The N2UGS CPS home page](.github/screenshots/home-page.png)
 
 ## What's in it
 
@@ -20,6 +24,8 @@ firmware from your backup whenever you want.
 - Trunked systems: P25 trunking and DMR Tier III / Connect Plus
 - MDC-1200 ANI decode per channel, and MDC unit names (shared and per-zone lists, unit IDs in hex), kept in the DMR ID database
 - Fire tones: Quick Call II paging departments by dispatch, and the FM channels that listen for them
+- **APRS Map**: search for a place, choose a radius, build a street map from OpenStreetMap, preview it, and write it to
+  the radio (only the blocks that changed). Maps save and open as `.n2map` files
 - An importer for RadioReference talkgroups and the RadioID.net DMR ID database
 - The radio's keys, display styles (Standard, Tactical, Modern), night mode, audio, boot text and startup image
 - Open and save `.bin` codeplugs, CSV and qdmr YAML. There is a problems checker before you write.
@@ -35,20 +41,38 @@ firmware from your backup whenever you want.
 - A **SITE** marker in the status bar on trunked channels. It stays on when the radio is locked to the control
   channel and blinks while it is hunting.
 - The N2UGS start screen
+- **New in cp28:**
+  - **APRS Map**: a street map of your area with the stations you hear, drawn with their APRS symbols and calls.
+    Tracking tunes the APRS frequency and gives your channel back; with no map loaded you get radar rings.
+    Tools > APRS Map, or a key
+  - **WaveX-style menus**: a grid of app tiles on the menu and lists on rounded cards
+  - **Talkgroups list** on listen-only trunked channels: press Up or Down and pick one talkgroup to listen to alone
+  - **The talkgroup on the Home screen**: the status card shows the talkgroup monitored, or the one a call lands on
+
+![N2UGS Firmware cp28 on the DM-32UV: the APRS Map, Tracking, the bright map, the WaveX menu and a trunked talkgroup](.github/screenshots/radio-cp28.png)
 
 | | |
 |---|---|
 | ![Channel dialog](.github/screenshots/channel-dialog.png) | ![Light theme](.github/screenshots/editor-light.png) |
 | ![Start screen](.github/screenshots/boot-screen.png) | ![MDC in the display styles](.github/screenshots/mdc-styles.png) |
+| ![The APRS Map tab in the codeplug editor](.github/screenshots/aprs-map-tab.png) | |
 
 ## Getting started
 
 1. Use **Chrome or Edge** on Windows, macOS, Linux or ChromeOS. Firefox and Safari have no Web Serial.
-2. Plug in the DM-32UV's USB programming cable and turn the radio on.
-3. Open the **[Flasher](https://einsteine77.github.io/n2ugs-cps/flash/)**, keep the backup it offers, and
-   install the firmware.
-4. Open the **[Codeplug editor](https://einsteine77.github.io/n2ugs-cps/codeplug/)** and choose **Read from
-   Radio**, or open a saved codeplug.
+2. Plug in the DM-32UV's USB programming cable.
+
+**Already on N2UGS Firmware (update):** switch the radio on, select an analog FM channel and stop scanning and dual
+watch. Open the **[Flasher](https://einsteine77.github.io/n2ugs-cps/flash/)**, choose **Update**, then **Connect**,
+and **Install**. An update keeps your channels, settings, calibration and codec. Check the version on the radio in
+**Settings > My radio > About**.
+
+**First install (Baofeng firmware):** open the Flasher and choose **Install**. Keep the backup it makes: it is your
+way back to the stock firmware. If asked, put the radio in update mode (switch it off, hold **PTT** and **SK1**, switch
+it on; a green LED means it's ready).
+
+**Then:** open the **[Codeplug editor](https://einsteine77.github.io/n2ugs-cps/codeplug/)** and choose **Read from
+Radio**. For the APRS Map, build a map of your area in the editor's **APRS Map** tab and write it to the radio.
 
 The site also installs as an app (the install icon in Chrome's address bar) and then works offline. A single-file
 offline editor is in [`downloads/`](downloads/).
@@ -91,7 +115,7 @@ Built on the work of:
 - [RadioWorks](https://github.com/w2wfp/radioworks) by W2WFP: scan lists, personalities, display styles, audio
   and the RadioReference importer (MIT)
 
-The N2UGS additions are Connect Plus, MDC-1200, the start screen, the SITE marker and this CPS's design. Fonts:
+The N2UGS additions are Connect Plus, MDC-1200, the APRS Map, the start screen, the SITE marker and this CPS's design. Fonts:
 Geist and Barlow Condensed (SIL OFL 1.1).
 
 ## License

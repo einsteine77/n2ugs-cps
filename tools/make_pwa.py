@@ -57,9 +57,11 @@ def precache_list():
 
 def manifest(entries):
     doc = {
-        "name": "N2UGS CPS",
+        "name": "N2UGS CPS · Baofeng DM-32UV firmware and codeplug editor",
         "short_name": "N2UGS CPS",
-        "description": "Flash the DM-32UV and edit its codeplug in the browser. Works without a connection once installed.",
+        "description": "Flash the Baofeng DM-32UV and edit its codeplug in the browser: P25 and DMR trunking, NXDN, D-STAR, M17, YSF and APRS maps. Works without a connection once installed.",
+        "lang": "en",
+        "categories": ["utilities", "productivity"],
         "start_url": "codeplug/",
         "scope": "./",
         "display": "standalone",

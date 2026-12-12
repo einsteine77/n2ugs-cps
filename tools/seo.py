@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 N2UGS
+"""Search and sharing for the site's six pages (home, flasher, editor; English and Spanish): titles and descriptions,
+canonical and hreflang links, the Open Graph / Twitter card (static/img/og-card.jpg), schema.org JSON-LD (WebSite,
+WebApplication, the firmware as SoftwareApplication, FAQPage, BreadcrumbList), the home page's visible FAQ (the same
+words as its FAQPage), sitemap.xml, and noindex on the 404 pages. Idempotent; run after tools/set_firmware.py:
+
+    python tools/seo.py
+"""
+import datetime
+import html
+import json
+import os
+import re
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BASE = "https://einsteine77.github.io/n2ugs-cps/"
+REPO = "https://github.com/einsteine77/n2ugs-cps"
+OG = BASE + "static/img/og-card.jpg"
+with open(os.path.join(ROOT, "data", "releases.json"), encoding="utf-8") as f:
+	FW_VER = json.load(f)["releases"][0]["version"]
+
+FAQ = {'en': [('Is there free programming software for the Baofeng DM-32UV?',
+         'Yes. The N2UGS codeplug editor is free and runs in Chrome or Edge on Windows, macOS, Linux and ChromeOS, '
+         'with nothing to install. It reads and writes the radio over its USB programming cable, opens and saves '
+         'codeplug files, and keeps working offline once installed as an app.'),
+        ('Are the DM-32 and the DM-32UV the same radio?',
+         'Yes. Baofeng sells the same radio as the DM-32 and the DM-32UV, and both work with this site. The UV-32 '
+         'looks similar but is a different, analog-only radio, and this firmware is not for it.'),
+        ('What does N2UGS Firmware add to the DM-32UV?',
+         'P25 with trunking, DMR Tier III / Connect Plus trunking, NXDN, D-STAR, M17 and YSF voice, AM airband '
+         'receive, APRS with a street map on the radio, MDC-1200 caller ID, fire tone paging, scan lists and '
+         'roaming. The radio keeps its calibration.'),
+        ('Can I go back to the original Baofeng firmware?',
+         'Yes. The flasher backs up the radio before the first install, and Restore puts the original Baofeng '
+         "firmware back from that backup and your Baofeng firmware file. The installer never touches the radio's "
+         'bootloader.'),
+        ('Do I need Windows or a special driver?',
+         "No. Chrome or Edge on macOS, Linux and ChromeOS work as well as on Windows. Firefox and Safari can't talk "
+         'to the radio because they have no Web Serial. On Windows, update mode can need the WinUSB driver, and the '
+         'flasher shows how to install it with Zadig.'),
+        ('Where does the AMBE voice codec come from?',
+         'From your own radio. The site never hosts or uploads the proprietary AMBE codec: the flasher reads it from '
+         "your radio's backup or your Baofeng firmware file and merges it in your browser."),
+        ('Is it open source?',
+         'Yes. The firmware is GPL-3.0-or-later and the site is MIT, with all the source on GitHub. It builds on '
+         "RadioFoundry, Open25-DM32, lyra XE1POC's P25 and NXDN work, and RadioWorks (W2WFP).")],
+ 'es': [('¿Hay un programa gratis para programar el Baofeng DM-32UV?',
+         'Sí. El editor de codeplug de N2UGS es gratis y funciona en Chrome o Edge en Windows, macOS, Linux y '
+         'ChromeOS, sin instalar nada. Lee y escribe la radio por su cable de programación USB, abre y guarda '
+         'archivos de codeplug y sigue funcionando sin conexión una vez instalado como aplicación.'),
+        ('¿El DM-32 y el DM-32UV son la misma radio?',
+         'Sí. Baofeng vende la misma radio como DM-32 y como DM-32UV, y ambas funcionan con este sitio. La UV-32 se '
+         'parece pero es otra radio, solo analógica, y este firmware no es para ella.'),
+        ('¿Qué añade el firmware N2UGS al DM-32UV?',
+         'P25 con troncales, troncales DMR Tier III / Connect Plus, voz NXDN, D-STAR, M17 y YSF, recepción AM de '
+         'aviación, APRS con un mapa de calles en la radio, identificador MDC-1200, avisos con tonos de bomberos, '
+         'listas de escaneo y roaming. La radio conserva su calibración.'),
+        ('¿Puedo volver al firmware original de Baofeng?',
+         'Sí. El flasher respalda la radio antes de la primera instalación, y Restaurar vuelve a poner el firmware '
+         'original de Baofeng con ese respaldo y tu archivo de firmware de Baofeng. El instalador nunca toca el '
+         'cargador de arranque de la radio.'),
+        ('¿Necesito Windows o un controlador especial?',
+         'No. Chrome o Edge en macOS, Linux y ChromeOS funcionan igual que en Windows. Firefox y Safari no pueden '
+         'comunicarse con la radio porque no tienen Web Serial. En Windows, el modo de actualización puede necesitar '
+         'el controlador WinUSB, y el flasher muestra cómo instalarlo con Zadig.'),
+        ('¿De dónde viene el códec de voz AMBE?',
+         'De tu propia radio. El sitio nunca aloja ni sube el códec AMBE, que es propietario: el flasher lo lee del '
+         'respaldo de tu radio o de tu archivo de firmware de Baofeng y lo une en tu navegador.'),
+        ('¿Es de código abierto?',
+         'Sí. El firmware es GPL-3.0 o posterior y el sitio es MIT, con todo el código en GitHub. Se basa en '
+         'RadioFoundry, Open25-DM32, el trabajo de P25 y NXDN de lyra XE1POC y RadioWorks (W2WFP).')]}
+
+PAGES = {('en', ''): {'title': 'Baofeng DM-32UV Firmware & Free CPS in Your Browser · N2UGS',
+              'desc': 'Free, open-source firmware and CPS for the Baofeng DM-32UV (DM-32): P25 and DMR trunking, '
+                      'NXDN, D-STAR, M17, YSF and an APRS map. Runs in Chrome or Edge.'},
+ ('en', 'flash/'): {'title': 'DM-32UV Firmware Flasher: Install, Update and Back Up · N2UGS',
+                    'desc': 'Install or update N2UGS Firmware on the Baofeng DM-32UV from your browser. It backs up '
+                            'first, keeps calibration and codec, and restores stock firmware.',
+                    'crumb': 'Flasher'},
+ ('en', 'codeplug/'): {'title': 'DM-32UV Codeplug Editor (CPS) Online, Free · N2UGS',
+                       'desc': 'Program the Baofeng DM-32UV online, free: channels, zones, talkgroups, contacts, P25 '
+                               'and DMR trunking, the DMR ID database and APRS maps. No install.',
+                       'crumb': 'Codeplug editor'},
+ ('es', ''): {'title': 'Firmware y CPS gratis para el Baofeng DM-32UV · N2UGS',
+              'desc': 'Firmware y CPS libres y gratis para el Baofeng DM-32UV (DM-32): troncales P25 y DMR, NXDN, '
+                      'D-STAR, M17, YSF y mapa APRS. En Chrome o Edge.'},
+ ('es', 'flash/'): {'title': 'Flasher del DM-32UV: instalar, actualizar y respaldar · N2UGS',
+                    'desc': 'Instala o actualiza el firmware N2UGS en el Baofeng DM-32UV desde el navegador. '
+                            'Respalda primero, conserva calibración y códec, y restaura el original.',
+                    'crumb': 'Flasher'},
+ ('es', 'codeplug/'): {'title': 'Editor de codeplug (CPS) del DM-32UV en línea, gratis · N2UGS',
+                       'desc': 'Programa el Baofeng DM-32UV en línea y gratis: canales, zonas, grupos, contactos, '
+                               'troncales P25 y DMR, ID DMR y mapas APRS. Sin instalar nada.',
+                       'crumb': 'Editor de codeplug'}}
+
+
+def url(lang, sub):
+	return BASE + ("es/" if lang == "es" else "") + sub
+
+
+def e(t):
+	return html.escape(t, quote=True)
+
+
+def ld(lang, sub, p):
+	g = []
+	home = url(lang, "")
+	free = {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
+	if sub == "":
+		g.append({"@type": "WebSite", "@id": BASE + "#site", "name": "N2UGS CPS", "url": BASE, "inLanguage": ["en", "es"]})
+		g.append({"@type": "WebApplication", "@id": BASE + "#cps", "name": "N2UGS CPS", "url": home, "description": p["desc"],
+			"applicationCategory": "UtilitiesApplication", "operatingSystem": "Windows, macOS, Linux, ChromeOS",
+			"browserRequirements": "Chrome or Edge with Web Serial", "isAccessibleForFree": True, "offers": free,
+			"license": "https://opensource.org/license/mit", "screenshot": OG, "image": OG, "codeRepository": REPO,
+			"author": {"@type": "Person", "name": "N2UGS", "url": "https://github.com/einsteine77"},
+			"featureList": ["DM-32UV firmware install, update, backup and restore",
+				"Codeplug editor: channels, zones, talkgroups, contacts, scan lists",
+				"P25 and DMR Tier III / Connect Plus trunked systems", "DMR ID database and RadioReference import",
+				"APRS Map builder from OpenStreetMap", "Works offline as an installed app"]})
+		g.append({"@type": "SoftwareApplication", "@id": BASE + "#firmware", "name": "N2UGS Firmware for the Baofeng DM-32UV",
+			"softwareVersion": FW_VER, "applicationCategory": "UtilitiesApplication", "operatingSystem": "Baofeng DM-32UV",
+			"isAccessibleForFree": True, "offers": free, "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+			"downloadUrl": home + "flash/", "codeRepository": REPO + "/tree/firmware-source", "image": OG})
+		g.append({"@type": "FAQPage", "@id": home + "#faq", "mainEntity": [{"@type": "Question", "name": q,
+			"acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in FAQ[lang]]})
+	else:
+		g.append({"@type": "BreadcrumbList", "itemListElement": [
+			{"@type": "ListItem", "position": 1, "name": "N2UGS CPS", "item": home},
+			{"@type": "ListItem", "position": 2, "name": p["crumb"], "item": url(lang, sub)}]})
+		g.append({"@type": "WebApplication", "name": p["title"].split(" · ")[0], "url": url(lang, sub), "description": p["desc"],
+			"applicationCategory": "UtilitiesApplication", "operatingSystem": "Windows, macOS, Linux, ChromeOS",
+			"isAccessibleForFree": True, "offers": free, "isPartOf": {"@id": BASE + "#site"}})
+	return json.dumps({"@context": "https://schema.org", "@graph": g}, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+
+
+def page(lang, sub, p):
+	path = os.path.join(ROOT, ("es/" if lang == "es" else "") + sub + "index.html")
+	with open(path, encoding="utf-8") as f:
+		s = f.read()
+	s = re.sub(r"<title>.*?</title>", f"<title>{e(p['title'])}</title>", s, count=1)
+	for k, v in (("name=\"description\"", p["desc"]), ("property=\"og:title\"", p["title"]), ("property=\"og:description\"", p["desc"])):
+		s = re.sub(r'<meta ' + k + r' content="[^"]*">', f'<meta {k} content="{e(v)}">', s, count=1)
+	s = re.sub(r"\n<!-- seo -->.*?<!-- /seo -->", "", s, flags=re.S)
+	alt = "Baofeng DM-32UV firmware and CPS: the radio showing the APRS Map" if lang == "en" else \
+		"Firmware y CPS del Baofeng DM-32UV: la radio con el Mapa APRS"
+	other = "es_ES" if lang == "en" else "en_US"
+	block = f"""
+<!-- seo -->
+<link rel="canonical" href="{url(lang, sub)}">
+<link rel="alternate" hreflang="en" href="{url('en', sub)}">
+<link rel="alternate" hreflang="es" href="{url('es', sub)}">
+<link rel="alternate" hreflang="x-default" href="{url('en', sub)}">
+<meta property="og:url" content="{url(lang, sub)}">
+<meta property="og:image" content="{OG}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{e(alt)}">
+<meta property="og:locale:alternate" content="{other}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{e(p['title'])}">
+<meta name="twitter:description" content="{e(p['desc'])}">
+<meta name="twitter:image" content="{OG}">
+<meta name="author" content="N2UGS">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<script type="application/ld+json">{ld(lang, sub, p)}</script>
+<!-- /seo -->"""
+	k = s.index('<meta name="generator"')
+	s = s[:k].rstrip("\n") + block + "\n" + s[k:]
+	if sub == "":
+		qs = "".join(f'\t\t<details class="faq-item"{" open" if i == 0 else ""}><summary>{e(q)}</summary><p>{e(a)}</p></details>\n'
+			for i, (q, a) in enumerate(FAQ[lang]))
+		title = "Questions" if lang == "en" else "Preguntas frecuentes"
+		sec = f"""<section class="wrap home-section" aria-labelledby="faq-title" id="faq">
+	<h2 id="faq-title">{title}</h2>
+	<div class="faq-list">
+{qs}	</div>
+</section>
+
+"""
+		s = re.sub(r'<section class="wrap home-section" aria-labelledby="faq-title" id="faq">.*?</section>\n\n', "", s, flags=re.S)
+		k = s.index('<section class="wrap home-section home-help"')
+		s = s[:k] + sec + s[k:]
+	with open(path, "w", encoding="utf-8") as f:
+		f.write(s)
+
+
+def sitemap():
+	today = datetime.date.today().isoformat()
+	out = ['<?xml version="1.0" encoding="UTF-8"?>',
+		'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">']
+	for sub, pri in (("", "1.0"), ("flash/", "0.9"), ("codeplug/", "0.9")):
+		for lang in ("en", "es"):
+			out.append(f"  <url><loc>{url(lang, sub)}</loc><lastmod>{today}</lastmod><priority>{pri}</priority>")
+			for alt in ("en", "es"):
+				out.append(f'    <xhtml:link rel="alternate" hreflang="{alt}" href="{url(alt, sub)}"/>')
+			out.append(f'    <xhtml:link rel="alternate" hreflang="x-default" href="{url("en", sub)}"/>')
+			out.append("  </url>")
+	out.append("</urlset>\n")
+	with open(os.path.join(ROOT, "sitemap.xml"), "w", encoding="utf-8") as f:
+		f.write("\n".join(out))
+
+
+def noindex_404():
+	for name in ("404.html", "es/404.html"):
+		path = os.path.join(ROOT, name)
+		with open(path, encoding="utf-8") as f:
+			s = f.read()
+		if 'name="robots"' not in s:
+			s = s.replace('<meta name="viewport"', '<meta name="robots" content="noindex">\n<meta name="viewport"', 1)
+			with open(path, "w", encoding="utf-8") as f:
+				f.write(s)
+
+
+if __name__ == "__main__":
+	for (lang, sub), p in PAGES.items():
+		page(lang, sub, p)
+	sitemap()
+	noindex_404()
+	print("seo: 6 pages, sitemap.xml; firmware", FW_VER)

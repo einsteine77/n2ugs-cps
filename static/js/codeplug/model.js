@@ -13,7 +13,7 @@ import {
 	ZONE_BITMAP, ZONE_DATA, ZONE_RECORD, CONTACTS, CONTACT_SIZE, decodeContact, encodeContact, LIST_COUNTS, LISTS,
 	LIST_SIZE, decodeList, encodeList, DTMF_CONTACTS, decodeDtmf, encodeDtmf, validDtmf, APRS_BASE, APRS_SIZE,
 	decodeAprs, encodeAprs, decodeGeneral, encodeGeneral, VFO, LUCZ,
-} from "./records.js?v=33a41e9d75";
+} from "./records.js?v=4afcd01af9";
 import { parseTone, nameBytes } from "./fields.js?v=33f6aa5be1";
 import { readHeader } from "./iddb.js?v=acc878c452";
 import { decodeChannelMdc, mdcDmrId, validateChannelMdc } from "./mdctx.js?v=8d56a2f97e";
@@ -21,7 +21,7 @@ import { decodeMdc, withMdcContacts, encodeMdcTable, encodeMdcIddb, validateMdc 
 import { decodeFire, encodeFire, OLD_FIRE_KEYS, validateFire } from "./firetones.js?v=8641bd74ec";
 import { decodeIdRanges, encodeIdRanges, validateIdRanges } from "./idranges.js?v=f1121f8a35";
 import { decodeArea, keyValid, KEYS, RECORD_KEYS, recordValid, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=4217a3fb1e";
-import { decodeModes, encodeModes, syncModes, setKind, removeModes, validateModes, modeAreaUse, MODE_LIMITS } from "./channelmodes.js?v=09e3addf86";
+import { decodeModes, encodeModes, syncModes, setKind, removeModes, validateModes, modeAreaUse, MODE_LIMITS } from "./channelmodes.js?v=777a3d0fcc";
 
 import { decodeKpg, encodeKpg, syncKpg } from "./kpg.js?v=80eb835bbb";
 import { decodeContactModes, encodeContactModes, idOutOfRange, decodeContactSystems, encodeContactSystems } from "./contactmodes.js?v=2fb97fcd24";

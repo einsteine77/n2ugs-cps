@@ -1,0 +1,45 @@
+{
+ "about": "What's new, newest first. The site shows the first entry once to each visitor (static/js/whatsnew.js); the What's new button shows it again. Add an entry with each firmware or CPS release.",
+ "releases": [
+  {
+   "id": "2026.12.12-cp28",
+   "date": "2026-12-12",
+   "firmware": "2026.12.12-cp28-n2ugs",
+   "cps": "2026.12.12",
+   "en": {
+    "title": "N2UGS Firmware cp28 and a new CPS",
+    "firmware": [
+     "APRS Map: a street map of your area on the radio, with the stations you hear drawn with their APRS symbols and calls. Open it from Tools > APRS Map, or put it on a key.",
+     "Tracking tunes the radio to the APRS frequency and gives your channel back when you leave the map. With no map loaded, you get radar rings around you instead.",
+     "WaveX-style menus: a grid of app tiles on the menu and lists on rounded cards, in the WaveX display style.",
+     "Trunked listen-only channels: press Up or Down for a list of the monitored talkgroups, and pick one to listen to on its own.",
+     "The Home status card shows the talkgroup you're monitoring, or the one a call lands on, and goes back to the GPS card when there is none."
+    ],
+    "cps": [
+     "A new APRS Map tab: search for a place, choose a radius, build the map from OpenStreetMap, preview it and write it to the radio. Maps can be saved and opened as .n2map files.",
+     "APRS Map can be assigned to a key.",
+     "The DMR ID database now stops below the map's space (up to about 5.4 MB).",
+     "A new look for the site, and this What's new window."
+    ],
+    "note": "Writing a map needs cp28 or later on the radio. Update the firmware first, then write the map from the editor."
+   },
+   "es": {
+    "title": "Firmware N2UGS cp28 y un CPS nuevo",
+    "firmware": [
+     "Mapa APRS: un mapa de calles de tu zona en la radio, con las estaciones que escuchas dibujadas con sus símbolos APRS y sus indicativos. Ábrelo en Herramientas > Mapa APRS o asígnalo a una tecla.",
+     "Seguimiento sintoniza la radio en la frecuencia APRS y te devuelve tu canal al salir del mapa. Sin un mapa cargado, ves anillos de radar a tu alrededor.",
+     "Menús estilo WaveX: una cuadrícula de iconos en el menú y listas en tarjetas redondeadas, con el estilo de pantalla WaveX.",
+     "Canales troncales de solo escucha: pulsa Arriba o Abajo para ver la lista de grupos monitorizados y elige uno para escucharlo solo.",
+     "La tarjeta de estado de Inicio muestra el grupo que monitorizas, o el grupo al que llega una llamada, y vuelve a la tarjeta GPS cuando no hay ninguno."
+    ],
+    "cps": [
+     "Nueva pestaña Mapa APRS: busca un lugar, elige un radio, crea el mapa con datos de OpenStreetMap, revísalo y escríbelo en la radio. Los mapas se guardan y abren como archivos .n2map.",
+     "Mapa APRS se puede asignar a una tecla.",
+     "La base de datos de ID DMR ahora termina por debajo del espacio del mapa (hasta unos 5,4 MB).",
+     "Un aspecto nuevo para el sitio y esta ventana de novedades."
+    ],
+    "note": "Para escribir un mapa la radio necesita cp28 o posterior. Actualiza primero el firmware y después escribe el mapa desde el editor."
+   }
+  }
+ ]
+}

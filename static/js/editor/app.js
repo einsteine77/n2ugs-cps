@@ -5,26 +5,26 @@
 // written back to the radio. Everything runs in the page; the codeplug never leaves it unless the user puts it in a
 // bug report (report.js). The working codeplug is kept in this browser (IndexedDB) so a reload doesn't lose edits.
 
-import { openRrImport } from "./rrpart.js?v=342c7fd736";
-import { w2RadioPart } from "./w2radio.js?v=d9d80354ac";
-import { personalityTab } from "./kpg.js?v=a5763dd26e";
-import { scanTab } from "./scan.js?v=82992a8cb2";
-import { talkgroupsTab } from "./talkgroups.js?v=5e3455f335";
+import { openRrImport } from "./rrpart.js?v=a90895804a";
+import { w2RadioPart } from "./w2radio.js?v=de4220d3bb";
+import { personalityTab } from "./kpg.js?v=7e75d1cc10";
+import { scanTab } from "./scan.js?v=fd6edfef80";
+import { talkgroupsTab } from "./talkgroups.js?v=848e2e398e";
 import { isTalkgroup } from "../codeplug/contactfolders.js?v=350075d87d";
 import { supportAfterSuccess } from "../support.js?v=10ba9525e4";
 import { h, t, ROOT, HOME, button, notice, download, progressBar, num as fmtNum, date as fmtDate } from "../flasher/dom.js?v=324137b649";
 import { equal } from "../flasher/bytes.js?v=b13dcbcbc9";
 import { SerialStream, serialSupported, serialApi, N2UGS_USB, browserErrorKey, knownRadioPort } from "../flasher/link.js?v=876e3dd967";
 import { CodeplugImage, IDDB_HEADER, EDITOR_REGIONS } from "../codeplug/image.js?v=703fd88836";
-import { decode, encode, empty, remove, validate, newChannel, newContact, numberAll, assignNumbers } from "../codeplug/model.js?v=774650d519";
-import { LIMITS, decodeGeneral } from "../codeplug/records.js?v=33a41e9d75";
+import { decode, encode, empty, remove, validate, newChannel, newContact, numberAll, assignNumbers } from "../codeplug/model.js?v=5c84a43a7e";
+import { LIMITS, decodeGeneral } from "../codeplug/records.js?v=4afcd01af9";
 import { BOOT_IMAGE_EDGE, packBootImage } from "../codeplug/bootimage.js?v=6e2dafd957";
-import { CpsSerial, TransportError, estimate, keepIdentity, IDENTITY, iddbRanges } from "../codeplug/transport.js?v=33c244f242";
+import { CpsSerial, TransportError, estimate, keepIdentity, IDENTITY, iddbRanges } from "../codeplug/transport.js?v=0647d75a9a";
 import { FastError } from "../codeplug/fastlink.js?v=6edb4f663a";
 import { areaForWrite, KEYS, RECORD_KEYS, SIG_STEPS, SIG_HZ_MAX, SIG_HZ_UNIT, SIG_MS_MAX, recordValid, sameRecord } from "../codeplug/kv.js?v=4217a3fb1e";
 import { toSerial, CLICK_WAIT_MS } from "../flasher/netmode.js?v=b609664e43";
 import { convert as convertDb, readHeader as dbHeader } from "../codeplug/iddb.js?v=acc878c452";
-import { convertIddb, iddbEnd } from "../codeplug/sources/output.js?v=8c00c52ea6";
+import { convertIddb, iddbEnd } from "../codeplug/sources/output.js?v=7a7c834af5";
 import { FakeCpsRadio } from "../codeplug/fakecps.js?v=96fe220db6";
 import { Grid } from "./grid.js?v=77fe694e63";
 import { History } from "./undo.js?v=15572a7b77";
@@ -32,13 +32,14 @@ import { unitHex, mdcIddbChanged } from "../codeplug/mdcunits.js?v=ac7b2835aa";
 import { mdcHex, parseMdcId } from "../codeplug/mdctx.js?v=8d56a2f97e";
 import { FIRE_MAX, QC2_GROUPS, newFireTone, playFire } from "../codeplug/firetones.js?v=8641bd74ec";
 import { ID_RANGE_MAX, newIdRange } from "../codeplug/idranges.js?v=f1121f8a35";
-import { bulkColumns, columns, channelForm, formDialog, membersDialog, refLabel, parseAreaKey } from "./views.js?v=1274b7c84c";
-import { systemsTab, systemsShown, modeSettingsPart, keyringPart } from "./modesview.js?v=e23c2ed67c";
+import { bulkColumns, columns, channelForm, formDialog, membersDialog, refLabel, parseAreaKey } from "./views.js?v=c289e392d6";
+import { systemsTab, systemsShown, modeSettingsPart, keyringPart } from "./modesview.js?v=9b7fdd1ef8";
 import { drawBootPreview, BOOT_PREVIEW_WIDTH, BOOT_PREVIEW_HEIGHT } from "./bootpreview.js?v=68ddc1886b";
-import { syncModes, withoutSecrets, MODE_KEY } from "../codeplug/channelmodes.js?v=09e3addf86";
-import { openFile, saveBytes, secretFreeBytes, stockAesAreaForWrite, tftpBytes, datedName, FileError, imageFrom, saveDraft, loadDraft, clearDraft } from "./files.js?v=36a6143b8f";
+import { syncModes, withoutSecrets, MODE_KEY } from "../codeplug/channelmodes.js?v=777a3d0fcc";
+import { openFile, saveBytes, secretFreeBytes, stockAesAreaForWrite, tftpBytes, datedName, FileError, imageFrom, saveDraft, loadDraft, clearDraft } from "./files.js?v=961d612704";
 import { extensions } from "./extensions.js?v=f1b127df20";
-import "./parts.js?v=a25f70df04";
+import "./parts.js?v=7932a6c687";
+import { aprsMapTab } from "./aprsmappart.js?v=be7784c691";
 import * as diag from "../diag.js?v=0363cffb3c";
 import { initReporting, reportedLine } from "../report.js?v=44ba5c4d9c";
 import { updateFor } from "../flasher/version.js?v=7514186121";
@@ -49,7 +50,7 @@ const TAB_GROUPS = [
 	["", ["radio"]],
 	["memory", ["channels", "zones", "w2scan", "w2pers"]],
 	["calling", ["talkgroups", "contacts", "idRanges", "rxLists", "dtmfContacts", "mdcUnits", "fireTones"]],
-	["network", ["systems", "aprs", "iddb"]],
+	["network", ["systems", "aprs", "aprsMap", "iddb"]],
 	["check", ["problems"]],
 ];
 // 20 px line icons, drawn for this editor
@@ -67,6 +68,7 @@ const TAB_ICONS = {
 	mdcUnits: "M4 7h11v10H4zM15 10l5-3v10l-5-3M7 10h2M7 13h5",
 	fireTones: "M12 3c1.5 3.2 5 5.4 5 10a5 5 0 0 1-10 0c0-2.2 1-3.8 2.2-5 .3 1.6 1 2.6 2 3 .1-3 .3-5.4.8-8zM10.5 17.5a1.5 1.5 0 0 0 3 0c0-1-.8-1.8-1.5-2.8-.7 1-1.5 1.8-1.5 2.8z",
 	aprs: "M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
+	aprsMap: "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14",
 	systems: "M12 10v11M8.5 21h7M12 10a2 2 0 1 0 0-.01M7.8 5.8a6 6 0 0 0 0 8.4M16.2 5.8a6 6 0 0 1 0 8.4M5 3a10 10 0 0 0 0 14M19 3a10 10 0 0 1 0 14",
 	iddb: "M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6",
 	problems: "M12 3.5l9.5 16.5h-19zM12 10v4.5M12 17.5h.01",
@@ -94,7 +96,7 @@ function tabIcon(k) {
 	return svg;
 }
 
-const TABS = ["radio", "channels", "zones", "w2scan", "w2pers", "talkgroups", "contacts", "idRanges", "rxLists", "dtmfContacts", "mdcUnits", "fireTones", "aprs", "systems", "iddb", "problems"];
+const TABS = ["radio", "channels", "zones", "w2scan", "w2pers", "talkgroups", "contacts", "idRanges", "rxLists", "dtmfContacts", "mdcUnits", "fireTones", "aprs", "aprsMap", "systems", "iddb", "problems"];
 const TABLE_MAX = { channels: LIMITS.channels, zones: LIMITS.zones, contacts: LIMITS.contacts, rxLists: LIMITS.rxLists, dtmfContacts: LIMITS.dtmfContacts, aprs: LIMITS.aprs, fireTones: FIRE_MAX, idRanges: ID_RANGE_MAX, mdcUnits: 65536 * 68 };	// MDC units: the ID database's, not contact slots
 
 const S = {
@@ -271,6 +273,7 @@ function renderView(p) {
 		h("div", { class: "w2-btns" }, button(t("editor.w2c.import_tg"), () => openRrImport(api()), { quiet: true })),
 		talkgroupsTab(kpgCtx(), "tg"));
 	if (tab === "iddb") return view.replaceChildren(extensions.iddbTab(api()));
+	if (tab === "aprsMap") return view.replaceChildren(aprsMapTab(api()));	// N2UGS
 	if (tab === "systems") return view.replaceChildren(systemsTab(api(), features()));
 	if (tab === "problems") return view.replaceChildren(problemsTab(p));
 	// a table: keep the grid (focus, sort, selection) when only its rows changed
@@ -937,8 +940,10 @@ async function connect() {
 		// &git_time=N: a build of a commit from that time (Unix seconds)
 		const hash = location.hash;
 		S.fake = S.fake || new FakeCpsRadio({ board: "DM-32UV", image: CodeplugImage.blank().bytes, foreign: hash === "#sim-foreign",
+			// #sim-map (N2UGS): firmware with the APRS Map, and the flash up to the image's end where it lives
+			...(hash.startsWith("#sim-map") ? { base: 0x700000, end: 0xF00000 } : {}),
 			// #sim-modes: firmware that runs every channel mode the editor knows (modes.js)
-			features: hash.startsWith("#sim-compact") ? "FM,DMR,SPLASH_COLOR,IDDB_COMPACT,SIG_TONES" : hash.startsWith("#sim-modes") ? "FM,DMR,SPLASH_COLOR,DMR_TRUNK,P25,P25_TRUNK,NXDN,SIG_TONES" : "FM,DMR,SPLASH_COLOR,SIG_TONES", release: hash.match(/[#&]release=([\w.]+)/)?.[1],
+			features: hash.startsWith("#sim-compact") ? "FM,DMR,SPLASH_COLOR,IDDB_COMPACT,SIG_TONES" : hash.startsWith("#sim-map") ? "FM,DMR,SIG_TONES,APRS_MAP" : hash.startsWith("#sim-modes") ? "FM,DMR,SPLASH_COLOR,DMR_TRUNK,P25,P25_TRUNK,NXDN,SIG_TONES" : "FM,DMR,SPLASH_COLOR,SIG_TONES", release: hash.match(/[#&]release=([\w.]+)/)?.[1],
 			gitTime: Number(hash.match(/[#&]git_time=(\d+)/)?.[1]) || 0 });
 		stream = S.fake.stream();
 	} else {
@@ -1315,7 +1320,7 @@ async function planWrite() {
 		const iddb = S.iddbChanged || (!!dbHeader(file.bytes) && !c.dbKnown) || mdcIddbChanged(S.model);	// N2UGS: MDC unit names live there
 		// a compact database to a radio that reads only format N goes as format N (iddb-compact.md 6)
 		let older = null;
-		if (iddb && dbHeader(file.bytes)?.format === "C" && !c.transport.compact) older = convertDb(file, "N", { end: c.transport.end });
+		if (iddb && dbHeader(file.bytes)?.format === "C" && !c.transport.compact) older = convertDb(file, "N", { end: Math.min(c.transport.end, iddbEnd(c.radio)) });	// N2UGS: below the APRS Map
 		stage = "plan write";
 		// the same codeplug with this radio's own name, ID and boot text kept, and what each would send
 		// (compared byte for byte: two plans can send the same number of bytes. The second is planned only when there
@@ -1426,6 +1431,42 @@ function writeChosen(c, { want }, iddb, prepared) {
 	});
 }
 
+// N2UGS: an APRS Map (aprsmappart.js) to the radio, on its own: only its 4 KB blocks that differ (transport.js
+// writeMap). Refused before anything is written by firmware without the map, and by a radio whose ID database still
+// reaches into the map's area (one written before the CPS kept it below)
+async function writeMapToRadio(bytes) {
+	let stage = "connect";
+	try {
+		const c = await connect();
+		if (!c) return;
+		await c.transport.identify(S.radios);
+		if (c.transport.probe.version?.programming_locked === "1") throw new TransportError("programming_locked");
+		if (!c.transport.aprsMap) return say(t("editor.amap.no_firmware", { radio: c.radio.name }), "warn");
+		if (c.transport.mapBase == null) throw new TransportError("map_no_room");
+		stage = "prepare radio";
+		if (!await ensureStorage(c)) return;
+		stage = "check radio";
+		await onLine(c);
+		stage = "check id database";
+		if (await c.transport.mapOverlapsIddb()) return say(t("editor.amap.iddb_overlap"), "bad");
+		stage = "write map";
+		const res = await withProgress(t("editor.amap.writing", { radio: c.radio.name }), async (bar, signal) => {
+			const r = await c.transport.writeMap(bytes, { signal, progress: (n, total) => bar.set(n, total, t("editor.progress.write")) });
+			if (r.plan.length) {
+				stage = "verify map";
+				await c.transport.verify(null, r.plan, { progress: (n, total) => bar.set(n, total, t("editor.progress.verify")) });
+			}
+			stage = "finish write";
+			await c.transport.finish();
+			return r;
+		});
+		diag.note("map written", { bytes: res.bytes, sectors: res.sectors });
+		say(res.sectors ? t("editor.amap.written", { radio: c.radio.name, n: res.sectors }) : t("editor.amap.same", { radio: c.radio.name }), "ok");
+	} catch (e) {
+		await fail(stage, e);
+	}
+}
+
 async function dropConnection() {
 	if (!S.conn) return;
 	S.lastRadioImage = S.conn.image || S.lastRadioImage;	// a bug report can still offer it
@@ -1515,6 +1556,7 @@ function api() {
 		// the radio's ID database when a read skipped it ({count, bytes, seconds}), and reading it now
 		get iddbSkipped() { return S.iddbSkipped; },
 		readSkippedIddb,
+		writeMap: (bytes) => exclusive(() => writeMapToRadio(bytes)),	// N2UGS: the APRS Map tab
 		encode: () => encode(S.model),
 		decode, numberAll,
 	};

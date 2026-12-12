@@ -577,3 +577,21 @@ dialog.fire-chart { width: min(46rem, 94vw); }
 .fire-pick { display: flex; gap: 8px; align-items: center; padding: 3px 0; cursor: pointer; }
 .fire-pick-name { flex: 1; }
 .fire-pick-hz { color: var(--muted); font-size: .84em; font-variant-numeric: tabular-nums; }
+
+/* N2UGS: the APRS Map tab (aprsmappart.js) */
+.amap { display: grid; gap: var(--space-4); max-width: 760px; --amap-paper: #f4f1ea; }
+.amap-step { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.amap-step h3 { margin: 0; }
+.amap-row { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
+.amap-row input[type="search"] { flex: 1 1 16rem; min-width: 0; }
+.amap-grid { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+.amap-field { display: grid; gap: var(--space-1); align-content: start; }
+.amap-field input, .amap-field select { width: 100%; box-sizing: border-box; height: auto; }
+.amap-check { display: inline-flex; gap: var(--space-1); align-items: center; }
+.amap-results { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.amap-results:empty { display: none; }
+.amap-results .btn { text-align: left; white-space: normal; width: 100%; }
+.amap-canvas { width: 100%; max-width: 480px; aspect-ratio: 1; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--amap-paper); }
+.amap-size { max-width: 480px; }
+.amap-status:empty { display: none; }
+:root:not([data-theme="light"]) .amap { --amap-paper: #1d1f22; }	/* the radio's dark map */

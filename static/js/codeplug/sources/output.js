@@ -5,15 +5,20 @@
 // the old one back.
 
 import * as iddb from "../iddb.js?v=acc878c452";
-import { LIMITS } from "../records.js?v=33a41e9d75";
-import { newContact } from "../model.js?v=774650d519";
+import { LIMITS } from "../records.js?v=4afcd01af9";
+import { newContact } from "../model.js?v=5c84a43a7e";
 import { format } from "./radioid.js?v=24e3fb98b3";
 import { foldLetters } from "../fields.js?v=33f6aa5be1";
+import { MAX_BYTES as MAP_MAX } from "../aprsmap.js?v=40db970e7a";
 
 // The room for the ID database: a radio's codeplug end as an image address (radios.json codeplug {base, end})
 export function iddbEnd(radio) {
 	const cp = radio?.codeplug;
-	return cp && cp.end > cp.base ? cp.end - cp.base : Infinity;
+	if (!(cp && cp.end > cp.base)) return Infinity;
+	const end = cp.end - cp.base;
+	// N2UGS: the APRS Map takes the image's last 2 MiB where the firmware keeps one (aprs-map.md 1): the database
+	// ends below it
+	return end - 0x20000 >= 2 * MAP_MAX ? end - MAP_MAX : end;
 }
 
 // The ID database's size for these records ([{id, text}]) and how many fit before end. Format N: textLen characters
