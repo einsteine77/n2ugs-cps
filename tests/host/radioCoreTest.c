@@ -11952,6 +11952,99 @@ static void test_t3_follow_all(void)
 	t3_cp_done();
 }
 
+// N2UGS: on a listen-only trunked channel a talk target chosen for now is the one talkgroup followed; the default again
+// follows the channel's whole RX group list. A system's own "follow every talkgroup" gives way to it, digital monitor
+// doesn't. On a system that transmits, a chosen target only changes what PTT calls
+static void t3_solo_follows(uint32_t tg, bool want)
+{
+	unsigned n = radio_t3v.followed;
+	t3_grant_tg(tg);
+	CHECK((radio_t3v.followed == n + 1u) == want);
+	radio_sm_t3_brief(&sm);		// what the screens get: the talkgroup landed on (N2UGS)
+	CHECK(sm.view.t3.call_tg == (want ? tg : 0u));
+	if (radio_t3v.state == T3_FOLLOW) {
+		t3_site_run(3000);	// the call ends: back on the TSCC
+	}
+	CHECK(radio_t3v.state == T3_CAMPED);
+	radio_sm_t3_brief(&sm);
+	CHECK(sm.view.t3.call_tg == 0);
+}
+
+static void test_t3_solo(void)
+{
+	t3_cp_zone(T3_OPT_PRIVATE | T3_OPT_LISTEN_ONLY, 0, 0, NULL);
+	chans[7].listen_list = 1;	// Main Ops 201 (the contact) and Local 9
+	req(RREQ_ZONE, 2);
+	t3_site_run(600);
+	CHECK(radio_t3v.state == T3_CAMPED);
+	t3_solo_follows(9, true);	// the whole list
+	t3_solo_follows(201, true);
+	t3_solo_follows(777, false);
+
+	req(RREQ_DMR_TARGET, 9);	// Local alone
+	run(20);
+	CHECK(sm.view.dmr.target_manual && sm.t3_solo);
+	radio_sm_t3_brief(&sm);
+	CHECK(sm.view.t3.solo);
+	t3_solo_follows(201, false);
+	t3_solo_follows(9, true);
+	req(RREQ_DMR_TARGET, 777);	// any talkgroup, in the list or not
+	run(20);
+	t3_solo_follows(9, false);
+	t3_solo_follows(777, true);
+	req(RREQ_DMR_TARGET_CLEAR, 0);	// all again
+	run(20);
+	CHECK(!sm.view.dmr.target_manual && !sm.t3_solo);
+	radio_sm_t3_brief(&sm);
+	CHECK(!sm.view.t3.solo);
+	t3_solo_follows(9, true);
+	t3_solo_follows(201, true);
+	t3_solo_follows(777, false);
+
+	// Another channel ends the choice
+	chans[8].listen_list = 1;
+	req(RREQ_DMR_TARGET, 9);
+	run(20);
+	req(RREQ_ZONE_POS, 1);
+	t3_site_run(120);
+	CHECK(sm.view.channel_number == 8 && !sm.t3_solo);
+	t3_solo_follows(201, true);
+	chans[8].listen_list = 0;
+	t3_cp_done();
+
+	// A system that follows every talkgroup: the one chosen alone, then everything again; monitor still hears all
+	t3_cp_zone(T3_OPT_PRIVATE | T3_OPT_LISTEN_ONLY | T3_OPT_MONITOR, 0, 0, NULL);
+	chans[7].listen_list = 1;
+	req(RREQ_ZONE, 2);
+	t3_site_run(600);
+	t3_solo_follows(778, true);
+	req(RREQ_DMR_TARGET, 9);
+	run(20);
+	t3_solo_follows(778, false);
+	t3_solo_follows(9, true);
+	req(RREQ_DMR_HEAR_ALL, 1);
+	run(20);
+	t3_solo_follows(778, true);
+	req(RREQ_DMR_HEAR_ALL, 0);
+	run(20);
+	t3_solo_follows(778, false);
+	req(RREQ_DMR_TARGET_CLEAR, 0);
+	run(20);
+	t3_solo_follows(778, true);
+	t3_cp_done();
+
+	// A system that transmits: the chosen target is PTT's, the list is still followed
+	t3_cp_zone(T3_OPT_PRIVATE, 0, 0, NULL);
+	chans[7].listen_list = 1;
+	req(RREQ_ZONE, 2);
+	t3_site_run(600);
+	req(RREQ_DMR_TARGET, 9);
+	run(20);
+	CHECK(!sm.t3_solo);
+	t3_solo_follows(201, true);
+	t3_cp_done();
+}
+
 // "Learn the system code" (dmr-trunking-codeplug.md 1): a listen-only system takes the first TSCC heard as its own,
 // whatever its NET says. A system that transmits never does: another network's TSCC stays foreign
 static void test_t3_learn_syscode(void)
@@ -13726,6 +13819,7 @@ int main(int argc, char **argv)
 	test_t3_fallback();
 	test_t3_mbc_rx();
 	test_t3_follow_all();
+	test_t3_solo();
 	test_t3_learn_syscode();
 #endif
 	test_dmr_stalled();

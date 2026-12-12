@@ -279,6 +279,8 @@ typedef struct {
 	uint8_t state;		// t3_state_t
 	uint8_t reg;		// t3_reg_t
 	uint16_t polls, poll_fails;	// short data polls from the menus, and those refused or unanswered
+	uint32_t call_tg;	// N2UGS: the talkgroup of the group voice call followed now, 0: none
+	bool solo;		// N2UGS: the channel follows one talkgroup picked alone (the talk target)
 } radio_t3_brief_t;
 
 // ... and all of it, for the debug link: radio_get_t3_view, one copy (the view itself is copied by every task)

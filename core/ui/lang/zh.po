@@ -69,7 +69,7 @@ msgctxt "TALK_TOAST_DEFAULT_NOW"
 msgid "Default now: "
 msgstr "现默认： "
 
-#: core/ui/ui_app.c
+#: core/ui/ui_app.c core/ui/ui_menus.c
 msgctxt "TALK_TOAST_TALKING_TO"
 msgid "Talking to "
 msgstr "正在呼叫 "
@@ -1223,6 +1223,71 @@ msgstr "数据包"
 msgctxt "HINT_OK_CHOOSE_BACK"
 msgid "OK choose  Back"
 msgstr "OK 选  返回"
+
+#: core/ui/ui_aprs_map.c
+msgctxt "APRS_MAP_TITLE_TRACK"
+msgid "APRS Track"
+msgstr "APRS 跟踪"
+
+#: core/ui/ui_aprs_map.c core/ui/ui_menus.c
+msgctxt "APRS_MAP_TITLE_MAP"
+msgid "APRS Map"
+msgstr "APRS 地图"
+
+#: core/ui/ui_aprs_map.c
+msgctxt "APRS_MAP_TITLE_RADAR"
+msgid "APRS Radar"
+msgstr "APRS 雷达"
+
+#: core/ui/ui_aprs_map.c
+msgctxt "APRS_MAP_CHECKING"
+msgid "Checking map "
+msgstr "正在校验地图 "
+
+#: core/ui/ui_aprs_map.c
+msgctxt "APRS_MAP_DAMAGED"
+msgid "Map damaged: radar"
+msgstr "地图损坏：雷达"
+
+#: core/ui/ui_aprs_map.c
+msgctxt "APRS_MAP_NO_FIX"
+msgid "No GPS fix"
+msgstr "无 GPS 定位"
+
+#: core/ui/ui_aprs_map.c
+msgctxt "APRS_MAP_HINT"
+msgid "Up/Dn zoom  2468 move"
+msgstr "上/下缩放 2468移动"
+
+#: core/ui/ui_aprs_map.c
+msgctxt "APRS_MAP_HINT_BACK"
+msgid "Up/Dn zoom  5 back"
+msgstr "上/下缩放 5回到我"
+
+#: core/ui/ui_aprs_map.c
+msgctxt "APRS_MAP_NO_FREQ"
+msgid "No APRS frequency: Tools > APRS"
+msgstr "无 APRS 频率：工具 > APRS"
+
+#: core/ui/ui_aprs_map.c
+msgctxt "APRS_MAP_MODE_TRACK"
+msgid "Tracking"
+msgstr "跟踪"
+
+#: core/ui/ui_aprs_map.c
+msgctxt "APRS_MAP_MODE_POSITION"
+msgid "My position"
+msgstr "我的位置"
+
+#: core/ui/ui_aprs_map.c
+msgctxt "APRS_MAP_MODE_TRACK_NOTE"
+msgid "tunes APRS"
+msgstr "调到 APRS"
+
+#: core/ui/ui_aprs_map.c
+msgctxt "APRS_MAP_MODE_HINT"
+msgid "1-2 open  Back"
+msgstr "1-2 打开  返回"
 
 #: core/ui/ui_dual.c core/ui/ui_screens.c
 msgctxt "CHIP_NO_TONE"
@@ -4359,6 +4424,11 @@ msgctxt "KEYFN_VALUE_BRIGHT_DARK"
 msgid "Bright / Dark mode"
 msgstr ""
 
+#: core/ui/ui_menus.c
+msgctxt "KEYFN_VALUE_APRS_MAP"
+msgid "APRS Map"
+msgstr "APRS 地图"
+
 #: core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "TITLE_EMERGENCY"
 msgid "Emergency"
@@ -5178,6 +5248,31 @@ msgstr "通话对象"
 msgctxt "PICKER_HINT"
 msgid "{PTT once  OK use  Hold OK set|OK use  Hold OK set}"
 msgstr "{PTT 一次  OK 使用  长按 OK 设定|OK 使用  长按 OK 设定}"
+
+#: core/ui/ui_menus.c
+msgctxt "TALK_TOAST_ALL_TALKGROUPS"
+msgid "All talkgroups"
+msgstr "全部通话组"
+
+#: core/ui/ui_menus.c
+msgctxt "TGL_NOW"
+msgid "Now"
+msgstr "当前"
+
+#: core/ui/ui_menus.c
+msgctxt "TALK_TOAST_ONLY"
+msgid "Only: "
+msgstr "仅: "
+
+#: core/ui/ui_menus.c
+msgctxt "TGL_TITLE"
+msgid "Talkgroups"
+msgstr "通话组"
+
+#: core/ui/ui_menus.c
+msgctxt "TGL_HINT"
+msgid "OK listen  Back cancel"
+msgstr "OK 收听  返回 取消"
 
 #: core/ui/ui_menus.c
 msgctxt "SCAN_ROW_SKIP_FOR_NOW"
@@ -6358,6 +6453,21 @@ msgstr ""
 msgctxt "WX_LOCKED"
 msgid "LOCKED"
 msgstr ""
+
+#: core/ui/ui_w2_styles.c
+msgctxt "WX_MONITORING"
+msgid "MONITORING"
+msgstr "监听"
+
+#: core/ui/ui_w2_styles.c
+msgctxt "WX_ON_TG"
+msgid "ON"
+msgstr "正在"
+
+#: core/ui/ui_w2_styles.c
+msgctxt "WX_LAST_TG"
+msgid "LAST"
+msgstr "上次"
 
 #: core/ui/ui_w2_styles.c
 msgctxt "WX_SIDE_B"

@@ -1403,6 +1403,7 @@ static void set_zone(radio_sm_t *sm, uint16_t index, const zone_t *z)
 #if CONFIG_DMR_TRUNK
 static bool t3_channel(radio_sm_t *sm, uint16_t number, const channel_t *ch);
 static void t3_off(radio_sm_t *sm);
+static void t3_follow(radio_sm_t *sm);
 #endif
 
 // A channel's own settings into the view, temporary changes dropped (P7)
@@ -2432,6 +2433,9 @@ static void dmr_set_manual(radio_sm_t *sm, uint32_t id, bool private_call, uint8
 		dmr_configure(sm);
 		sm->dmr_serial = dmr_call_view()->serial - 1u;	// publish the new target at the next tick
 	}
+#if CONFIG_DMR_TRUNK
+	t3_follow(sm);		// N2UGS: on a listen-only trunked channel, the one talkgroup followed
+#endif
 	changed(sm);
 }
 
@@ -4318,10 +4322,39 @@ static void t3_keep_kill(radio_sm_t *sm, uint32_t now_ms)
 // a call already followed plays to its end
 static void t3_monitor(radio_sm_t *sm)
 {
-	if (sm->t3_monitor_set || hear_all_on(sm)) {
+	// N2UGS: a talkgroup chosen alone (t3_follow) mutes the system's own follow-everything; digital monitor still hears all
+	if ((sm->t3_monitor_set && !sm->t3_solo) || hear_all_on(sm)) {
 		t3s.cfg.opts |= T3_OPT_MONITOR;
 	} else {
 		t3s.cfg.opts &= (uint16_t)~T3_OPT_MONITOR;
+	}
+}
+
+// N2UGS: on a listen-only trunked channel the talk target chosen for now (Up / Down, the picker) is the one talkgroup
+// followed, so each talkgroup of the channel's RX group list can be heard alone; back to the channel's default follows
+// the whole list again. On a system that transmits a chosen target only changes what PTT calls, as before. The engine
+// reads the talkgroups at each grant: a call already followed plays to its end
+static void t3_follow(radio_sm_t *sm)
+{
+	if (!sm->t3_tagged || sm->view.vfo) {
+		return;
+	}
+	bool solo = sm->manual && !sm->manual_private && (t3s.cfg.opts & T3_OPT_LISTEN_ONLY) != 0;
+	if (!solo && !sm->t3_solo) {
+		return;
+	}
+	uint8_t ntg = t3s.cfg.ntg;
+	t3_tg_t tg[T3_TG_MAX];
+	memcpy(tg, t3s.cfg.tg, sizeof(tg));
+	if (solo) {
+		radio_t3_solo(&t3s, sm->manual_id);
+	} else {
+		radio_t3_talk(&sm->view.ch, &t3s);
+	}
+	sm->t3_solo = solo;
+	t3_monitor(sm);
+	if (sm->t3_on && (ntg != t3s.cfg.ntg || memcmp(tg, t3s.cfg.tg, ntg * sizeof(tg[0])) != 0)) {
+		t3_ms_groups_changed(&t3m, sm->t3_now);
 	}
 }
 
@@ -4415,6 +4448,8 @@ void radio_sm_t3_brief(radio_sm_t *sm)
 	b->reg = x->reg;
 	b->polls = x->polls;
 	b->poll_fails = x->poll_fails;
+	b->call_tg = x->on && x->state == T3_FOLLOW && x->call_group && !x->call_data ? x->call_dst : 0;
+	b->solo = sm->t3_solo;
 }
 
 // RADIO_T3_START: the debug link's staged system, on whatever channel the radio is on
@@ -4456,6 +4491,7 @@ static void t3_leave(radio_sm_t *sm)
 static void t3_off(radio_sm_t *sm)
 {
 	t3_leave(sm);
+	sm->t3_solo = false;
 	sm->t3_pending = false;
 	sm->t3_tagged = false;
 	sm->t3_fb = 0;
@@ -4478,6 +4514,7 @@ static bool t3_channel(radio_sm_t *sm, uint16_t number, const channel_t *ch)
 	radio_t3v.fallback = 0;
 	radio_t3v.unavail = false;
 	sm->t3_tagged = true;
+	sm->t3_solo = false;		// a talkgroup chosen alone ends with its channel (N2UGS)
 	sm->t3_recheck = ch->accept_bad_crc;
 	if (sm->t3_on && t3s.sys == ch->system && sm->t3_ch_rx == ch->rx_only && sm->t3_kv == codeplug_kv_serial()) {
 		// Another channel of the system running: the same TSCC, the new channel's talkgroups
@@ -4485,6 +4522,7 @@ static bool t3_channel(radio_sm_t *sm, uint16_t number, const channel_t *ch)
 		t3_tg_t tg[T3_TG_MAX];
 		memcpy(tg, t3s.cfg.tg, sizeof(tg));
 		radio_t3_talk(ch, &t3s);
+		t3_monitor(sm);
 		sm->t3_fb_number = radio_t3_fallback(number, &t3s, &sm->t3_fb_ch);
 		if (ntg != t3s.cfg.ntg || memcmp(tg, t3s.cfg.tg, ntg * sizeof(tg[0])) != 0) {
 			t3_ms_groups_changed(&t3m, sm->t3_now);
@@ -11925,6 +11963,9 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 				dmr_configure(sm);
 				sm->dmr_serial = dmr_call_view()->serial - 1u;
 			}
+#if CONFIG_DMR_TRUNK
+			t3_follow(sm);	// N2UGS: the channel's whole RX group list again
+#endif
 			changed(sm);
 		}
 		break;

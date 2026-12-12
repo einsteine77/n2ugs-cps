@@ -532,8 +532,11 @@ static const w2_pal_t fut_band = {
 	RGB565(47, 111, 208), RGB565(255, 255, 255), RGB565(95, 94, 90), RGB565(255, 255, 255)
 };
 
+
 int ui_w2_style_top(const radio_view_t *v, const ui_state_t *s, radio_state_t st, const char *prefix, const char *name)
 {
+	if (s->w2_style == UI_W2_STYLE_WAVEX)
+		return -1;	// N2UGS: WaveX's menus: draw_top_as calls ui_wx_top itself (off this frame: stack check)
 	const w2_pal_t *p = style_pal(s->w2_style);
 	if (p != NULL && s->w2_style == UI_W2_STYLE_MODERN)
 		p = &fut_band;
@@ -793,6 +796,79 @@ static void wx_status(const radio_view_t *v, const ui_state_t *s, const ui_w2_fa
 		wx_round(px + 3, 6, 4, 4, 2, p->bg);
 	}
 }
+
+#if CONFIG_DMR_TRUNK
+// N2UGS: on a trunked channel the status card names the talkgroup instead of the last caller or GPS, in two lines: a
+// label (and the talkgroup's ID) over its name. One talkgroup followed (the channel's, or one picked alone):
+// "MONITORING". An RX group list: the talkgroup a call lands on ("ON", green while it's heard), then that one
+// ("LAST"); before any call there is no talkgroup to show, and the card is GPS's as on any channel. The talkgroup setting decides ID and name (0 both, 1 the
+// ID, 2 the name): an ID alone goes on the second line. True when written; *live: a call is heard
+static bool wx_trunk_card(const radio_view_t *v, const ui_state_t *s, sbuf_t *top, sbuf_t *line, bool *live)
+{
+	// What the channel follows, looked up once per channel and list (the codeplug read stays out of every frame)
+	static uint16_t ch, ch_list;
+	static bool multi;
+	static uint32_t landed;		// the last talkgroup a call landed on, on this channel
+	static char landed_name[CODEPLUG_NAME_LEN + 1];
+	*live = false;
+	if (v->vfo || v->ch.kind != CODEPLUG_KIND_DMR_TRUNK || v->t3.sys == 0) {
+		ch = 0;
+		return false;
+	}
+	if (ch != v->channel_number || ch_list != v->ch.listen_list) {
+		static listen_list_t l;	// static: not on the task's stack
+		contact_t c;
+		ch = v->channel_number;
+		ch_list = v->ch.listen_list;
+		multi = false;
+		landed = 0;
+		if (v->ch.listen_list && codeplug_listen_list(v->ch.listen_list, &l)) {
+			for (uint8_t i = 0; i < l.count && !multi; i++)
+				multi = codeplug_contact(l.contacts[i], &c) && c.type == CONTACT_GROUP;
+		}
+	}
+	uint32_t tg = v->t3.call_tg;
+	if (tg != 0 && tg != landed) {
+		contact_t c;
+		landed = tg;
+		landed_name[0] = '\0';
+		if (v->dmr.call.group && v->dmr.call.dst == tg && v->dmr.call.dst_name[0])
+			strcpy(landed_name, v->dmr.call.dst_name);
+		else if (codeplug_contact_find(tg, true, &c))
+			strcpy(landed_name, c.name);
+	}
+	uint32_t id;
+	const char *name;
+	if (!multi || v->t3.solo) {
+		// One talkgroup: where the channel listens (and talks)
+		if (v->dmr.target_id == 0 || v->dmr.target_private)
+			return false;
+		sb_str(top, TR(WX_MONITORING, "MONITORING"));
+		id = v->dmr.target_id;
+		name = v->dmr.target_name;
+		*live = tg == id;
+	} else if (tg != 0 || landed != 0) {
+		sb_str(top, tg != 0 ? TR(WX_ON_TG, "ON") : TR(WX_LAST_TG, "LAST"));
+		id = landed;
+		name = landed_name;
+		*live = tg != 0;
+	} else {
+		return false;	// no talkgroup yet: the GPS card as on any channel
+	}
+	bool named = name[0] != '\0' && s->w2_tg != 1;
+	if (named && s->w2_tg == 0) {
+		sb_str(top, " TG ");
+		sb_u32(top, id, 1);
+	}
+	if (named) {
+		sb_str(line, name);
+	} else {
+		sb_str(line, "TG ");
+		sb_u32(line, id, 1);
+	}
+	return true;
+}
+#endif
 
 static void wx_home(const radio_view_t *v, const ui_state_t *s, const wx_pal_t *p)
 {
@@ -1083,8 +1159,35 @@ static void wx_home(const radio_view_t *v, const ui_state_t *s, const wx_pal_t *
 	} else {
 		sb_str(&b, TR(WX_GPS_OFF, "GPS off"));
 	}
-	gfx_text_fit(L->small, buf, cw - 20 - rw - 10, fit, sizeof fit);
-	gfx_text_bg(L->small, x0, ty, fit, gc, p->card);
+#if CONFIG_DMR_TRUNK
+	// N2UGS: a trunked channel's talkgroup, in two lines (a label over the name); one line where the font won't fit
+	// with buffers of its own: anywhere else buf keeps the last caller (MDC-1200, fire tone, DMR) or GPS line above
+	char tg_top[32], tg_line[CODEPLUG_NAME_LEN + 16];
+	sbuf_t tb, lb;
+	bool tg_live;
+	sb_init(&tb, tg_top, sizeof tg_top);
+	sb_init(&lb, tg_line, sizeof tg_line);
+	if (wx_trunk_card(v, s, &tb, &lb, &tg_live)) {
+		const font_t *ft = L->tiny->h + L->small->h <= 30 ? L->tiny :
+				   font_aa_6x12.h + L->small->h <= 30 ? &font_aa_6x12 : NULL;
+		color_t tc = tg_live ? WX_GREEN : p->dim, nc = tg_live ? WX_GREEN : p->text;
+		int tw = cw - 20 - rw - 10;
+		if (ft != NULL) {
+			int top_y = gy + (32 - ft->h - L->small->h) / 2;
+			gfx_text_fit(ft, tg_top, tw, fit, sizeof fit);
+			gfx_text_bg(ft, x0, top_y, fit, tc, p->card);
+			gfx_text_fit(L->small, tg_line, tw, fit, sizeof fit);
+			gfx_text_bg(L->small, x0, top_y + ft->h, fit, nc, p->card);
+		} else {
+			gfx_text_fit(L->small, tg_line, tw, fit, sizeof fit);
+			gfx_text_bg(L->small, x0, ty, fit, nc, p->card);
+		}
+	} else
+#endif
+	{
+		gfx_text_fit(L->small, buf, cw - 20 - rw - 10, fit, sizeof fit);
+		gfx_text_bg(L->small, x0, ty, fit, gc, p->card);
+	}
 	// A fire tone page takes the status card for 15 s (any key ends it), red: the page and the department; no popup
 	if (s->banner.kind == UI_BANNER_FIRE) {
 		// Two lines: the page small on top, the department under it, whole
@@ -1106,6 +1209,170 @@ static void wx_home(const radio_view_t *v, const ui_state_t *s, const wx_pal_t *
 		gfx_text_fit(L->small, s->toast, cw - 20, fit, sizeof fit);
 		gfx_text_bg(L->small, cx + (cw - gfx_text_width(L->small, fit)) / 2, ty, fit, WX_WHITE, WX_BLUE);
 	}
+}
+
+// --- N2UGS: WaveX's menus ---
+// The status row as on Home, a large centered title, rows in a rounded card with the selection a lighter rounded
+// block, and Hub as an app grid of rounded tiles. The look of the WaveX firmware's menus, drawn with this firmware's
+// own code. Colors: the selection and the rules between rows, each mode
+#define WX_SEL_DARK	RGB565(58, 58, 60)
+#define WX_SEL_BRIGHT	RGB565(222, 222, 228)
+#define WX_SEP_DARK	RGB565(44, 44, 46)
+#define WX_SEP_BRIGHT	RGB565(216, 216, 220)
+#define WX_GRAY		RGB565(142, 142, 147)
+#define WX_STATUS_H	26	// the status row's height (wx_status)
+
+static const wx_pal_t *wx_menu_pal(void)
+{
+	return ui_theme_get() == UI_THEME_LIGHT ? &wx_bright : &wx_dark;
+}
+
+bool ui_wx_menu_colors(bool bright, ui_colors_t *c)
+{
+	const wx_pal_t *p = bright ? &wx_bright : &wx_dark;
+	c->bg = c->hint_bg = p->bg;
+	c->fg = c->chnum = p->text;
+	c->dim = p->dim;
+	c->line = bright ? WX_SEP_BRIGHT : WX_SEP_DARK;
+	c->focus = bright ? WX_SEL_BRIGHT : WX_SEL_DARK;
+	c->focus_fg = p->text;
+	c->idle = WX_BLUE;
+	return true;
+}
+
+void ui_wx_card(int x, int y, int w, int h)
+{
+	wx_round(x, y, w, h, 14, wx_menu_pal()->card);
+}
+
+void ui_wx_select(int x, int y, int w, int h, color_t c)
+{
+	wx_round(x, y, w, h, 10, c);
+}
+
+// The title under the status row: the screen's name large and centered; a prefix with a name over it, small and dim
+int ui_wx_top_h(const char *prefix, const char *name)
+{
+	const ui_layout_t *L = &ui_layout;
+	if (prefix == NULL && name == NULL)
+		return WX_STATUS_H;
+	return WX_STATUS_H + L->medium->h + 4 + (prefix != NULL && name != NULL && name[0] ? L->small->h : 0);
+}
+
+int ui_wx_top(const radio_view_t *v, const ui_state_t *s, radio_state_t st, const char *prefix, const char *name)
+{
+	const ui_layout_t *L = &ui_layout;
+	const wx_pal_t *p = wx_menu_pal();
+	int w = gfx_width();
+	char fit[48];
+	ui_w2_facts_t fa;
+	ui_w2_facts(v, s, &fa);
+	gfx_fill(0, 0, w, WX_STATUS_H, p->bg);
+	wx_status(v, s, &fa, p);
+	// The radio's state where the status row has room for it, in its color and its word (P5)
+	const char *word = st == RS_TX ? "TX" : st == RS_RX ? "RX" : st == RS_TX_DENIED ? TR(TOP_STATE_NO_TX, "NO TX") :
+			   NULL;
+	if (word != NULL) {
+		const font_t *f = L->small;
+		int cw = gfx_text_width(f, word) + 10, cx = (w - cw) / 2;
+		wx_round(cx, 3, cw, f->h + 2, (f->h + 2) / 2, st == RS_RX ? WX_GREEN : st == RS_TX ? WX_RED : WX_ORANGE);
+		gfx_text(f, cx + 5, 4, word, WX_WHITE);
+	}
+	if (prefix == NULL && name == NULL)
+		return WX_STATUS_H;
+	int y = WX_STATUS_H;
+	const char *big = prefix != NULL ? prefix : name;
+	const char *sub = prefix != NULL && name != NULL && name[0] ? name : NULL;
+	gfx_fill(0, y, w, ui_wx_top_h(prefix, name) - y, p->bg);
+	const font_t *tf = L->medium;
+	gfx_text_fit(tf, big, w - 8, fit, sizeof fit);
+	gfx_text(tf, (w - gfx_text_width(tf, fit)) / 2, y, fit, p->text);
+	y += tf->h;
+	if (sub != NULL) {
+		gfx_text_fit(L->small, sub, w - 8, fit, sizeof fit);
+		gfx_text(L->small, (w - gfx_text_width(L->small, fit)) / 2, y, fit, p->dim);
+		y += L->small->h;
+	}
+	return y + 4;
+}
+
+// A filled circle of radius r about (x, y)
+static void wx_dot(int x, int y, int r, color_t c)
+{
+	wx_round(x - r, y - r, 2 * r + 1, 2 * r + 1, r, c);
+}
+
+// The tiles' glyphs, white on the tile's color, drawn to the tile's size (s: its side, (x, y): its top left)
+static void wx_glyph(uint8_t icon, int x, int y, int s, color_t bg)
+{
+	const color_t g = WX_WHITE;
+	int cx = x + s / 2, cy = y + s / 2, u = s / 12 > 1 ? s / 12 : 1;	// u: one stroke
+	switch (icon) {
+	case UI_ICON_PHONE:	// a handset, ear and mouth pieces on a slanted grip
+		gfx_line(cx - 3 * u, cy - 3 * u, cx + 3 * u, cy + 3 * u, 2 * u, g);
+		wx_dot(cx - 4 * u, cy - 3 * u, 2 * u, g);
+		wx_dot(cx + 3 * u, cy + 4 * u, 2 * u, g);
+		break;
+	case UI_ICON_CONTACTS:	// a head and shoulders
+		wx_dot(cx, cy - 2 * u, 2 * u + u / 2, g);
+		wx_round(cx - 4 * u, cy + 2 * u, 8 * u + 1, 4 * u, 2 * u, g);
+		break;
+	case UI_ICON_MESSAGES:	// a speech bubble with its tail
+		wx_round(cx - 5 * u, cy - 4 * u, 10 * u + 1, 7 * u, 3 * u, g);
+		gfx_line(cx - 3 * u, cy + 2 * u, cx - 4 * u, cy + 5 * u, 2 * u, g);
+		break;
+	case UI_ICON_RECENT:	// a clock face
+		wx_dot(cx, cy, 5 * u, g);
+		wx_dot(cx, cy, 4 * u, bg);
+		gfx_line(cx, cy, cx, cy - 3 * u, u, g);
+		gfx_line(cx, cy, cx + 2 * u, cy + u, u, g);
+		break;
+	case UI_ICON_ZONES:	// three stacked layers
+		for (int k = 0; k < 3; k++)
+			wx_round(cx - 5 * u + k * u, cy - 4 * u + k * 3 * u, 10 * u - 2 * k * u + 1, 2 * u, u, g);
+		break;
+	case UI_ICON_CHANNELS:	// a list: three rows, each with its dot
+		for (int k = -1; k <= 1; k++) {
+			wx_dot(cx - 4 * u, cy + k * 3 * u, u, g);
+			gfx_fill(cx - 2 * u, cy + k * 3 * u - u / 2, 7 * u, u > 1 ? u : 1, g);
+		}
+		break;
+	case UI_ICON_TOOLS:	// a wrench: the handle and its open head
+		gfx_line(cx - 4 * u, cy + 4 * u, cx + u, cy - u, 2 * u, g);
+		wx_dot(cx + 2 * u, cy - 2 * u, 3 * u, g);
+		wx_dot(cx + 3 * u, cy - 3 * u, u + u / 2, bg);
+		break;
+	case UI_ICON_SETTINGS:	// a gear: eight teeth round a ring
+		for (int k = 0; k < 8; k++) {
+			static const int8_t dx[8] = { 0, 4, 6, 4, 0, -4, -6, -4 }, dy[8] = { -6, -4, 0, 4, 6, 4, 0, -4 };
+			wx_dot(cx + dx[k] * u * 3 / 4, cy + dy[k] * u * 3 / 4, u + u / 2, g);
+		}
+		wx_dot(cx, cy, 4 * u, g);
+		wx_dot(cx, cy, 2 * u, bg);
+		break;
+	case UI_ICON_MAP:	// a location pin
+		wx_dot(cx, cy - 2 * u, 4 * u, g);
+		gfx_line(cx - 2 * u, cy + u, cx, cy + 5 * u, 2 * u, g);
+		gfx_line(cx + 2 * u, cy + u, cx, cy + 5 * u, 2 * u, g);
+		wx_dot(cx, cy - 2 * u, 3 * u / 2, bg);
+		break;
+	default:
+		break;
+	}
+}
+
+void ui_wx_tile(uint8_t icon, int x, int y, int size, bool focus)
+{
+	static const color_t col[] = { WX_GRAY, WX_GREEN, WX_ORANGE, WX_PURPLE, WX_BLUE, WX_TEAL, WX_CYAN, WX_GRAY,
+		WX_GRAY, WX_RED };
+	color_t c = icon < sizeof col / sizeof col[0] ? col[icon] : WX_GRAY;
+	int r = size / 4;
+	if (focus) {
+		wx_round(x - 4, y - 4, size + 8, size + 8, r + 4, WX_ORANGE);
+		wx_round(x - 2, y - 2, size + 4, size + 4, r + 2, wx_menu_pal()->bg);
+	}
+	wx_round(x, y, size, size, r, c);
+	wx_glyph(icon, x, y, size, c);
 }
 
 bool ui_w2_style_home(const radio_view_t *v, const ui_state_t *s)

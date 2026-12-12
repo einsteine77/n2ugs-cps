@@ -255,6 +255,10 @@
 #ifndef CONFIG_W2_STYLES
 #define CONFIG_W2_STYLES		0
 #endif
+// N2UGS: the APRS Map (core/ui/ui_aprs_map.c): off unless the build turns it on (config/features.mk)
+#ifndef CONFIG_APRS_MAP
+#define CONFIG_APRS_MAP		0
+#endif
 // W2WFP audio: EQ styles and the receive sensitivity gate (docs/spec/w2wfp.md 36): off unless a board turns it on
 #ifndef CONFIG_W2_AUDIO
 #define CONFIG_W2_AUDIO		0

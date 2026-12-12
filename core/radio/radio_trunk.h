@@ -91,6 +91,9 @@ void radio_t3_dial_args(const char *digits, uint32_t w[2]);
 bool radio_t3_load(uint8_t n, radio_t3_setup_t *s);
 // The channel's talk target and the talkgroups of its RX group list into s (replacing any)
 void radio_t3_talk(const channel_t *ch, radio_t3_setup_t *s);
+// One talkgroup alone into s, talked to and followed, in place of the channel's (N2UGS: a talk target chosen on a
+// listen-only channel, radio_sm.c t3_follow); no all-calls from the channel's list
+void radio_t3_solo(radio_t3_setup_t *s, uint32_t tg);
 // Whether system n is usable
 bool radio_t3_usable(uint8_t n);
 // System n's name (CODEPLUG_NAME_LEN + 1 bytes); false when it is absent or not a Tier III one

@@ -169,6 +169,33 @@ from a few seconds to a few minutes; indoors there may be none.
 Turning GPS off clears the displayed measurements. After switching it back on, **Position** fills in the readings
 as the receiver sends them. Check **Sky** to see which satellite systems the receiver reports.
 
+## APRS Map (N2UGS)
+
+On builds with the WaveX look, **Tools > APRS Map** (the last row) shows the stations you have heard, with their APRS
+symbols and calls, on a street map around you. You can also put it on a key: Settings > Keys, **APRS Map**.
+
+It first asks how to open:
+
+- **Tracking** tunes the radio to the APRS frequency (the one Tools > APRS uses), on FM, so you hear and map
+  stations as they beacon. Leaving the map puts your channel or VFO back.
+- **My position** opens the map and leaves the radio where it is.
+
+The map comes from the CPS: on its **APRS Map** page, search for a place, choose a radius (up to 150 km), and
+write it to the radio. It is built from OpenStreetMap data (roads, rail, rivers and lakes) and takes up to 2 MB.
+With no map loaded, or a damaged one, you get radar rings around you instead, still with every station on them.
+The first time you open a new map, the radio checks it for a moment ("Checking map").
+
+| Key | Does |
+|---|---|
+| Up / Down, 3 / 1 | Zoom in / out |
+| Left / Right, 2 / 4 / 6 / 8 | Move the map |
+| 5 | Back to your position |
+| Back | Leave (and, in Tracking, go back to your channel) |
+
+Your own position (from the GPS) is the red dot with a cross; "No GPS fix" means the map can't center on you.
+When stations are close together, some calls are left out so the rest stay readable. Distances are in miles in
+the North America region, otherwise in km.
+
 ## With a computer (KISS and iGate)
 
 Turn on **KISS on USB**, then run `tools/aprs_gate.py --port <radio port>`:

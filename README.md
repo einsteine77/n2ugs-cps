@@ -11,6 +11,21 @@
 > the RadioWorks scan lists, personalities, display styles, keys, audio and night mode, the SITE marker
 > for a trunked system's control channel, and the N2UGS start screen (`tools/n2ugs/`).
 >
+> **New in cp28:**
+>
+> - **APRS Map** (`core/ui/ui_aprs_map.c`, [aprs-map](docs/spec/aprs-map.md)): a street map built by the CPS from
+>   OpenStreetMap, stored in the image's last 2 MiB and streamed from flash, with the stations heard drawn with their
+>   APRS symbols and calls. Tracking tunes the APRS frequency; with no map, radar rings. Tools > APRS Map, or a key.
+> - **WaveX-style menus**: the menu as a grid of app tiles and lists on rounded cards in the WaveX display style.
+> - **Talkgroups list** on listen-only trunked channels: Up/Down lists the monitored talkgroups; one picked is
+>   listened to alone.
+> - **Talkgroup on the Home card**: the WaveX status card shows the monitored talkgroup, or the one a call lands on,
+>   and falls back to the GPS card.
+>
+> | | | |
+> |---|---|---|
+> | ![APRS Map](docs/img/cp28-aprs-map.png) | ![WaveX menu](docs/img/cp28-hub.png) | ![Talkgroup on Home](docs/img/cp28-home-trunk.png) |
+>
 > **Build the image the site ships:**
 >
 > ```sh

@@ -10,6 +10,21 @@
 #include "storage/storage.h"
 #include "hal_time.h"
 
+#if CONFIG_APRS_MAP
+#include "aprs/aprs_map.h"
+// N2UGS: the APRS Map's street map (docs/spec/aprs-map.md): the top 2 MiB of the open-firmware flash image, where the
+// CPS's APRS Map page writes it (on the DM-32UV data flash 0xD00000-0xEFFFFF, the ID database kept below it)
+bool ui_svc_map_read(uint32_t off, void *buf, uint32_t len)
+{
+	if (board.flash == NULL || board.flash->size == 0 || board.flash->map == NULL)
+		return false;
+	const hal_flash_map_t *m = board.flash->map;
+	if (m->openfw_end < m->openfw_flash + 2u * APRS_MAP_MAX || off >= APRS_MAP_MAX || len > APRS_MAP_MAX - off)
+		return false;
+	return board.flash->read(m->openfw_end - APRS_MAP_MAX + off, buf, len);
+}
+#endif
+
 bool ui_svc_aprs_view(aprs_view_t *v)
 {
 	aprs_get_view(v);

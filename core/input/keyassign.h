@@ -45,6 +45,7 @@ typedef enum {
 	KEYFN_NIGHT,		// W2WFP night mode on / off (w2wfp.md 15)
 	KEYFN_SCAN_MODE,	// W2WFP: scan the zone's list or its own channels (w2wfp.md 19)
 	KEYFN_BRIGHT_DARK,	// W2WFP: Bright mode / Dark mode (w2wfp.md 30, CONFIG_W2_STYLES)
+	KEYFN_APRS_MAP,		// N2UGS: the APRS Map (CONFIG_APRS_MAP)
 	KEYFN_COUNT
 } keyfn_t;
 

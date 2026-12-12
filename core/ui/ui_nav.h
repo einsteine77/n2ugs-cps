@@ -66,6 +66,12 @@ typedef enum {
 	SCR_SIGNAL_TOOLS,
 #endif
 	SCR_NEARBY_REPEATERS, SCR_APRS_FRAME, SCR_APRS_SCOPE, SCR_APRS_SONDE,
+#if CONFIG_APRS_MAP
+	SCR_APRS_MAP_MODE, SCR_APRS_MAP,	// N2UGS: the APRS Map's mode, the map
+#endif
+#if CONFIG_DMR_TRUNK
+	SCR_TALKGROUPS,			// N2UGS: a trunked channel's talkgroups to hear (Up / Down on Home)
+#endif
 	SCR_COUNT
 } ui_scr_t;
 
@@ -129,7 +135,7 @@ typedef struct {
 	bool (*key)(const input_event_t *ev);		// screen keys before the list's own (true: used)
 	void (*draw)(void);				// own drawing instead of the list
 	void (*enter)(void);				// on push
-#if CONFIG_BACKLIGHT_TEST || CONFIG_TONE_SCAN || CONFIG_MONITOR_SCAN || CONFIG_CW
+#if CONFIG_BACKLIGHT_TEST || CONFIG_TONE_SCAN || CONFIG_MONITOR_SCAN || CONFIG_CW || CONFIG_APRS_MAP
 	void (*leave)(void);				// on leaving the stack (BACK, Home, replaced)
 #endif
 	const ui_filter_def_t *filter;			// SF_FILTER: the rows before filtering (NULL: not a filtered list)

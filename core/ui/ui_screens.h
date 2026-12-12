@@ -263,7 +263,11 @@ typedef struct {
 	char value[44];		// may hold text alternates (font.h); an empty last alternate leaves the value out
 	char num;		// key shown before the label ('1'..'9', '0'), 0 = none
 	uint8_t flags;
+	uint8_t icon;		// N2UGS: UI_ICON_*, the WaveX app grid's tile (Hub); 0 = none
 } ui_item_t;
+// N2UGS: the WaveX app grid's tiles (ui_wx_tile)
+enum { UI_ICON_NONE, UI_ICON_PHONE, UI_ICON_CONTACTS, UI_ICON_MESSAGES, UI_ICON_RECENT, UI_ICON_ZONES,
+	UI_ICON_CHANNELS, UI_ICON_TOOLS, UI_ICON_SETTINGS, UI_ICON_MAP };
 
 typedef void (*ui_item_fn)(uint16_t i, ui_item_t *it);
 
@@ -318,6 +322,19 @@ const char *ui_title(const radio_view_t *v);
 // N2UGS: WaveX, a phone-style Home (rounded cards on black: the channel and its frequency large, chips, a segment
 // meter, a second card and a status card); its other screens are Standard's
 enum { UI_W2_STYLE_STANDARD, UI_W2_STYLE_TACTICAL, UI_W2_STYLE_MODERN, UI_W2_STYLE_WAVEX, UI_W2_STYLE_COUNT };
+#if CONFIG_W2_STYLES
+// N2UGS: WaveX's menus (ui_screens.c): the status row and a large centered title, rows in a rounded card, Hub as an
+// app grid. On a tall color screen in Bright or Dark mode only (ui_theme_set)
+extern bool ui_wavex_menus;
+// Its colors for the theme into c: true when WaveX's menus are on
+bool ui_wx_menu_colors(bool bright, ui_colors_t *c);
+// A card, a row's selection, and an app tile of the grid (UI_ICON_*, size px square, focus ringed)
+void ui_wx_card(int x, int y, int w, int h);
+void ui_wx_select(int x, int y, int w, int h, color_t c);
+void ui_wx_tile(uint8_t icon, int x, int y, int size, bool focus);
+// The title's height under the status row: as ui_w2_style_top draws it
+int ui_wx_top_h(const char *prefix, const char *name);
+#endif
 // What a style's Home shows, gathered from the view the way the standard screens read it (ui_screens.c)
 typedef struct {
 	const char *proto;		// "FM", "DMR", "P25", "NXDN"
@@ -363,6 +380,8 @@ bool ui_w2_style_home(const radio_view_t *v, const ui_state_t *s);
 // ones so lists keep their rows; the y under them, or -1 when the standard top is drawn (Standard, a theme the style
 // doesn't take, a short or 1 bpp display)
 int ui_w2_style_top(const radio_view_t *v, const ui_state_t *s, radio_state_t st, const char *prefix, const char *name);
+// N2UGS: the WaveX menus' top (status row, title): its height
+int ui_wx_top(const radio_view_t *v, const ui_state_t *s, radio_state_t st, const char *prefix, const char *name);
 // The received emergency screen in the style; false as above
 bool ui_w2_style_emergency(const radio_view_t *v, const ui_state_t *s, uint32_t id, const char *name);
 #endif

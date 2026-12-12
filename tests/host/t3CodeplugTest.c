@@ -309,6 +309,21 @@ static void test_talk(void)
 	radio_t3_talk(&ch, &s);
 	CHECK(s.cfg.ntg == T3_TG_MAX && s.cfg.tg[T3_TG_MAX - 1].id == 5000 &&
 	      (s.cfg.tg[T3_TG_MAX - 1].flags & T3_TG_TALK) != 0 && (s.cfg.tg[0].flags & T3_TG_TALK) == 0);
+
+	// N2UGS: one talkgroup alone in place of the channel's list; the list's all-call goes, the system's own stays
+	ch.contact = 2;
+	ch.listen_list = 1;
+	radio_t3_talk(&ch, &s);
+	CHECK(s.cfg.ntg == 2 && (s.cfg.opts & T3_OPT_ALLCALL) != 0);
+	radio_t3_solo(&s, 91);
+	CHECK(s.cfg.ntg == 1 && s.cfg.tg[0].id == 91 && s.cfg.tg[0].flags == (T3_TG_TALK | T3_TG_LISTEN));
+	CHECK(s.talk_id == 0 && !s.talk_private && (s.cfg.opts & T3_OPT_ALLCALL) == 0);
+	s.allcall = true;
+	radio_t3_solo(&s, 92);
+	CHECK(s.cfg.ntg == 1 && s.cfg.tg[0].id == 92 && (s.cfg.opts & T3_OPT_ALLCALL) != 0);
+	s.allcall = false;
+	radio_t3_talk(&ch, &s);		// back to the channel's: the whole list again
+	CHECK(s.cfg.ntg == 2 && s.cfg.tg[0].id == 91 && s.cfg.tg[1].id == 92);
 }
 
 // A control channel past the channels the radio takes (RADIO_T3_CHANS) is never hunted on: not usable, as the load

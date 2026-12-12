@@ -72,6 +72,7 @@ extern const ui_scr_def_t ui_dmr_dial_screen;
 extern const ui_scr_def_t ui_aprs_screen, ui_aprs_heard_screen, ui_aprs_station_screen;	// ui_aprs.c
 #if CONFIG_APRS_RX
 extern const ui_scr_def_t ui_aprs_frame_screen, ui_aprs_scope_screen, ui_aprs_sonde_screen;
+extern const ui_scr_def_t ui_aprs_map_mode_screen, ui_aprs_map_screen;	// N2UGS (CONFIG_APRS_MAP)
 #endif
 #if CONFIG_POSITION
 extern const ui_scr_def_t ui_fixed_pos_screen;	// ui_position.c
@@ -112,9 +113,12 @@ static void hub_item(uint16_t i, ui_item_t *it)
 	static const tr_id_t names[] = { TRN(HUB_ROW_LAST_CALLER, "Last caller"), TRN(TITLE_CONTACTS, "Contacts"),
 		TRN(TITLE_MESSAGES, "Messages"), TRN(TITLE_RECENT, "Recent"), TRN(TITLE_ZONES, "Zones"),
 		TRN(TITLE_CHANNELS, "Channels"), TRN(TITLE_TOOLS, "Tools"), TRN(TITLE_SETTINGS, "Settings") };
+	static const uint8_t icons[] = { UI_ICON_PHONE, UI_ICON_CONTACTS, UI_ICON_MESSAGES, UI_ICON_RECENT,
+		UI_ICON_ZONES, UI_ICON_CHANNELS, UI_ICON_TOOLS, UI_ICON_SETTINGS };
 	uint8_t e = hub_entry(i);
 	str_copy(it->label, sizeof it->label, tr(names[e]));
 	item_num(it, e);
+	it->icon = icons[e];	// N2UGS: its tile in WaveX's app grid
 	sbuf_t b;
 	sb_init(&b, it->value, sizeof it->value);
 	if (e == HUB_MESSAGES && ui_st.unread) {
@@ -7260,7 +7264,8 @@ static bool mixed_rx_start(void)
 // Every tool keeps its number on every radio and build, so a key path (OK 6 7: Diagnostics; tests/hil/test_ui.py and the
 // user guide) is the same everywhere. Numbers 3, 4 and 5 are reserved in this firmware.
 enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, T_BATTERY, T_ZONE_OFFER,
-       T_ZONE_SCAN, T_RX_EXT, T_VFO_SCAN_LOW, T_VFO_SCAN_HIGH, T_TONE_SCAN, T_RSSI_GRAPH, T_MONITOR_SCAN, T_CW, T_COUNT };
+       T_ZONE_SCAN, T_RX_EXT, T_VFO_SCAN_LOW, T_VFO_SCAN_HIGH, T_TONE_SCAN, T_RSSI_GRAPH, T_MONITOR_SCAN, T_CW,
+       T_APRS_MAP, T_COUNT };	// N2UGS: APRS Map last, every other tool keeps its number
 
 // Defined with the generic settings groups below; appended to Tools so every existing tool keeps its number
 #if CONFIG_SCAN && CONFIG_UI_SETTINGS
@@ -7289,6 +7294,8 @@ static bool tool_shown(uint16_t i)
 		return false;
 #endif
 	}
+	if (i == T_APRS_MAP)
+		return CONFIG_APRS_MAP;
 	if (i == T_TONE_SCAN)
 		return CONFIG_TONE_SCAN && board.radio != NULL && board.radio->rx_tone_test != NULL;
 #if CONFIG_ZONE_SHARE
@@ -7356,6 +7363,9 @@ static void tools_item(uint16_t row, ui_item_t *it)
 #endif
 #if CONFIG_CW
 		[T_CW] = TRN(MORSE_TOOL_TITLE, "Morse"),
+#endif
+#if CONFIG_APRS_MAP
+		[T_APRS_MAP] = TRN(APRS_MAP_TITLE_MAP, "APRS Map"),
 #endif
 	};
 	uint16_t i = tools_row(row);
@@ -7536,6 +7546,9 @@ static void tools_select(uint16_t row, bool hold)
 	case T_DIAG: ui_push(SCR_DIAG, 0); break;
 	case T_ROAM: ui_push(SCR_ROAM, 0); break;
 	case T_APRS: ui_push(SCR_APRS, 0); break;
+#if CONFIG_APRS_MAP
+	case T_APRS_MAP: ui_push(SCR_APRS_MAP_MODE, 0); break;
+#endif
 	case T_ZONE_OFFER: ui_push(SCR_OFFER, 0); break;
 	default: break;
 	}
@@ -8389,6 +8402,9 @@ static const int16_t v_keyfn_press[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_MONITO
 #if CONFIG_W2_STYLES
 					 KEYFN_BRIGHT_DARK,
 #endif
+#if CONFIG_APRS_MAP
+					 KEYFN_APRS_MAP,
+#endif
 };
 static const tr_id_t n_keyfn_press[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN_VALUE_NOTHING, "Nothing"),
 	TRN(KEYFN_VALUE_MONITOR, "Monitor"), TRN(KEYFN_VALUE_TALK_TARGET, "Talk target"),
@@ -8418,6 +8434,9 @@ static const tr_id_t n_keyfn_press[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYF
 #if CONFIG_W2_STYLES
 					     TRN(KEYFN_VALUE_BRIGHT_DARK, "Bright / Dark mode"),
 #endif
+#if CONFIG_APRS_MAP
+					     TRN(KEYFN_VALUE_APRS_MAP, "APRS Map"),
+#endif
 };
 static const int16_t v_keyfn_hold[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_TALK_TARGET, KEYFN_POWER, KEYFN_ZONE_UP,
 					KEYFN_ZONE_DOWN, KEYFN_SCAN,
@@ -8440,6 +8459,9 @@ static const int16_t v_keyfn_hold[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_TALK_TA
 					KEYFN_NIGHT, KEYFN_SCAN_MODE,
 #if CONFIG_W2_STYLES
 					KEYFN_BRIGHT_DARK,
+#endif
+#if CONFIG_APRS_MAP
+					KEYFN_APRS_MAP,
 #endif
 };
 static const tr_id_t n_keyfn_hold[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN_VALUE_NOTHING, "Nothing"),
@@ -8468,6 +8490,9 @@ static const tr_id_t n_keyfn_hold[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN
 					    TRN(KEYFN_VALUE_SCAN_MODE, "Scan: list / zone"),
 #if CONFIG_W2_STYLES
 					    TRN(KEYFN_VALUE_BRIGHT_DARK, "Bright / Dark mode"),
+#endif
+#if CONFIG_APRS_MAP
+					    TRN(KEYFN_VALUE_APRS_MAP, "APRS Map"),
 #endif
 };
 #endif
@@ -9723,6 +9748,120 @@ static const ui_scr_def_t picker_screen = {
 #endif
 };
 
+// ======================= A trunked channel's talkgroups (N2UGS) =======================
+// Up / Down on Home set to "Talk target" on a trunked channel: the talkgroups it monitors (its own and its RX group
+// list's), "All talkgroups" first. OK picks one: on a listen-only channel the radio then hears it alone
+// (dmr-trunking-codeplug.md 4); "All talkgroups" goes back to the whole list. The row in use is marked
+
+#if CONFIG_DMR_TRUNK
+static uint16_t tgl_idx[CODEPLUG_LIST_LEN + 2];	// contact indices; 0: all talkgroups
+static uint8_t tgl_n;
+
+static void tgl_add(uint16_t idx)
+{
+	for (uint8_t i = 1; i < tgl_n; i++)
+		if (tgl_idx[i] == idx)
+			return;
+	if (tgl_n < sizeof tgl_idx / sizeof tgl_idx[0])
+		tgl_idx[tgl_n++] = idx;
+}
+
+// The row in use: the talkgroup picked for now, else "All talkgroups"
+static uint8_t tgl_now(void)
+{
+	const radio_view_t *v = ui_view();
+	contact_t c;
+	if (!v->dmr.target_manual || v->dmr.target_private)
+		return 0;
+	for (uint8_t i = 1; i < tgl_n; i++)
+		if (codeplug_contact(tgl_idx[i], &c) && c.id == v->dmr.target_id)
+			return i;
+	return 0;
+}
+
+static void tgl_enter(void)
+{
+	static listen_list_t l;		// static: not on the task's stack
+	const radio_view_t *v = ui_view();
+	contact_t c;
+	tgl_n = 0;
+	tgl_idx[tgl_n++] = 0;
+	uint16_t def = codeplug_channel_talk_contact(&v->ch);
+	if (def && codeplug_contact(def, &c) && c.type == CONTACT_GROUP)
+		tgl_add(def);
+	if (v->ch.listen_list && codeplug_listen_list(v->ch.listen_list, &l))
+		for (uint8_t i = 0; i < l.count; i++)
+			if (codeplug_contact(l.contacts[i], &c) && c.type == CONTACT_GROUP)
+				tgl_add(l.contacts[i]);
+	ui_frame()->focus = tgl_now();
+}
+
+static uint16_t tgl_count(void) { return tgl_n; }
+
+static void tgl_item(uint16_t i, ui_item_t *it)
+{
+	contact_t c;
+	if (i == 0) {
+		str_copy(it->label, sizeof it->label, TR(TALK_TOAST_ALL_TALKGROUPS, "All talkgroups"));
+	} else if (codeplug_contact(tgl_idx[i], &c)) {
+		ui_target_t t;
+		memset(&t, 0, sizeof t);
+		t.id = c.id;
+		t.group = true;
+		strcpy(t.name, c.name);
+		ui_sb_target(it->label, sizeof it->label, &t);
+	}
+	if (i == tgl_now())
+		str_copy(it->value, sizeof it->value, TR(TGL_NOW, "Now"));
+}
+
+static bool tgl_target(uint16_t i, ui_target_t *t)
+{
+	contact_t c;
+	if (i == 0 || i >= tgl_n || !codeplug_contact(tgl_idx[i], &c))
+		return false;
+	memset(t, 0, sizeof *t);
+	t->id = c.id;
+	t->group = true;
+	strcpy(t->name, c.name);
+	return true;
+}
+
+static void tgl_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	static char msg[48];
+	sbuf_t b;
+	ui_target_t t;
+	bool rx_only = ui_view()->ch.rx_only;
+	sb_init(&b, msg, sizeof msg);
+	if (!tgl_target(i, &t)) {
+		ui_svc_talk_to(0, false, UI_TALK_DEFAULT);
+		sb_str(&b, TR(TALK_TOAST_ALL_TALKGROUPS, "All talkgroups"));
+	} else {
+		char name[32];
+		ui_svc_talk_to(t.id, false, UI_TALK_TEMPORARY);
+		ui_sb_target(name, sizeof name, &t);
+		sb_str(&b, rx_only ? TR(TALK_TOAST_ONLY, "Only: ") : TR(TALK_TOAST_TALKING_TO, "Talking to "));
+		sb_str(&b, name);
+	}
+	ui_pop();
+	ui_toast(msg);
+}
+
+static const char *tgl_title(void)
+{
+	return ui_view()->ch.name;
+}
+
+static const ui_scr_def_t talkgroups_screen = {
+	.name = "talkgroups", .flags = SF_LIST, .prefix = TRN(TGL_TITLE, "Talkgroups"),
+	.hint = TRN(TGL_HINT, "OK listen  Back cancel"),
+	.count = tgl_count, .item = tgl_item, .select = tgl_select, .target = tgl_target, .enter = tgl_enter,
+	.title = tgl_title,
+};
+#endif
+
 // ======================= Scan: what to do with the channel that stopped it =======================
 
 static uint16_t scan_count(void) { return 3; }
@@ -9871,6 +10010,12 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 	[SCR_RECENT] = &recent_screen, [SCR_ZONES] = &channels_screen, [SCR_ZONE] = &zone_screen,
 	[SCR_TOOLS] = &tools_screen, [SCR_SETTINGS] = &settings_screen, [SCR_GROUP] = &group_screen,
 	[SCR_PICKER] = &picker_screen, [SCR_INFO] = &info_screen, [SCR_CONFIRM] = &confirm_screen,
+#if CONFIG_APRS_MAP
+	[SCR_APRS_MAP_MODE] = &ui_aprs_map_mode_screen, [SCR_APRS_MAP] = &ui_aprs_map_screen,
+#endif
+#if CONFIG_DMR_TRUNK
+	[SCR_TALKGROUPS] = &talkgroups_screen,
+#endif
 	[SCR_DIAG] = &diag_screen, [SCR_EMERGENCY] = &emergency_screen, [SCR_SCAN] = &scan_screen,
 	[SCR_ROAM] = &roam_screen, [SCR_APRS] = &ui_aprs_screen, [SCR_APRS_HEARD] = &ui_aprs_heard_screen,
 	[SCR_APRS_STATION] = &ui_aprs_station_screen,

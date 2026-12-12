@@ -403,6 +403,11 @@ $(error FIRE_TONES needs MDC1200=y (its receive audio path))
 endif
 endif
 
+# APRS Map (N2UGS): an offline street map from the data flash (written by the CPS's APRS Map page) with the heard
+# stations on it, or a radar view (core/ui/ui_aprs_map.c). On with the display styles: the N2UGS build's
+CONFIG_APRS_MAP ?= $(CONFIG_W2_STYLES)
+FEATURES += APRS_MAP
+
 # Tools > RSSI graph: a time history for the tuned receive frequency.
 CONFIG_RSSI_GRAPH ?= n
 FEATURES += RSSI_GRAPH

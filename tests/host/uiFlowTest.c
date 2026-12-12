@@ -30,10 +30,16 @@
 #define ADV_BELOW_DIAG_N	0
 #endif
 
-#if CONFIG_RSSI_GRAPH
-#define TOOLS_LAST_EXISTING "ok 6 up up"
+// The last of the tools these flows know: past the ones after it (RSSI graph; N2UGS: APRS Map, the last row)
+#if CONFIG_APRS_MAP
+#define TOOLS_UP_MAP " up"
 #else
-#define TOOLS_LAST_EXISTING "ok 6 up"
+#define TOOLS_UP_MAP ""
+#endif
+#if CONFIG_RSSI_GRAPH
+#define TOOLS_LAST_EXISTING "ok 6 up up" TOOLS_UP_MAP
+#else
+#define TOOLS_LAST_EXISTING "ok 6 up" TOOLS_UP_MAP
 #endif
 
 static int fails, flows_run;
@@ -289,7 +295,7 @@ static const flow_t flows[] = {
 	{ "DMR encrypted RX without a usable cipher warns", "cipher:ready", "rx:9991234,201,e", "nomarkbefore=Joe shows=Encrypted:", 0, false },
 	{ "DMR clear RX ignores the transmit key", "cipher:ready", "rx:9991234,201,g", "nomarkbefore=Joe hides=Encrypted:", 0, false },
 #if CONFIG_TONE_SCAN
-	{ "11 tone search opens on FM", "down tone-search", TOOLS_LAST_EXISTING " ok", "screen=tonescan shows=Search_CTCSS", 4 + CONFIG_RSSI_GRAPH, false },
+	{ "11 tone search opens on FM", "down tone-search", TOOLS_LAST_EXISTING " ok", "screen=tonescan shows=Search_CTCSS", 4 + CONFIG_RSSI_GRAPH + CONFIG_APRS_MAP, false },
 	{ "11 tone search shows the detected DCS code", "down tone-search " TOOLS_LAST_EXISTING " ok", "down ok",
 	  "screen=tonescan shows=D023I", 2, false },
 #endif
@@ -305,12 +311,12 @@ static const flow_t flows[] = {
 	{ "11 extended RX On choice survives restart", "extended-bands " TOOLS_LAST_EXISTING " ok ok reboot " TOOLS_LAST_EXISTING, "",
 	  "screen=tools shows=RX_past_bands shows=On", 7, false },
 	{ "11 zone scan speed opens from Tools", "", TOOLS_LAST_EXISTING " ok",
-	  "screen=group shows=Zone_scan_speed shows=Empty-channel_dwell shows=25_ms shows=Resume_after_call", 4 + CONFIG_RSSI_GRAPH, false },
+	  "screen=group shows=Zone_scan_speed shows=Empty-channel_dwell shows=25_ms shows=Resume_after_call", 4 + CONFIG_RSSI_GRAPH + CONFIG_APRS_MAP, false },
 	{ "11 zone scan speed survives a restart", TOOLS_LAST_EXISTING " ok ok", "reboot " TOOLS_LAST_EXISTING,
-	  "screen=tools shows=Zone_scan_speed shows=50_ms", 3 + CONFIG_RSSI_GRAPH, false },
+	  "screen=tools shows=Zone_scan_speed shows=50_ms", 3 + CONFIG_RSSI_GRAPH + CONFIG_APRS_MAP, false },
 	{ "11 scan resume delay is saved", TOOLS_LAST_EXISTING " ok down ok",
 	  "reboot " TOOLS_LAST_EXISTING " ok", "screen=group shows=Resume_after_call shows=3_s",
-	  4 + CONFIG_RSSI_GRAPH, false },
+	  4 + CONFIG_RSSI_GRAPH + CONFIG_APRS_MAP, false },
 #if CONFIG_VFO && CONFIG_SCAN
 	{ "11 VFO scan low uses the tuned frequency", "ok 4 up ok " TOOLS_LAST_EXISTING " up", "ok",
 	  "screen=tools focus=Scan_low shows=146.520", 1, false },
@@ -1026,6 +1032,18 @@ static const flow_t flows[] = {
 	{ "T Home on the fallback channel", "t3 dlpos:3 t3state:fallback", "", "screen=home shows=Fallback", 0, false },
 	{ "T back on the system", "t3 dlpos:3 t3state:fallback", "t3state:back", "screen=home toast=Back_on_County", 0, false },
 	{ "T Home on a channel without its system", "t3 dlpos:5", "", "screen=home shows=System_not_set_up", 0, false },
+	// N2UGS: Up / Down on a listen-only trunked channel: all talkgroups, then each of its RX list alone
+	{ "T Up/Down opens the talkgroups monitored", "t3 dlpos:3 t3solo", "down",
+	  "screen=talkgroups shows=All_talkgroups shows=TG_3100_USA", 1, false },
+	{ "T talkgroup list: the channel's own first, once", "t3 dlpos:3 t3solo", "down down ok",
+	  "screen=home toast=Only:_TG_3100_USA", 3, false },
+	{ "T talkgroup list: pick one to hear", "t3 dlpos:3 t3solo", "up up ok", "screen=home toast=Only:_TG_310_TAC_310",
+	  3, false },
+	{ "T talkgroup list: the one in use marked", "t3 dlpos:3 t3solo up up ok", "down", "screen=talkgroups shows=Now",
+	  1, false },
+	{ "T talkgroup list: back to all talkgroups", "t3 dlpos:3 t3solo up up ok", "down down ok",
+	  "screen=home toast=All_talkgroups", 3, false },
+	{ "T talkgroup list: Back changes nothing", "t3 dlpos:3 t3solo", "down up back", "screen=home toast=", 3, false },
 	// Short data polling (dmr-trunking.md 7.6): an action on a person while on a trunked system, not elsewhere
 	{ "T the actions on a person offer a poll, last", "t3 dlpos:3 9 9 9 1 2 3 4 ctx", "up",
 	  "screen=actions shows=Poll_short_data", 1, false },
@@ -1378,6 +1396,9 @@ static const flow_t flows_k[] = {
 #if CONFIG_W2_STYLES
 	  " ok"
 #endif
+#if CONFIG_APRS_MAP
+	  " ok"	/* N2UGS: APRS Map */
+#endif
 	  , "ok", "set47=0", 1,
 	  false },
 	{ "K top key hold: TG name / number after call back", "ok 7 8 up ok ok ok ok ok ok ok ok ok ok ok ok", "ok",
@@ -1652,6 +1673,80 @@ static const flow_t flows_w2[] = {
 	  "toast=Dark_mode set7=0", 1, false },
 	{ "W2 Bright / Dark mode key works locked", W2_DARK "long:quick " W2_P25, "brightdarkkey", "toast=Bright_mode set7=1", 1,
 	  false },
+	// N2UGS: WaveX's menus: Hub an app grid (its captions in capitals, the digit keys still open), lists in a card
+	{ "W2 WaveX menus: Hub is an app grid", "theme:light style:wavex", "ok", "screen=hub shows=CONTACTS shows=SETTINGS",
+	  1, false },
+	{ "W2 WaveX menus: a digit opens a tile", "theme:light style:wavex", "ok 6", "screen=tools shows=Tools", 2, false },
+	{ "W2 WaveX menus: Down moves through the tiles", "theme:dark style:wavex", "ok down ok", "screen=messages", 3,
+	  false },
+	{ "W2 WaveX menus: a list's rows and values", "theme:light style:wavex", "ok 6", "shows=Scan shows=Off", 2,
+	  false },
+#if CONFIG_APRS_MAP
+	// N2UGS: the APRS Map (Tools, last row): the mode first, then the map, or radar rings with no map loaded
+#define MAP_AT "theme:light style:wavex pos:429597000,-787000000 "
+#define MAP_TOWN MAP_AT "mapfile:data/aprsmap_town.n2map "
+	{ "APRS Map: Tools opens the mode", MAP_AT, "ok 6 up ok", "screen=aprs-map-mode shows=Tracking shows=tunes_APRS shows=My_position",
+	  4, false },
+	{ "APRS Map: no map loaded shows radar", MAP_AT, "ok 6 up ok 2", "screen=aprs-map shows=APRS_Radar hides=Test_Town",
+	  5, false },
+	{ "APRS Map: a loaded map is checked, then drawn", MAP_TOWN, "ok 6 up ok 2 wait:3000",
+	  "screen=aprs-map shows=APRS_Map shows=Test_Town hides=damaged", 6, false },
+	{ "APRS Map: a damaged map falls back to radar", MAP_AT "mapfile:data/aprsmap_town_bad.n2map ", "ok 6 up ok 2 wait:3000",
+	  "screen=aprs-map shows=Map_damaged", 6, false },
+	{ "APRS Map: heard stations are drawn with their calls", MAP_TOWN "aprsst:N2XYZ-9,429650000,-786900000,/> ",
+	  "ok 6 up ok 2 wait:3000", "screen=aprs-map shows=N2XYZ-9", 6, false },
+	{ "APRS Map: no GPS fix is said", "theme:dark style:wavex pos:nofix ", "ok 6 up ok 2", "screen=aprs-map shows=No_GPS_fix",
+	  5, false },
+	{ "APRS Map: zoom keys work", MAP_TOWN, "ok 6 up ok 2 up up down 3 1 5", "screen=aprs-map shows=APRS_Map", 11,
+	  false },
+	{ "APRS Map: tracking tunes the APRS frequency", MAP_TOWN, "ok 6 up ok 1", "screen=aprs-map shows=APRS_Track "
+	  "freq=144390000 mode=fm", 5, false },
+	{ "APRS Map: leaving tracking gives the channel back", MAP_TOWN, "ok 6 up ok 1 back", "screen=tools vfo=0 pos=3", 6,
+	  false },
+	{ "APRS Map: My position leaves the radio alone", MAP_TOWN, "ok 6 up ok 2", "screen=aprs-map vfo=0 pos=3", 5,
+	  false },
+#endif
+	// N2UGS: the WaveX Home's status card on a trunked channel: the talkgroup monitored, or the one a call lands on
+	{ "W2 WaveX card: an RX group list before any call: GPS", "theme:light style:wavex t3 dlpos:3 t3solo", "",
+	  "screen=home hides=MONITORING hides=County hides=ON_TG hides=LAST", 0, false },
+	{ "W2 WaveX card: the talkgroup a call lands on", "theme:light style:wavex t3 dlpos:3 t3solo t3call:310", "",
+	  "screen=home shows=ON_TG_310 shows=TAC_310 hides=MONITORING", 0, false },
+	{ "W2 WaveX card: the last talkgroup landed on", "theme:light style:wavex t3 dlpos:3 t3solo t3call:310 t3call:0",
+	  "", "screen=home shows=LAST_TG_310 shows=TAC_310 hides=MONITORING hides=GPS", 0, false },
+	{ "W2 WaveX card: a channel with one talkgroup", "theme:light style:wavex t3 dlpos:3 t3solo t3one", "",
+	  "screen=home shows=MONITORING_TG_3100 shows=USA hides=County", 0, false },
+	{ "W2 WaveX card: a talkgroup picked alone", "theme:light style:wavex t3 dlpos:3 t3solo t3alone t3call:3100", "",
+	  "screen=home shows=MONITORING_TG_3100 shows=USA hides=ON_TG hides=County", 0, false },
+	{ "W2 WaveX card: names only", "theme:light style:wavex w2tg:2 t3 dlpos:3 t3solo t3call:310", "",
+	  "screen=home shows=ON shows=TAC_310 hides=ON_TG", 0, false },
+	{ "W2 WaveX card: IDs only", "theme:light style:wavex w2tg:1 t3 dlpos:3 t3solo t3call:310", "",
+	  "screen=home shows=ON shows=TG_310 hides=TAC_310", 0, false },
+	// The card as it was wherever there is no talkgroup to show: the last caller (MDC-1200 unit, fire tone, DMR)
+#if CONFIG_MDC1200
+	{ "W2 WaveX card: an analog channel's last MDC-1200 unit", "theme:light style:wavex mdc:idle", "",
+	  "screen=home shows=Last_MDC hides=MONITORING", 0, false },
+#endif
+#if CONFIG_FIRE_TONES
+	{ "W2 WaveX card: an analog channel's last fire tone", "theme:light style:wavex fire:idle", "",
+	  "screen=home shows=Tone_ENGINE_1 hides=MONITORING", 0, false },
+#endif
+	{ "W2 WaveX card: a DMR channel's last caller", "theme:light style:wavex " CALLER, "",
+	  "screen=home shows=Last_ hides=MONITORING", 0, false },
+	{ "W2 WaveX card: a trunked channel's last caller before a talkgroup", "theme:light style:wavex t3 dlpos:3 t3solo "
+	  CALLER, "", "screen=home shows=Last_ hides=ON_TG hides=LAST_TG", 0, false },
+	{ "W2 WaveX card: a conventional channel keeps GPS", "theme:light style:wavex t3 dlpos:1", "",
+	  "screen=home shows=GPS_off hides=MONITORING hides=ON_TG", 0, false },
+	// GPS on, nothing heard: "GPS fix" on every kind of channel, a trunked one with no talkgroup to show too
+	{ "W2 WaveX card: GPS fix on an FM channel", "theme:light style:wavex gpson dlpos:1 wait:1500", "",
+	  "screen=home shows=GPS_fix", 0, false },
+	{ "W2 WaveX card: GPS fix on a DMR channel", "theme:light style:wavex gpson dlpos:3 wait:1500", "",
+	  "screen=home shows=GPS_fix", 0, false },
+	{ "W2 WaveX card: GPS fix on a P25 channel", "theme:light style:wavex gpson " W2_P25 "wait:1500", "",
+	  "screen=home shows=GPS_fix", 0, false },
+	{ "W2 WaveX card: GPS fix on a trunked channel before a call", "theme:light style:wavex gpson t3 dlpos:3 t3solo "
+	  "wait:1500", "", "screen=home shows=GPS_fix hides=MONITORING", 0, false },
+	{ "W2 WaveX card: a talkgroup in place of GPS once a call lands", "theme:light style:wavex gpson t3 dlpos:3 t3solo "
+	  "wait:1500 t3call:310", "", "screen=home shows=ON_TG_310 hides=GPS_fix", 0, false },
 	{ "W2 Bright / Dark mode from high contrast goes dark", "theme:high_contrast " W2_P25, "brightdarkkey",
 	  "toast=Dark_mode set7=0", 1, false },
 };

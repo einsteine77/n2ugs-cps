@@ -418,7 +418,10 @@ The same on every screen (information-architecture.md, key maps 7.1 to 7.5):
 
 Radios without some keys fall back as the key maps say (few-key map F in the tests). Up / Down on Home change the
 channel (Settings > Keys > Up/Down on Home: or the zone, or on a DMR channel the talk target, stepping through the
-channel's contact and its listen list; the arrow keys only: the channel knob, ENC_STEP, always steps the channel or the
+channel's contact and its listen list; on a trunked channel they open the Talkgroups list (`SCR_TALKGROUPS`): "All
+talkgroups" (the default), the contact, then every group of the list once, the one in use marked "Now", focused; OK
+picks it ("Only: ..." on a receive-only channel, [dmr-trunking-codeplug.md](dmr-trunking-codeplug.md) 4), Back changes
+nothing; the arrow keys only: the channel knob, ENC_STEP, always steps the channel or the
 VFO frequency, #25), USER_1 / USER_4 the zone, USER_3 the power, long USER_3 speaks the status (a
 toast until voice prompts exist).
 

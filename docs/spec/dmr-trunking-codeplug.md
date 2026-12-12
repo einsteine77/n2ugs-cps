@@ -81,6 +81,17 @@ option (1) follows them on all its channels. The talk target's talkgroup is alwa
 fills the radio's 32 talkgroups, it takes the last place. Another channel of the system running takes its talk target
 and talkgroups without leaving the call or control channel the radio is on.
 
+On a listen-only system (or a receive-only channel), a group talk target chosen for now (the radio's temporary
+target) replaces the channel's talkgroups: that one talkgroup alone is followed, the RX group list's all-calls and the
+system's "follow every talkgroup" option (1) with it; digital monitor still follows every talkgroup. Back to the
+channel's default, or another channel, the channel's talkgroups again. On a system that transmits, a chosen target is
+PTT's only and the RX group list stays followed (N2UGS).
+
+The screens get the talkgroup of the group voice call followed (`radio_t3_brief_t.call_tg`, 0 between calls) and
+whether one talkgroup is followed alone (`solo`). The WaveX Home's status card shows it on a trunked channel: one
+talkgroup followed, "MONITORING" it; an RX group list, "ON" the talkgroup landed on during a call and "LAST" after it,
+until the channel changes; with no talkgroup to show (no call yet), the usual GPS card (N2UGS).
+
 ## 5. Short data poll and supplementary data
 
 Key 0x0800 + n: system n's short data poll setting: UDT format (1), blocks to ask for (1, 1-4), the reply's octets

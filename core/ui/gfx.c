@@ -374,6 +374,36 @@ void gfx_rect(int x, int y, int w, int h, color_t c)
 	gfx_fill(x + w - 1, y + 1, 1, h - 2, c);
 }
 
+void gfx_line(int x0, int y0, int x1, int y1, int t, color_t c)
+{
+	int dx = x1 > x0 ? x1 - x0 : x0 - x1, dy = y1 > y0 ? y0 - y1 : y1 - y0;
+	int sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, err = dx + dy, o = t / 2;
+	if (t < 1)
+		t = 1;
+	if (dy == 0) {		// a level run: one fill
+		gfx_fill(x0 < x1 ? x0 - o : x1 - o, y0 - o, dx + t, t, c);
+		return;
+	}
+	if (dx == 0) {
+		gfx_fill(x0 - o, y0 < y1 ? y0 - o : y1 - o, t, -dy + t, c);
+		return;
+	}
+	for (int n = 0; n < 4096; n++) {	// Bresenham; a bound against a runaway on bad input
+		gfx_fill(x0 - o, y0 - o, t, t, c);
+		if (x0 == x1 && y0 == y1)
+			break;
+		int e2 = 2 * err;
+		if (e2 >= dy) {
+			err += dy;
+			x0 += sx;
+		}
+		if (e2 <= dx) {
+			err += dx;
+			y0 += sy;
+		}
+	}
+}
+
 void gfx_round_fill(int x, int y, int w, int h, color_t c)
 {
 	gfx_fill(x + 1, y, w - 2, h, c);

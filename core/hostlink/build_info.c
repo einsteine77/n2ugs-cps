@@ -224,6 +224,9 @@ static const char features[] =
 #if CONFIG_FIRE_TONES
 	"FIRE_TONES,"	// the old color boot image's area holds the fire tone table (mdc/firetone.h); no SPLASH_COLOR
 #endif
+#if CONFIG_APRS_MAP
+	"APRS_MAP,"	// N2UGS: a map in the image's last 2 MiB (docs/spec/aprs-map.md); the ID database ends below it
+#endif
 #if CONFIG_USB
 	"USB,"
 #endif

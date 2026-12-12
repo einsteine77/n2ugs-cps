@@ -193,6 +193,7 @@ static const color_t acc[UI_ACCENT_COUNT] = {
 // with only a monochrome screen) the theme's own colors stay
 #if CONFIG_W2_STYLES
 static uint8_t ui_menu_style;	// W2WFP: UI_W2_STYLE_*, the menus' look (ui_style_set)
+bool ui_wavex_menus;
 static bool ui_modern_lists;	// ... Modern's lists: taller rows, rules between them, no numbers (w2wfp.md 33)
 static int8_t ui_row_extra;	// the pixels Modern adds to ui_layout.row_h (kept over ui_layout_init)
 #endif
@@ -310,6 +311,13 @@ void ui_theme_set(uint8_t theme)
 	ui_modern_lists = ui_menu_style == UI_W2_STYLE_MODERN && (theme == UI_THEME_LIGHT || theme == UI_THEME_DARK) &&
 		gfx_height() >= UI_TALL_PX;
 	ui_row_extra = ui_modern_lists ? 8 : 0;
+	// N2UGS: WaveX's menus, their colors and taller rows
+	ui_wavex_menus = CONFIG_UI_COLOR && ui_menu_style == UI_W2_STYLE_WAVEX && gfx_bpp() != 1 &&
+		(theme == UI_THEME_LIGHT || theme == UI_THEME_DARK) && gfx_height() >= UI_TALL_PX;
+	if (ui_wavex_menus) {
+		ui_wx_menu_colors(theme == UI_THEME_LIGHT, &ui_col);
+		ui_row_extra = 10;
+	}
 	ui_layout.row_h += ui_row_extra;
 #endif
 }
@@ -317,7 +325,7 @@ void ui_theme_set(uint8_t theme)
 #if CONFIG_W2_STYLES
 void ui_style_set(uint8_t style)
 {
-	ui_menu_style = style == UI_W2_STYLE_WAVEX ? UI_W2_STYLE_STANDARD : style;	// N2UGS: WaveX styles Home only
+	ui_menu_style = style;	// N2UGS: WaveX's menus too (ui_wavex_menus)
 	ui_theme_set(ui_theme);
 }
 #endif
@@ -629,7 +637,10 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 	ui_strip_draws++;
 #if CONFIG_W2_STYLES
 	{
-		int sy = ui_w2_style_top(v, s, st, prefix, name);
+		// N2UGS: WaveX's menus straight to their top, not through the other styles' frame (the UI task's deepest
+		// path, stack check)
+		int sy = s->w2_style == UI_W2_STYLE_WAVEX && ui_wavex_menus ? ui_wx_top(v, s, st, prefix, name) :
+			 ui_w2_style_top(v, s, st, prefix, name);
 		if (sy >= 0)
 			return sy;
 	}
@@ -1099,7 +1110,7 @@ void ui_draw_hint(const char *text, bool toast)
 #if CONFIG_W2_STYLES
 	// W2WFP (w2wfp.md 33): the hints as the style's soft-key bar: Tactical inverted, Modern in its blue, the Back group
 	// apart from the rest by a rule
-	if (gfx_bpp() != 1 && ui_menu_style != UI_W2_STYLE_STANDARD &&
+	if (gfx_bpp() != 1 && ui_menu_style != UI_W2_STYLE_STANDARD && ui_menu_style != UI_W2_STYLE_WAVEX &&
 	    (ui_theme == UI_THEME_LIGHT || ui_theme == UI_THEME_DARK)) {
 		bar = true;
 		bg = ui_menu_style == UI_W2_STYLE_TACTICAL ? ui_col.fg : RGB565(47, 111, 208);
@@ -4611,6 +4622,10 @@ static int list_top(const radio_view_t *v, const ui_state_t *s, const ui_list_t 
 {
 	int y = draw ? ui_draw_top(v, s, l->prefix, l->name) : ui_layout.strip_h +
 		((l->prefix || l->name) && gfx_height() >= UI_TALL_PX ? ui_layout.small->h + 2 : 0);
+#if CONFIG_W2_STYLES
+	if (!draw && ui_wavex_menus)
+		y = ui_wx_top_h(l->prefix, l->name);	// N2UGS: as wx_top draws it
+#endif
 	if (l->header != NULL) {
 		if (draw) {
 			char fit[48];
@@ -4949,8 +4964,147 @@ static void kawaii_grid(const ui_list_t *l, int y, int bottom)
 }
 #endif
 
+#if CONFIG_W2_STYLES
+// N2UGS: WaveX's lists. The rows in a rounded card, the focused one a lighter rounded block, thin rules between the
+// others, values right in the dim color, no shortcut digits (the digit keys still open the rows). Hub: an app grid of
+// three tiles a row, each its icon and its name under it, the focused one ringed
+static void wx_grid(const ui_list_t *l, int y, int bottom)
+{
+	const ui_layout_t *L = &ui_layout;
+	const font_t *f = L->small;
+	int w = gfx_width(), cols = 3, tile = 54, pitch = tile + f->h + 14;
+	int rows = (bottom - y) / pitch;
+	if (rows < 1)
+		rows = 1;
+	uint16_t cap = (uint16_t)(cols * rows), top = l->top != NULL ? *l->top : 0;
+	top = (uint16_t)(top - top % cols);
+	if (l->focus < top)
+		top = (uint16_t)(l->focus - l->focus % cols);
+	if (l->focus >= top + cap)
+		top = (uint16_t)((l->focus / cols - rows + 1) * cols);
+	if (l->top != NULL)
+		*l->top = top;
+	int gap = (w - cols * tile) / (cols + 1);
+	for (uint16_t i = top; i < l->count && i < top + cap; i++) {
+		ui_item_t it;
+		memset(&it, 0, sizeof it);
+		l->item(i, &it);
+		int c = (i - top) % cols, r = (i - top) / cols;
+		int tx = gap + c * (tile + gap), ty = y + 8 + r * pitch;
+		bool focus = i == l->focus;
+		ui_wx_tile(it.icon, tx, ty, tile, focus);
+		if (it.flags & UI_ITEM_WARN)	// something new (unread messages): a red badge
+			gfx_round_fill(tx + tile - 10, ty - 4, 14, 14, RGB565(255, 69, 58));
+		// Its name under it in capitals, as WaveX's captions: the smallest font where the small one won't fit
+		char up[40], fit[40];
+		str_copy(up, sizeof up, it.label);
+		for (char *q = up; *q; q++)
+			if (*q >= 'a' && *q <= 'z')
+				*q = (char)(*q - 'a' + 'A');
+		const font_t *cf = gfx_text_width(f, up) <= tile + gap - 2 ? f : L->tiny;
+		gfx_text_fit(cf, up, tile + gap - 2, fit, sizeof fit);
+		gfx_text(cf, tx + (tile - gfx_text_width(cf, fit)) / 2, ty + tile + 6 + (f->h - cf->h) / 2, fit,
+			 (it.flags & UI_ITEM_DIM) ? ui_col.dim : ui_col.fg);
+	}
+	// More tiles above or below: page dots, the current one bright
+	int pages = (l->count + cap - 1) / cap;
+	if (pages > 1) {
+		int page = top / cap, dx = w / 2 - (pages - 1) * 6;
+		for (int k = 0; k < pages; k++)
+			gfx_round_fill(dx + k * 12 - 3, bottom - 8, 6, 6, k == page ? ui_col.fg : ui_col.dim);
+	}
+}
+
+static void wx_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l)
+{
+	const ui_layout_t *L = &ui_layout;
+	const font_t *f = L->small;
+	int w = gfx_width();
+	gfx_clear(ui_col.bg);
+	int y = list_top(v, s, l, true);
+	int y_end = list_bottom(s) - 4;
+	if (l->grid && l->body == NULL && l->count > 0) {
+		wx_grid(l, y, y_end + 4);
+		ui_draw_banner(s);
+		ui_draw_bottom(s, l->hint);
+		return;
+	}
+	if (l->body != NULL) {
+		y = wrap_text(f, l->body, y + 2, list_body_end(l, y, y_end), true, ui_col.fg) + 4;
+	}
+	int row_h = L->row_h;
+	int rows = (y_end - y - 4) / row_h;
+	if (rows < 1)
+		rows = 1;
+	uint16_t top = l->top != NULL ? *l->top : 0;
+	if (l->focus < top)
+		top = l->focus;
+	if (l->focus >= top + rows)
+		top = (uint16_t)(l->focus - rows + 1);
+	if (top + rows > l->count)
+		top = (uint16_t)(l->count > rows ? l->count - rows : 0);
+	if (l->top != NULL)
+		*l->top = top;
+	if (l->count == 0) {
+		if (l->empty != NULL)
+			wrap_text(f, l->empty, y + 4, y_end, true, ui_col.dim);
+		ui_draw_banner(s);
+		ui_draw_bottom(s, l->hint);
+		return;
+	}
+	int n = l->count - top < rows ? l->count - top : rows;
+	const int cx = 6, cw = w - 12, x0 = cx + 12, xr = cx + cw - 12;
+	ui_wx_card(cx, y, cw, n * row_h + 6);
+	int pad = (row_h - f->h) / 2;
+	for (int r = 0; r < n; r++) {
+		uint16_t i = (uint16_t)(top + r);
+		ui_item_t it;
+		memset(&it, 0, sizeof it);
+		l->item(i, &it);
+		int ry = y + 3 + r * row_h;
+		bool focus = i == l->focus && !(it.flags & UI_ITEM_INFO);
+		color_t fg = (it.flags & UI_ITEM_DIM) ? ui_col.dim : (it.flags & UI_ITEM_WARN) ? ui_col.warn : ui_col.fg;
+		if (it.flags & UI_ITEM_INFO)
+			fg = ui_col.dim;
+		color_t vfg = (it.flags & UI_ITEM_TEMP) ? ui_col.warn : ui_col.dim;
+		if (focus) {
+			bool edit = (it.flags & UI_ITEM_EDIT) != 0;
+			ui_wx_select(cx + 3, ry, cw - 6, row_h, edit ? ui_col.warn : ui_col.focus);
+			if (edit)
+				fg = vfg = colored_pill_fg();
+		} else if (r + 1 < n && (uint16_t)(i + 1) != l->focus) {
+			gfx_hline(x0, ry + row_h, xr - x0, ui_col.line);
+		}
+		char val[48];
+		if (it.flags & UI_ITEM_EDIT) {
+			sbuf_t b;
+			sb_init(&b, val, sizeof val);
+			sb_chr(&b, '<');
+			sb_str(&b, it.value);
+			sb_chr(&b, '>');
+		} else {
+			str_copy(val, sizeof val, it.value);
+		}
+		row_text(f, x0, ry + pad, xr, it.label, val, fg, vfg, (it.flags & UI_ITEM_PREVIEW) != 0);
+	}
+	// More above or below: a short bar at the card's right edge
+	if (top > 0)
+		gfx_round_fill(w - 5, y + 4, 3, 10, ui_col.dim);
+	if (top + n < l->count)
+		gfx_round_fill(w - 5, y + n * row_h - 8, 3, 10, ui_col.dim);
+	ui_draw_banner(s);
+	ui_draw_bottom(s, l->hint);
+}
+#endif
+
 void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l)
 {
+#if CONFIG_W2_STYLES
+	if (ui_wavex_menus) {
+		wx_list(v, s, l);
+		return;
+	}
+#endif
 	const ui_layout_t *L = &ui_layout;
 	const font_t *f = L->small;
 	int w = gfx_width();

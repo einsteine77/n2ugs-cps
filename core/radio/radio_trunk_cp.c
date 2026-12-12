@@ -250,6 +250,16 @@ void radio_t3_talk(const channel_t *ch, radio_t3_setup_t *s)
 	}
 }
 
+void radio_t3_solo(radio_t3_setup_t *s, uint32_t tg)
+{
+	t3_cfg_t *c = &s->cfg;
+	c->opts = (uint16_t)((c->opts & ~T3_OPT_ALLCALL) | (s->allcall ? T3_OPT_ALLCALL : 0u));	// the system's own only
+	c->ntg = 1;
+	c->tg[0] = (t3_tg_t){ .id = tg, .flags = T3_TG_TALK | T3_TG_LISTEN };
+	s->talk_id = 0;
+	s->talk_private = false;
+}
+
 uint16_t radio_t3_fallback(uint16_t number, const radio_t3_setup_t *s, channel_t *out)
 {
 	codeplug_tag_t t;

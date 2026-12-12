@@ -446,6 +446,20 @@ Hold **PTT**: the radio asks the system for a channel and talks once the system 
 doesn't answer, PTT is refused. The talk target is the channel's contact, or one you pick as on any DMR channel
 ([Choosing a talk target](#choosing-a-talk-target)).
 
+On a listen-only channel (the system never transmits, or the channel is receive only), a talkgroup picked for now is
+the only one you hear. Set **Settings > Keys > Up/Down on Home** to **Talk target**: **Up** or **Down** on Home
+then opens the list of the talkgroups the channel monitors, "All talkgroups" first, then the channel's own talkgroup
+and each of its RX group list. The one in use is marked **Now**. Move to a talkgroup and press **OK**; the radio shows
+"Only: ..." and hears that one alone. **Back** leaves the list with nothing changed. "All talkgroups", **Back** on Home
+or another channel hears the whole list again. The talk target picker can pick any talkgroup the same way. A call already being followed plays to its end. Digital monitor still
+hears every talkgroup. On a system you transmit on, a picked talkgroup changes only who you talk to.
+
+With the WaveX display style, the card at the foot of Home shows the talkgroup on a trunked channel, in place of the
+last caller or GPS. A channel with one talkgroup, or one you picked alone, shows **MONITORING** and that talkgroup. A
+channel with an RX group list shows **ON** and the talkgroup a call landed on, in green while it's heard, and **LAST**
+with it after the call. Before any call there is no talkgroup to show, and the card shows GPS as usual. The talkgroup's ID and name
+follow the talkgroup setting of the display style.
+
 Zone and channel lists name a trunked channel's system where the frequency would be. A channel whose system isn't set
 up is dimmed, and channel stepping passes it. Scan passes trunked channels by.
 

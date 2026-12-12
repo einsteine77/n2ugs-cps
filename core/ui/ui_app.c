@@ -165,7 +165,7 @@ static void update_focus_target(void)
 		ui_svc_focus_target(0, false);
 }
 
-#if CONFIG_BACKLIGHT_TEST || CONFIG_TONE_SCAN || CONFIG_STARTUP_PIN || CONFIG_MONITOR_SCAN || CONFIG_CW
+#if CONFIG_BACKLIGHT_TEST || CONFIG_TONE_SCAN || CONFIG_STARTUP_PIN || CONFIG_MONITOR_SCAN || CONFIG_CW || CONFIG_APRS_MAP
 // Screens from the top down to stack level `from` run their leave hooks.
 static void left(uint8_t from)
 {
@@ -1187,7 +1187,8 @@ static void scan_mode_key(void)
 
 #if CONFIG_DMR
 // Up / Down on Home set to "Talk target" (Settings > Keys): the channel's default talkgroup, then its listen list,
-// each a temporary talk target (the default ends it). False when there is nothing to step through
+// each a temporary talk target (the default ends it). False when there is nothing to step through.
+// N2UGS: a trunked channel opens the list of the talkgroups it monitors instead, to pick the one heard (SCR_TALKGROUPS)
 static bool talk_step(int dir)
 {
 	static listen_list_t l;		// static: not on the task's stack
@@ -1195,6 +1196,12 @@ static bool talk_step(int dir)
 	static char msg[48];
 	contact_t c;
 	uint8_t n = 0;
+#if CONFIG_DMR_TRUNK
+	if (view->ch.kind == CODEPLUG_KIND_DMR_TRUNK) {
+		ui_push(SCR_TALKGROUPS, 0);
+		return true;
+	}
+#endif
 	uint16_t def = codeplug_channel_talk_contact(&view->ch);
 	if (def)
 		idx[n++] = def;
@@ -2249,6 +2256,9 @@ static void list_draw(const ui_scr_def_t *d)
 	l.count = d->count();
 	l.focus = f->focus;
 	l.grid = CONFIG_UI_KAWAII && (f->scr == SCR_HUB || f->scr == SCR_TOOLS || f->scr == SCR_SETTINGS);
+#if CONFIG_W2_STYLES
+	l.grid |= ui_wavex_menus && f->scr == SCR_HUB;	// N2UGS: WaveX's app grid
+#endif
 	l.top = &f->top;
 	l.item = d->item;
 	l.empty = tr(d->empty);
@@ -2632,6 +2642,14 @@ void ui_app_key(const input_event_t *ev)
 		(void)ui_svc_setting_set(UI_SET_THEME, t);
 		ui_apply_setting(UI_SET_THEME, t);
 		ui_toast(t == UI_THEME_LIGHT ? TR(W2_TOAST_BRIGHT_MODE, "Bright mode") : TR(W2_TOAST_DARK_MODE, "Dark mode"));
+		return;
+	}
+#endif
+#if CONFIG_APRS_MAP
+	// N2UGS: the APRS Map key: its mode screen, or out of the map
+	if (ev->action == ACT_APRS_MAP && (ev->gesture == GESTURE_PRESS || ev->gesture == GESTURE_LONG)) {
+		extern void ui_aprs_map_key(void);
+		ui_aprs_map_key();
 		return;
 	}
 #endif
@@ -3180,6 +3198,10 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 #if CONFIG_APRS_RX
 	extern void ui_aprs_scope_tick(uint32_t now_ms);
 	ui_aprs_scope_tick(now_ms);
+#endif
+#if CONFIG_APRS_MAP
+	extern void ui_aprs_map_tick(uint32_t now_ms);
+	ui_aprs_map_tick(now_ms);	// N2UGS
 #endif
 #if CONFIG_DMR
 	hear_all_tick(v);

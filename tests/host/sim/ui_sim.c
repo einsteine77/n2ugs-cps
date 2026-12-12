@@ -34,6 +34,10 @@
 //   ysfrx:<call> / ysfrxend   start / end a YSF reception with a decoded source call sign
 //   ysfdt:<dt>         configure the TX data type of the simulated YSF view
 //   chkind:<n>,p25|nxdn|ysf|dstar|m17 sets the kind of stored channel n (as enabled in the build)
+//   t3solo              (after t3) the channel on view: listen-only trunked, RX list 1; Up / Down step the talk target
+//   gpson               the GPS setting on (wait a second for Home to read the fix)
+//   t3call:<tg>         a group call followed on talkgroup tg (0: back on the TSCC); t3alone: the target picked alone;
+//                       t3one: the channel on view without an RX group list
 //   p25t:<state>[,<tg>] the channel on view is a trunked P25 one (CONFIG_P25_TRUNK builds), its follower in state
 //                       1 finding the system, 2 on the control channel, 3 following talk group tg
 //   rx:<src>,<dst>,g|p[,name]   a DMR call starts (g = group, p = private to us); rxend ends it
@@ -68,6 +72,10 @@
 //   expect:<key>=<value>   check (see check()); value "*" = anything; shows=<text> / hides=<text>: a drawn
 //                          text contains it / none does; markafter=<text> / nomarkafter=<text>: a mark is drawn just right of it / none is;
 //                          centered=<text>: a text that contains it is centered on the screen, to a character cell
+#include "config.h"
+#if CONFIG_APRS_MAP
+#include "aprs/aprs_map.h"
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -499,6 +507,9 @@ static struct {
 	aprs_cfg_t cfg;
 	uint32_t sent;
 } aprs_sim;
+// N2UGS: the APRS Map's stations after the two (aprsst:), each heard when its token ran (rx_frames counts them)
+static aprs_station_t sim_st[APRS_STATIONS - 2];
+static uint8_t sim_st_n;
 static void aprs_sim_reset(void)
 {
 	memset(&aprs_sim, 0, sizeof aprs_sim);
@@ -523,7 +534,8 @@ bool ui_svc_aprs_view(aprs_view_t *v)
 	v->lon = -841000000;
 	v->next_s = aprs_sim.cfg.tx_on ? 245 : 0xFFFFu;
 	v->rf_sent = aprs_sim.sent;
-	v->stations = 2;
+	v->stations = (uint8_t)(2u + sim_st_n);
+	v->rx_frames = sim_st_n;	// N2UGS: a packet for each station added (the APRS Map's notice)
 	v->messages = aprs_sim.message ? 1 : 0;
 	v->unread = aprs_sim.message && !aprs_sim.message_read ? 1 : 0;
 	return true;
@@ -537,12 +549,16 @@ bool ui_svc_aprs_send_now(void)
 	aprs_sim.sent++;
 	return true;
 }
-uint8_t ui_svc_aprs_station_count(void) { return aprs_sim.off || aprs_sim.evicted ? 0 : 2; }
+uint8_t ui_svc_aprs_station_count(void) { return aprs_sim.off || aprs_sim.evicted ? 0 : (uint8_t)(2u + sim_st_n); }
 bool ui_svc_aprs_station(uint8_t i, aprs_station_t *out)
 {
 	static const char *const calls[] = { "Q4WABC-15", "QJ4XYZ" };	// the longest call there is, and one without a position
-	if (aprs_sim.off || aprs_sim.evicted || i >= 2)
+	if (aprs_sim.off || aprs_sim.evicted || i >= 2u + sim_st_n)
 		return false;
+	if (i >= 2) {
+		*out = sim_st[i - 2];
+		return true;
+	}
 	memset(out, 0, sizeof *out);
 	i ^= aprs_sim.reordered ? 1u : 0u;
 	strcpy(out->call, calls[i]);
@@ -2717,13 +2733,32 @@ static const ui_gps_sat_t sim_sats[] = {
 };
 #define SIM_SATS	(sizeof(sim_sats) / sizeof(sim_sats[0]))
 
+// N2UGS: the APRS Map's tests: our position (pos:lat,lon in degrees x 1e7, or pos:nofix), the map's file (mapfile:path), heard
+// stations (aprsst:CALL,lat,lon,TC with TC the symbol's table and code)
+static int32_t sim_lat = 423601000, sim_lon = -710589000;
+static bool sim_nofix;	// N2UGS: pos:nofix, the receiver without a fix
+#if CONFIG_APRS_MAP
+extern void ui_aprs_map_reset(void);
+#endif
+#if CONFIG_APRS_MAP
+static uint8_t *sim_map;
+static long sim_map_len;
+bool ui_svc_map_read(uint32_t off, void *buf, uint32_t len)
+{
+	if (sim_map == NULL || (long)off + (long)len > sim_map_len)
+		return false;
+	memcpy(buf, sim_map + off, len);
+	return true;
+}
+#endif
+
 bool ui_svc_position(ui_position_t *out)
 {
 	memset(out, 0, sizeof(*out));
-	out->fix = true;
+	out->fix = !sim_nofix;
 	out->sats = 9;
-	out->lat_e7 = 423601000;
-	out->lon_e7 = -710589000;
+	out->lat_e7 = sim_lat;
+	out->lon_e7 = sim_lon;
 	out->alt_m = 43;
 	out->alt_ok = true;
 	out->mode = 3;
@@ -2882,14 +2917,26 @@ static uint8_t sim_w2_extras;	// w2opt: the W2WFP style extras, until the next r
 
 void sim_reset(const sim_geom_t *g, sim_map_t map)
 {
+	sim_lat = 423601000;	// N2UGS: the APRS Map's tests start from the same place, with nothing heard
+	sim_lon = -710589000;
+	sim_st_n = 0;
+	sim_nofix = false;
+#if CONFIG_APRS_MAP
+	free(sim_map);		// no map at each reset
+	sim_map = NULL;
+	sim_map_len = 0;
+	ui_aprs_map_reset();
+#endif
 	gfx_night(0);		// night mode is RAM only: off at power up, so off at each reset
 	// The W2WFP keys live in RAM, from the codeplug (w2_ui_keys): absent at each reset
 	(void)ui_svc_setting_set(UI_SET_W2_HOME, 0);
 #if CONFIG_W2_STYLES
 	(void)ui_svc_setting_set(UI_SET_W2_STYLE, 0);
 	(void)ui_svc_setting_set(UI_SET_W2_UTC_OFF, 0);
+	(void)ui_svc_setting_set(UI_SET_W2_TG, 0);	// N2UGS: w2tg: number and name, the default
 	sim_w2_extras = 0;
 #endif
+	(void)ui_svc_setting_set(UI_SET_GPS, 0);	// N2UGS: gpson: off, as at power up here
 	emergency_on = false;
 	sim_foreign = sim_held = false;
 	disp.width = g->w;
@@ -3754,6 +3801,40 @@ static bool run_token(char *t, char *err, size_t len)
 		serial++;
 		return true;
 	}
+	if (strcmp(t, "t3call") == 0 && arg != NULL) {	// N2UGS: a group call followed on talkgroup n (0: back on the TSCC)
+		view.t3.call_tg = (uint32_t)strtoul(arg, NULL, 10);
+		view.t3.state = view.t3.call_tg ? T3_FOLLOW : T3_CAMPED;
+		changed();
+		advance(200);
+		return true;
+	}
+	if (strcmp(t, "t3alone") == 0) {	// N2UGS: the talk target picked alone (radio_sm.c t3_follow)
+		view.t3.solo = true;
+		changed();
+		advance(200);
+		return true;
+	}
+	if (strcmp(t, "t3one") == 0) {		// N2UGS: the channel on view without an RX group list
+		view.ch.listen_list = 0;
+		changed();
+		advance(200);
+		return true;
+	}
+	if (strcmp(t, "t3solo") == 0) {	// N2UGS: the channel on view a listen-only trunked one with RX list 1, and
+						// Up / Down on Home set to the talk target (talk_step)
+		view.ch.mode = RADIO_MODE_DMR;
+		view.ch.kind = CODEPLUG_KIND_DMR_TRUNK;
+		view.ch.rx_only = true;
+		view.ch.contact = 1;
+		view.ch.listen_list = 1;
+		temp_target = 0;
+		default_target();
+		ui_svc_setting_set(UI_SET_UPDOWN_HOME, 2);
+		ui_apply_setting(UI_SET_UPDOWN_HOME, 2);
+		changed();
+		advance(200);
+		return true;
+	}
 	if (strcmp(t, "t3cli") == 0) {		// the next call from the PSTN gateway gives this caller's number
 		snprintf(t3_cli_digits, sizeof t3_cli_digits, "%s", arg != NULL ? arg : "");
 		return true;
@@ -3891,6 +3972,52 @@ static bool run_token(char *t, char *err, size_t len)
 			UI_W2_STYLE_MODERN : strcmp(arg, "wavex") == 0 ? UI_W2_STYLE_WAVEX : UI_W2_STYLE_STANDARD;
 		(void)ui_svc_setting_set(UI_SET_W2_STYLE, v);
 		ui_apply_setting(UI_SET_W2_STYLE, v);
+		return true;
+	}
+	if (strcmp(t, "pos") == 0 && arg != NULL) {	// N2UGS: our position, degrees x 1e7
+		sim_nofix = strcmp(arg, "nofix") == 0;
+		if (!sim_nofix)
+			sscanf(arg, "%d,%d", &sim_lat, &sim_lon);
+		return true;
+	}
+#if CONFIG_APRS_MAP
+	if (strcmp(t, "mapfile") == 0 && arg != NULL) {	// N2UGS: the APRS Map's map
+		FILE *mf = fopen(arg, "rb");
+		free(sim_map);
+		sim_map = NULL;
+		sim_map_len = 0;
+		if (mf != NULL) {
+			sim_map = malloc(APRS_MAP_MAX);
+			sim_map_len = (long)fread(sim_map, 1, APRS_MAP_MAX, mf);
+			fclose(mf);
+		}
+		ui_aprs_map_reset();	// as a CPS write does
+		return true;
+	}
+	if (strcmp(t, "aprsst") == 0 && arg != NULL && sim_st_n < APRS_STATIONS - 2) {	// N2UGS: a station heard
+		aprs_station_t *st = &sim_st[sim_st_n];
+		char call[16] = "", sym[4] = "/>";
+		memset(st, 0, sizeof *st);
+		if (sscanf(arg, "%15[^,],%d,%d,%3s", call, &st->lat, &st->lon, sym) >= 3) {
+			strncpy(st->call, call, sizeof st->call - 1);
+			st->has_pos = true;
+			st->sym_table = sym[0];
+			st->sym_code = sym[1];
+			st->heard_ms = now_ms;
+			strcpy(st->text, "Sim");
+			sim_st_n++;
+		}
+		return true;
+	}
+#endif
+	if (strcmp(t, "gpson") == 0) {		// N2UGS: the GPS setting on (the sim's receiver has a fix); Home reads it
+		(void)ui_svc_setting_set(UI_SET_GPS, 1);	// at its next refresh: wait a second after
+		ui_apply_setting(UI_SET_GPS, 1);
+		return true;
+	}
+	if (strcmp(t, "w2tg") == 0 && arg != NULL) {	// W2WFP: talkgroups shown as 0 number and name, 1 number, 2 name
+		(void)ui_svc_setting_set(UI_SET_W2_TG, atoi(arg));
+		ui_apply_setting(UI_SET_W2_TG, atoi(arg));
 		return true;
 	}
 	if (strcmp(t, "utcoff") == 0 && arg != NULL) {	// W2WFP: the clock's hours from UTC (key 0x802B)

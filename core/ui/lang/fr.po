@@ -67,7 +67,7 @@ msgctxt "TALK_TOAST_DEFAULT_NOW"
 msgid "Default now: "
 msgstr "Par défaut: "
 
-#: core/ui/ui_app.c
+#: core/ui/ui_app.c core/ui/ui_menus.c
 msgctxt "TALK_TOAST_TALKING_TO"
 msgid "Talking to "
 msgstr "Parle avec "
@@ -1221,6 +1221,71 @@ msgstr "Paquets"
 msgctxt "HINT_OK_CHOOSE_BACK"
 msgid "OK choose  Back"
 msgstr "OK choisir  Retour"
+
+#: core/ui/ui_aprs_map.c
+msgctxt "APRS_MAP_TITLE_TRACK"
+msgid "APRS Track"
+msgstr "Suivi APRS"
+
+#: core/ui/ui_aprs_map.c core/ui/ui_menus.c
+msgctxt "APRS_MAP_TITLE_MAP"
+msgid "APRS Map"
+msgstr "Carte APRS"
+
+#: core/ui/ui_aprs_map.c
+msgctxt "APRS_MAP_TITLE_RADAR"
+msgid "APRS Radar"
+msgstr "Radar APRS"
+
+#: core/ui/ui_aprs_map.c
+msgctxt "APRS_MAP_CHECKING"
+msgid "Checking map "
+msgstr "Vérif. carte "
+
+#: core/ui/ui_aprs_map.c
+msgctxt "APRS_MAP_DAMAGED"
+msgid "Map damaged: radar"
+msgstr "Carte abîmée : radar"
+
+#: core/ui/ui_aprs_map.c
+msgctxt "APRS_MAP_NO_FIX"
+msgid "No GPS fix"
+msgstr "Pas de position GPS"
+
+#: core/ui/ui_aprs_map.c
+msgctxt "APRS_MAP_HINT"
+msgid "Up/Dn zoom  2468 move"
+msgstr "Haut/Bas zoom 2468"
+
+#: core/ui/ui_aprs_map.c
+msgctxt "APRS_MAP_HINT_BACK"
+msgid "Up/Dn zoom  5 back"
+msgstr "Haut/Bas zoom 5 moi"
+
+#: core/ui/ui_aprs_map.c
+msgctxt "APRS_MAP_NO_FREQ"
+msgid "No APRS frequency: Tools > APRS"
+msgstr "Pas de fréquence APRS : Outils > APRS"
+
+#: core/ui/ui_aprs_map.c
+msgctxt "APRS_MAP_MODE_TRACK"
+msgid "Tracking"
+msgstr "Suivi"
+
+#: core/ui/ui_aprs_map.c
+msgctxt "APRS_MAP_MODE_POSITION"
+msgid "My position"
+msgstr "Ma position"
+
+#: core/ui/ui_aprs_map.c
+msgctxt "APRS_MAP_MODE_TRACK_NOTE"
+msgid "tunes APRS"
+msgstr "règle APRS"
+
+#: core/ui/ui_aprs_map.c
+msgctxt "APRS_MAP_MODE_HINT"
+msgid "1-2 open  Back"
+msgstr "1-2 ouvrir  Retour"
 
 #: core/ui/ui_dual.c core/ui/ui_screens.c
 msgctxt "CHIP_NO_TONE"
@@ -4357,6 +4422,11 @@ msgctxt "KEYFN_VALUE_BRIGHT_DARK"
 msgid "Bright / Dark mode"
 msgstr ""
 
+#: core/ui/ui_menus.c
+msgctxt "KEYFN_VALUE_APRS_MAP"
+msgid "APRS Map"
+msgstr "Carte APRS"
+
 #: core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "TITLE_EMERGENCY"
 msgid "Emergency"
@@ -5176,6 +5246,31 @@ msgstr "Parler à"
 msgctxt "PICKER_HINT"
 msgid "{PTT once  OK use  Hold OK set|OK use  Hold OK set}"
 msgstr "{PTT 1x OK val mtnOK|OK val mtnOK}"
+
+#: core/ui/ui_menus.c
+msgctxt "TALK_TOAST_ALL_TALKGROUPS"
+msgid "All talkgroups"
+msgstr "Tous les groupes"
+
+#: core/ui/ui_menus.c
+msgctxt "TGL_NOW"
+msgid "Now"
+msgstr "Actuel"
+
+#: core/ui/ui_menus.c
+msgctxt "TALK_TOAST_ONLY"
+msgid "Only: "
+msgstr "Seul : "
+
+#: core/ui/ui_menus.c
+msgctxt "TGL_TITLE"
+msgid "Talkgroups"
+msgstr "Groupes"
+
+#: core/ui/ui_menus.c
+msgctxt "TGL_HINT"
+msgid "OK listen  Back cancel"
+msgstr "OK écouter  Retour annuler"
 
 #: core/ui/ui_menus.c
 msgctxt "SCAN_ROW_SKIP_FOR_NOW"
@@ -6356,6 +6451,21 @@ msgstr ""
 msgctxt "WX_LOCKED"
 msgid "LOCKED"
 msgstr ""
+
+#: core/ui/ui_w2_styles.c
+msgctxt "WX_MONITORING"
+msgid "MONITORING"
+msgstr "ÉCOUTE"
+
+#: core/ui/ui_w2_styles.c
+msgctxt "WX_ON_TG"
+msgid "ON"
+msgstr "SUR"
+
+#: core/ui/ui_w2_styles.c
+msgctxt "WX_LAST_TG"
+msgid "LAST"
+msgstr "DERNIER"
 
 #: core/ui/ui_w2_styles.c
 msgctxt "WX_SIDE_B"
