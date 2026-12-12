@@ -1,33 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-  <url><loc>https://einsteine77.github.io/n2ugs-cps/</loc><lastmod>2026-12-12</lastmod><priority>1.0</priority>
-    <xhtml:link rel="alternate" hreflang="en" href="https://einsteine77.github.io/n2ugs-cps/"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://einsteine77.github.io/n2ugs-cps/es/"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://einsteine77.github.io/n2ugs-cps/"/>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://einsteine77.github.io/n2ugs-cps/</loc>
+    <lastmod>2026-12-12</lastmod>
   </url>
-  <url><loc>https://einsteine77.github.io/n2ugs-cps/es/</loc><lastmod>2026-12-12</lastmod><priority>1.0</priority>
-    <xhtml:link rel="alternate" hreflang="en" href="https://einsteine77.github.io/n2ugs-cps/"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://einsteine77.github.io/n2ugs-cps/es/"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://einsteine77.github.io/n2ugs-cps/"/>
+  <url>
+    <loc>https://einsteine77.github.io/n2ugs-cps/es/</loc>
+    <lastmod>2026-12-12</lastmod>
   </url>
-  <url><loc>https://einsteine77.github.io/n2ugs-cps/flash/</loc><lastmod>2026-12-12</lastmod><priority>0.9</priority>
-    <xhtml:link rel="alternate" hreflang="en" href="https://einsteine77.github.io/n2ugs-cps/flash/"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://einsteine77.github.io/n2ugs-cps/es/flash/"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://einsteine77.github.io/n2ugs-cps/flash/"/>
+  <url>
+    <loc>https://einsteine77.github.io/n2ugs-cps/flash/</loc>
+    <lastmod>2026-12-12</lastmod>
   </url>
-  <url><loc>https://einsteine77.github.io/n2ugs-cps/es/flash/</loc><lastmod>2026-12-12</lastmod><priority>0.9</priority>
-    <xhtml:link rel="alternate" hreflang="en" href="https://einsteine77.github.io/n2ugs-cps/flash/"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://einsteine77.github.io/n2ugs-cps/es/flash/"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://einsteine77.github.io/n2ugs-cps/flash/"/>
+  <url>
+    <loc>https://einsteine77.github.io/n2ugs-cps/es/flash/</loc>
+    <lastmod>2026-12-12</lastmod>
   </url>
-  <url><loc>https://einsteine77.github.io/n2ugs-cps/codeplug/</loc><lastmod>2026-12-12</lastmod><priority>0.9</priority>
-    <xhtml:link rel="alternate" hreflang="en" href="https://einsteine77.github.io/n2ugs-cps/codeplug/"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://einsteine77.github.io/n2ugs-cps/es/codeplug/"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://einsteine77.github.io/n2ugs-cps/codeplug/"/>
+  <url>
+    <loc>https://einsteine77.github.io/n2ugs-cps/codeplug/</loc>
+    <lastmod>2026-12-12</lastmod>
   </url>
-  <url><loc>https://einsteine77.github.io/n2ugs-cps/es/codeplug/</loc><lastmod>2026-12-12</lastmod><priority>0.9</priority>
-    <xhtml:link rel="alternate" hreflang="en" href="https://einsteine77.github.io/n2ugs-cps/codeplug/"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://einsteine77.github.io/n2ugs-cps/es/codeplug/"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://einsteine77.github.io/n2ugs-cps/codeplug/"/>
+  <url>
+    <loc>https://einsteine77.github.io/n2ugs-cps/es/codeplug/</loc>
+    <lastmod>2026-12-12</lastmod>
   </url>
 </urlset>

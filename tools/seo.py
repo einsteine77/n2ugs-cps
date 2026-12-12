@@ -187,18 +187,15 @@ def page(lang, sub, p):
 
 
 def sitemap():
+	# Plain sitemap 0.9, valid against its strict schema (loc and lastmod only): the language versions are declared in
+	# each page's head (hreflang), not here, so nothing in this file can make a fetch fail
 	today = datetime.date.today().isoformat()
-	out = ['<?xml version="1.0" encoding="UTF-8"?>',
-		'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">']
-	for sub, pri in (("", "1.0"), ("flash/", "0.9"), ("codeplug/", "0.9")):
+	out = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+	for sub in ("", "flash/", "codeplug/"):
 		for lang in ("en", "es"):
-			out.append(f"  <url><loc>{url(lang, sub)}</loc><lastmod>{today}</lastmod><priority>{pri}</priority>")
-			for alt in ("en", "es"):
-				out.append(f'    <xhtml:link rel="alternate" hreflang="{alt}" href="{url(alt, sub)}"/>')
-			out.append(f'    <xhtml:link rel="alternate" hreflang="x-default" href="{url("en", sub)}"/>')
-			out.append("  </url>")
+			out.append(f"  <url>\n    <loc>{url(lang, sub)}</loc>\n    <lastmod>{today}</lastmod>\n  </url>")
 	out.append("</urlset>\n")
-	with open(os.path.join(ROOT, "sitemap.xml"), "w", encoding="utf-8") as f:
+	with open(os.path.join(ROOT, "sitemap.xml"), "w", encoding="utf-8", newline="\n") as f:
 		f.write("\n".join(out))
 
 
