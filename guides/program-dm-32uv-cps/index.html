@@ -1,0 +1,133 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#1C2530">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to Program the Baofeng DM-32UV with a Free CPS (No Install)</title>
+<meta name="description" content="Program the Baofeng DM-32UV without Baofeng&#x27;s CPS: a free codeplug editor in your browser for channels, zones, contacts, talkgroups, RadioReference import and the DMR ID database.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="N2UGS CPS">
+<meta property="og:title" content="How to Program the Baofeng DM-32UV with a Free CPS (No Install)">
+<meta property="og:description" content="Program the Baofeng DM-32UV without Baofeng&#x27;s CPS: a free codeplug editor in your browser for channels, zones, contacts, talkgroups, RadioReference import and the DMR ID database.">
+<meta property="og:locale" content="en_US">
+<link rel="canonical" href="https://www.flashmydm32.com/guides/program-dm-32uv-cps/">
+<meta property="og:url" content="https://www.flashmydm32.com/guides/program-dm-32uv-cps/">
+<meta property="og:image" content="https://www.flashmydm32.com/static/img/og-card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="How to Program the Baofeng DM-32UV with a Free CPS (No Install)">
+<meta name="twitter:description" content="Program the Baofeng DM-32UV without Baofeng&#x27;s CPS: a free codeplug editor in your browser for channels, zones, contacts, talkgroups, RadioReference import and the DMR ID database.">
+<meta name="twitter:image" content="https://www.flashmydm32.com/static/img/og-card.jpg">
+<meta name="author" content="N2UGS">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="article:modified_time" content="2026-12-13">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"N2UGS CPS","item":"https://www.flashmydm32.com/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://www.flashmydm32.com/guides/"},{"@type":"ListItem","position":3,"name":"Program the DM-32UV","item":"https://www.flashmydm32.com/guides/program-dm-32uv-cps/"}]},{"@type":"TechArticle","@id":"https://www.flashmydm32.com/guides/program-dm-32uv-cps/#article","headline":"How to program the Baofeng DM-32UV with a free CPS","description":"Program the Baofeng DM-32UV without Baofeng's CPS: a free codeplug editor in your browser for channels, zones, contacts, talkgroups, RadioReference import and the DMR ID database.","url":"https://www.flashmydm32.com/guides/program-dm-32uv-cps/","mainEntityOfPage":"https://www.flashmydm32.com/guides/program-dm-32uv-cps/","inLanguage":"en","datePublished":"2026-12-13","dateModified":"2026-12-13","author":{"@type":"Person","name":"N2UGS","url":"https://github.com/einsteine77"},"publisher":{"@type":"Organization","name":"N2UGS CPS","url":"https://www.flashmydm32.com/","logo":{"@type":"ImageObject","url":"https://www.flashmydm32.com/static/img/icon-192.png"}},"isPartOf":{"@id":"https://www.flashmydm32.com/#site"},"about":[{"@type":"Product","name":"Baofeng DM-32UV","brand":{"@type":"Brand","name":"Baofeng"}}],"image":["https://www.flashmydm32.com/static/img/guides/editor-dark.webp"],"proficiencyLevel":"Beginner"},{"@type":"FAQPage","@id":"https://www.flashmydm32.com/guides/program-dm-32uv-cps/#faq","mainEntity":[{"@type":"Question","name":"Is there free programming software for the Baofeng DM-32UV?","acceptedAnswer":{"@type":"Answer","text":"Yes. The N2UGS codeplug editor at flashmydm32.com/codeplug is free and open source. It runs in Chrome or Edge with nothing to install, reads and writes the radio over its USB programming cable, and works offline once installed as an app."}},{"@type":"Question","name":"Do I need Windows?","acceptedAnswer":{"@type":"Answer","text":"No. It works in Chrome or Edge on Windows, macOS, Linux and ChromeOS."}},{"@type":"Question","name":"Can I import channels from CHIRP or a spreadsheet?","acceptedAnswer":{"@type":"Answer","text":"Yes. The editor imports CSV files, CHIRP CSV and qdmr YAML, and exports CSV and YAML too."}},{"@type":"Question","name":"Can I keep my codeplug as a file?","acceptedAnswer":{"@type":"Answer","text":"Yes. Open and save .bin codeplugs. A single-file offline copy of the editor is also available as a download."}},{"@type":"Question","name":"Does it support encryption keys from Baofeng's CPS?","acceptedAnswer":{"@type":"Answer","text":"When you open a codeplug with AES-256 channels, the editor can import the keys by their Encryption ID from Baofeng CPS; channels without a matched key stay receive-only."}}]}]}</script>
+<style>
+.page-guide .prose img, .page-guide .prose video { image-rendering: auto; max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border); }
+.page-guide figure { margin: var(--space-4) 0 var(--space-5); }
+.page-guide figcaption { font-size: var(--text-sm); color: var(--muted); margin-top: var(--space-2); }
+.page-guide .prose table { width: 100%; border-collapse: collapse; margin: var(--space-4) 0; display: block; overflow-x: auto; }
+.page-guide .prose th, .page-guide .prose td { border: 1px solid var(--border); padding: 0.5rem 0.65rem; text-align: left; vertical-align: top; }
+.page-guide .prose thead th { background: var(--surface-2, var(--code-bg)); position: sticky; top: 0; }
+.page-guide .prose tr.us td { background: var(--accent-soft); }
+.page-guide .byline { font-size: var(--text-sm); color: var(--muted); margin: var(--space-2) 0 var(--space-4); }
+.page-guide .tldr { background: var(--accent-soft); border-left: 4px solid var(--accent); border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4); margin: var(--space-4) 0; }
+.page-guide .tldr > :last-child { margin-bottom: 0; }
+.page-guide .guide-card { text-decoration: none; color: inherit; display: block; }
+.page-guide .guide-card:hover { border-color: var(--accent); }
+.page-guide .video { position: relative; aspect-ratio: 16/9; border-radius: 12px; overflow: hidden; background: #000; margin: var(--space-4) 0; }
+.page-guide .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.page-guide .doc-side .eyebrow { margin-top: var(--space-4); }
+.page-guide .doc-side .eyebrow:first-child { margin-top: 0; }
+@media (max-width: 760px) { .page-guide .doc-side { display: none; } }
+.page-guide kbd { font: inherit; font-size: 0.85em; padding: 0.05em 0.4em; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; background: var(--code-bg); }
+.page-guide ol.steps-big > li { margin-bottom: var(--space-3); }
+</style>
+<meta name="generator" content="N2UGS CPS">
+<link rel="icon" href="../../static/img/icon.svg?v=4484d2c189" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../static/img/apple-touch-icon.png?v=d7574842ef">
+<link rel="stylesheet" href="../../static/css/tokens.css?v=c0e10843f4">
+<link rel="stylesheet" href="../../static/css/site.css?v=5af926aa8e">
+<link rel="stylesheet" href="../../static/css/station.css?v=22594ec463">
+<link rel="stylesheet" href="../../static/css/tech.css?v=68c9367f99">
+<script>try{var t=localStorage.getItem("rfoundry-theme");document.documentElement.dataset.theme=t||"dark"}catch(e){}</script>
+</head>
+<body class="page-guide" data-root="../../" data-home="../../" data-gl-more="More">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+	<div class="wrap header-row">
+		<a class="brand" href="../../index.html" aria-label="N2UGS CPS"><svg class="brand-mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect width="64" height="64" rx="12" class="bm-plate"/><rect x="14" y="38" width="8" height="12" rx="1.5" class="bm-bar"/><rect x="28" y="28" width="8" height="22" rx="1.5" class="bm-bar"/><rect x="42" y="16" width="8" height="34" rx="1.5" class="bm-bar"/><circle cx="18" cy="21" r="3.2" class="bm-tx"/></svg><span class="brand-word"><span class="brand-call">N2UGS</span><span class="brand-prod">CPS</span></span></a>
+		<div class="header-tools">
+			<button class="theme-toggle" type="button" aria-label="Switch light and dark" title="Switch light and dark">◐</button>
+			<button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+		</div>
+		<nav id="site-nav" class="site-nav" aria-label="Main">
+			<a href="../../index.html">Home</a><a href="../../flash/index.html">Flasher</a><a href="../../codeplug/index.html">Codeplug editor</a><a class="nav-guides" aria-current="page" href="../../guides/">Guides</a>
+		</nav>
+	</div>
+</header>
+<main id="main">
+<div class="wrap doc-layout">
+<nav class="doc-side" aria-label="Guides"><p class="eyebrow">Guides</p><ul><li><a href="../../guides/">All guides</a></li><li><a href="../../guides/how-to-flash-dm-32uv/">How to flash the DM-32UV</a></li><li><a href="../../guides/program-dm-32uv-cps/" aria-current="page">Program it with the free CPS</a></li><li><a href="../../guides/dm-32uv-p25-dmr-trunking/">P25 and DMR trunking</a></li><li><a href="../../guides/dm-32uv-aprs-map/">APRS and the APRS Map</a></li><li><a href="../../guides/dm-32uv-fire-tones-mdc1200/">Fire tones and MDC-1200</a></li><li><a href="../../guides/dm-32uv-troubleshooting/">Troubleshooting and recovery</a></li><li><a href="../../guides/dm-32-vs-dm-32uv-vs-uv-32/">DM-32 vs DM-32UV vs UV-32</a></li></ul><p class="eyebrow">More</p><ul><li><a href="../../compare/">Firmware compared</a></li><li><a href="../../changelog/">Changelog</a></li></ul><p class="eyebrow">Tools</p><ul><li><a href="../../flash/">Web flasher</a></li><li><a href="../../codeplug/">Codeplug editor</a></li></ul></nav>
+<article class="prose">
+<p class="small muted"><a href="../../">Home</a> › <a href="../../guides/">Guides</a> › Program the DM-32UV</p>
+<h1>How to program the Baofeng DM-32UV with a free CPS</h1>
+<p class="byline">By <a href="https://github.com/einsteine77">N2UGS</a> · Updated <time datetime="2026-12-13">December 13, 2026</time> · 9 min read</p>
+<p class="lead">The N2UGS CPS is a free codeplug editor that runs in your browser. It reads, edits and writes a DM-32UV running N2UGS Firmware, or works on files. Nothing to install, nothing uploaded: your codeplug never leaves your computer.</p>
+<div class="tldr"><p><strong>Short version:</strong> open the <a href="../../codeplug/">codeplug editor</a> → <strong>Read from Radio</strong> → edit channels and zones → check the <strong>Problems</strong> tab → <strong>Write to Radio</strong>. Save a .bin copy before and after.</p></div>
+<figure><img src="../../static/img/guides/editor-dark.webp" width="1280" height="800" alt="The N2UGS codeplug editor with the Channels tab open" loading="lazy" decoding="async"><figcaption>The editor in its dark theme. Every mode is tagged in its own color.</figcaption></figure>
+<h2 id="why">Why not Baofeng's CPS?</h2>
+<p>Baofeng's software is Windows-only, and owners on forums report that it can open in Chinese and has other quirks. The N2UGS editor runs anywhere Chrome or Edge runs, in English or Spanish, checks your codeplug before writing, and handles the modes N2UGS Firmware adds: P25, NXDN, D-STAR, M17 and YSF, plus trunked systems.</p>
+<h2 id="read">1. Read from Radio</h2>
+<p>Connect the programming cable, turn the radio on and open the <a href="../../codeplug/">editor</a>. Select <strong>Read from Radio</strong> and pick the cable's port. Save the result as a .bin file right away: it's your known-good starting point.</p>
+<h2 id="tabs">2. Find your way around</h2>
+<p>The editor is organized in tabs that mirror the radio:</p>
+<table><thead><tr><th>Tab</th><th>What it holds</th></tr></thead><tbody>
+<tr><td>Radio</td><td>Your radio's identity (DMR ID, MDC ID), programmable keys, display settings and boot text</td></tr>
+<tr><td>Channels</td><td>FM, AM, DMR, P25, NXDN, D-STAR, M17 and YSF channels, each tagged in its own color</td></tr>
+<tr><td>Zones and Scan Lists</td><td>Groups of channels, and the lists the radio scans</td></tr>
+<tr><td>Contacts, Talkgroups, RX Group Lists</td><td>DMR contacts and talkgroups, and the groups each channel listens to</td></tr>
+<tr><td>Systems</td><td>Trunked systems: P25 Trunking and DMR Tier III Trunking, with their control channels</td></tr>
+<tr><td>APRS and APRS Map</td><td>Beacon settings, and the street map you build and write to the radio</td></tr>
+<tr><td>Fire Tones</td><td>Quick Call II paging departments and the FM channels that listen for them</td></tr>
+<tr><td>DMR ID Database</td><td>The callsign lookup the radio shows on incoming calls, from RadioID.net</td></tr>
+<tr><td>Problems</td><td>Everything that would stop a channel from working, found before you write</td></tr>
+</tbody></table>
+<h2 id="channels">3. Add or edit a channel</h2>
+<p>Open a channel to edit its frequencies, mode, power, tones or talkgroup. For FM, enter a CTCSS tone such as <code>88.5</code> or a DCS code such as <code>D023N</code>; the editor tells you if a tone isn't valid.</p>
+<figure><img src="../../static/img/guides/channel-dialog.webp" width="1280" height="800" alt="The channel dialog in the N2UGS editor" loading="lazy" decoding="async"><figcaption>The channel dialog. Mode-specific fields appear for DMR, P25, NXDN and the other modes.</figcaption></figure>
+<h2 id="import">4. Import instead of typing</h2>
+<ul>
+<li><strong>RadioReference:</strong> import talkgroups, or a whole P25 trunked system with its sites and control channels, with a zone for each heading (DMR trunked system pages aren't supported yet).</li>
+<li><strong>RadioID.net:</strong> download the DMR ID database so the radio shows callsigns and names on incoming DMR calls.</li>
+<li><strong>Files:</strong> CSV, CHIRP CSV and qdmr YAML.</li>
+</ul>
+<h2 id="problems">5. Check the Problems tab</h2>
+<p>Before you write, the <strong>Problems</strong> tab lists anything that won't work on the radio: a trunked system with no control channel, an invalid tone, two fire tones too close to tell apart, a department no channel listens for, and more. Fix them first.</p>
+<h2 id="write">6. Write to Radio</h2>
+<p>Select <strong>Write to Radio</strong>. When it finishes, the radio restarts with your new codeplug. Save another .bin copy.</p>
+<h2 id="offline">Use it offline</h2>
+<p>In Chrome, use the install icon in the address bar to install the site as an app; it then works without a connection. There is also a single-file offline editor (zip) on the editor page.</p>
+<figure><img src="../../static/img/guides/editor-light.webp" width="1280" height="800" alt="The N2UGS codeplug editor in its light theme" loading="lazy" decoding="async"><figcaption>Prefer light? Switch themes with the ◐ button.</figcaption></figure>
+
+<h2 id="faq">Questions</h2><div class="faq-list"><details class="faq-item" open><summary>Is there free programming software for the Baofeng DM-32UV?</summary><p>Yes. The N2UGS codeplug editor at flashmydm32.com/codeplug is free and open source. It runs in Chrome or Edge with nothing to install, reads and writes the radio over its USB programming cable, and works offline once installed as an app.</p></details><details class="faq-item"><summary>Do I need Windows?</summary><p>No. It works in Chrome or Edge on Windows, macOS, Linux and ChromeOS.</p></details><details class="faq-item"><summary>Can I import channels from CHIRP or a spreadsheet?</summary><p>Yes. The editor imports CSV files, CHIRP CSV and qdmr YAML, and exports CSV and YAML too.</p></details><details class="faq-item"><summary>Can I keep my codeplug as a file?</summary><p>Yes. Open and save .bin codeplugs. A single-file offline copy of the editor is also available as a download.</p></details><details class="faq-item"><summary>Does it support encryption keys from Baofeng&#x27;s CPS?</summary><p>When you open a codeplug with AES-256 channels, the editor can import the keys by their Encryption ID from Baofeng CPS; channels without a matched key stay receive-only.</p></details></div>
+<h2 id="related">Related guides</h2><div class="cards"><a class="card guide-card" href="../../guides/how-to-flash-dm-32uv/"><h3>How to flash the DM-32UV</h3><p class="small muted">Install free N2UGS firmware on a Baofeng DM-32UV from Chrome or Edge: no drivers, no software. Back up, install and verify in about 5 minutes, with screenshots and a video.</p></a><a class="card guide-card" href="../../guides/dm-32uv-p25-dmr-trunking/"><h3>P25 and DMR trunking</h3><p class="small muted">Set up P25 Phase 1 and DMR Tier III / Connect Plus trunking on a Baofeng DM-32UV with N2UGS Firmware: control channels, talkgroups, RadioReference import and listen-only scanning.</p></a><a class="card guide-card" href="../../guides/dm-32uv-aprs-map/"><h3>APRS and the APRS Map</h3><p class="small muted">Put a real street map on your Baofeng DM-32UV with every APRS station you hear. Build it from OpenStreetMap in the free editor, write it to the radio, and track stations in real time.</p></a></div>
+</article>
+<nav class="doc-toc" aria-label="On this page"><p class="eyebrow">On this page</p><ul><li class="l2"><a href="#why">Why not Baofeng's CPS?</a></li><li class="l2"><a href="#read">1. Read from Radio</a></li><li class="l2"><a href="#tabs">2. Find your way around</a></li><li class="l2"><a href="#channels">3. Add or edit a channel</a></li><li class="l2"><a href="#import">4. Import instead of typing</a></li><li class="l2"><a href="#problems">5. Check the Problems tab</a></li><li class="l2"><a href="#write">6. Write to Radio</a></li><li class="l2"><a href="#offline">Use it offline</a></li><li class="l2"><a href="#faq">Questions</a></li></ul></nav>
+</div>
+</main>
+<footer class="site-footer">
+	<div class="wrap footer-row">
+		<p class="footer-links"><a href="../../guides/">Guides</a> · <a href="../../guides/how-to-flash-dm-32uv/">How to flash</a> · <a href="../../guides/dm-32uv-troubleshooting/">Troubleshooting</a> · <a href="../../compare/">Compare firmware</a> · <a href="../../changelog/">Changelog</a> · <a href="https://youtu.be/VApaov51IIU">YouTube</a> · <a href="https://github.com/einsteine77/n2ugs-cps">GitHub</a></p>
+		<p class="footer-brand">Built by N2UGS for the DM-32UV</p>
+		<p>N2UGS CPS · Buffalo, NY. Site MIT, firmware GPL-3.0-or-later. Built on RadioFoundry, Open25 (XE1POC) and RadioWorks (W2WFP).</p>
+		<p class="build-stamp">N2UGS Firmware 2026.12.12-cp28-n2ugs · <time datetime="2026-12-12T16:27Z">2026-12-12 16:27 UTC</time></p>
+	</div>
+</footer>
+<script type="module" src="../../static/js/site.js?v=92d85bd4e2"></script>
+
+</body>
+</html>

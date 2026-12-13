@@ -36,7 +36,7 @@
 <link rel="icon" href="static/img/icon.svg?v=4484d2c189" type="image/svg+xml">
 <link rel="apple-touch-icon" href="static/img/apple-touch-icon.png?v=d7574842ef">
 <link rel="stylesheet" href="static/css/tokens.css?v=c0e10843f4">
-<link rel="stylesheet" href="static/css/site.css?v=395f935a2e">
+<link rel="stylesheet" href="static/css/site.css?v=5af926aa8e">
 <link rel="stylesheet" href="static/css/station.css?v=22594ec463">
 <link rel="stylesheet" href="static/css/tech.css?v=68c9367f99">
 <script>try{var t=localStorage.getItem("rfoundry-theme");document.documentElement.dataset.theme=t||"dark"}catch(e){}</script>
@@ -52,7 +52,7 @@
 			<button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
 		</div>
 		<nav id="site-nav" class="site-nav" aria-label="Main">
-			<a href="index.html" aria-current="page">Home</a><a href="flash/index.html">Flasher</a><a href="codeplug/index.html">Codeplug editor</a>
+			<a href="index.html" aria-current="page">Home</a><a href="flash/index.html">Flasher</a><a href="codeplug/index.html">Codeplug editor</a><a class="nav-guides" href="guides/">Guides</a>
 		</nav>
 	</div>
 </header>
@@ -194,6 +194,20 @@
 	</ul>
 </section>
 
+<section class="wrap home-section" aria-labelledby="guides-title" id="guides">
+	<h2 id="guides-title">DM-32UV guides</h2>
+	<p class="muted">Step-by-step help, written from the real screens.</p>
+	<div class="home-tools home-guides">
+		<a class="tool-card" href="guides/how-to-flash-dm-32uv/"><h3>How to flash the DM-32UV</h3><p>Back up, install and verify in about five minutes, with a video.</p><span class="tool-arrow" aria-hidden="true">→</span></a>
+		<a class="tool-card" href="guides/program-dm-32uv-cps/"><h3>Program it with the free CPS</h3><p>Channels, zones, talkgroups, RadioReference and RadioID imports.</p><span class="tool-arrow" aria-hidden="true">→</span></a>
+		<a class="tool-card" href="guides/dm-32uv-p25-dmr-trunking/"><h3>P25 and DMR trunking</h3><p>Follow a P25 Phase 1 or Connect Plus system from its control channel.</p><span class="tool-arrow" aria-hidden="true">→</span></a>
+		<a class="tool-card" href="guides/dm-32uv-aprs-map/"><h3>APRS street map</h3><p>Every station you hear, on a real map on the radio.</p><span class="tool-arrow" aria-hidden="true">→</span></a>
+		<a class="tool-card" href="guides/dm-32uv-fire-tones-mdc1200/"><h3>Fire tones and MDC-1200</h3><p>Quick Call II paging alerts and MDC-1200 caller ID.</p><span class="tool-arrow" aria-hidden="true">→</span></a>
+		<a class="tool-card" href="compare/"><h3>Firmware compared</h3><p>Stock, N2UGS, WaveX, RadioFoundry and more, side by side.</p><span class="tool-arrow" aria-hidden="true">→</span></a>
+	</div>
+	<p><a href="guides/">All guides →</a></p>
+</section>
+
 <section class="wrap home-section" aria-labelledby="faq-title" id="faq">
 	<h2 id="faq-title">Questions</h2>
 	<div class="faq-list">
@@ -228,6 +242,7 @@
 </main>
 <footer class="site-footer">
 	<div class="wrap footer-row">
+		<p class="footer-links"><a href="guides/">Guides</a> · <a href="guides/how-to-flash-dm-32uv/">How to flash</a> · <a href="guides/dm-32uv-troubleshooting/">Troubleshooting</a> · <a href="compare/">Compare firmware</a> · <a href="changelog/">Changelog</a> · <a href="https://youtu.be/VApaov51IIU">YouTube</a> · <a href="https://github.com/einsteine77/n2ugs-cps">GitHub</a></p>
 		<p class="footer-brand">Built by N2UGS for the DM-32UV</p>
 		<p>N2UGS CPS · Buffalo, NY. Site MIT, firmware GPL-3.0-or-later. Built on RadioFoundry, Open25 (XE1POC) and RadioWorks (W2WFP).</p>
 		<p class="build-stamp">N2UGS Firmware 2026.12.12-cp28-n2ugs · <time datetime="2026-12-12T16:27Z">2026-12-12 16:27 UTC</time></p>

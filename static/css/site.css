@@ -839,3 +839,10 @@ table.grid tr.selected td { background: var(--accent-soft); }
 /* The Install / offline-download row on the codeplug editor's heading */
 .page-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .9rem 0 0; }
 .pwa-install { border: 1px solid var(--accent, currentColor); }
+
+/* Guides: the home section and the footer links */
+.home-guides { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 1000px) { .home-guides { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .home-guides { grid-template-columns: 1fr; } }
+.footer-row .footer-links { flex-basis: 100%; order: -1; font-size: var(--text-sm); }
+.footer-links a { color: inherit; }

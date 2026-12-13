@@ -1,0 +1,119 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#1C2530">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baofeng DM-32UV Guides: Firmware, CPS, Trunking &amp; APRS · N2UGS</title>
+<meta name="description" content="Free step-by-step guides for the Baofeng DM-32UV (DM-32): flash new firmware, program it with a free browser CPS, set up P25 and DMR trunking, APRS maps, fire tones and recovery.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="N2UGS CPS">
+<meta property="og:title" content="Baofeng DM-32UV Guides: Firmware, CPS, Trunking &amp; APRS · N2UGS">
+<meta property="og:description" content="Free step-by-step guides for the Baofeng DM-32UV (DM-32): flash new firmware, program it with a free browser CPS, set up P25 and DMR trunking, APRS maps, fire tones and recovery.">
+<meta property="og:locale" content="en_US">
+<link rel="canonical" href="https://www.flashmydm32.com/guides/">
+<meta property="og:url" content="https://www.flashmydm32.com/guides/">
+<meta property="og:image" content="https://www.flashmydm32.com/static/img/og-card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Baofeng DM-32UV Guides: Firmware, CPS, Trunking &amp; APRS · N2UGS">
+<meta name="twitter:description" content="Free step-by-step guides for the Baofeng DM-32UV (DM-32): flash new firmware, program it with a free browser CPS, set up P25 and DMR trunking, APRS maps, fire tones and recovery.">
+<meta name="twitter:image" content="https://www.flashmydm32.com/static/img/og-card.jpg">
+<meta name="author" content="N2UGS">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="article:modified_time" content="2026-12-13">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"N2UGS CPS","item":"https://www.flashmydm32.com/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://www.flashmydm32.com/guides/"}]},{"@type":"CollectionPage","@id":"https://www.flashmydm32.com/guides/#page","name":"Baofeng DM-32UV guides","description":"Free step-by-step guides for the Baofeng DM-32UV (DM-32): flash new firmware, program it with a free browser CPS, set up P25 and DMR trunking, APRS maps, fire tones and recovery.","url":"https://www.flashmydm32.com/guides/","isPartOf":{"@id":"https://www.flashmydm32.com/#site"},"dateModified":"2026-12-13","hasPart":[{"@type":"TechArticle","name":"How to flash the Baofeng DM-32UV (free firmware, step by step)","url":"https://www.flashmydm32.com/guides/how-to-flash-dm-32uv/"},{"@type":"TechArticle","name":"How to program the Baofeng DM-32UV with a free CPS","url":"https://www.flashmydm32.com/guides/program-dm-32uv-cps/"},{"@type":"TechArticle","name":"P25 and DMR trunking on the Baofeng DM-32UV","url":"https://www.flashmydm32.com/guides/dm-32uv-p25-dmr-trunking/"},{"@type":"TechArticle","name":"APRS on the Baofeng DM-32UV: street map, tracking and beacons","url":"https://www.flashmydm32.com/guides/dm-32uv-aprs-map/"},{"@type":"TechArticle","name":"Fire tone paging and MDC-1200 on the Baofeng DM-32UV","url":"https://www.flashmydm32.com/guides/dm-32uv-fire-tones-mdc1200/"},{"@type":"TechArticle","name":"DM-32UV troubleshooting: update mode, recovery and restoring stock firmware","url":"https://www.flashmydm32.com/guides/dm-32uv-troubleshooting/"},{"@type":"TechArticle","name":"DM-32 vs DM-32UV vs UV-32: which Baofeng do you have?","url":"https://www.flashmydm32.com/guides/dm-32-vs-dm-32uv-vs-uv-32/"}]}]}</script>
+<style>
+.page-guide .prose img, .page-guide .prose video { image-rendering: auto; max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border); }
+.page-guide figure { margin: var(--space-4) 0 var(--space-5); }
+.page-guide figcaption { font-size: var(--text-sm); color: var(--muted); margin-top: var(--space-2); }
+.page-guide .prose table { width: 100%; border-collapse: collapse; margin: var(--space-4) 0; display: block; overflow-x: auto; }
+.page-guide .prose th, .page-guide .prose td { border: 1px solid var(--border); padding: 0.5rem 0.65rem; text-align: left; vertical-align: top; }
+.page-guide .prose thead th { background: var(--surface-2, var(--code-bg)); position: sticky; top: 0; }
+.page-guide .prose tr.us td { background: var(--accent-soft); }
+.page-guide .byline { font-size: var(--text-sm); color: var(--muted); margin: var(--space-2) 0 var(--space-4); }
+.page-guide .tldr { background: var(--accent-soft); border-left: 4px solid var(--accent); border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4); margin: var(--space-4) 0; }
+.page-guide .tldr > :last-child { margin-bottom: 0; }
+.page-guide .guide-card { text-decoration: none; color: inherit; display: block; }
+.page-guide .guide-card:hover { border-color: var(--accent); }
+.page-guide .video { position: relative; aspect-ratio: 16/9; border-radius: 12px; overflow: hidden; background: #000; margin: var(--space-4) 0; }
+.page-guide .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.page-guide .doc-side .eyebrow { margin-top: var(--space-4); }
+.page-guide .doc-side .eyebrow:first-child { margin-top: 0; }
+@media (max-width: 760px) { .page-guide .doc-side { display: none; } }
+.page-guide kbd { font: inherit; font-size: 0.85em; padding: 0.05em 0.4em; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; background: var(--code-bg); }
+.page-guide ol.steps-big > li { margin-bottom: var(--space-3); }
+</style>
+<meta name="generator" content="N2UGS CPS">
+<link rel="icon" href="../static/img/icon.svg?v=4484d2c189" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../static/img/apple-touch-icon.png?v=d7574842ef">
+<link rel="stylesheet" href="../static/css/tokens.css?v=c0e10843f4">
+<link rel="stylesheet" href="../static/css/site.css?v=5af926aa8e">
+<link rel="stylesheet" href="../static/css/station.css?v=22594ec463">
+<link rel="stylesheet" href="../static/css/tech.css?v=68c9367f99">
+<script>try{var t=localStorage.getItem("rfoundry-theme");document.documentElement.dataset.theme=t||"dark"}catch(e){}</script>
+</head>
+<body class="page-guide" data-root="../" data-home="../" data-gl-more="More">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+	<div class="wrap header-row">
+		<a class="brand" href="../index.html" aria-label="N2UGS CPS"><svg class="brand-mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect width="64" height="64" rx="12" class="bm-plate"/><rect x="14" y="38" width="8" height="12" rx="1.5" class="bm-bar"/><rect x="28" y="28" width="8" height="22" rx="1.5" class="bm-bar"/><rect x="42" y="16" width="8" height="34" rx="1.5" class="bm-bar"/><circle cx="18" cy="21" r="3.2" class="bm-tx"/></svg><span class="brand-word"><span class="brand-call">N2UGS</span><span class="brand-prod">CPS</span></span></a>
+		<div class="header-tools">
+			<button class="theme-toggle" type="button" aria-label="Switch light and dark" title="Switch light and dark">◐</button>
+			<button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+		</div>
+		<nav id="site-nav" class="site-nav" aria-label="Main">
+			<a href="../index.html">Home</a><a href="../flash/index.html">Flasher</a><a href="../codeplug/index.html">Codeplug editor</a><a class="nav-guides" aria-current="page" href="../guides/">Guides</a>
+		</nav>
+	</div>
+</header>
+<main id="main">
+<div class="wrap doc-layout">
+<nav class="doc-side" aria-label="Guides"><p class="eyebrow">Guides</p><ul><li><a href="../guides/" aria-current="page">All guides</a></li><li><a href="../guides/how-to-flash-dm-32uv/">How to flash the DM-32UV</a></li><li><a href="../guides/program-dm-32uv-cps/">Program it with the free CPS</a></li><li><a href="../guides/dm-32uv-p25-dmr-trunking/">P25 and DMR trunking</a></li><li><a href="../guides/dm-32uv-aprs-map/">APRS and the APRS Map</a></li><li><a href="../guides/dm-32uv-fire-tones-mdc1200/">Fire tones and MDC-1200</a></li><li><a href="../guides/dm-32uv-troubleshooting/">Troubleshooting and recovery</a></li><li><a href="../guides/dm-32-vs-dm-32uv-vs-uv-32/">DM-32 vs DM-32UV vs UV-32</a></li></ul><p class="eyebrow">More</p><ul><li><a href="../compare/">Firmware compared</a></li><li><a href="../changelog/">Changelog</a></li></ul><p class="eyebrow">Tools</p><ul><li><a href="../flash/">Web flasher</a></li><li><a href="../codeplug/">Codeplug editor</a></li></ul></nav>
+<article class="prose">
+<p class="small muted"><a href="../">Home</a> › Guides</p>
+<h1>Baofeng DM-32UV guides</h1>
+<p class="byline">By <a href="https://github.com/einsteine77">N2UGS</a> · Updated <time datetime="2026-12-13">December 13, 2026</time></p>
+<p class="lead">Everything you need to get more out of a Baofeng DM-32UV (also sold as the DM-32): install free firmware from your browser, program it without Baofeng's CPS, and set up the features stock firmware doesn't have.</p>
+<div class="tldr"><p><strong>New here?</strong> Start with <a href="../guides/dm-32-vs-dm-32uv-vs-uv-32/">which radio you have</a>, then <a href="../guides/how-to-flash-dm-32uv/">flash the firmware</a> (about 5 minutes) and <a href="../guides/program-dm-32uv-cps/">program your channels</a>.</p></div>
+<h2 id="start">Get started</h2>
+<div class="cards">
+<a class="card guide-card" href="../guides/how-to-flash-dm-32uv/"><h3>How to flash the DM-32UV</h3><p class="small muted">Back up, install and verify N2UGS Firmware with the web flasher. Includes a 2:40 video walkthrough.</p></a>
+<a class="card guide-card" href="../guides/program-dm-32uv-cps/"><h3>Program it with the free CPS</h3><p class="small muted">Read from Radio, edit channels, zones and contacts, import RadioReference and RadioID, Write to Radio.</p></a>
+<a class="card guide-card" href="../guides/dm-32-vs-dm-32uv-vs-uv-32/"><h3>DM-32 vs DM-32UV vs UV-32</h3><p class="small muted">Which Baofeng you have, and which one this firmware is for.</p></a>
+</div>
+<h2 id="features">Features</h2>
+<div class="cards">
+<a class="card guide-card" href="../guides/dm-32uv-p25-dmr-trunking/"><h3>P25 and DMR trunking</h3><p class="small muted">Follow a P25 Phase 1 or DMR Tier III / Connect Plus system from its control channel, and pick talkgroups.</p></a>
+<a class="card guide-card" href="../guides/dm-32uv-aprs-map/"><h3>APRS and the APRS Map</h3><p class="small muted">A street map on the radio with every station you hear, built from OpenStreetMap in the editor.</p></a>
+<a class="card guide-card" href="../guides/dm-32uv-fire-tones-mdc1200/"><h3>Fire tones and MDC-1200</h3><p class="small muted">Quick Call II paging alerts and MDC-1200 caller ID, decode and send.</p></a>
+</div>
+<h2 id="help">Help</h2>
+<div class="cards">
+<a class="card guide-card" href="../guides/dm-32uv-troubleshooting/"><h3>Troubleshooting and recovery</h3><p class="small muted">Update mode, a radio stuck in update mode, cable problems and how to go back to stock firmware.</p></a>
+<a class="card guide-card" href="../compare/"><h3>DM-32UV firmware compared</h3><p class="small muted">Stock, N2UGS, WaveX, RadioFoundry, NXDN-P25-DM32, OpenDMR and OpenGD77, side by side.</p></a>
+<a class="card guide-card" href="../changelog/"><h3>Changelog</h3><p class="small muted">What changed in each N2UGS Firmware and CPS release.</p></a>
+</div>
+<h2 id="why">Why these guides exist</h2>
+<p>The DM-32UV is a capable, inexpensive DMR handheld, but its stock programming software is Windows-only and owners report quirks such as it opening in Chinese. N2UGS Firmware and the N2UGS CPS replace both with free, open-source tools that run in Chrome or Edge on Windows, macOS, Linux and ChromeOS. These guides are written by the person who builds them, from the actual screens you'll see.</p>
+
+
+
+</article>
+<nav class="doc-toc" aria-label="On this page"><p class="eyebrow">On this page</p><ul><li class="l2"><a href="#start">Get started</a></li><li class="l2"><a href="#features">Features</a></li><li class="l2"><a href="#help">Help</a></li><li class="l2"><a href="#why">Why these guides exist</a></li></ul></nav>
+</div>
+</main>
+<footer class="site-footer">
+	<div class="wrap footer-row">
+		<p class="footer-links"><a href="../guides/">Guides</a> · <a href="../guides/how-to-flash-dm-32uv/">How to flash</a> · <a href="../guides/dm-32uv-troubleshooting/">Troubleshooting</a> · <a href="../compare/">Compare firmware</a> · <a href="../changelog/">Changelog</a> · <a href="https://youtu.be/VApaov51IIU">YouTube</a> · <a href="https://github.com/einsteine77/n2ugs-cps">GitHub</a></p>
+		<p class="footer-brand">Built by N2UGS for the DM-32UV</p>
+		<p>N2UGS CPS · Buffalo, NY. Site MIT, firmware GPL-3.0-or-later. Built on RadioFoundry, Open25 (XE1POC) and RadioWorks (W2WFP).</p>
+		<p class="build-stamp">N2UGS Firmware 2026.12.12-cp28-n2ugs · <time datetime="2026-12-12T16:27Z">2026-12-12 16:27 UTC</time></p>
+	</div>
+</footer>
+<script type="module" src="../static/js/site.js?v=92d85bd4e2"></script>
+
+</body>
+</html>

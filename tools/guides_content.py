@@ -1,0 +1,418 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 N2UGS
+# The text of the guides, the comparison and the changelog (tools/guides.py builds the pages). {root} is the path back
+# to the site root from each page. Facts about other projects come from their own pages, as of December 2026.
+import json
+import os
+
+SIZES = {"flash-tasks": (1280, 720), "flash-radio": (1280, 720), "flash-firmware": (1280, 720), "flash-connect": (1280, 720),
+	"flash-power": (1280, 720), "flash-backup": (1280, 720), "flash-install": (1280, 720), "flash-warning": (1280, 720),
+	"site-home": (1280, 720), "editor-dark": (1280, 800), "editor-light": (1280, 800), "channel-dialog": (1280, 800),
+	"aprs-map-tab": (761, 1307), "radio-screens": (1280, 364), "mdc-styles": (1280, 427), "site-indicator": (960, 75),
+	"boot-screen": (442, 622)}
+
+
+def fig(name, alt, cap, maxw=None):
+	w, h = SIZES[name]
+	style = f' style="max-width:{maxw}px"' if maxw else ""
+	return (f'<figure><img src="{{root}}static/img/guides/{name}.webp" width="{w}" height="{h}" alt="{alt}" loading="lazy" '
+		f'decoding="async"{style}><figcaption>{cap}</figcaption></figure>')
+
+
+VIDEO = ('<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/VApaov51IIU" '
+	'title="How to Flash the Baofeng DM-32UV: Free Firmware &amp; CPS in Your Browser" loading="lazy" '
+	'allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" '
+	'referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>')
+
+FLASH = "{root}flash/"
+EDITOR = "{root}codeplug/"
+
+PAGES = []
+
+# ------------------------------------------------------------------ hub
+PAGES.append(dict(slug="guides", kind="hub", nav="All guides", crumb="Guides",
+	title="Baofeng DM-32UV Guides: Firmware, CPS, Trunking & APRS · N2UGS",
+	h1="Baofeng DM-32UV guides",
+	desc="Free step-by-step guides for the Baofeng DM-32UV (DM-32): flash new firmware, program it with a free browser CPS, set up P25 and DMR trunking, APRS maps, fire tones and recovery.",
+	body=f"""<p class="lead">Everything you need to get more out of a Baofeng DM-32UV (also sold as the DM-32): install free firmware from your browser, program it without Baofeng's CPS, and set up the features stock firmware doesn't have.</p>
+<div class="tldr"><p><strong>New here?</strong> Start with <a href="{{root}}guides/dm-32-vs-dm-32uv-vs-uv-32/">which radio you have</a>, then <a href="{{root}}guides/how-to-flash-dm-32uv/">flash the firmware</a> (about 5 minutes) and <a href="{{root}}guides/program-dm-32uv-cps/">program your channels</a>.</p></div>
+<h2 id="start">Get started</h2>
+<div class="cards">
+<a class="card guide-card" href="{{root}}guides/how-to-flash-dm-32uv/"><h3>How to flash the DM-32UV</h3><p class="small muted">Back up, install and verify N2UGS Firmware with the web flasher. Includes a 2:40 video walkthrough.</p></a>
+<a class="card guide-card" href="{{root}}guides/program-dm-32uv-cps/"><h3>Program it with the free CPS</h3><p class="small muted">Read from Radio, edit channels, zones and contacts, import RadioReference and RadioID, Write to Radio.</p></a>
+<a class="card guide-card" href="{{root}}guides/dm-32-vs-dm-32uv-vs-uv-32/"><h3>DM-32 vs DM-32UV vs UV-32</h3><p class="small muted">Which Baofeng you have, and which one this firmware is for.</p></a>
+</div>
+<h2 id="features">Features</h2>
+<div class="cards">
+<a class="card guide-card" href="{{root}}guides/dm-32uv-p25-dmr-trunking/"><h3>P25 and DMR trunking</h3><p class="small muted">Follow a P25 Phase 1 or DMR Tier III / Connect Plus system from its control channel, and pick talkgroups.</p></a>
+<a class="card guide-card" href="{{root}}guides/dm-32uv-aprs-map/"><h3>APRS and the APRS Map</h3><p class="small muted">A street map on the radio with every station you hear, built from OpenStreetMap in the editor.</p></a>
+<a class="card guide-card" href="{{root}}guides/dm-32uv-fire-tones-mdc1200/"><h3>Fire tones and MDC-1200</h3><p class="small muted">Quick Call II paging alerts and MDC-1200 caller ID, decode and send.</p></a>
+</div>
+<h2 id="help">Help</h2>
+<div class="cards">
+<a class="card guide-card" href="{{root}}guides/dm-32uv-troubleshooting/"><h3>Troubleshooting and recovery</h3><p class="small muted">Update mode, a radio stuck in update mode, cable problems and how to go back to stock firmware.</p></a>
+<a class="card guide-card" href="{{root}}compare/"><h3>DM-32UV firmware compared</h3><p class="small muted">Stock, N2UGS, WaveX, RadioFoundry, NXDN-P25-DM32, OpenDMR and OpenGD77, side by side.</p></a>
+<a class="card guide-card" href="{{root}}changelog/"><h3>Changelog</h3><p class="small muted">What changed in each N2UGS Firmware and CPS release.</p></a>
+</div>
+<h2 id="why">Why these guides exist</h2>
+<p>The DM-32UV is a capable, inexpensive DMR handheld, but its stock programming software is Windows-only and owners report quirks such as it opening in Chinese. N2UGS Firmware and the N2UGS CPS replace both with free, open-source tools that run in Chrome or Edge on Windows, macOS, Linux and ChromeOS. These guides are written by the person who builds them, from the actual screens you'll see.</p>
+"""))
+
+# ------------------------------------------------------------------ flashing
+PAGES.append(dict(slug="guides/how-to-flash-dm-32uv", nav="How to flash the DM-32UV", crumb="How to flash the DM-32UV",
+	title="How to Flash the Baofeng DM-32UV: Free Firmware, Step by Step (2026)",
+	h1="How to flash the Baofeng DM-32UV (free firmware, step by step)",
+	desc="Install free N2UGS firmware on a Baofeng DM-32UV from Chrome or Edge: no drivers, no software. Back up, install and verify in about 5 minutes, with screenshots and a video.",
+	image="flash-install", video=True, read="8 min", proficiency="Beginner",
+	related=["guides/program-dm-32uv-cps", "guides/dm-32uv-troubleshooting", "compare"],
+	faq=[("Can flashing brick my DM-32UV?", "The flasher never writes the radio's bootloader, so a radio that stops working can always be put back in update mode and installed again, or restored to Baofeng's firmware from your backup. An install that stops partway, for example on a loose cable, can simply be run again."),
+		("Do I lose my channels when I flash?", "A first install from Baofeng's firmware may not carry your original channels over, so keep the backup the flasher saves. An Update from one N2UGS release to the next keeps your channels, settings, calibration and codec."),
+		("Does it work on a Mac or Chromebook?", "Yes. The flasher uses Web Serial, which Chrome and Edge support on Windows, macOS, Linux and ChromeOS. Firefox and Safari don't support Web Serial."),
+		("Where does the AMBE voice codec come from?", "From your own radio or from a Baofeng firmware file you pick. The flasher merges it in your browser; the codec is never in the download and never uploaded."),
+		("How do I go back to the stock Baofeng firmware?", "Open the flasher and choose Restore, then pick the backup file the flasher saved before your first install. See the <a href='../dm-32uv-troubleshooting/'>troubleshooting guide</a>.")],
+	body=f"""<p class="lead">This guide installs N2UGS Firmware on a Baofeng DM-32UV using the free web flasher at flashmydm32.com. It runs in your browser, backs up the radio first, and checks the result. Plan on about five minutes.</p>
+<div class="tldr"><p><strong>Short version:</strong> open the <a href="{FLASH}">flasher</a> in Chrome or Edge → choose <strong>Install</strong> → select the DM-32UV → <strong>Choose Cable</strong> → turn the radio off and on → <strong>Back Up and Verify</strong> → <strong>Install</strong>. Keep the backup file.</p></div>
+<h2 id="video">Watch it first (2:40)</h2>
+{VIDEO}
+<h2 id="need">What you need</h2>
+<ul>
+<li><strong>Chrome or Edge on a desktop computer:</strong> Windows, macOS, Linux or ChromeOS. Firefox and Safari don't support Web Serial, which the flasher needs to talk to the radio.</li>
+<li><strong>The DM-32UV's USB programming cable</strong>, the one that plugs into the speaker-mic jack.</li>
+<li><strong>A charged battery.</strong></li>
+<li>Optional: a stock Baofeng firmware file for the radio. The flasher can take the AMBE voice codec from it instead of from the radio.</li>
+</ul>
+<div class="notice info"><p><strong>Want to try it without a radio?</strong> The flasher has a practice mode with a simulated radio. Every screenshot below was taken in practice mode, and the steps are the same with a real radio.</p></div>
+<h2 id="steps">Step by step</h2>
+<h3 id="step-1">1. Open the flasher and read the notes</h3>
+<p>Go to <a href="{FLASH}">flashmydm32.com/flash</a>. The first screen explains what can go wrong: the firmware is experimental, and an install can stop partway on a slow or unreliable cable. Trying again is always safe. The important line: <em>the installer never writes the radio's bootloader</em>, so the radio can always be recovered.</p>
+{fig("flash-warning", "The flasher's safety notice: your radio can always be recovered", "The notice before you start. The bootloader is never touched.")}
+<h3 id="step-2">2. Choose Install or Update</h3>
+<p>Pick <strong>Install</strong> if the radio still runs Baofeng's firmware. If it already runs N2UGS Firmware or Open25-DM32, pick <strong>Update</strong> instead: an update keeps your channels, settings, calibration and voice codec.</p>
+{fig("flash-tasks", "The flasher's task list: Update, Install, Back Up, Restore, Radio Stuck in Update Mode and Troubleshooting", "Choose a task. Back Up, Restore and recovery tools are on the same screen.")}
+<h3 id="step-3">3. Select the DM-32UV and check the firmware</h3>
+<p>Select <strong>Baofeng DM-32UV</strong>. The next screen shows exactly what will be installed: the version, the size and its SHA-256 checksum. The flasher checks both before it writes anything. The image has no AMBE codec in it; the next steps take the codec from your radio or your Baofeng file and merge it in your browser.</p>
+{fig("flash-firmware", "Firmware to install: version, size and SHA-256 checksum", "The firmware's version, size and checksum, shown before anything is written.")}
+<h3 id="step-4">4. Connect the cable</h3>
+<p>Plug the programming cable into the radio's speaker-mic jack and into your computer, then select <strong>Choose Cable</strong>. When the browser shows a list of ports, pick the cable. If it isn't listed, use <em>Show All Serial Ports</em>.</p>
+{fig("flash-connect", "Connect Your Baofeng DM-32UV, with the Choose Cable button", "Choose Cable opens the browser's port list.")}
+<h3 id="step-5">5. Turn the radio off, then on</h3>
+<p>Turn the radio off and select <strong>Radio Is Off</strong>. Then turn it back on <em>without holding any keys</em>. The flasher catches the radio as it starts and puts it in update mode; the LED blinks yellow while it works.</p>
+{fig("flash-power", "Turn the radio on: the page catches it in update mode", "The page answers the radio as it powers up. No key combination is needed here.")}
+<h3 id="step-6">6. Back up and verify</h3>
+<p>Select <strong>Back Up and Verify</strong>. The flasher reads the radio's program memory (the original firmware and its codec) and the factory calibration, and can also save all channels and settings. The backup downloads to your computer and is kept in your browser. <strong>Keep this file:</strong> it is your way back to the stock firmware.</p>
+{fig("flash-backup", "Back Up and Verify the Radio, reading the program memory", "Reading the program memory takes one to two minutes on most cables.")}
+<h3 id="step-7">7. Install</h3>
+<p>Select <strong>Install</strong>. Each block is verified as it's written: the grid turns green block by block. When it says <em>Installation complete and verified</em>, the radio restarts by itself.</p>
+{fig("flash-install", "Installation complete and verified, with every block shown green", "Green blocks are written and verified. Three green flashes on the radio mean it's done.")}
+<h3 id="step-8">8. Verify and check the version</h3>
+<p>The flasher checks the new firmware over the same cable. On the radio, open <strong>Settings › My radio › About</strong> to see the version. Then <a href="{{root}}guides/program-dm-32uv-cps/">program your channels</a> with the free codeplug editor.</p>
+<h2 id="update-mode">Putting the radio in update mode by hand</h2>
+<p>Usually the flasher does this for you. If it asks you to do it yourself: switch the radio off, hold <kbd>PTT</kbd> and <kbd>SK1</kbd>, and switch it on. A green LED means it's ready. A radio left in update mode can be restarted with <strong>Radio Stuck in Update Mode</strong> on the task list.</p>
+<h2 id="after">After flashing</h2>
+<ul>
+<li>Open the <a href="{EDITOR}">codeplug editor</a> and choose <strong>Read from Radio</strong>.</li>
+<li>Set up <a href="{{root}}guides/dm-32uv-p25-dmr-trunking/">P25 or DMR trunking</a>, the <a href="{{root}}guides/dm-32uv-aprs-map/">APRS Map</a> or <a href="{{root}}guides/dm-32uv-fire-tones-mdc1200/">fire tone alerts</a>.</li>
+<li>Future updates: choose <strong>Update</strong> in the flasher. Your channels stay.</li>
+</ul>
+<div class="notice"><p>This is experimental, community-made firmware. Keep the backup the flasher makes. Transmit only on frequencies and in modes you are licensed for.</p></div>
+"""))
+
+# ------------------------------------------------------------------ CPS
+PAGES.append(dict(slug="guides/program-dm-32uv-cps", nav="Program it with the free CPS", crumb="Program the DM-32UV",
+	title="How to Program the Baofeng DM-32UV with a Free CPS (No Install)",
+	h1="How to program the Baofeng DM-32UV with a free CPS",
+	desc="Program the Baofeng DM-32UV without Baofeng's CPS: a free codeplug editor in your browser for channels, zones, contacts, talkgroups, RadioReference import and the DMR ID database.",
+	image="editor-dark", read="9 min", proficiency="Beginner",
+	related=["guides/how-to-flash-dm-32uv", "guides/dm-32uv-p25-dmr-trunking", "guides/dm-32uv-aprs-map"],
+	faq=[("Is there free programming software for the Baofeng DM-32UV?", "Yes. The N2UGS codeplug editor at flashmydm32.com/codeplug is free and open source. It runs in Chrome or Edge with nothing to install, reads and writes the radio over its USB programming cable, and works offline once installed as an app."),
+		("Do I need Windows?", "No. It works in Chrome or Edge on Windows, macOS, Linux and ChromeOS."),
+		("Can I import channels from CHIRP or a spreadsheet?", "Yes. The editor imports CSV files, CHIRP CSV and qdmr YAML, and exports CSV and YAML too."),
+		("Can I keep my codeplug as a file?", "Yes. Open and save .bin codeplugs. A single-file offline copy of the editor is also available as a download."),
+		("Does it support encryption keys from Baofeng's CPS?", "When you open a codeplug with AES-256 channels, the editor can import the keys by their Encryption ID from Baofeng CPS; channels without a matched key stay receive-only.")],
+	body=f"""<p class="lead">The N2UGS CPS is a free codeplug editor that runs in your browser. It reads, edits and writes a DM-32UV running N2UGS Firmware, or works on files. Nothing to install, nothing uploaded: your codeplug never leaves your computer.</p>
+<div class="tldr"><p><strong>Short version:</strong> open the <a href="{EDITOR}">codeplug editor</a> → <strong>Read from Radio</strong> → edit channels and zones → check the <strong>Problems</strong> tab → <strong>Write to Radio</strong>. Save a .bin copy before and after.</p></div>
+{fig("editor-dark", "The N2UGS codeplug editor with the Channels tab open", "The editor in its dark theme. Every mode is tagged in its own color.")}
+<h2 id="why">Why not Baofeng's CPS?</h2>
+<p>Baofeng's software is Windows-only, and owners on forums report that it can open in Chinese and has other quirks. The N2UGS editor runs anywhere Chrome or Edge runs, in English or Spanish, checks your codeplug before writing, and handles the modes N2UGS Firmware adds: P25, NXDN, D-STAR, M17 and YSF, plus trunked systems.</p>
+<h2 id="read">1. Read from Radio</h2>
+<p>Connect the programming cable, turn the radio on and open the <a href="{EDITOR}">editor</a>. Select <strong>Read from Radio</strong> and pick the cable's port. Save the result as a .bin file right away: it's your known-good starting point.</p>
+<h2 id="tabs">2. Find your way around</h2>
+<p>The editor is organized in tabs that mirror the radio:</p>
+<table><thead><tr><th>Tab</th><th>What it holds</th></tr></thead><tbody>
+<tr><td>Radio</td><td>Your radio's identity (DMR ID, MDC ID), programmable keys, display settings and boot text</td></tr>
+<tr><td>Channels</td><td>FM, AM, DMR, P25, NXDN, D-STAR, M17 and YSF channels, each tagged in its own color</td></tr>
+<tr><td>Zones and Scan Lists</td><td>Groups of channels, and the lists the radio scans</td></tr>
+<tr><td>Contacts, Talkgroups, RX Group Lists</td><td>DMR contacts and talkgroups, and the groups each channel listens to</td></tr>
+<tr><td>Systems</td><td>Trunked systems: P25 Trunking and DMR Tier III Trunking, with their control channels</td></tr>
+<tr><td>APRS and APRS Map</td><td>Beacon settings, and the street map you build and write to the radio</td></tr>
+<tr><td>Fire Tones</td><td>Quick Call II paging departments and the FM channels that listen for them</td></tr>
+<tr><td>DMR ID Database</td><td>The callsign lookup the radio shows on incoming calls, from RadioID.net</td></tr>
+<tr><td>Problems</td><td>Everything that would stop a channel from working, found before you write</td></tr>
+</tbody></table>
+<h2 id="channels">3. Add or edit a channel</h2>
+<p>Open a channel to edit its frequencies, mode, power, tones or talkgroup. For FM, enter a CTCSS tone such as <code>88.5</code> or a DCS code such as <code>D023N</code>; the editor tells you if a tone isn't valid.</p>
+{fig("channel-dialog", "The channel dialog in the N2UGS editor", "The channel dialog. Mode-specific fields appear for DMR, P25, NXDN and the other modes.")}
+<h2 id="import">4. Import instead of typing</h2>
+<ul>
+<li><strong>RadioReference:</strong> import talkgroups, or a whole P25 trunked system with its sites and control channels, with a zone for each heading (DMR trunked system pages aren't supported yet).</li>
+<li><strong>RadioID.net:</strong> download the DMR ID database so the radio shows callsigns and names on incoming DMR calls.</li>
+<li><strong>Files:</strong> CSV, CHIRP CSV and qdmr YAML.</li>
+</ul>
+<h2 id="problems">5. Check the Problems tab</h2>
+<p>Before you write, the <strong>Problems</strong> tab lists anything that won't work on the radio: a trunked system with no control channel, an invalid tone, two fire tones too close to tell apart, a department no channel listens for, and more. Fix them first.</p>
+<h2 id="write">6. Write to Radio</h2>
+<p>Select <strong>Write to Radio</strong>. When it finishes, the radio restarts with your new codeplug. Save another .bin copy.</p>
+<h2 id="offline">Use it offline</h2>
+<p>In Chrome, use the install icon in the address bar to install the site as an app; it then works without a connection. There is also a single-file offline editor (zip) on the editor page.</p>
+{fig("editor-light", "The N2UGS codeplug editor in its light theme", "Prefer light? Switch themes with the ◐ button.")}
+"""))
+
+# ------------------------------------------------------------------ trunking
+PAGES.append(dict(slug="guides/dm-32uv-p25-dmr-trunking", nav="P25 and DMR trunking", crumb="P25 and DMR trunking",
+	title="P25 and DMR Trunking on the Baofeng DM-32UV (Connect Plus, Tier III)",
+	h1="P25 and DMR trunking on the Baofeng DM-32UV",
+	desc="Set up P25 Phase 1 and DMR Tier III / Connect Plus trunking on a Baofeng DM-32UV with N2UGS Firmware: control channels, talkgroups, RadioReference import and listen-only scanning.",
+	image="radio-screens", read="7 min", proficiency="Intermediate",
+	related=["guides/program-dm-32uv-cps", "guides/how-to-flash-dm-32uv", "compare"],
+	faq=[("Does the DM-32UV do P25 trunking?", "With N2UGS Firmware, yes: P25 Phase 1 trunking on VHF and UHF control channels. The radio follows the control channel instead of scanning voice frequencies. Stock Baofeng firmware has no P25."),
+		("Can it follow 700 or 800 MHz systems?", "No. The DM-32UV doesn't tune 700/800 MHz, so only VHF and UHF P25 systems can be followed."),
+		("Is Connect Plus supported?", "Yes. DMR Tier III trunking in N2UGS Firmware includes following a Connect Plus system from its control channel. Capacity Plus, Linked Capacity Plus and Hytera XPT work differently and aren't the same as Tier III."),
+		("Can I just listen without registering?", "Yes. Mark the trunked channel Listen only: the radio works as a scanner and never registers or transmits on the system."),
+		("Can I import a system from RadioReference?", "P25 trunked systems, yes: the editor imports the sites, control channels and talkgroups, with a zone for each heading. DMR trunked system pages aren't supported by the importer yet.")],
+	body=f"""<p class="lead">N2UGS Firmware lets the DM-32UV follow a trunked system the way a scanner does: it locks onto the control channel and goes wherever the system sends the call, instead of scanning a list of voice frequencies. It supports P25 Phase 1 trunking and DMR Tier III, including Connect Plus.</p>
+{fig("radio-screens", "N2UGS Firmware screens: APRS Map, APRS Track, light map, the app menu and a trunked DMR channel with the SITE marker", "Far right: a trunked channel. The green SITE marker means the radio is locked to the control channel.")}
+<h2 id="how">How following the control channel works</h2>
+<p>A trunked system announces each call on its control channel: which talkgroup, on which voice frequency. The radio listens to the control channel, and when a call for one of your talkgroups starts, it tunes to the voice frequency for that call and comes back when it ends. The <strong>SITE</strong> marker in the status bar stays on while the radio is locked to the control channel and blinks while it's hunting.</p>
+{fig("site-indicator", "The SITE marker in the radio's status bar", "SITE: steady when locked, blinking while hunting.")}
+<h2 id="setup">Set up a trunked system in the editor</h2>
+<ol class="steps-big">
+<li><strong>Add the system.</strong> In the <a href="{EDITOR}">editor</a>, on the <strong>Systems</strong> tab, add a <em>P25 Trunking</em> or <em>DMR Tier III Trunking</em> system.</li>
+<li><strong>Enter the control channels.</strong> Add every control channel for the site, in MHz, separated by commas. The radio hunts them in order: the first is the primary. A system with no control channel can't be used, and the Problems tab will tell you.</li>
+<li><strong>Add talkgroups.</strong> On the <strong>Talkgroups</strong> tab, add the talkgroups you want, or use <em>Import from RadioReference</em> for a P25 system.</li>
+<li><strong>Create a trunked channel</strong> that uses the system, in a zone.</li>
+<li><strong>Choose Listen only</strong> if you only want to monitor: the radio never registers or transmits. For DMR Tier III on a system you're allowed to use, <em>Register for its talk groups</em> tells the system which talkgroups you listen to so their calls reach your site.</li>
+<li>Check <strong>Problems</strong>, then <strong>Write to Radio</strong>.</li>
+</ol>
+<h2 id="talkgroups">Picking one talkgroup</h2>
+<p>On a listen-only trunked channel, press <kbd>Up</kbd> or <kbd>Down</kbd> for the list of monitored talkgroups and pick one to listen to on its own. The Home screen's status card shows the talkgroup you're monitoring, or the one a call lands on.</p>
+<h2 id="limits">Limits</h2>
+<ul>
+<li>VHF and UHF only: the DM-32UV does not tune 700/800 MHz.</li>
+<li>P25 Phase 1. Phase 2 (TDMA) systems aren't followed.</li>
+<li>Capacity Plus, Linked Capacity Plus and Hytera XPT aren't DMR Tier III and work differently.</li>
+<li>Transmit only on systems and talkgroups you are authorized to use. Listen only is the right setting for scanning public safety and business systems.</li>
+</ul>
+"""))
+
+# ------------------------------------------------------------------ APRS
+PAGES.append(dict(slug="guides/dm-32uv-aprs-map", nav="APRS and the APRS Map", crumb="APRS Map",
+	title="APRS on the Baofeng DM-32UV: Street Map, Tracking & Beacons",
+	h1="APRS on the Baofeng DM-32UV: street map, tracking and beacons",
+	desc="Put a real street map on your Baofeng DM-32UV with every APRS station you hear. Build it from OpenStreetMap in the free editor, write it to the radio, and track stations in real time.",
+	image="aprs-map-tab", read="6 min", proficiency="Beginner",
+	related=["guides/program-dm-32uv-cps", "guides/how-to-flash-dm-32uv", "changelog"],
+	faq=[("Does the DM-32UV have an APRS map?", "With N2UGS Firmware cp28 or later, yes. Open Tools › APRS Map on the radio, or put APRS Map on a key. The map is built in the editor from OpenStreetMap and written to the radio."),
+		("What happens if no map is loaded?", "You get radar rings around your position instead, with the stations you hear placed around you."),
+		("Does the map work offline?", "Yes. The map is stored on the radio, so it works anywhere. Building it in the editor needs an internet connection to fetch OpenStreetMap data."),
+		("Can I save a map?", "Yes. Maps save and open as .n2map files, so you can keep several areas and write the one you need.")],
+	body=f"""<p class="lead">N2UGS Firmware draws a street map of your area on the DM-32UV's screen, with every APRS station you hear shown with its symbol and callsign. You build the map once in the free editor and write it to the radio.</p>
+{fig("radio-screens", "The APRS Map and APRS Track screens on the DM-32UV", "From left: APRS Map, APRS Track, the bright map, the app menu and a trunked channel.")}
+<h2 id="what">What APRS does on the radio</h2>
+<ul>
+<li><strong>Beacons, messages and a KISS TNC on FM</strong>, and positions over DMR.</li>
+<li><strong>APRS Map:</strong> streets around you with the stations you hear drawn with their APRS symbols and calls.</li>
+<li><strong>Tracking:</strong> tunes the radio to the APRS frequency while the map is open and gives your channel back when you leave.</li>
+<li><strong>Radar rings</strong> when no map is loaded.</li>
+</ul>
+<h2 id="build">Build and write a map</h2>
+{fig("aprs-map-tab", "The APRS Map tab in the N2UGS editor: search, radius, preview and write", "The editor's APRS Map tab.", maxw=420)}
+<ol class="steps-big">
+<li>Update the radio to <strong>cp28 or later</strong> with the <a href="{FLASH}">flasher</a>: writing a map needs it.</li>
+<li>Open the <a href="{EDITOR}">editor</a> and the <strong>APRS Map</strong> tab.</li>
+<li><strong>Search for a place</strong> and choose a <strong>radius</strong>.</li>
+<li><strong>Build</strong> the map from OpenStreetMap and preview it.</li>
+<li><strong>Write</strong> it to the radio. Only the blocks that changed are written, so later updates are quick.</li>
+<li>Save it as an <code>.n2map</code> file to reuse later.</li>
+</ol>
+<h2 id="radio">Open it on the radio</h2>
+<p>On the radio, open <strong>Tools › APRS Map</strong>, or assign APRS Map to a programmable key in the editor.</p>
+<div class="notice info"><p>The DMR ID database shares the radio's storage with the map; it now stops below the map's space (up to about 5.4 MB).</p></div>
+"""))
+
+# ------------------------------------------------------------------ paging / MDC
+PAGES.append(dict(slug="guides/dm-32uv-fire-tones-mdc1200", nav="Fire tones and MDC-1200", crumb="Fire tones and MDC-1200",
+	title="Fire Tone Paging (Quick Call II) and MDC-1200 on the Baofeng DM-32UV",
+	h1="Fire tone paging and MDC-1200 on the Baofeng DM-32UV",
+	desc="Get a beep and banner on your Baofeng DM-32UV when your fire or EMS department is paged (Quick Call II two-tone), and see or send MDC-1200 unit IDs, with N2UGS Firmware.",
+	image="mdc-styles", read="6 min", proficiency="Intermediate",
+	related=["guides/program-dm-32uv-cps", "guides/dm-32uv-p25-dmr-trunking", "guides/how-to-flash-dm-32uv"],
+	faq=[("Can the DM-32UV decode fire pager tones?", "Yes, with N2UGS Firmware. Add Quick Call II departments (two-tone or long tone) in the editor and choose the FM channels that listen for them. When a department is paged, the radio beeps once and shows a banner."),
+		("How many departments can one channel watch?", "Up to 32 departments per channel."),
+		("Does it show MDC-1200 caller ID?", "Yes. MDC-1200 decode shows the unit ID of each burst heard on a channel, with its name from the MDC Units list, and the Last ID on the Home screen."),
+		("Can it send MDC-1200?", "Yes. Each channel can send an MDC-1200 burst with a unit ID at the start, the end, or both, of each transmission. Leave the ID blank to send the radio's own MDC ID from the Radio tab.")],
+	body=f"""<p class="lead">Two features usually found on commercial radios: an alert when your department's pager tones go out, and MDC-1200 caller ID. N2UGS Firmware brings both to the DM-32UV, and the free editor sets them up.</p>
+<h2 id="fire">Fire and EMS tone alerts (Quick Call II)</h2>
+<p>Most fire and EMS paging uses Motorola Quick Call II: a two-tone sequence (tone A then tone B), or a single long tone. The radio listens on the FM channels you choose. When one of your departments is paged, it plays one alert beep and shows a banner.</p>
+<ol class="steps-big">
+<li>In the <a href="{EDITOR}">editor</a>, open the <strong>Fire Tones</strong> tab and add a department.</li>
+<li>Enter <strong>Tone A</strong> and <strong>Tone B</strong> in Hz (250 to 3200), or leave tone B empty for a single long tone. Lengths go from 0.1 to 25.5 seconds. The built-in <strong>Quick Call II tone chart</strong> lists the standard Motorola groups, and <strong>Play</strong> lets you hear a department's tones.</li>
+<li>Pick the FM <strong>channels</strong> that listen for it: up to 32 departments per channel.</li>
+<li>The <strong>Problems</strong> tab warns if two tones are too close for the radio to tell apart, or a department isn't watched by any channel.</li>
+<li><strong>Write to Radio.</strong></li>
+</ol>
+<h2 id="mdc">MDC-1200</h2>
+{fig("mdc-styles", "MDC-1200 caller ID in the display styles", "MDC-1200 caller ID in the Standard, Tactical, Modern and WaveX display styles.")}
+<h3 id="mdc-decode">Decode: see who's talking</h3>
+<p>With MDC decode on for a channel, the radio shows the unit ID of each MDC-1200 burst it hears, with the unit's name from the <strong>MDC Units</strong> list: a shared list for every zone, or a list per zone. Unit IDs are in hex. The Home screen keeps the Last ID.</p>
+<h3 id="mdc-encode">Encode: send your ID</h3>
+<p>Each channel can send an MDC-1200 burst <em>at the start</em>, <em>at the end</em>, or <em>at both ends</em> of each transmission, so dispatch and other radios see who is talking. Enter a unit ID in hex (1 to FFFF) or leave it blank to send the radio's MDC ID, set on the <strong>Radio</strong> tab under Identity.</p>
+<div class="notice"><p>Monitor public safety channels only where it's legal, and transmit only where you are licensed and authorized.</p></div>
+"""))
+
+# ------------------------------------------------------------------ troubleshooting
+PAGES.append(dict(slug="guides/dm-32uv-troubleshooting", nav="Troubleshooting and recovery", crumb="Troubleshooting",
+	title="DM-32UV Troubleshooting: Update Mode, Recovery & Restore Stock Firmware",
+	h1="DM-32UV troubleshooting: update mode, recovery and restoring stock firmware",
+	desc="Fix a Baofeng DM-32UV that won't connect, is stuck in update mode, or failed an install. How to enter update mode (PTT + SK1), recover, and restore the stock Baofeng firmware.",
+	image="flash-tasks", read="7 min", proficiency="Beginner",
+	related=["guides/how-to-flash-dm-32uv", "guides/dm-32-vs-dm-32uv-vs-uv-32", "guides/program-dm-32uv-cps"],
+	faq=[("How do I put the DM-32UV in update mode?", "Switch the radio off, hold PTT and SK1, and switch it on. A green LED means it's ready. The flasher usually does this for you by catching the radio as it powers on."),
+		("My radio is stuck in update mode. What do I do?", "Open the flasher and choose Radio Stuck in Update Mode. It restarts a radio left in update mode without a backup or an install."),
+		("The browser doesn't list my cable.", "Use Chrome or Edge on a desktop computer, plug the cable in fully at both ends, and use Show All Serial Ports. You need the programming cable for the speaker-mic jack."),
+		("An install stopped halfway. Is my radio bricked?", "No. The installer never writes the bootloader. Run the install again, or use Troubleshooting on the task list to recover the radio after a failed or incomplete installation."),
+		("How do I restore Baofeng's firmware?", "Choose Restore in the flasher and pick the backup file it saved before your first install. If you skipped the full backup, a Baofeng firmware file can also restore the original firmware.")],
+	body=f"""<p class="lead">Most problems come down to the cable, the browser, or the radio's power state. This page covers each one, and how to get back to stock firmware if you want to. The short answer to "did I brick it?" is no: the flasher never writes the bootloader.</p>
+{fig("flash-tasks", "The flasher's task list with Restore, Radio Stuck in Update Mode and Troubleshooting", "Recovery tools live on the flasher's first screen.")}
+<h2 id="connect">The flasher can't find the radio</h2>
+<ul>
+<li><strong>Browser:</strong> use Chrome or Edge on a desktop computer. Firefox, Safari and phones don't support Web Serial.</li>
+<li><strong>Cable:</strong> use the programming cable that plugs into the speaker-mic jack, pushed fully in.</li>
+<li><strong>Port:</strong> if the cable isn't in the browser's list, select <em>Show All Serial Ports</em>.</li>
+<li><strong>Other programs:</strong> close Baofeng's CPS, CHIRP or anything else that might hold the port.</li>
+<li><strong>Battery:</strong> use a charged battery.</li>
+</ul>
+<h2 id="update-mode">Update mode</h2>
+<p>To enter update mode by hand: switch the radio off, hold <kbd>PTT</kbd> and <kbd>SK1</kbd>, and switch it on. A green LED means it's ready. In the flasher's normal flow you don't need this: the page catches the radio as it starts.</p>
+<h3 id="stuck">Stuck in update mode</h3>
+<p>Choose <strong>Radio Stuck in Update Mode</strong> on the flasher's task list. It restarts the radio without a backup or an install. A radio whose firmware is missing or incomplete stays in update mode at every power-on (white screen, red LED); the flasher detects that and lets the install continue.</p>
+<h2 id="failed">An install stopped partway</h2>
+<p>A slow or unreliable cable can stop an install, backup or restore partway. Trying again is safe. If the radio won't start normally, choose <strong>Troubleshooting</strong> to recover it after a failed or incomplete installation. If a step fails, the page offers a report you can download and attach to an issue on GitHub.</p>
+<h2 id="restore">Go back to stock Baofeng firmware</h2>
+<ol class="steps-big">
+<li>Open the <a href="{FLASH}">flasher</a> and choose <strong>Restore</strong>.</li>
+<li>Pick the backup file the flasher saved before your first install. It holds the original firmware, its codec and the factory calibration.</li>
+<li>Follow the prompts. If you used a stock firmware file instead of a full backup, that file can restore the original firmware too.</li>
+</ol>
+<h2 id="report">Still stuck?</h2>
+<p>Download the report the flasher offers and <a href="https://github.com/einsteine77/n2ugs-cps/issues">open an issue on GitHub</a> describing what happened.</p>
+"""))
+
+# ------------------------------------------------------------------ which radio
+PAGES.append(dict(slug="guides/dm-32-vs-dm-32uv-vs-uv-32", nav="DM-32 vs DM-32UV vs UV-32", crumb="DM-32 vs DM-32UV vs UV-32",
+	title="DM-32 vs DM-32UV vs UV-32: Which Baofeng Do You Have?",
+	h1="DM-32 vs DM-32UV vs UV-32: which Baofeng do you have?",
+	desc="The Baofeng DM-32 and DM-32UV are the same DMR radio; the UV-32 looks alike but is analog only. How to tell them apart, and which one N2UGS Firmware supports.",
+	image="boot-screen", read="4 min", proficiency="Beginner",
+	related=["guides/how-to-flash-dm-32uv", "compare", "guides/program-dm-32uv-cps"],
+	faq=[("Are the DM-32 and DM-32UV the same radio?", "Yes. Baofeng sells the same DMR handheld as the DM-32 and the DM-32UV, and N2UGS Firmware works on both."),
+		("Will N2UGS Firmware work on the UV-32?", "No. The UV-32 looks similar but is a different, analog-only radio. This firmware is for the DM-32 / DM-32UV only."),
+		("How can I tell if mine is a DM-32?", "Look for DMR in the radio's menus and channel modes, and check the model on the label under the battery. If it does digital DMR, it's a DM-32 / DM-32UV.")],
+	body=f"""<p class="lead">Baofeng's naming causes a lot of confusion. The short version: <strong>DM-32 and DM-32UV are the same DMR radio</strong>, and the <strong>UV-32 is a different, analog-only radio</strong> that looks almost the same.</p>
+<table><thead><tr><th></th><th>DM-32 / DM-32UV</th><th>UV-32</th></tr></thead><tbody>
+<tr><td>Digital DMR</td><td>Yes</td><td>No (analog FM only)</td></tr>
+<tr><td>N2UGS Firmware</td><td>Supported</td><td>Not supported</td></tr>
+<tr><td>N2UGS codeplug editor</td><td>Supported</td><td>Not supported</td></tr>
+<tr><td>Programming cable</td><td>Speaker-mic jack programming cable</td><td>Different software</td></tr>
+</tbody></table>
+<h2 id="tell">How to tell which one you have</h2>
+<ul>
+<li><strong>Check the menus:</strong> a DM-32 / DM-32UV has DMR channels, contacts and talkgroups. A UV-32 has none.</li>
+<li><strong>Check the label</strong> under the battery for the model name.</li>
+<li><strong>Check the box or listing:</strong> DMR, digital, or Tier II in the description means a DM-32 / DM-32UV.</li>
+</ul>
+<h2 id="what-changes">What N2UGS Firmware changes on a DM-32UV</h2>
+<p>It replaces the stock firmware and keeps the radio's calibration and voice codec. It adds P25 and DMR Tier III / Connect Plus trunking, NXDN, D-STAR, M17 and YSF voice, AM airband, an APRS street map, MDC-1200 caller ID, fire tone paging, scan lists and roaming, and display styles including a phone-style app menu.</p>
+{fig("boot-screen", "The N2UGS start screen on the DM-32UV", "The N2UGS start screen.", maxw=300)}
+<p>Ready? <a href="{{root}}guides/how-to-flash-dm-32uv/">Flash your DM-32UV</a>.</p>
+"""))
+
+# ------------------------------------------------------------------ comparison
+PAGES.append(dict(slug="compare", nav="Firmware compared", crumb="DM-32UV firmware compared",
+	title="Baofeng DM-32UV Firmware Compared (2026): Stock, N2UGS, WaveX, RadioFoundry",
+	h1="Baofeng DM-32UV firmware compared (2026)",
+	published="2026-12-13", image="radio-screens", read="8 min",
+	related=["guides/how-to-flash-dm-32uv", "guides/dm-32uv-p25-dmr-trunking", "guides/dm-32-vs-dm-32uv-vs-uv-32"],
+	desc="Every firmware and CPS option for the Baofeng DM-32UV side by side: stock Baofeng, N2UGS, WaveX, RadioFoundry, NXDN-P25-DM32, OpenDMR, OpenGD77 and NeonPlug. Modes, trunking, install and license.",
+	faq=[("What is the best firmware for the Baofeng DM-32UV?", "It depends on what you need. For trunking that follows the control channel (P25 Phase 1 and DMR Tier III / Connect Plus), MDC-1200, fire tone paging and an APRS street map, with a browser flasher and CPS, N2UGS Firmware is built for that. WaveX focuses on a phone-style interface with apps; RadioFoundry is one codebase for several radios. Every open firmware on this page installs without Baofeng's software and can be reversed."),
+		("Is custom DM-32UV firmware safe?", "The open firmware projects on this page say their installers leave the radio's update mode or bootloader alone, so stock firmware can be reinstalled. Always keep the backup your flasher makes."),
+		("Which DM-32UV firmware supports P25?", "N2UGS Firmware, WaveX, RadioFoundry and NXDN-P25-DM32 all list P25. N2UGS Firmware follows P25 Phase 1 trunked systems from the control channel. OpenDMR lists P25 simplex group calls only.")],
+	body="""<p class="lead">The DM-32UV has more firmware choices than most handhelds. This page lists them side by side, with what each project says about itself. It's written by the maintainer of N2UGS Firmware, so the N2UGS row is highlighted, and everything about the other projects links to their own pages (checked December 2026).</p>
+<div class="tldr"><p><strong>Short answer:</strong> want P25 and DMR trunking that follows the control channel, MDC-1200, fire tone alerts and an APRS street map, all installed and programmed from the browser? That's what <a href="{root}guides/how-to-flash-dm-32uv/">N2UGS Firmware</a> is built for. Want phone-style apps, games and wide receive? Look at WaveX. Want one firmware across several radio models? RadioFoundry.</p></div>
+<h2 id="table">At a glance</h2>
+<table><thead><tr><th>Project</th><th>What it is</th><th>Digital modes</th><th>Trunking</th><th>Install</th><th>License</th></tr></thead><tbody>
+<tr><td>Stock Baofeng</td><td>Factory firmware + Windows CPS</td><td>DMR</td><td>No</td><td>Baofeng's Windows tools</td><td>Proprietary</td></tr>
+<tr class="us"><td><strong>N2UGS Firmware</strong> (this site)</td><td>Firmware + browser flasher + browser CPS</td><td>DMR, P25, NXDN, D-STAR, M17, YSF</td><td>P25 Phase 1 and DMR Tier III / Connect Plus, following the control channel</td><td>Browser (Chrome/Edge)</td><td>GPL-3.0 firmware, MIT site</td></tr>
+<tr><td>WaveX</td><td>Firmware with a phone-style app interface</td><td>DMR, P25, NXDN, YSF with WIRES-X, M17, D-STAR, dPMR</td><td>P25 Phase 1 and DMR Tier III, receive</td><td>Browser</td><td>GPL-3.0</td></tr>
+<tr><td>RadioFoundry</td><td>One firmware for several DMR radios + web installer and editor</td><td>DMR, P25, NXDN on the DM-32UV</td><td>P25 (Phase 1; Phase 2 receive)</td><td>Browser</td><td>MIT</td></tr>
+<tr><td>NXDN-P25-DM32</td><td>Multimode firmware + web CPS and flasher</td><td>DMR, P25, NXDN, M17, YSF, D-STAR</td><td>P25, DMR Tier III and NXDN Type-C listed, not yet tested on a real system per the project</td><td>Browser (Chrome/Edge)</td><td>GPL-3.0</td></tr>
+<tr><td>OpenDMR</td><td>Open firmware with an HTML CPS</td><td>DMR, P25 simplex group calls</td><td>No (P25 simplex only)</td><td>Release zip + guide</td><td>Non-commercial</td></tr>
+<tr><td>OpenGD77</td><td>OpenGD77 firmware for the DM-32</td><td>DMR</td><td>No</td><td>Windows flasher + OpenGD77 CPS</td><td>See project</td></tr>
+<tr><td>NeonPlug</td><td>Browser CPS only (no firmware)</td><td>Programs the stock DM-32UV</td><td>N/A</td><td>Browser</td><td>MIT</td></tr>
+</tbody></table>
+<h2 id="n2ugs">N2UGS Firmware</h2>
+<p>Built on Open25-DM32, lyra XE1POC's P25 and NXDN work, RadioFoundry's flasher and editor, and W2WFP's RadioWorks features. What it adds:</p>
+<ul>
+<li><strong>Trunking that follows the control channel:</strong> P25 Phase 1 and DMR Tier III / Connect Plus, with a listen-only scanner mode, talkgroup picking, and a SITE lock marker. <a href="{root}guides/dm-32uv-p25-dmr-trunking/">Guide</a>.</li>
+<li><strong>APRS street map</strong> on the radio, built from OpenStreetMap in the editor. <a href="{root}guides/dm-32uv-aprs-map/">Guide</a>.</li>
+<li><strong>MDC-1200</strong> caller ID decode and send, and <strong>Quick Call II fire tone alerts</strong>. <a href="{root}guides/dm-32uv-fire-tones-mdc1200/">Guide</a>.</li>
+<li><strong>A full browser CPS:</strong> RadioReference P25 system import, RadioID.net database, CSV / CHIRP / qdmr YAML, a problems checker, English and Spanish, offline app. <a href="{root}guides/program-dm-32uv-cps/">Guide</a>.</li>
+<li><strong>Reversible:</strong> the flasher backs up first and never writes the bootloader. <a href="{root}guides/dm-32uv-troubleshooting/">Restore guide</a>.</li>
+</ul>
+<h2 id="wavex">WaveX</h2>
+<p>Free, open-source firmware with its own code written for this radio, and a phone-style home screen with apps: a call app for private DMR calls, texting, a spectrum scope with waterfall, satellite passes with Doppler tuning, wide receive with air band and CB, NOAA weather, a hotspot mode, and games. It lists DMR, P25 Phase 1 and DMR Tier III trunking receive, NXDN, YSF with WIRES-X, M17, D-STAR and dPMR, and installs from the browser over the programming cable. <a href="https://wavexradio.com/dm32/">wavexradio.com/dm32</a> · <a href="https://github.com/uv32-wavex/wavex-dm32">GitHub</a>.</p>
+<h2 id="radiofoundry">RadioFoundry</h2>
+<p>MIT-licensed firmware with one shared codebase across several radios, including the DM-32UV, DM-1701, DM-1801 Pro, DB25-D PRO, TYT MD-380 and MD-UV380, plus a web installer, backup and codeplug editor. Its site lists FM, DMR, P25 and NXDN for the DM-32UV, with airband AM, and P25 trunking including Phase 2 receive. N2UGS CPS's flasher and editor are built on RadioFoundry's. <a href="https://radiofoundry.org/">radiofoundry.org</a> · <a href="https://github.com/radiofoundry/radiofoundry">GitHub</a>.</p>
+<h2 id="nxdn-p25">NXDN-P25-DM32</h2>
+<p>lyra XE1POC's multimode firmware, a derivative of Open25-DM32 that now builds on RadioFoundry. It lists DMR, P25 Phase 1, NXDN, M17, YSF and D-STAR, AES-256 voice, and P25, DMR Tier III and NXDN trunking that the project says hasn't been tested on a real system yet. Its web CPS and flasher are Spanish-first with an English version. <a href="https://donttellmeimcute.github.io/dm32-web-cps-flasher/">Web CPS</a> · <a href="https://github.com/donttellmeimcute/DM32-nxdn-p25">GitHub</a>.</p>
+<h2 id="opendmr">OpenDMR</h2>
+<p>Open firmware for the DM-32 / DM-32UV with its own HTML codeplug editor in each release. Its notes list P25 Phase 1 voice as simplex group calls in clear only (no encryption, private calls, trunking or Phase 2), and the license is non-commercial. <a href="https://github.com/va3bpf/OpenDMR/releases">GitHub releases</a>.</p>
+<h2 id="opengd77">OpenGD77</h2>
+<p>The long-running OpenGD77 project also runs on the DM-32. Installation uses a Windows flasher to back up both flash chips, then the OpenGD77 CPS and firmware loader.</p>
+<h2 id="neonplug">NeonPlug</h2>
+<p>Not firmware: an MIT-licensed web CPS that programs the stock DM-32UV and other radios. A good option if you want to keep Baofeng's firmware but skip Baofeng's CPS. <a href="https://neonplug.app/">neonplug.app</a>.</p>
+<h2 id="stock">Stock Baofeng firmware</h2>
+<p>The factory firmware does DMR and analog FM with Baofeng's Windows CPS. Owners on forums report CPS quirks, such as the software opening in Chinese, and differences between firmware builds. If you stay on stock, keep a copy of your codeplug and firmware.</p>
+<h2 id="choose">How to choose</h2>
+<ul>
+<li><strong>Scanner use (trunked public safety or business systems):</strong> N2UGS Firmware's control-channel following and listen-only mode.</li>
+<li><strong>Fire/EMS members:</strong> N2UGS Firmware for Quick Call II alerts and MDC-1200.</li>
+<li><strong>Phone-style apps, games and wide receive:</strong> WaveX.</li>
+<li><strong>P25 Phase 2 trunked receive:</strong> RadioFoundry lists it; N2UGS Firmware follows Phase 1 only.</li>
+<li><strong>Several radio models, one firmware:</strong> RadioFoundry.</li>
+<li><strong>Keep stock, better CPS:</strong> NeonPlug.</li>
+</ul>
+<p class="small muted">Corrections welcome: <a href="https://github.com/einsteine77/n2ugs-cps/issues">open an issue</a> if anything about another project is out of date.</p>
+"""))
+
+
+# ------------------------------------------------------------------ changelog (from data/changes.json)
+def _changelog():
+	path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "changes.json")
+	rel = json.load(open(path, encoding="utf-8"))["releases"]
+	parts = []
+	for r in rel:
+		en = r.get("en", {})
+		fw = "".join(f"<li>{x}</li>" for x in en.get("firmware", []))
+		cps = "".join(f"<li>{x}</li>" for x in en.get("cps", []))
+		note = f'<p class="small muted">{en["note"]}</p>' if en.get("note") else ""
+		parts.append(f'<h2 id="r-{r["id"]}">{en.get("title", r["id"])}</h2><p class="small muted">{r.get("date", "")} · Firmware {r.get("firmware", "")} · CPS {r.get("cps", "")}</p>'
+			+ (f"<h3 id=\"fw-{r['id']}\">On the radio</h3><ul>{fw}</ul>" if fw else "") + (f"<h3 id=\"cps-{r['id']}\">In the CPS</h3><ul>{cps}</ul>" if cps else "") + note)
+	return "".join(parts)
+
+
+PAGES.append(dict(slug="changelog", nav="Changelog", crumb="Changelog",
+	title="N2UGS Firmware & CPS Changelog: Baofeng DM-32UV Releases",
+	h1="N2UGS Firmware and CPS changelog",
+	desc="What's new in each N2UGS Firmware and CPS release for the Baofeng DM-32UV: APRS Map, trunking, WaveX-style menus, talkgroup picking and more.",
+	image="radio-screens",
+	body='<p class="lead">Every N2UGS Firmware and CPS release for the Baofeng DM-32UV, newest first. Update with <strong>Update</strong> in the <a href="{root}flash/">flasher</a>: your channels stay. Full history is on <a href="https://github.com/einsteine77/n2ugs-cps/releases">GitHub</a>.</p>' + _changelog()))

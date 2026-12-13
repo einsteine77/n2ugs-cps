@@ -1,0 +1,114 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#1C2530">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fire Tone Paging (Quick Call II) and MDC-1200 on the Baofeng DM-32UV</title>
+<meta name="description" content="Get a beep and banner on your Baofeng DM-32UV when your fire or EMS department is paged (Quick Call II two-tone), and see or send MDC-1200 unit IDs, with N2UGS Firmware.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="N2UGS CPS">
+<meta property="og:title" content="Fire Tone Paging (Quick Call II) and MDC-1200 on the Baofeng DM-32UV">
+<meta property="og:description" content="Get a beep and banner on your Baofeng DM-32UV when your fire or EMS department is paged (Quick Call II two-tone), and see or send MDC-1200 unit IDs, with N2UGS Firmware.">
+<meta property="og:locale" content="en_US">
+<link rel="canonical" href="https://www.flashmydm32.com/guides/dm-32uv-fire-tones-mdc1200/">
+<meta property="og:url" content="https://www.flashmydm32.com/guides/dm-32uv-fire-tones-mdc1200/">
+<meta property="og:image" content="https://www.flashmydm32.com/static/img/og-card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Fire Tone Paging (Quick Call II) and MDC-1200 on the Baofeng DM-32UV">
+<meta name="twitter:description" content="Get a beep and banner on your Baofeng DM-32UV when your fire or EMS department is paged (Quick Call II two-tone), and see or send MDC-1200 unit IDs, with N2UGS Firmware.">
+<meta name="twitter:image" content="https://www.flashmydm32.com/static/img/og-card.jpg">
+<meta name="author" content="N2UGS">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="article:modified_time" content="2026-12-13">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"N2UGS CPS","item":"https://www.flashmydm32.com/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://www.flashmydm32.com/guides/"},{"@type":"ListItem","position":3,"name":"Fire tones and MDC-1200","item":"https://www.flashmydm32.com/guides/dm-32uv-fire-tones-mdc1200/"}]},{"@type":"TechArticle","@id":"https://www.flashmydm32.com/guides/dm-32uv-fire-tones-mdc1200/#article","headline":"Fire tone paging and MDC-1200 on the Baofeng DM-32UV","description":"Get a beep and banner on your Baofeng DM-32UV when your fire or EMS department is paged (Quick Call II two-tone), and see or send MDC-1200 unit IDs, with N2UGS Firmware.","url":"https://www.flashmydm32.com/guides/dm-32uv-fire-tones-mdc1200/","mainEntityOfPage":"https://www.flashmydm32.com/guides/dm-32uv-fire-tones-mdc1200/","inLanguage":"en","datePublished":"2026-12-13","dateModified":"2026-12-13","author":{"@type":"Person","name":"N2UGS","url":"https://github.com/einsteine77"},"publisher":{"@type":"Organization","name":"N2UGS CPS","url":"https://www.flashmydm32.com/","logo":{"@type":"ImageObject","url":"https://www.flashmydm32.com/static/img/icon-192.png"}},"isPartOf":{"@id":"https://www.flashmydm32.com/#site"},"about":[{"@type":"Product","name":"Baofeng DM-32UV","brand":{"@type":"Brand","name":"Baofeng"}}],"image":["https://www.flashmydm32.com/static/img/guides/mdc-styles.webp"],"proficiencyLevel":"Intermediate"},{"@type":"FAQPage","@id":"https://www.flashmydm32.com/guides/dm-32uv-fire-tones-mdc1200/#faq","mainEntity":[{"@type":"Question","name":"Can the DM-32UV decode fire pager tones?","acceptedAnswer":{"@type":"Answer","text":"Yes, with N2UGS Firmware. Add Quick Call II departments (two-tone or long tone) in the editor and choose the FM channels that listen for them. When a department is paged, the radio beeps once and shows a banner."}},{"@type":"Question","name":"How many departments can one channel watch?","acceptedAnswer":{"@type":"Answer","text":"Up to 32 departments per channel."}},{"@type":"Question","name":"Does it show MDC-1200 caller ID?","acceptedAnswer":{"@type":"Answer","text":"Yes. MDC-1200 decode shows the unit ID of each burst heard on a channel, with its name from the MDC Units list, and the Last ID on the Home screen."}},{"@type":"Question","name":"Can it send MDC-1200?","acceptedAnswer":{"@type":"Answer","text":"Yes. Each channel can send an MDC-1200 burst with a unit ID at the start, the end, or both, of each transmission. Leave the ID blank to send the radio's own MDC ID from the Radio tab."}}]}]}</script>
+<style>
+.page-guide .prose img, .page-guide .prose video { image-rendering: auto; max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border); }
+.page-guide figure { margin: var(--space-4) 0 var(--space-5); }
+.page-guide figcaption { font-size: var(--text-sm); color: var(--muted); margin-top: var(--space-2); }
+.page-guide .prose table { width: 100%; border-collapse: collapse; margin: var(--space-4) 0; display: block; overflow-x: auto; }
+.page-guide .prose th, .page-guide .prose td { border: 1px solid var(--border); padding: 0.5rem 0.65rem; text-align: left; vertical-align: top; }
+.page-guide .prose thead th { background: var(--surface-2, var(--code-bg)); position: sticky; top: 0; }
+.page-guide .prose tr.us td { background: var(--accent-soft); }
+.page-guide .byline { font-size: var(--text-sm); color: var(--muted); margin: var(--space-2) 0 var(--space-4); }
+.page-guide .tldr { background: var(--accent-soft); border-left: 4px solid var(--accent); border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4); margin: var(--space-4) 0; }
+.page-guide .tldr > :last-child { margin-bottom: 0; }
+.page-guide .guide-card { text-decoration: none; color: inherit; display: block; }
+.page-guide .guide-card:hover { border-color: var(--accent); }
+.page-guide .video { position: relative; aspect-ratio: 16/9; border-radius: 12px; overflow: hidden; background: #000; margin: var(--space-4) 0; }
+.page-guide .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.page-guide .doc-side .eyebrow { margin-top: var(--space-4); }
+.page-guide .doc-side .eyebrow:first-child { margin-top: 0; }
+@media (max-width: 760px) { .page-guide .doc-side { display: none; } }
+.page-guide kbd { font: inherit; font-size: 0.85em; padding: 0.05em 0.4em; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; background: var(--code-bg); }
+.page-guide ol.steps-big > li { margin-bottom: var(--space-3); }
+</style>
+<meta name="generator" content="N2UGS CPS">
+<link rel="icon" href="../../static/img/icon.svg?v=4484d2c189" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../static/img/apple-touch-icon.png?v=d7574842ef">
+<link rel="stylesheet" href="../../static/css/tokens.css?v=c0e10843f4">
+<link rel="stylesheet" href="../../static/css/site.css?v=5af926aa8e">
+<link rel="stylesheet" href="../../static/css/station.css?v=22594ec463">
+<link rel="stylesheet" href="../../static/css/tech.css?v=68c9367f99">
+<script>try{var t=localStorage.getItem("rfoundry-theme");document.documentElement.dataset.theme=t||"dark"}catch(e){}</script>
+</head>
+<body class="page-guide" data-root="../../" data-home="../../" data-gl-more="More">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+	<div class="wrap header-row">
+		<a class="brand" href="../../index.html" aria-label="N2UGS CPS"><svg class="brand-mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect width="64" height="64" rx="12" class="bm-plate"/><rect x="14" y="38" width="8" height="12" rx="1.5" class="bm-bar"/><rect x="28" y="28" width="8" height="22" rx="1.5" class="bm-bar"/><rect x="42" y="16" width="8" height="34" rx="1.5" class="bm-bar"/><circle cx="18" cy="21" r="3.2" class="bm-tx"/></svg><span class="brand-word"><span class="brand-call">N2UGS</span><span class="brand-prod">CPS</span></span></a>
+		<div class="header-tools">
+			<button class="theme-toggle" type="button" aria-label="Switch light and dark" title="Switch light and dark">◐</button>
+			<button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+		</div>
+		<nav id="site-nav" class="site-nav" aria-label="Main">
+			<a href="../../index.html">Home</a><a href="../../flash/index.html">Flasher</a><a href="../../codeplug/index.html">Codeplug editor</a><a class="nav-guides" aria-current="page" href="../../guides/">Guides</a>
+		</nav>
+	</div>
+</header>
+<main id="main">
+<div class="wrap doc-layout">
+<nav class="doc-side" aria-label="Guides"><p class="eyebrow">Guides</p><ul><li><a href="../../guides/">All guides</a></li><li><a href="../../guides/how-to-flash-dm-32uv/">How to flash the DM-32UV</a></li><li><a href="../../guides/program-dm-32uv-cps/">Program it with the free CPS</a></li><li><a href="../../guides/dm-32uv-p25-dmr-trunking/">P25 and DMR trunking</a></li><li><a href="../../guides/dm-32uv-aprs-map/">APRS and the APRS Map</a></li><li><a href="../../guides/dm-32uv-fire-tones-mdc1200/" aria-current="page">Fire tones and MDC-1200</a></li><li><a href="../../guides/dm-32uv-troubleshooting/">Troubleshooting and recovery</a></li><li><a href="../../guides/dm-32-vs-dm-32uv-vs-uv-32/">DM-32 vs DM-32UV vs UV-32</a></li></ul><p class="eyebrow">More</p><ul><li><a href="../../compare/">Firmware compared</a></li><li><a href="../../changelog/">Changelog</a></li></ul><p class="eyebrow">Tools</p><ul><li><a href="../../flash/">Web flasher</a></li><li><a href="../../codeplug/">Codeplug editor</a></li></ul></nav>
+<article class="prose">
+<p class="small muted"><a href="../../">Home</a> › <a href="../../guides/">Guides</a> › Fire tones and MDC-1200</p>
+<h1>Fire tone paging and MDC-1200 on the Baofeng DM-32UV</h1>
+<p class="byline">By <a href="https://github.com/einsteine77">N2UGS</a> · Updated <time datetime="2026-12-13">December 13, 2026</time> · 6 min read</p>
+<p class="lead">Two features usually found on commercial radios: an alert when your department's pager tones go out, and MDC-1200 caller ID. N2UGS Firmware brings both to the DM-32UV, and the free editor sets them up.</p>
+<h2 id="fire">Fire and EMS tone alerts (Quick Call II)</h2>
+<p>Most fire and EMS paging uses Motorola Quick Call II: a two-tone sequence (tone A then tone B), or a single long tone. The radio listens on the FM channels you choose. When one of your departments is paged, it plays one alert beep and shows a banner.</p>
+<ol class="steps-big">
+<li>In the <a href="../../codeplug/">editor</a>, open the <strong>Fire Tones</strong> tab and add a department.</li>
+<li>Enter <strong>Tone A</strong> and <strong>Tone B</strong> in Hz (250 to 3200), or leave tone B empty for a single long tone. Lengths go from 0.1 to 25.5 seconds. The built-in <strong>Quick Call II tone chart</strong> lists the standard Motorola groups, and <strong>Play</strong> lets you hear a department's tones.</li>
+<li>Pick the FM <strong>channels</strong> that listen for it: up to 32 departments per channel.</li>
+<li>The <strong>Problems</strong> tab warns if two tones are too close for the radio to tell apart, or a department isn't watched by any channel.</li>
+<li><strong>Write to Radio.</strong></li>
+</ol>
+<h2 id="mdc">MDC-1200</h2>
+<figure><img src="../../static/img/guides/mdc-styles.webp" width="1280" height="427" alt="MDC-1200 caller ID in the display styles" loading="lazy" decoding="async"><figcaption>MDC-1200 caller ID in the Standard, Tactical, Modern and WaveX display styles.</figcaption></figure>
+<h3 id="mdc-decode">Decode: see who's talking</h3>
+<p>With MDC decode on for a channel, the radio shows the unit ID of each MDC-1200 burst it hears, with the unit's name from the <strong>MDC Units</strong> list: a shared list for every zone, or a list per zone. Unit IDs are in hex. The Home screen keeps the Last ID.</p>
+<h3 id="mdc-encode">Encode: send your ID</h3>
+<p>Each channel can send an MDC-1200 burst <em>at the start</em>, <em>at the end</em>, or <em>at both ends</em> of each transmission, so dispatch and other radios see who is talking. Enter a unit ID in hex (1 to FFFF) or leave it blank to send the radio's MDC ID, set on the <strong>Radio</strong> tab under Identity.</p>
+<div class="notice"><p>Monitor public safety channels only where it's legal, and transmit only where you are licensed and authorized.</p></div>
+
+<h2 id="faq">Questions</h2><div class="faq-list"><details class="faq-item" open><summary>Can the DM-32UV decode fire pager tones?</summary><p>Yes, with N2UGS Firmware. Add Quick Call II departments (two-tone or long tone) in the editor and choose the FM channels that listen for them. When a department is paged, the radio beeps once and shows a banner.</p></details><details class="faq-item"><summary>How many departments can one channel watch?</summary><p>Up to 32 departments per channel.</p></details><details class="faq-item"><summary>Does it show MDC-1200 caller ID?</summary><p>Yes. MDC-1200 decode shows the unit ID of each burst heard on a channel, with its name from the MDC Units list, and the Last ID on the Home screen.</p></details><details class="faq-item"><summary>Can it send MDC-1200?</summary><p>Yes. Each channel can send an MDC-1200 burst with a unit ID at the start, the end, or both, of each transmission. Leave the ID blank to send the radio's own MDC ID from the Radio tab.</p></details></div>
+<h2 id="related">Related guides</h2><div class="cards"><a class="card guide-card" href="../../guides/how-to-flash-dm-32uv/"><h3>How to flash the DM-32UV</h3><p class="small muted">Install free N2UGS firmware on a Baofeng DM-32UV from Chrome or Edge: no drivers, no software. Back up, install and verify in about 5 minutes, with screenshots and a video.</p></a><a class="card guide-card" href="../../guides/program-dm-32uv-cps/"><h3>Program it with the free CPS</h3><p class="small muted">Program the Baofeng DM-32UV without Baofeng&#x27;s CPS: a free codeplug editor in your browser for channels, zones, contacts, talkgroups, RadioReference import and the DMR ID database.</p></a><a class="card guide-card" href="../../guides/dm-32uv-p25-dmr-trunking/"><h3>P25 and DMR trunking</h3><p class="small muted">Set up P25 Phase 1 and DMR Tier III / Connect Plus trunking on a Baofeng DM-32UV with N2UGS Firmware: control channels, talkgroups, RadioReference import and listen-only scanning.</p></a></div>
+</article>
+<nav class="doc-toc" aria-label="On this page"><p class="eyebrow">On this page</p><ul><li class="l2"><a href="#fire">Fire and EMS tone alerts (Quick Call II)</a></li><li class="l2"><a href="#mdc">MDC-1200</a></li><li class="l3"><a href="#mdc-decode">Decode: see who's talking</a></li><li class="l3"><a href="#mdc-encode">Encode: send your ID</a></li><li class="l2"><a href="#faq">Questions</a></li></ul></nav>
+</div>
+</main>
+<footer class="site-footer">
+	<div class="wrap footer-row">
+		<p class="footer-links"><a href="../../guides/">Guides</a> · <a href="../../guides/how-to-flash-dm-32uv/">How to flash</a> · <a href="../../guides/dm-32uv-troubleshooting/">Troubleshooting</a> · <a href="../../compare/">Compare firmware</a> · <a href="../../changelog/">Changelog</a> · <a href="https://youtu.be/VApaov51IIU">YouTube</a> · <a href="https://github.com/einsteine77/n2ugs-cps">GitHub</a></p>
+		<p class="footer-brand">Built by N2UGS for the DM-32UV</p>
+		<p>N2UGS CPS · Buffalo, NY. Site MIT, firmware GPL-3.0-or-later. Built on RadioFoundry, Open25 (XE1POC) and RadioWorks (W2WFP).</p>
+		<p class="build-stamp">N2UGS Firmware 2026.12.12-cp28-n2ugs · <time datetime="2026-12-12T16:27Z">2026-12-12 16:27 UTC</time></p>
+	</div>
+</footer>
+<script type="module" src="../../static/js/site.js?v=92d85bd4e2"></script>
+
+</body>
+</html>

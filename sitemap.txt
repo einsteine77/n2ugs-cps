@@ -4,3 +4,13 @@ https://www.flashmydm32.com/flash/
 https://www.flashmydm32.com/es/flash/
 https://www.flashmydm32.com/codeplug/
 https://www.flashmydm32.com/es/codeplug/
+https://www.flashmydm32.com/guides/
+https://www.flashmydm32.com/guides/how-to-flash-dm-32uv/
+https://www.flashmydm32.com/guides/program-dm-32uv-cps/
+https://www.flashmydm32.com/guides/dm-32uv-p25-dmr-trunking/
+https://www.flashmydm32.com/guides/dm-32uv-aprs-map/
+https://www.flashmydm32.com/guides/dm-32uv-fire-tones-mdc1200/
+https://www.flashmydm32.com/guides/dm-32uv-troubleshooting/
+https://www.flashmydm32.com/guides/dm-32-vs-dm-32uv-vs-uv-32/
+https://www.flashmydm32.com/compare/
+https://www.flashmydm32.com/changelog/

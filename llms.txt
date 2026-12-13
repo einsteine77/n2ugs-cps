@@ -1,0 +1,22 @@
+# N2UGS CPS: free firmware and CPS for the Baofeng DM-32UV
+
+> Free, open-source firmware (N2UGS Firmware) and browser-based programming software for the Baofeng DM-32UV / DM-32 DMR handheld. Installs and programs from Chrome or Edge on Windows, macOS, Linux and ChromeOS. Adds P25 Phase 1 and DMR Tier III / Connect Plus trunking that follows the control channel, NXDN, D-STAR, M17, YSF, AM airband, an APRS street map, MDC-1200 and Quick Call II fire tone alerts. The installer never writes the bootloader, and the backup restores stock firmware.
+
+## Tools
+- [Web flasher](https://www.flashmydm32.com/flash/): back up, install, update and restore firmware
+- [Codeplug editor](https://www.flashmydm32.com/codeplug/): read, edit and write channels, zones, talkgroups and trunked systems
+
+## Guides
+- [How to flash the DM-32UV](https://www.flashmydm32.com/guides/how-to-flash-dm-32uv/)
+- [Program the DM-32UV with the free CPS](https://www.flashmydm32.com/guides/program-dm-32uv-cps/)
+- [P25 and DMR trunking](https://www.flashmydm32.com/guides/dm-32uv-p25-dmr-trunking/)
+- [APRS street map](https://www.flashmydm32.com/guides/dm-32uv-aprs-map/)
+- [Fire tone paging and MDC-1200](https://www.flashmydm32.com/guides/dm-32uv-fire-tones-mdc1200/)
+- [Troubleshooting and recovery](https://www.flashmydm32.com/guides/dm-32uv-troubleshooting/)
+- [DM-32 vs DM-32UV vs UV-32](https://www.flashmydm32.com/guides/dm-32-vs-dm-32uv-vs-uv-32/)
+
+## More
+- [DM-32UV firmware compared](https://www.flashmydm32.com/compare/)
+- [Changelog](https://www.flashmydm32.com/changelog/)
+- [Video: How to flash the DM-32UV](https://youtu.be/VApaov51IIU)
+- [Source on GitHub](https://github.com/einsteine77/n2ugs-cps)

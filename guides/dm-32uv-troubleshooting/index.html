@@ -1,0 +1,121 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#1C2530">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DM-32UV Troubleshooting: Update Mode, Recovery &amp; Restore Stock Firmware</title>
+<meta name="description" content="Fix a Baofeng DM-32UV that won&#x27;t connect, is stuck in update mode, or failed an install. How to enter update mode (PTT + SK1), recover, and restore the stock Baofeng firmware.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="N2UGS CPS">
+<meta property="og:title" content="DM-32UV Troubleshooting: Update Mode, Recovery &amp; Restore Stock Firmware">
+<meta property="og:description" content="Fix a Baofeng DM-32UV that won&#x27;t connect, is stuck in update mode, or failed an install. How to enter update mode (PTT + SK1), recover, and restore the stock Baofeng firmware.">
+<meta property="og:locale" content="en_US">
+<link rel="canonical" href="https://www.flashmydm32.com/guides/dm-32uv-troubleshooting/">
+<meta property="og:url" content="https://www.flashmydm32.com/guides/dm-32uv-troubleshooting/">
+<meta property="og:image" content="https://www.flashmydm32.com/static/img/og-card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="DM-32UV Troubleshooting: Update Mode, Recovery &amp; Restore Stock Firmware">
+<meta name="twitter:description" content="Fix a Baofeng DM-32UV that won&#x27;t connect, is stuck in update mode, or failed an install. How to enter update mode (PTT + SK1), recover, and restore the stock Baofeng firmware.">
+<meta name="twitter:image" content="https://www.flashmydm32.com/static/img/og-card.jpg">
+<meta name="author" content="N2UGS">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="article:modified_time" content="2026-12-13">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"N2UGS CPS","item":"https://www.flashmydm32.com/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://www.flashmydm32.com/guides/"},{"@type":"ListItem","position":3,"name":"Troubleshooting","item":"https://www.flashmydm32.com/guides/dm-32uv-troubleshooting/"}]},{"@type":"TechArticle","@id":"https://www.flashmydm32.com/guides/dm-32uv-troubleshooting/#article","headline":"DM-32UV troubleshooting: update mode, recovery and restoring stock firmware","description":"Fix a Baofeng DM-32UV that won't connect, is stuck in update mode, or failed an install. How to enter update mode (PTT + SK1), recover, and restore the stock Baofeng firmware.","url":"https://www.flashmydm32.com/guides/dm-32uv-troubleshooting/","mainEntityOfPage":"https://www.flashmydm32.com/guides/dm-32uv-troubleshooting/","inLanguage":"en","datePublished":"2026-12-13","dateModified":"2026-12-13","author":{"@type":"Person","name":"N2UGS","url":"https://github.com/einsteine77"},"publisher":{"@type":"Organization","name":"N2UGS CPS","url":"https://www.flashmydm32.com/","logo":{"@type":"ImageObject","url":"https://www.flashmydm32.com/static/img/icon-192.png"}},"isPartOf":{"@id":"https://www.flashmydm32.com/#site"},"about":[{"@type":"Product","name":"Baofeng DM-32UV","brand":{"@type":"Brand","name":"Baofeng"}}],"image":["https://www.flashmydm32.com/static/img/guides/flash-tasks.webp"],"proficiencyLevel":"Beginner"},{"@type":"FAQPage","@id":"https://www.flashmydm32.com/guides/dm-32uv-troubleshooting/#faq","mainEntity":[{"@type":"Question","name":"How do I put the DM-32UV in update mode?","acceptedAnswer":{"@type":"Answer","text":"Switch the radio off, hold PTT and SK1, and switch it on. A green LED means it's ready. The flasher usually does this for you by catching the radio as it powers on."}},{"@type":"Question","name":"My radio is stuck in update mode. What do I do?","acceptedAnswer":{"@type":"Answer","text":"Open the flasher and choose Radio Stuck in Update Mode. It restarts a radio left in update mode without a backup or an install."}},{"@type":"Question","name":"The browser doesn't list my cable.","acceptedAnswer":{"@type":"Answer","text":"Use Chrome or Edge on a desktop computer, plug the cable in fully at both ends, and use Show All Serial Ports. You need the programming cable for the speaker-mic jack."}},{"@type":"Question","name":"An install stopped halfway. Is my radio bricked?","acceptedAnswer":{"@type":"Answer","text":"No. The installer never writes the bootloader. Run the install again, or use Troubleshooting on the task list to recover the radio after a failed or incomplete installation."}},{"@type":"Question","name":"How do I restore Baofeng's firmware?","acceptedAnswer":{"@type":"Answer","text":"Choose Restore in the flasher and pick the backup file it saved before your first install. If you skipped the full backup, a Baofeng firmware file can also restore the original firmware."}}]}]}</script>
+<style>
+.page-guide .prose img, .page-guide .prose video { image-rendering: auto; max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border); }
+.page-guide figure { margin: var(--space-4) 0 var(--space-5); }
+.page-guide figcaption { font-size: var(--text-sm); color: var(--muted); margin-top: var(--space-2); }
+.page-guide .prose table { width: 100%; border-collapse: collapse; margin: var(--space-4) 0; display: block; overflow-x: auto; }
+.page-guide .prose th, .page-guide .prose td { border: 1px solid var(--border); padding: 0.5rem 0.65rem; text-align: left; vertical-align: top; }
+.page-guide .prose thead th { background: var(--surface-2, var(--code-bg)); position: sticky; top: 0; }
+.page-guide .prose tr.us td { background: var(--accent-soft); }
+.page-guide .byline { font-size: var(--text-sm); color: var(--muted); margin: var(--space-2) 0 var(--space-4); }
+.page-guide .tldr { background: var(--accent-soft); border-left: 4px solid var(--accent); border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4); margin: var(--space-4) 0; }
+.page-guide .tldr > :last-child { margin-bottom: 0; }
+.page-guide .guide-card { text-decoration: none; color: inherit; display: block; }
+.page-guide .guide-card:hover { border-color: var(--accent); }
+.page-guide .video { position: relative; aspect-ratio: 16/9; border-radius: 12px; overflow: hidden; background: #000; margin: var(--space-4) 0; }
+.page-guide .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.page-guide .doc-side .eyebrow { margin-top: var(--space-4); }
+.page-guide .doc-side .eyebrow:first-child { margin-top: 0; }
+@media (max-width: 760px) { .page-guide .doc-side { display: none; } }
+.page-guide kbd { font: inherit; font-size: 0.85em; padding: 0.05em 0.4em; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; background: var(--code-bg); }
+.page-guide ol.steps-big > li { margin-bottom: var(--space-3); }
+</style>
+<meta name="generator" content="N2UGS CPS">
+<link rel="icon" href="../../static/img/icon.svg?v=4484d2c189" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../static/img/apple-touch-icon.png?v=d7574842ef">
+<link rel="stylesheet" href="../../static/css/tokens.css?v=c0e10843f4">
+<link rel="stylesheet" href="../../static/css/site.css?v=5af926aa8e">
+<link rel="stylesheet" href="../../static/css/station.css?v=22594ec463">
+<link rel="stylesheet" href="../../static/css/tech.css?v=68c9367f99">
+<script>try{var t=localStorage.getItem("rfoundry-theme");document.documentElement.dataset.theme=t||"dark"}catch(e){}</script>
+</head>
+<body class="page-guide" data-root="../../" data-home="../../" data-gl-more="More">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+	<div class="wrap header-row">
+		<a class="brand" href="../../index.html" aria-label="N2UGS CPS"><svg class="brand-mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect width="64" height="64" rx="12" class="bm-plate"/><rect x="14" y="38" width="8" height="12" rx="1.5" class="bm-bar"/><rect x="28" y="28" width="8" height="22" rx="1.5" class="bm-bar"/><rect x="42" y="16" width="8" height="34" rx="1.5" class="bm-bar"/><circle cx="18" cy="21" r="3.2" class="bm-tx"/></svg><span class="brand-word"><span class="brand-call">N2UGS</span><span class="brand-prod">CPS</span></span></a>
+		<div class="header-tools">
+			<button class="theme-toggle" type="button" aria-label="Switch light and dark" title="Switch light and dark">◐</button>
+			<button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+		</div>
+		<nav id="site-nav" class="site-nav" aria-label="Main">
+			<a href="../../index.html">Home</a><a href="../../flash/index.html">Flasher</a><a href="../../codeplug/index.html">Codeplug editor</a><a class="nav-guides" aria-current="page" href="../../guides/">Guides</a>
+		</nav>
+	</div>
+</header>
+<main id="main">
+<div class="wrap doc-layout">
+<nav class="doc-side" aria-label="Guides"><p class="eyebrow">Guides</p><ul><li><a href="../../guides/">All guides</a></li><li><a href="../../guides/how-to-flash-dm-32uv/">How to flash the DM-32UV</a></li><li><a href="../../guides/program-dm-32uv-cps/">Program it with the free CPS</a></li><li><a href="../../guides/dm-32uv-p25-dmr-trunking/">P25 and DMR trunking</a></li><li><a href="../../guides/dm-32uv-aprs-map/">APRS and the APRS Map</a></li><li><a href="../../guides/dm-32uv-fire-tones-mdc1200/">Fire tones and MDC-1200</a></li><li><a href="../../guides/dm-32uv-troubleshooting/" aria-current="page">Troubleshooting and recovery</a></li><li><a href="../../guides/dm-32-vs-dm-32uv-vs-uv-32/">DM-32 vs DM-32UV vs UV-32</a></li></ul><p class="eyebrow">More</p><ul><li><a href="../../compare/">Firmware compared</a></li><li><a href="../../changelog/">Changelog</a></li></ul><p class="eyebrow">Tools</p><ul><li><a href="../../flash/">Web flasher</a></li><li><a href="../../codeplug/">Codeplug editor</a></li></ul></nav>
+<article class="prose">
+<p class="small muted"><a href="../../">Home</a> › <a href="../../guides/">Guides</a> › Troubleshooting</p>
+<h1>DM-32UV troubleshooting: update mode, recovery and restoring stock firmware</h1>
+<p class="byline">By <a href="https://github.com/einsteine77">N2UGS</a> · Updated <time datetime="2026-12-13">December 13, 2026</time> · 7 min read</p>
+<p class="lead">Most problems come down to the cable, the browser, or the radio's power state. This page covers each one, and how to get back to stock firmware if you want to. The short answer to "did I brick it?" is no: the flasher never writes the bootloader.</p>
+<figure><img src="../../static/img/guides/flash-tasks.webp" width="1280" height="720" alt="The flasher's task list with Restore, Radio Stuck in Update Mode and Troubleshooting" loading="lazy" decoding="async"><figcaption>Recovery tools live on the flasher's first screen.</figcaption></figure>
+<h2 id="connect">The flasher can't find the radio</h2>
+<ul>
+<li><strong>Browser:</strong> use Chrome or Edge on a desktop computer. Firefox, Safari and phones don't support Web Serial.</li>
+<li><strong>Cable:</strong> use the programming cable that plugs into the speaker-mic jack, pushed fully in.</li>
+<li><strong>Port:</strong> if the cable isn't in the browser's list, select <em>Show All Serial Ports</em>.</li>
+<li><strong>Other programs:</strong> close Baofeng's CPS, CHIRP or anything else that might hold the port.</li>
+<li><strong>Battery:</strong> use a charged battery.</li>
+</ul>
+<h2 id="update-mode">Update mode</h2>
+<p>To enter update mode by hand: switch the radio off, hold <kbd>PTT</kbd> and <kbd>SK1</kbd>, and switch it on. A green LED means it's ready. In the flasher's normal flow you don't need this: the page catches the radio as it starts.</p>
+<h3 id="stuck">Stuck in update mode</h3>
+<p>Choose <strong>Radio Stuck in Update Mode</strong> on the flasher's task list. It restarts the radio without a backup or an install. A radio whose firmware is missing or incomplete stays in update mode at every power-on (white screen, red LED); the flasher detects that and lets the install continue.</p>
+<h2 id="failed">An install stopped partway</h2>
+<p>A slow or unreliable cable can stop an install, backup or restore partway. Trying again is safe. If the radio won't start normally, choose <strong>Troubleshooting</strong> to recover it after a failed or incomplete installation. If a step fails, the page offers a report you can download and attach to an issue on GitHub.</p>
+<h2 id="restore">Go back to stock Baofeng firmware</h2>
+<ol class="steps-big">
+<li>Open the <a href="../../flash/">flasher</a> and choose <strong>Restore</strong>.</li>
+<li>Pick the backup file the flasher saved before your first install. It holds the original firmware, its codec and the factory calibration.</li>
+<li>Follow the prompts. If you used a stock firmware file instead of a full backup, that file can restore the original firmware too.</li>
+</ol>
+<h2 id="report">Still stuck?</h2>
+<p>Download the report the flasher offers and <a href="https://github.com/einsteine77/n2ugs-cps/issues">open an issue on GitHub</a> describing what happened.</p>
+
+<h2 id="faq">Questions</h2><div class="faq-list"><details class="faq-item" open><summary>How do I put the DM-32UV in update mode?</summary><p>Switch the radio off, hold PTT and SK1, and switch it on. A green LED means it's ready. The flasher usually does this for you by catching the radio as it powers on.</p></details><details class="faq-item"><summary>My radio is stuck in update mode. What do I do?</summary><p>Open the flasher and choose Radio Stuck in Update Mode. It restarts a radio left in update mode without a backup or an install.</p></details><details class="faq-item"><summary>The browser doesn&#x27;t list my cable.</summary><p>Use Chrome or Edge on a desktop computer, plug the cable in fully at both ends, and use Show All Serial Ports. You need the programming cable for the speaker-mic jack.</p></details><details class="faq-item"><summary>An install stopped halfway. Is my radio bricked?</summary><p>No. The installer never writes the bootloader. Run the install again, or use Troubleshooting on the task list to recover the radio after a failed or incomplete installation.</p></details><details class="faq-item"><summary>How do I restore Baofeng&#x27;s firmware?</summary><p>Choose Restore in the flasher and pick the backup file it saved before your first install. If you skipped the full backup, a Baofeng firmware file can also restore the original firmware.</p></details></div>
+<h2 id="related">Related guides</h2><div class="cards"><a class="card guide-card" href="../../guides/how-to-flash-dm-32uv/"><h3>How to flash the DM-32UV</h3><p class="small muted">Install free N2UGS firmware on a Baofeng DM-32UV from Chrome or Edge: no drivers, no software. Back up, install and verify in about 5 minutes, with screenshots and a video.</p></a><a class="card guide-card" href="../../guides/program-dm-32uv-cps/"><h3>Program it with the free CPS</h3><p class="small muted">Program the Baofeng DM-32UV without Baofeng&#x27;s CPS: a free codeplug editor in your browser for channels, zones, contacts, talkgroups, RadioReference import and the DMR ID database.</p></a><a class="card guide-card" href="../../guides/dm-32-vs-dm-32uv-vs-uv-32/"><h3>DM-32 vs DM-32UV vs UV-32</h3><p class="small muted">The Baofeng DM-32 and DM-32UV are the same DMR radio; the UV-32 looks alike but is analog only. How to tell them apart, and which one N2UGS Firmware supports.</p></a></div>
+</article>
+<nav class="doc-toc" aria-label="On this page"><p class="eyebrow">On this page</p><ul><li class="l2"><a href="#connect">The flasher can't find the radio</a></li><li class="l2"><a href="#update-mode">Update mode</a></li><li class="l3"><a href="#stuck">Stuck in update mode</a></li><li class="l2"><a href="#failed">An install stopped partway</a></li><li class="l2"><a href="#restore">Go back to stock Baofeng firmware</a></li><li class="l2"><a href="#report">Still stuck?</a></li><li class="l2"><a href="#faq">Questions</a></li></ul></nav>
+</div>
+</main>
+<footer class="site-footer">
+	<div class="wrap footer-row">
+		<p class="footer-links"><a href="../../guides/">Guides</a> · <a href="../../guides/how-to-flash-dm-32uv/">How to flash</a> · <a href="../../guides/dm-32uv-troubleshooting/">Troubleshooting</a> · <a href="../../compare/">Compare firmware</a> · <a href="../../changelog/">Changelog</a> · <a href="https://youtu.be/VApaov51IIU">YouTube</a> · <a href="https://github.com/einsteine77/n2ugs-cps">GitHub</a></p>
+		<p class="footer-brand">Built by N2UGS for the DM-32UV</p>
+		<p>N2UGS CPS · Buffalo, NY. Site MIT, firmware GPL-3.0-or-later. Built on RadioFoundry, Open25 (XE1POC) and RadioWorks (W2WFP).</p>
+		<p class="build-stamp">N2UGS Firmware 2026.12.12-cp28-n2ugs · <time datetime="2026-12-12T16:27Z">2026-12-12 16:27 UTC</time></p>
+	</div>
+</footer>
+<script type="module" src="../../static/js/site.js?v=92d85bd4e2"></script>
+
+</body>
+</html>

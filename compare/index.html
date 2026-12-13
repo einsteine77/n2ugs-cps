@@ -1,0 +1,143 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#1C2530">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baofeng DM-32UV Firmware Compared (2026): Stock, N2UGS, WaveX, RadioFoundry</title>
+<meta name="description" content="Every firmware and CPS option for the Baofeng DM-32UV side by side: stock Baofeng, N2UGS, WaveX, RadioFoundry, NXDN-P25-DM32, OpenDMR, OpenGD77 and NeonPlug. Modes, trunking, install and license.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="N2UGS CPS">
+<meta property="og:title" content="Baofeng DM-32UV Firmware Compared (2026): Stock, N2UGS, WaveX, RadioFoundry">
+<meta property="og:description" content="Every firmware and CPS option for the Baofeng DM-32UV side by side: stock Baofeng, N2UGS, WaveX, RadioFoundry, NXDN-P25-DM32, OpenDMR, OpenGD77 and NeonPlug. Modes, trunking, install and license.">
+<meta property="og:locale" content="en_US">
+<link rel="canonical" href="https://www.flashmydm32.com/compare/">
+<meta property="og:url" content="https://www.flashmydm32.com/compare/">
+<meta property="og:image" content="https://www.flashmydm32.com/static/img/og-card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Baofeng DM-32UV Firmware Compared (2026): Stock, N2UGS, WaveX, RadioFoundry">
+<meta name="twitter:description" content="Every firmware and CPS option for the Baofeng DM-32UV side by side: stock Baofeng, N2UGS, WaveX, RadioFoundry, NXDN-P25-DM32, OpenDMR, OpenGD77 and NeonPlug. Modes, trunking, install and license.">
+<meta name="twitter:image" content="https://www.flashmydm32.com/static/img/og-card.jpg">
+<meta name="author" content="N2UGS">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="article:modified_time" content="2026-12-13">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"N2UGS CPS","item":"https://www.flashmydm32.com/"},{"@type":"ListItem","position":2,"name":"DM-32UV firmware compared","item":"https://www.flashmydm32.com/compare/"}]},{"@type":"TechArticle","@id":"https://www.flashmydm32.com/compare/#article","headline":"Baofeng DM-32UV firmware compared (2026)","description":"Every firmware and CPS option for the Baofeng DM-32UV side by side: stock Baofeng, N2UGS, WaveX, RadioFoundry, NXDN-P25-DM32, OpenDMR, OpenGD77 and NeonPlug. Modes, trunking, install and license.","url":"https://www.flashmydm32.com/compare/","mainEntityOfPage":"https://www.flashmydm32.com/compare/","inLanguage":"en","datePublished":"2026-12-13","dateModified":"2026-12-13","author":{"@type":"Person","name":"N2UGS","url":"https://github.com/einsteine77"},"publisher":{"@type":"Organization","name":"N2UGS CPS","url":"https://www.flashmydm32.com/","logo":{"@type":"ImageObject","url":"https://www.flashmydm32.com/static/img/icon-192.png"}},"isPartOf":{"@id":"https://www.flashmydm32.com/#site"},"about":[{"@type":"Product","name":"Baofeng DM-32UV","brand":{"@type":"Brand","name":"Baofeng"}}],"image":["https://www.flashmydm32.com/static/img/guides/radio-screens.webp"]},{"@type":"FAQPage","@id":"https://www.flashmydm32.com/compare/#faq","mainEntity":[{"@type":"Question","name":"What is the best firmware for the Baofeng DM-32UV?","acceptedAnswer":{"@type":"Answer","text":"It depends on what you need. For trunking that follows the control channel (P25 Phase 1 and DMR Tier III / Connect Plus), MDC-1200, fire tone paging and an APRS street map, with a browser flasher and CPS, N2UGS Firmware is built for that. WaveX focuses on a phone-style interface with apps; RadioFoundry is one codebase for several radios. Every open firmware on this page installs without Baofeng's software and can be reversed."}},{"@type":"Question","name":"Is custom DM-32UV firmware safe?","acceptedAnswer":{"@type":"Answer","text":"The open firmware projects on this page say their installers leave the radio's update mode or bootloader alone, so stock firmware can be reinstalled. Always keep the backup your flasher makes."}},{"@type":"Question","name":"Which DM-32UV firmware supports P25?","acceptedAnswer":{"@type":"Answer","text":"N2UGS Firmware, WaveX, RadioFoundry and NXDN-P25-DM32 all list P25. N2UGS Firmware follows P25 Phase 1 trunked systems from the control channel. OpenDMR lists P25 simplex group calls only."}}]}]}</script>
+<style>
+.page-guide .prose img, .page-guide .prose video { image-rendering: auto; max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border); }
+.page-guide figure { margin: var(--space-4) 0 var(--space-5); }
+.page-guide figcaption { font-size: var(--text-sm); color: var(--muted); margin-top: var(--space-2); }
+.page-guide .prose table { width: 100%; border-collapse: collapse; margin: var(--space-4) 0; display: block; overflow-x: auto; }
+.page-guide .prose th, .page-guide .prose td { border: 1px solid var(--border); padding: 0.5rem 0.65rem; text-align: left; vertical-align: top; }
+.page-guide .prose thead th { background: var(--surface-2, var(--code-bg)); position: sticky; top: 0; }
+.page-guide .prose tr.us td { background: var(--accent-soft); }
+.page-guide .byline { font-size: var(--text-sm); color: var(--muted); margin: var(--space-2) 0 var(--space-4); }
+.page-guide .tldr { background: var(--accent-soft); border-left: 4px solid var(--accent); border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4); margin: var(--space-4) 0; }
+.page-guide .tldr > :last-child { margin-bottom: 0; }
+.page-guide .guide-card { text-decoration: none; color: inherit; display: block; }
+.page-guide .guide-card:hover { border-color: var(--accent); }
+.page-guide .video { position: relative; aspect-ratio: 16/9; border-radius: 12px; overflow: hidden; background: #000; margin: var(--space-4) 0; }
+.page-guide .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.page-guide .doc-side .eyebrow { margin-top: var(--space-4); }
+.page-guide .doc-side .eyebrow:first-child { margin-top: 0; }
+@media (max-width: 760px) { .page-guide .doc-side { display: none; } }
+.page-guide kbd { font: inherit; font-size: 0.85em; padding: 0.05em 0.4em; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; background: var(--code-bg); }
+.page-guide ol.steps-big > li { margin-bottom: var(--space-3); }
+</style>
+<meta name="generator" content="N2UGS CPS">
+<link rel="icon" href="../static/img/icon.svg?v=4484d2c189" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../static/img/apple-touch-icon.png?v=d7574842ef">
+<link rel="stylesheet" href="../static/css/tokens.css?v=c0e10843f4">
+<link rel="stylesheet" href="../static/css/site.css?v=5af926aa8e">
+<link rel="stylesheet" href="../static/css/station.css?v=22594ec463">
+<link rel="stylesheet" href="../static/css/tech.css?v=68c9367f99">
+<script>try{var t=localStorage.getItem("rfoundry-theme");document.documentElement.dataset.theme=t||"dark"}catch(e){}</script>
+</head>
+<body class="page-guide" data-root="../" data-home="../" data-gl-more="More">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+	<div class="wrap header-row">
+		<a class="brand" href="../index.html" aria-label="N2UGS CPS"><svg class="brand-mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect width="64" height="64" rx="12" class="bm-plate"/><rect x="14" y="38" width="8" height="12" rx="1.5" class="bm-bar"/><rect x="28" y="28" width="8" height="22" rx="1.5" class="bm-bar"/><rect x="42" y="16" width="8" height="34" rx="1.5" class="bm-bar"/><circle cx="18" cy="21" r="3.2" class="bm-tx"/></svg><span class="brand-word"><span class="brand-call">N2UGS</span><span class="brand-prod">CPS</span></span></a>
+		<div class="header-tools">
+			<button class="theme-toggle" type="button" aria-label="Switch light and dark" title="Switch light and dark">◐</button>
+			<button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+		</div>
+		<nav id="site-nav" class="site-nav" aria-label="Main">
+			<a href="../index.html">Home</a><a href="../flash/index.html">Flasher</a><a href="../codeplug/index.html">Codeplug editor</a><a class="nav-guides" aria-current="page" href="../guides/">Guides</a>
+		</nav>
+	</div>
+</header>
+<main id="main">
+<div class="wrap doc-layout">
+<nav class="doc-side" aria-label="Guides"><p class="eyebrow">Guides</p><ul><li><a href="../guides/">All guides</a></li><li><a href="../guides/how-to-flash-dm-32uv/">How to flash the DM-32UV</a></li><li><a href="../guides/program-dm-32uv-cps/">Program it with the free CPS</a></li><li><a href="../guides/dm-32uv-p25-dmr-trunking/">P25 and DMR trunking</a></li><li><a href="../guides/dm-32uv-aprs-map/">APRS and the APRS Map</a></li><li><a href="../guides/dm-32uv-fire-tones-mdc1200/">Fire tones and MDC-1200</a></li><li><a href="../guides/dm-32uv-troubleshooting/">Troubleshooting and recovery</a></li><li><a href="../guides/dm-32-vs-dm-32uv-vs-uv-32/">DM-32 vs DM-32UV vs UV-32</a></li></ul><p class="eyebrow">More</p><ul><li><a href="../compare/" aria-current="page">Firmware compared</a></li><li><a href="../changelog/">Changelog</a></li></ul><p class="eyebrow">Tools</p><ul><li><a href="../flash/">Web flasher</a></li><li><a href="../codeplug/">Codeplug editor</a></li></ul></nav>
+<article class="prose">
+<p class="small muted"><a href="../">Home</a> › DM-32UV firmware compared</p>
+<h1>Baofeng DM-32UV firmware compared (2026)</h1>
+<p class="byline">By <a href="https://github.com/einsteine77">N2UGS</a> · Updated <time datetime="2026-12-13">December 13, 2026</time> · 8 min read</p>
+<p class="lead">The DM-32UV has more firmware choices than most handhelds. This page lists them side by side, with what each project says about itself. It's written by the maintainer of N2UGS Firmware, so the N2UGS row is highlighted, and everything about the other projects links to their own pages (checked December 2026).</p>
+<div class="tldr"><p><strong>Short answer:</strong> want P25 and DMR trunking that follows the control channel, MDC-1200, fire tone alerts and an APRS street map, all installed and programmed from the browser? That's what <a href="../guides/how-to-flash-dm-32uv/">N2UGS Firmware</a> is built for. Want phone-style apps, games and wide receive? Look at WaveX. Want one firmware across several radio models? RadioFoundry.</p></div>
+<h2 id="table">At a glance</h2>
+<table><thead><tr><th>Project</th><th>What it is</th><th>Digital modes</th><th>Trunking</th><th>Install</th><th>License</th></tr></thead><tbody>
+<tr><td>Stock Baofeng</td><td>Factory firmware + Windows CPS</td><td>DMR</td><td>No</td><td>Baofeng's Windows tools</td><td>Proprietary</td></tr>
+<tr class="us"><td><strong>N2UGS Firmware</strong> (this site)</td><td>Firmware + browser flasher + browser CPS</td><td>DMR, P25, NXDN, D-STAR, M17, YSF</td><td>P25 Phase 1 and DMR Tier III / Connect Plus, following the control channel</td><td>Browser (Chrome/Edge)</td><td>GPL-3.0 firmware, MIT site</td></tr>
+<tr><td>WaveX</td><td>Firmware with a phone-style app interface</td><td>DMR, P25, NXDN, YSF with WIRES-X, M17, D-STAR, dPMR</td><td>P25 Phase 1 and DMR Tier III, receive</td><td>Browser</td><td>GPL-3.0</td></tr>
+<tr><td>RadioFoundry</td><td>One firmware for several DMR radios + web installer and editor</td><td>DMR, P25, NXDN on the DM-32UV</td><td>P25 (Phase 1; Phase 2 receive)</td><td>Browser</td><td>MIT</td></tr>
+<tr><td>NXDN-P25-DM32</td><td>Multimode firmware + web CPS and flasher</td><td>DMR, P25, NXDN, M17, YSF, D-STAR</td><td>P25, DMR Tier III and NXDN Type-C listed, not yet tested on a real system per the project</td><td>Browser (Chrome/Edge)</td><td>GPL-3.0</td></tr>
+<tr><td>OpenDMR</td><td>Open firmware with an HTML CPS</td><td>DMR, P25 simplex group calls</td><td>No (P25 simplex only)</td><td>Release zip + guide</td><td>Non-commercial</td></tr>
+<tr><td>OpenGD77</td><td>OpenGD77 firmware for the DM-32</td><td>DMR</td><td>No</td><td>Windows flasher + OpenGD77 CPS</td><td>See project</td></tr>
+<tr><td>NeonPlug</td><td>Browser CPS only (no firmware)</td><td>Programs the stock DM-32UV</td><td>N/A</td><td>Browser</td><td>MIT</td></tr>
+</tbody></table>
+<h2 id="n2ugs">N2UGS Firmware</h2>
+<p>Built on Open25-DM32, lyra XE1POC's P25 and NXDN work, RadioFoundry's flasher and editor, and W2WFP's RadioWorks features. What it adds:</p>
+<ul>
+<li><strong>Trunking that follows the control channel:</strong> P25 Phase 1 and DMR Tier III / Connect Plus, with a listen-only scanner mode, talkgroup picking, and a SITE lock marker. <a href="../guides/dm-32uv-p25-dmr-trunking/">Guide</a>.</li>
+<li><strong>APRS street map</strong> on the radio, built from OpenStreetMap in the editor. <a href="../guides/dm-32uv-aprs-map/">Guide</a>.</li>
+<li><strong>MDC-1200</strong> caller ID decode and send, and <strong>Quick Call II fire tone alerts</strong>. <a href="../guides/dm-32uv-fire-tones-mdc1200/">Guide</a>.</li>
+<li><strong>A full browser CPS:</strong> RadioReference P25 system import, RadioID.net database, CSV / CHIRP / qdmr YAML, a problems checker, English and Spanish, offline app. <a href="../guides/program-dm-32uv-cps/">Guide</a>.</li>
+<li><strong>Reversible:</strong> the flasher backs up first and never writes the bootloader. <a href="../guides/dm-32uv-troubleshooting/">Restore guide</a>.</li>
+</ul>
+<h2 id="wavex">WaveX</h2>
+<p>Free, open-source firmware with its own code written for this radio, and a phone-style home screen with apps: a call app for private DMR calls, texting, a spectrum scope with waterfall, satellite passes with Doppler tuning, wide receive with air band and CB, NOAA weather, a hotspot mode, and games. It lists DMR, P25 Phase 1 and DMR Tier III trunking receive, NXDN, YSF with WIRES-X, M17, D-STAR and dPMR, and installs from the browser over the programming cable. <a href="https://wavexradio.com/dm32/">wavexradio.com/dm32</a> · <a href="https://github.com/uv32-wavex/wavex-dm32">GitHub</a>.</p>
+<h2 id="radiofoundry">RadioFoundry</h2>
+<p>MIT-licensed firmware with one shared codebase across several radios, including the DM-32UV, DM-1701, DM-1801 Pro, DB25-D PRO, TYT MD-380 and MD-UV380, plus a web installer, backup and codeplug editor. Its site lists FM, DMR, P25 and NXDN for the DM-32UV, with airband AM, and P25 trunking including Phase 2 receive. N2UGS CPS's flasher and editor are built on RadioFoundry's. <a href="https://radiofoundry.org/">radiofoundry.org</a> · <a href="https://github.com/radiofoundry/radiofoundry">GitHub</a>.</p>
+<h2 id="nxdn-p25">NXDN-P25-DM32</h2>
+<p>lyra XE1POC's multimode firmware, a derivative of Open25-DM32 that now builds on RadioFoundry. It lists DMR, P25 Phase 1, NXDN, M17, YSF and D-STAR, AES-256 voice, and P25, DMR Tier III and NXDN trunking that the project says hasn't been tested on a real system yet. Its web CPS and flasher are Spanish-first with an English version. <a href="https://donttellmeimcute.github.io/dm32-web-cps-flasher/">Web CPS</a> · <a href="https://github.com/donttellmeimcute/DM32-nxdn-p25">GitHub</a>.</p>
+<h2 id="opendmr">OpenDMR</h2>
+<p>Open firmware for the DM-32 / DM-32UV with its own HTML codeplug editor in each release. Its notes list P25 Phase 1 voice as simplex group calls in clear only (no encryption, private calls, trunking or Phase 2), and the license is non-commercial. <a href="https://github.com/va3bpf/OpenDMR/releases">GitHub releases</a>.</p>
+<h2 id="opengd77">OpenGD77</h2>
+<p>The long-running OpenGD77 project also runs on the DM-32. Installation uses a Windows flasher to back up both flash chips, then the OpenGD77 CPS and firmware loader.</p>
+<h2 id="neonplug">NeonPlug</h2>
+<p>Not firmware: an MIT-licensed web CPS that programs the stock DM-32UV and other radios. A good option if you want to keep Baofeng's firmware but skip Baofeng's CPS. <a href="https://neonplug.app/">neonplug.app</a>.</p>
+<h2 id="stock">Stock Baofeng firmware</h2>
+<p>The factory firmware does DMR and analog FM with Baofeng's Windows CPS. Owners on forums report CPS quirks, such as the software opening in Chinese, and differences between firmware builds. If you stay on stock, keep a copy of your codeplug and firmware.</p>
+<h2 id="choose">How to choose</h2>
+<ul>
+<li><strong>Scanner use (trunked public safety or business systems):</strong> N2UGS Firmware's control-channel following and listen-only mode.</li>
+<li><strong>Fire/EMS members:</strong> N2UGS Firmware for Quick Call II alerts and MDC-1200.</li>
+<li><strong>Phone-style apps, games and wide receive:</strong> WaveX.</li>
+<li><strong>P25 Phase 2 trunked receive:</strong> RadioFoundry lists it; N2UGS Firmware follows Phase 1 only.</li>
+<li><strong>Several radio models, one firmware:</strong> RadioFoundry.</li>
+<li><strong>Keep stock, better CPS:</strong> NeonPlug.</li>
+</ul>
+<p class="small muted">Corrections welcome: <a href="https://github.com/einsteine77/n2ugs-cps/issues">open an issue</a> if anything about another project is out of date.</p>
+
+<h2 id="faq">Questions</h2><div class="faq-list"><details class="faq-item" open><summary>What is the best firmware for the Baofeng DM-32UV?</summary><p>It depends on what you need. For trunking that follows the control channel (P25 Phase 1 and DMR Tier III / Connect Plus), MDC-1200, fire tone paging and an APRS street map, with a browser flasher and CPS, N2UGS Firmware is built for that. WaveX focuses on a phone-style interface with apps; RadioFoundry is one codebase for several radios. Every open firmware on this page installs without Baofeng's software and can be reversed.</p></details><details class="faq-item"><summary>Is custom DM-32UV firmware safe?</summary><p>The open firmware projects on this page say their installers leave the radio's update mode or bootloader alone, so stock firmware can be reinstalled. Always keep the backup your flasher makes.</p></details><details class="faq-item"><summary>Which DM-32UV firmware supports P25?</summary><p>N2UGS Firmware, WaveX, RadioFoundry and NXDN-P25-DM32 all list P25. N2UGS Firmware follows P25 Phase 1 trunked systems from the control channel. OpenDMR lists P25 simplex group calls only.</p></details></div>
+<h2 id="related">Related guides</h2><div class="cards"><a class="card guide-card" href="../guides/how-to-flash-dm-32uv/"><h3>How to flash the DM-32UV</h3><p class="small muted">Install free N2UGS firmware on a Baofeng DM-32UV from Chrome or Edge: no drivers, no software. Back up, install and verify in about 5 minutes, with screenshots and a video.</p></a><a class="card guide-card" href="../guides/dm-32uv-p25-dmr-trunking/"><h3>P25 and DMR trunking</h3><p class="small muted">Set up P25 Phase 1 and DMR Tier III / Connect Plus trunking on a Baofeng DM-32UV with N2UGS Firmware: control channels, talkgroups, RadioReference import and listen-only scanning.</p></a><a class="card guide-card" href="../guides/dm-32-vs-dm-32uv-vs-uv-32/"><h3>DM-32 vs DM-32UV vs UV-32</h3><p class="small muted">The Baofeng DM-32 and DM-32UV are the same DMR radio; the UV-32 looks alike but is analog only. How to tell them apart, and which one N2UGS Firmware supports.</p></a></div>
+</article>
+<nav class="doc-toc" aria-label="On this page"><p class="eyebrow">On this page</p><ul><li class="l2"><a href="#table">At a glance</a></li><li class="l2"><a href="#n2ugs">N2UGS Firmware</a></li><li class="l2"><a href="#wavex">WaveX</a></li><li class="l2"><a href="#radiofoundry">RadioFoundry</a></li><li class="l2"><a href="#nxdn-p25">NXDN-P25-DM32</a></li><li class="l2"><a href="#opendmr">OpenDMR</a></li><li class="l2"><a href="#opengd77">OpenGD77</a></li><li class="l2"><a href="#neonplug">NeonPlug</a></li><li class="l2"><a href="#stock">Stock Baofeng firmware</a></li><li class="l2"><a href="#choose">How to choose</a></li><li class="l2"><a href="#faq">Questions</a></li></ul></nav>
+</div>
+</main>
+<footer class="site-footer">
+	<div class="wrap footer-row">
+		<p class="footer-links"><a href="../guides/">Guides</a> · <a href="../guides/how-to-flash-dm-32uv/">How to flash</a> · <a href="../guides/dm-32uv-troubleshooting/">Troubleshooting</a> · <a href="../compare/">Compare firmware</a> · <a href="../changelog/">Changelog</a> · <a href="https://youtu.be/VApaov51IIU">YouTube</a> · <a href="https://github.com/einsteine77/n2ugs-cps">GitHub</a></p>
+		<p class="footer-brand">Built by N2UGS for the DM-32UV</p>
+		<p>N2UGS CPS · Buffalo, NY. Site MIT, firmware GPL-3.0-or-later. Built on RadioFoundry, Open25 (XE1POC) and RadioWorks (W2WFP).</p>
+		<p class="build-stamp">N2UGS Firmware 2026.12.12-cp28-n2ugs · <time datetime="2026-12-12T16:27Z">2026-12-12 16:27 UTC</time></p>
+	</div>
+</footer>
+<script type="module" src="../static/js/site.js?v=92d85bd4e2"></script>
+
+</body>
+</html>
