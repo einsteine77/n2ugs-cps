@@ -5485,6 +5485,10 @@ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
 			return QT_YSF_DEST;
 		if (v->vfo && pos == 2)
 			return QT_YSF_DT;
+#if CONFIG_YSF
+		if (pos == 8)
+			return QT_YSF_WX;	// N2UGS: in place of Bright (Settings keeps it)
+#endif
 	}
 #if CONFIG_NXDN
 	if (v->vfo && v->ch.mode == RADIO_MODE_NXDN && pos == 8)
@@ -5532,6 +5536,7 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
 		[QT_YSF_DEST] = TRN(QUICK_LABEL_DEST, TEXT_ALT_OPEN "Destination" TEXT_ALT_NEXT "Dest" TEXT_ALT_CLOSE),
 		[QT_NXDN_TRUNK] = TRN(QUICK_LABEL_TRUNK, "Trunk"),
 		[QT_YSF_DT] = TRX(QUICK_LABEL_YSF_DT, "DT"),
+		[QT_YSF_WX] = TRX(QUICK_LABEL_YSF_WX, "WX"),
 	};
 	uint8_t kind = ui_quick_kind(tile, v);
 	bool editing = s->quick_edit && s->quick_focus == tile;
@@ -5717,6 +5722,10 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
 	case QT_YSF_DT:
 		sb_str(&b, ysf_dt_name(v->ysf.tx_dt));
 		return !v->hotspot;
+	case QT_YSF_WX:
+		sb_str(&b, "WIRES-X");
+		return !v->hotspot && (v->ysf.flags & RADIO_YSF_ON) &&
+		       (v->ysf.fit & (AIR_FIT_RX | AIR_FIT_TX)) == (AIR_FIT_RX | AIR_FIT_TX);
 #endif
 	case QT_YSF_DEST:
 #if CONFIG_YSF

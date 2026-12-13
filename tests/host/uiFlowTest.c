@@ -96,6 +96,13 @@ static const flow_t flows[] = {
 	{ "YSF call ended", "dlmode:ysf ysfrx:K1ABC", "ysfrxend", "screen=home hides=K1ABC", 0, false },
 	{ "YSF Quick: two-digit DG-ID 99", "dlmode:ysf", "quick 2 9 9 ok", "screen=quick shows=DG-ID aircode=99 temporary=1", 5, false },
 	{ "YSF Quick: DG-ID 00", "dlmode:ysf", "quick 2 0 0 ok", "screen=quick shows=00 aircode=0 temporary=1", 5, false },
+	// N2UGS: WIRES-X from Quick (key 9 on YSF), its rows, and typing a room ID (Back deletes a digit)
+	{ "YSF Quick: WIRES-X", "dlmode:ysf ysfon", "quick 9", "screen=wiresx shows=Find_node shows=Connect_by_ID shows=Disconnect", 2, false },
+	{ "WIRES-X: needs a running YSF channel", "dlmode:ysf", "quick 9", "screen=quick", 2, false },
+	{ "WIRES-X: room ID typed", "dlmode:ysf ysfon quick 9", "down ok 3 2 4 5 3 9 back", "screen=wiresx shows=3245", 10, false },
+	{ "WIRES-X: connect waits for the node", "dlmode:ysf ysfon quick 9", "down ok 3 2 4 5 3 ok", "screen=wiresx shows=Waiting_for_node", 8, false },
+	{ "WIRES-X: the node's answer", "dlmode:ysf ysfon quick 9 down ok 3 2 4 5 3 ok", "wxreply:2", "screen=wiresx shows=Connected", 1, false },
+	{ "WIRES-X: a short ID is refused", "dlmode:ysf ysfon quick 9", "down ok 1 2 ok", "screen=wiresx toast=Enter_a_5-digit_ID", 5, false },
 	{ "YSF Quick: destination", "dlmode:ysf", "quick 8 back back back back back back ok",
 	  "screen=quick airdest=ALL temporary=1", 9, false },
 #if CONFIG_P25 && CONFIG_IMBE
@@ -1398,6 +1405,9 @@ static const flow_t flows_k[] = {
 #endif
 #if CONFIG_APRS_MAP
 	  " ok"	/* N2UGS: APRS Map */
+#endif
+#if CONFIG_YSF
+	  " ok"	/* N2UGS: WIRES-X */
 #endif
 	  , "ok", "set47=0", 1,
 	  false },

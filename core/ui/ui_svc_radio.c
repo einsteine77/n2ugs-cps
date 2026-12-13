@@ -294,6 +294,22 @@ bool ui_svc_ysf_destination(const char *dest)
 #endif
 }
 
+#if CONFIG_YSF
+void ui_svc_ysf_wx_info(radio_ysf_wx_view_t *out) { radio_get_ysf_wx(out); }
+#endif
+
+bool ui_svc_ysf_wx(uint8_t command, uint32_t room, uint32_t rx_hz)
+{
+#if CONFIG_YSF
+	return radio_req_ysf_wx(command, room, rx_hz);
+#else
+	(void)command;
+	(void)room;
+	(void)rx_hz;
+	return false;
+#endif
+}
+
 bool ui_svc_ysf_dt(uint8_t dt)
 {
 #if CONFIG_YSF

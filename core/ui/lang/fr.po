@@ -1077,7 +1077,7 @@ msgctxt "APRS_DIAG_LAST_FRAME"
 msgid "Last AX.25 frame"
 msgstr ""
 
-#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c
+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c core/ui/ui_wiresx.c
 msgctxt "HINT_BACK"
 msgid "Back"
 msgstr "Retour"
@@ -6526,3 +6526,83 @@ msgstr ""
 msgctxt "WX_GPS_OFF"
 msgid "GPS off"
 msgstr ""
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_READY"
+msgid "Ready"
+msgstr "Prêt"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_WAITING"
+msgid "Waiting for node"
+msgstr "Attente du nœud"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_LINKED"
+msgid "Connected"
+msgstr "Connecté"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_UNLINKED"
+msgid "Disconnected"
+msgstr "Déconnecté"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_BUSY"
+msgid "Node busy"
+msgstr "Nœud occupé"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_OFFLINE"
+msgid "Unavailable"
+msgstr "Indisponible"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_NO_REPLY"
+msgid "No reply"
+msgstr "Pas de réponse"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_REFUSED"
+msgid "TX refused"
+msgstr "TX refusée"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_FIND"
+msgid "Find node"
+msgstr "Chercher le nœud"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_CONNECT"
+msgid "Connect by ID"
+msgstr "Connexion par ID"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_DISCONNECT"
+msgid "Disconnect"
+msgstr "Déconnecter"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_STATUS"
+msgid "Status"
+msgstr "État"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_NODE"
+msgid "Node"
+msgstr "Nœud"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_ROOM"
+msgid "Room"
+msgstr "Salon"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_ENTER_ID"
+msgid "Enter a 5-digit ID"
+msgstr "Saisir un ID à 5 chiffres"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_NEEDS_YSF"
+msgid "WIRES-X needs a YSF channel"
+msgstr "WIRES-X demande un canal YSF"

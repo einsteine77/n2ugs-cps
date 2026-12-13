@@ -73,6 +73,7 @@ extern const ui_scr_def_t ui_aprs_screen, ui_aprs_heard_screen, ui_aprs_station_
 #if CONFIG_APRS_RX
 extern const ui_scr_def_t ui_aprs_frame_screen, ui_aprs_scope_screen, ui_aprs_sonde_screen;
 extern const ui_scr_def_t ui_aprs_map_mode_screen, ui_aprs_map_screen;	// N2UGS (CONFIG_APRS_MAP)
+extern const ui_scr_def_t ui_wiresx_screen;	// N2UGS (CONFIG_YSF, ui_wiresx.c)
 #endif
 #if CONFIG_POSITION
 extern const ui_scr_def_t ui_fixed_pos_screen;	// ui_position.c
@@ -8405,6 +8406,9 @@ static const int16_t v_keyfn_press[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_MONITO
 #if CONFIG_APRS_MAP
 					 KEYFN_APRS_MAP,
 #endif
+#if CONFIG_YSF
+					 KEYFN_WIRESX,
+#endif
 };
 static const tr_id_t n_keyfn_press[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN_VALUE_NOTHING, "Nothing"),
 	TRN(KEYFN_VALUE_MONITOR, "Monitor"), TRN(KEYFN_VALUE_TALK_TARGET, "Talk target"),
@@ -8437,6 +8441,9 @@ static const tr_id_t n_keyfn_press[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYF
 #if CONFIG_APRS_MAP
 					     TRN(KEYFN_VALUE_APRS_MAP, "APRS Map"),
 #endif
+#if CONFIG_YSF
+					     TRX(YSF_WX_TITLE, "WIRES-X"),
+#endif
 };
 static const int16_t v_keyfn_hold[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_TALK_TARGET, KEYFN_POWER, KEYFN_ZONE_UP,
 					KEYFN_ZONE_DOWN, KEYFN_SCAN,
@@ -8462,6 +8469,9 @@ static const int16_t v_keyfn_hold[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_TALK_TA
 #endif
 #if CONFIG_APRS_MAP
 					KEYFN_APRS_MAP,
+#endif
+#if CONFIG_YSF
+					KEYFN_WIRESX,
 #endif
 };
 static const tr_id_t n_keyfn_hold[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN_VALUE_NOTHING, "Nothing"),
@@ -8493,6 +8503,9 @@ static const tr_id_t n_keyfn_hold[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN
 #endif
 #if CONFIG_APRS_MAP
 					    TRN(KEYFN_VALUE_APRS_MAP, "APRS Map"),
+#endif
+#if CONFIG_YSF
+					     TRX(YSF_WX_TITLE, "WIRES-X"),
 #endif
 };
 #endif
@@ -10012,6 +10025,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 	[SCR_PICKER] = &picker_screen, [SCR_INFO] = &info_screen, [SCR_CONFIRM] = &confirm_screen,
 #if CONFIG_APRS_MAP
 	[SCR_APRS_MAP_MODE] = &ui_aprs_map_mode_screen, [SCR_APRS_MAP] = &ui_aprs_map_screen,
+#endif
+#if CONFIG_YSF
+	[SCR_YSF_WX] = &ui_wiresx_screen,
 #endif
 #if CONFIG_DMR_TRUNK
 	[SCR_TALKGROUPS] = &talkgroups_screen,

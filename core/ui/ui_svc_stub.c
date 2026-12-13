@@ -34,6 +34,11 @@ WEAK bool ui_svc_air_target(uint32_t id) { (void)id; return false; }
 WEAK bool ui_svc_nxdn_trunk(uint8_t mode) { (void)mode; return false; }
 WEAK bool ui_svc_ysf_destination(const char *dest) { (void)dest; return false; }
 WEAK bool ui_svc_ysf_dt(uint8_t dt) { (void)dt; return false; }
+WEAK bool ui_svc_ysf_wx(uint8_t command, uint32_t room, uint32_t rx_hz)
+{ (void)command; (void)room; (void)rx_hz; return false; }
+#if CONFIG_YSF
+WEAK void ui_svc_ysf_wx_info(radio_ysf_wx_view_t *out) { *out = (radio_ysf_wx_view_t){0}; }
+#endif
 WEAK bool ui_svc_vfo_sfr(uint8_t a) { (void)a; return false; }
 WEAK bool ui_svc_mode(uint8_t mode) { (void)mode; return false; }
 WEAK bool ui_svc_vfo_mode(uint8_t mode, uint8_t variant) { (void)mode; (void)variant; return false; }

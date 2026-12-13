@@ -102,6 +102,11 @@ bool ui_svc_air_target(uint32_t id);
 bool ui_svc_nxdn_trunk(uint8_t mode);
 bool ui_svc_ysf_destination(const char *dest);
 bool ui_svc_ysf_dt(uint8_t dt);
+// N2UGS: WIRES-X (radio_req_ysf_wx, radio_get_ysf_wx); false / zeros in a build without YSF
+bool ui_svc_ysf_wx(uint8_t command, uint32_t room, uint32_t rx_hz);
+#if CONFIG_YSF
+void ui_svc_ysf_wx_info(radio_ysf_wx_view_t *out);
+#endif
 // The VFO's SFR role (CONFIG_SFR, sfr.md 4): a as a channel's SFR byte A; false: not in this build
 bool ui_svc_vfo_sfr(uint8_t a);
 bool ui_svc_vfo_mode(uint8_t mode, uint8_t variant);

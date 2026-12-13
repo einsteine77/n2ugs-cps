@@ -2346,6 +2346,26 @@ bool ui_svc_ysf_dt(uint8_t dt)
 #endif
 }
 
+#if CONFIG_YSF
+// N2UGS: WIRES-X as the UI sees it. A request waits for the node; "wxreply:<state>" answers it (2 linked, 3 not linked)
+static radio_ysf_wx_view_t sim_wx;
+void ui_svc_ysf_wx_info(radio_ysf_wx_view_t *out) { *out = sim_wx; }
+#endif
+bool ui_svc_ysf_wx(uint8_t command, uint32_t room, uint32_t rx_hz)
+{
+#if CONFIG_YSF
+	if (view.ch.mode != RADIO_MODE_YSF || rx_hz != view.ch.rx_hz || room > YSF_WX_ID_MAX)
+		return false;
+	sim_wx.room = command == YSF_WX_LINK ? room : 0;
+	sim_wx.state = view.ysf.wx_state = RADIO_WX_WAITING;
+	changed();
+	return true;
+#else
+	(void)command; (void)room; (void)rx_hz;
+	return false;
+#endif
+}
+
 bool ui_svc_ysf_destination(const char *dest)
 {
 #if CONFIG_YSF
@@ -3926,6 +3946,23 @@ static bool run_token(char *t, char *err, size_t len)
 			view.ysf.flags &= (uint8_t)~RADIO_YSF_RX;
 			view.state = RS_IDLE;
 		}
+		changed();
+		advance(100);
+		return true;
+	}
+	if (strcmp(t, "ysfon") == 0) {	// N2UGS: the YSF engine runs and the board receives and transmits it
+		view.ysf.flags |= RADIO_YSF_ON;
+		view.ysf.fit = AIR_FIT_RX | AIR_FIT_TX;
+		changed();
+		advance(100);
+		return true;
+	}
+	if (strcmp(t, "wxreply") == 0 && arg != NULL) {	// N2UGS: the node answers the WIRES-X request
+		sim_wx.state = view.ysf.wx_state = (uint8_t)strtoul(arg, NULL, 10);
+		sim_wx.node_id = 1234;
+		snprintf(sim_wx.node, sizeof sim_wx.node, "%s", "YSFNODE");
+		if (sim_wx.state == RADIO_WX_LINKED)
+			snprintf(sim_wx.name, sizeof sim_wx.name, "%s", "KC-WIDE");
 		changed();
 		advance(100);
 		return true;

@@ -86,6 +86,7 @@
 #define CODEPLUG_KEY_FORK_MDC_ZONES 0x7E00u	// GPL fork: the MDC-1200 zone list table (radio/radio.h CODEPLUG_KEY_MDC_ZONES)
 #define CODEPLUG_KEY_FORK_ZONE_COLORS 0x7E01u	// GPL fork: each zone's Home border color (radio/radio.h)
 #define CODEPLUG_KEY_FORK_MDC_ID 0x7E04u	// GPL fork: u16, the radio's MDC-1200 unit ID (radio/radio.h CODEPLUG_KEY_MDC_ID)
+#define CODEPLUG_KEY_FORK_WX_ROOMS 0x7E05u	// GPL fork: record, WIRES-X favorite rooms: u8 1, u8 n, n x (u24 room, u8 len, name) (ui_wiresx.c)
 
 // How a key's value is encoded (docs/spec/codeplug-settings.md 3.1): the encoding, never a width. A type is never
 // redefined, only grown by appending bytes

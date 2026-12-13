@@ -1858,6 +1858,9 @@ static void quick_activate(int tile)
 		ui_st.quick_edit = true;
 		break;
 #if CONFIG_YSF
+	case QT_YSF_WX:
+		ui_wiresx_open();
+		break;
 	case QT_YSF_DT: {
 		uint8_t dt = view->ysf.tx_dt;
 		uint8_t next = dt == YSF_DT_VD_MODE1 ? YSF_DT_VD_MODE2 :
@@ -2642,6 +2645,16 @@ void ui_app_key(const input_event_t *ev)
 		(void)ui_svc_setting_set(UI_SET_THEME, t);
 		ui_apply_setting(UI_SET_THEME, t);
 		ui_toast(t == UI_THEME_LIGHT ? TR(W2_TOAST_BRIGHT_MODE, "Bright mode") : TR(W2_TOAST_DARK_MODE, "Dark mode"));
+		return;
+	}
+#endif
+#if CONFIG_YSF
+	// N2UGS: the WIRES-X key: its screen on a YSF channel, out of it when it is open
+	if (ev->action == ACT_WIRESX && (ev->gesture == GESTURE_PRESS || ev->gesture == GESTURE_LONG)) {
+		if (ui_frame()->scr == SCR_YSF_WX)
+			ui_pop();
+		else
+			ui_wiresx_open();
 		return;
 	}
 #endif

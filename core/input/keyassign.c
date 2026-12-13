@@ -26,6 +26,7 @@ static const uint8_t fn_action[KEYFN_COUNT] = {
 	[KEYFN_SCAN_MODE] = ACT_SCAN_MODE,
 	[KEYFN_BRIGHT_DARK] = ACT_BRIGHT_DARK,
 	[KEYFN_APRS_MAP] = ACT_APRS_MAP,
+	[KEYFN_WIRESX] = ACT_WIRESX,
 };
 
 bool keyassign_allowed(uint8_t fn, bool hold)
@@ -47,6 +48,10 @@ bool keyassign_allowed(uint8_t fn, bool hold)
 #endif
 #if !CONFIG_APRS_MAP
 	if (fn == KEYFN_APRS_MAP)
+		return false;
+#endif
+#if !CONFIG_YSF
+	if (fn == KEYFN_WIRESX)
 		return false;
 #endif
 	return hold ? fn != KEYFN_MONITOR && fn != KEYFN_TONE_BURST : fn != KEYFN_EMERGENCY;

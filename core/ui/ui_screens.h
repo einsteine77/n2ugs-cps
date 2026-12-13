@@ -174,7 +174,10 @@ enum {
 	QT_YSF_DEST,		// the YSF destination PTT calls (tile 8)
 	QT_YSF_DT,		// the YSF VFO voice data type (tile 3)
 	QT_NXDN_TRUNK,		// the NXDN VFO's Type-C trunking: off, our group, every group (tile 9, nxdn-trunking.md)
+	QT_YSF_WX,		// N2UGS: WIRES-X on a YSF channel or the VFO (tile 9)
 };
+// N2UGS: open WIRES-X where it can work (a YSF channel), else say what it needs (ui_wiresx.c)
+void ui_wiresx_open(void);
 // The tile kind at position 0..8 (keys 1..9) for this channel or the VFO
 uint8_t ui_quick_kind(int pos, const radio_view_t *v);
 const char *ui_vfo_mode_name(uint8_t mode, uint8_t variant);

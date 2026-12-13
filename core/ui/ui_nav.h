@@ -69,6 +69,9 @@ typedef enum {
 #if CONFIG_APRS_MAP
 	SCR_APRS_MAP_MODE, SCR_APRS_MAP,	// N2UGS: the APRS Map's mode, the map
 #endif
+#if CONFIG_YSF
+	SCR_YSF_WX,			// N2UGS: WIRES-X room control (ui_wiresx.c)
+#endif
 #if CONFIG_DMR_TRUNK
 	SCR_TALKGROUPS,			// N2UGS: a trunked channel's talkgroups to hear (Up / Down on Home)
 #endif

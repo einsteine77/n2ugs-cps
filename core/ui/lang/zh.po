@@ -1079,7 +1079,7 @@ msgctxt "APRS_DIAG_LAST_FRAME"
 msgid "Last AX.25 frame"
 msgstr ""
 
-#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c
+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c core/ui/ui_wiresx.c
 msgctxt "HINT_BACK"
 msgid "Back"
 msgstr "返回"
@@ -6528,3 +6528,83 @@ msgstr ""
 msgctxt "WX_GPS_OFF"
 msgid "GPS off"
 msgstr ""
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_READY"
+msgid "Ready"
+msgstr "就绪"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_WAITING"
+msgid "Waiting for node"
+msgstr "等待节点"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_LINKED"
+msgid "Connected"
+msgstr "已连接"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_UNLINKED"
+msgid "Disconnected"
+msgstr "未连接"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_BUSY"
+msgid "Node busy"
+msgstr "节点忙"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_OFFLINE"
+msgid "Unavailable"
+msgstr "不可用"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_NO_REPLY"
+msgid "No reply"
+msgstr "无应答"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_REFUSED"
+msgid "TX refused"
+msgstr "发射被拒绝"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_FIND"
+msgid "Find node"
+msgstr "查找节点"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_CONNECT"
+msgid "Connect by ID"
+msgstr "按ID连接"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_DISCONNECT"
+msgid "Disconnect"
+msgstr "断开"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_STATUS"
+msgid "Status"
+msgstr "状态"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_NODE"
+msgid "Node"
+msgstr "节点"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_ROOM"
+msgid "Room"
+msgstr "房间"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_ENTER_ID"
+msgid "Enter a 5-digit ID"
+msgstr "请输入5位ID"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_NEEDS_YSF"
+msgid "WIRES-X needs a YSF channel"
+msgstr "WIRES-X需要YSF信道"
