@@ -96,6 +96,50 @@ PAGES = {('en', ''): {'title': 'Baofeng DM-32UV Firmware & Free CPS in Your Brow
                        'crumb': 'Editor de codeplug'}}
 
 
+# The how-to video on YouTube (@N2UGS): shown on the home page and described as a VideoObject with its chapters as Clips
+VIDEO_ID = "-LzDasmb6So"
+VIDEO = {
+	"en": ("How to Flash the Baofeng DM-32UV: Free Firmware & CPS in Your Browser",
+		"Step-by-step: install the free N2UGS firmware on a Baofeng DM-32UV with the browser flasher at flashmydm32.com. Back up, install and verify, with no drivers or software to install."),
+	"es": ("Cómo instalar el firmware gratis en el Baofeng DM-32UV desde el navegador",
+		"Paso a paso (en inglés): instala el firmware N2UGS gratis en un Baofeng DM-32UV con el flasher del navegador en flashmydm32.com. Respaldo, instalación y verificación, sin drivers ni programas."),
+}
+VIDEO_CHAPTERS = [(0, "What N2UGS firmware adds to the DM-32UV"), (16, "What you need"), (29, "Open the free web flasher"),
+	(35, "Safety: your radio can always be recovered"), (46, "Install vs. Update"), (58, "Select the DM-32UV and firmware"),
+	(68, "Connect the USB programming cable"), (77, "Power-cycle into update mode"), (89, "Back up and verify"),
+	(105, "Install the firmware"), (115, "Verify the install"), (121, "Manual update mode: PTT + SK1"),
+	(132, "Next: program your codeplug")]
+VIDEO_SECONDS = 149
+
+def video_ld(lang, home):
+	name, desc = VIDEO[lang]
+	watch = f"https://www.youtube.com/watch?v={VIDEO_ID}"
+	clips = [{"@type": "Clip", "name": n, "startOffset": t,
+		"endOffset": (VIDEO_CHAPTERS[i + 1][0] if i + 1 < len(VIDEO_CHAPTERS) else VIDEO_SECONDS), "url": f"{watch}&t={t}s"}
+		for i, (t, n) in enumerate(VIDEO_CHAPTERS)]
+	return {"@type": "VideoObject", "@id": home + "#video", "name": name, "description": desc,
+		"thumbnailUrl": [f"https://i.ytimg.com/vi/{VIDEO_ID}/maxresdefault.jpg", f"https://i.ytimg.com/vi/{VIDEO_ID}/hqdefault.jpg"],
+		"uploadDate": "2026-12-13T12:20:00-05:00", "duration": "PT2M29S", "inLanguage": "en",
+		"contentUrl": watch, "embedUrl": f"https://www.youtube.com/embed/{VIDEO_ID}",
+		"author": {"@type": "Person", "name": "N2UGS", "url": "https://www.youtube.com/@N2UGS"},
+		"about": {"@id": BASE + "#firmware"}, "hasPart": clips}
+
+def video_section(lang):
+	name, desc = VIDEO[lang]
+	h = "Watch: how to flash the DM-32UV" if lang == "en" else "Video: cómo instalar el firmware (en inglés)"
+	more = ("Chapters, captions and more videos on YouTube" if lang == "en" else "Capítulos y subtítulos en YouTube")
+	return f"""<section class="wrap home-section" aria-labelledby="video-title" id="video">
+	<h2 id="video-title">{e(h)}</h2>
+	<p>{e(desc)}</p>
+	<div style="position:relative;aspect-ratio:16/9;max-width:960px;border-radius:12px;overflow:hidden;background:#000">
+		<iframe src="https://www.youtube-nocookie.com/embed/{VIDEO_ID}" title="{e(name)}" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+	</div>
+	<p class="small"><a href="https://www.youtube.com/watch?v={VIDEO_ID}">{e(more)}</a></p>
+</section>
+
+"""
+
+
 def url(lang, sub):
 	return BASE + ("es/" if lang == "es" else "") + sub
 
@@ -123,6 +167,7 @@ def ld(lang, sub, p):
 			"softwareVersion": FW_VER, "applicationCategory": "UtilitiesApplication", "operatingSystem": "Baofeng DM-32UV",
 			"isAccessibleForFree": True, "offers": free, "license": "https://www.gnu.org/licenses/gpl-3.0.html",
 			"downloadUrl": home + "flash/", "codeRepository": REPO + "/tree/firmware-source", "image": OG})
+		g.append(video_ld(lang, home))
 		g.append({"@type": "FAQPage", "@id": home + "#faq", "mainEntity": [{"@type": "Question", "name": q,
 			"acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in FAQ[lang]]})
 	else:
@@ -180,6 +225,9 @@ def page(lang, sub, p):
 
 """
 		s = re.sub(r'<section class="wrap home-section" aria-labelledby="faq-title" id="faq">.*?</section>\n\n', "", s, flags=re.S)
+		s = re.sub(r'<section class="wrap home-section" aria-labelledby="video-title" id="video">.*?</section>\n\n', "", s, flags=re.S)
+		k = s.index('<section class="wrap home-section" aria-labelledby="modes-title">')
+		s = s[:k] + video_section(lang) + s[k:]
 		k = s.index('<section class="wrap home-section home-help"')
 		s = s[:k] + sec + s[k:]
 	with open(path, "w", encoding="utf-8") as f:
