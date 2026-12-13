@@ -4,7 +4,7 @@
 """Search and sharing for the site's six pages (home, flasher, editor; English and Spanish): titles and descriptions,
 canonical and hreflang links, the Open Graph / Twitter card (static/img/og-card.jpg), schema.org JSON-LD (WebSite,
 WebApplication, the firmware as SoftwareApplication, FAQPage, BreadcrumbList), the home page's visible FAQ (the same
-words as its FAQPage), sitemap.xml, and noindex on the 404 pages. Idempotent; run after tools/set_firmware.py:
+words as its FAQPage), sitemap.xml and sitemap.txt, and noindex on the 404 pages. Idempotent; run after tools/set_firmware.py:
 
     python tools/seo.py
 """
@@ -197,6 +197,9 @@ def sitemap():
 	out.append("</urlset>\n")
 	with open(os.path.join(ROOT, "sitemap.xml"), "w", encoding="utf-8", newline="\n") as f:
 		f.write("\n".join(out))
+	# The same pages as a text sitemap (one URL per line), which Search Console also takes
+	with open(os.path.join(ROOT, "sitemap.txt"), "w", encoding="utf-8", newline="\n") as f:
+		f.write("".join(url(lang, sub) + "\n" for sub in ("", "flash/", "codeplug/") for lang in ("en", "es")))
 
 
 def noindex_404():
