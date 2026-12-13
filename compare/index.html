@@ -78,6 +78,7 @@
 <p class="byline">By <a href="https://github.com/einsteine77">N2UGS</a> · Updated <time datetime="2026-12-13">December 13, 2026</time> · 8 min read</p>
 <p class="lead">The DM-32UV has more firmware choices than most handhelds. This page lists them side by side, with what each project says about itself. It's written by the maintainer of N2UGS Firmware, so the N2UGS row is highlighted, and everything about the other projects links to their own pages (checked December 2026).</p>
 <div class="tldr"><p><strong>Short answer:</strong> want P25 and DMR trunking that follows the control channel, MDC-1200, fire tone alerts and an APRS street map, all installed and programmed from the browser? That's what <a href="../guides/how-to-flash-dm-32uv/">N2UGS Firmware</a> is built for. Want phone-style apps, games and wide receive? Look at WaveX. Want one firmware across several radio models? RadioFoundry.</p></div>
+<div class="notice info"><p><strong>Try them from here.</strong> The <a href="../flash/">N2UGS web flasher</a> can also install the latest NXDN-P25-DM32 and WaveX releases. Pick them under <em>Firmware</em> on the Firmware step. Each image is downloaded from the project's own GitHub repository and checked against its SHA-256. The flasher makes the same backup first, never writes the bootloader, and can always put N2UGS Firmware or Baofeng's firmware back. For WaveX it converts the voice codec into WaveX's own slot format.</p></div>
 <h2 id="table">At a glance</h2>
 <table><thead><tr><th>Project</th><th>What it is</th><th>Digital modes</th><th>Trunking</th><th>Install</th><th>License</th></tr></thead><tbody>
 <tr><td>Stock Baofeng</td><td>Factory firmware + Windows CPS</td><td>DMR</td><td>No</td><td>Baofeng's Windows tools</td><td>Proprietary</td></tr>
@@ -120,6 +121,7 @@
 <li><strong>P25 Phase 2 trunked receive:</strong> RadioFoundry lists it; N2UGS Firmware follows Phase 1 only.</li>
 <li><strong>Several radio models, one firmware:</strong> RadioFoundry.</li>
 <li><strong>Keep stock, better CPS:</strong> NeonPlug.</li>
+<li><strong>Not sure?</strong> Try one: the <a href="../flash/">flasher</a> installs N2UGS Firmware, NXDN-P25-DM32 or WaveX, and Restore takes you back.</li>
 </ul>
 <p class="small muted">Corrections welcome: <a href="https://github.com/einsteine77/n2ugs-cps/issues">open an issue</a> if anything about another project is out of date.</p>
 

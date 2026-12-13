@@ -21,7 +21,7 @@ import { supportAfterSuccess } from "../support.js?v=10ba9525e4";
 import { hex, sha256, toHex, fromHex, startsWith, sleep } from "./bytes.js?v=b13dcbcbc9";
 import { unzip } from "./zip.js?v=1a8b14e683";
 import * as stockfw from "./stockfw.js?v=de02f2c4b3";
-import { openVendorFile, describe as describeVendorFile, analysisCandidate, offerFile, logId, whyNot } from "./vendorfile.js?v=8e244a194c";
+import { openVendorFile, describe as describeVendorFile, analysisCandidate, offerFile, logId, whyNot } from "./vendorfile.js?v=c14079353d";
 import { pickProblem, errorProblem, vendorContext, supportedFiles, foldSupported, keepNote, nowFor, nowChoice, OFFER } from "./explain.js?v=92b208abf6";
 import { confirmNoCodec } from "./nocodec.js?v=778f47f8ed";
 import { makePlan, KEEP, MERGE } from "./plan.js?v=60b41549c4";
@@ -41,12 +41,12 @@ import { codecSegments, loadCodec, readCodec, saveCodec } from "./codecsave.js?v
 import { FakeRadio, simulation, randomBytes, rng } from "./fake.js?v=1cb376c5d2";
 import { t, tOr, num, LANG, ROOT, HOME, h, download, filePicker, progressBar, stopBars, logBox, notice, button, spinner, panel, localTime, partNames, barsRunning } from "./dom.js?v=324137b649";
 import { stepHistory } from "./stephistory.js?v=f06bcf949c";
-import * as c7ui from "./c7000ui.js?v=1d1cdbb2d0";
-import { variantWarning, variantVerdict } from "./iapui.js?v=6ab323934e";
+import * as c7ui from "./c7000ui.js?v=9541e325aa";
+import { variantWarning, variantVerdict } from "./iapui.js?v=dadb1245b2";
 import { groups as variantGroups } from "./variant.js?v=aaf5930a92";
-import { FakeC7000, c7000Simulation, fakeC7000Options } from "./fakec7000.js?v=745a511fa1";
+import { FakeC7000, c7000Simulation, fakeC7000Options } from "./fakec7000.js?v=f96244dd3b";
 import { APP_ENTRY } from "./iap.js?v=43e8367ee7";
-import { slotBytes, locateCodec } from "./c7000.js?v=ecf1b0cfbc";
+import { slotBytes, locateCodec } from "./c7000.js?v=783af4a57a";
 import { Stub, StubError } from "./stub.js?v=f788a1d1d2";
 import { F4Stub, f4Image, registerShort, withCodec } from "./f4stub.js?v=971375d47b";
 import { f4LoaderReader } from "./readers.js?v=c18800b98b";
@@ -55,7 +55,7 @@ import { register, backendOf, bundleBackend, allBackends } from "./backends.js?v
 import * as diag from "../diag.js?v=0363cffb3c";
 import { initReporting, reportLine, reportingActive, errorNotice, reportButton, setAdapter, REPORTING } from "../report.js?v=44ba5c4d9c";
 import * as adapter from "./adapter.js?v=5cc5c51639";
-import * as crumbs from "./trail.js?v=7760afdee5";
+import * as crumbs from "./trail.js?v=cc8e5c6c72";
 import { missingApi, kitPanel, kitLine } from "./manual.js?v=fc97157577";
 import { showBetaNotice } from "./beta.js?v=577af8a3f5";
 import { DROP_OK, START_KEEP, currentBuild, planUpdate } from "./update.js?v=68d25d0058";
@@ -425,15 +425,16 @@ async function loadReleaseCatalog(fresh = false) {
 
 async function loadData() {
 	const get = async (name) => (await fetch(`${ROOT}data/${name}`)).json();
-	const [radios, features, variants, fb, site, catalog] = await Promise.all([
+	const [radios, features, variants, fb, site, catalog, thirdparty] = await Promise.all([
 		...["radios.json", "features.json", "variants.json", "flash-boards.json", "site.json"].map(get),
 		loadReleaseCatalog(),
+		get("thirdparty.json").catch(() => ({ projects: [] })),	// other projects' firmware: optional
 	]);
 	// repository texts in the page's language where the catalog overrides them (feature.<SWITCH>.*, variant.<id>.*)
 	const feats = features.features.map((f) => ({ ...f, title: tOr(`feature.${f.name}.title`, f.title), help: tOr(`feature.${f.name}.help`, f.help) }));
 	const vars = variants.variants.map((v) => ({ ...v, title: tOr(`variant.${v.id}.title`, v.title), summary: tOr(`variant.${v.id}.summary`, v.summary) }));
 	return { radios: radios.radios, features: feats, groups: features.groups, reported: features.reported || [],
-		variants: vars, fb, site, ...catalog };
+		variants: vars, fb, site, thirdparty: thirdparty.projects || [], ...catalog };
 }
 
 const fb = () => (S.sim ? S.sim.fb : S.data.fb);
@@ -952,7 +953,8 @@ function simLinks() {
 // update: a radio that runs N2UGS Firmware, reached once, its build kept
 
 // The newest release of the radio (or the version link's): what the update installs
-const updateVersion = () => S.firmwarePreset === "custom"
+const updateVersion = () => thirdParty() ? `${thirdParty().name} ${thirdPartyBuild()?.version || thirdParty().version}`
+	: S.firmwarePreset === "custom"
 	? S.firmware?.manifest.version || selectedFirmwareRelease()?.version || t("flash.preset.custom")
 	: VERSION_REF ? versionShort() : selectedFirmwareRelease()?.version || defaultRef(S.data.site.branch);
 
@@ -1132,17 +1134,24 @@ function updateView() {
 			h("dl", { class: "kv-list" },
 				h("dt", {}, t("flash.update.radio")), h("dd", {}, S.radio.name),
 				h("dt", {}, t("flash.update.version")), h("dd", {}, t("flash.update.from_to", { from: firmwareName(p.version), to: updateVersion() }))),
-			firmwarePresetPicker(draw), custom ? customFirmwareOptions(draw) : null, backup, backupPanel, image, status));
+			firmwareSourcePicker(draw), ...(thirdParty() ? thirdPartyOptions(draw) : [firmwarePresetPicker(draw), custom ? customFirmwareOptions(draw) : null]),
+			backup, backupPanel, thirdParty() ? tpImage() : image, status));
 		const busy = building && !S.build.error;
 		const go = async () => {
+			if (thirdParty()) {
+				if (!S.firmware) await requestThirdParty(draw);
+				if (S.firmware) next();
+				return;
+			}
 			if (!S.firmware && custom && !selectedFirmwareRelease()) return;
 			if (S.editBuild) return next();
 			if (!S.firmware && S.sim) await ensureFirmware();
 			if (!S.firmware && !S.sim) await requestBuild(draw);
 			if (S.firmware) next();
 		};
-		S.forward(button(busy ? [spinner(), t("flash.nav.building")] : t(S.editBuild ? "flash.update.to_build" : "flash.update.go"), go,
-			{ primary: true, disabled: busy || (custom && !S.firmware && !selectedFirmwareRelease()) || (S.updateBackup && !!backupPanel) }));
+		const tpBusy = thirdParty() && S.build?.selection === tpKey() && !S.build.error;
+		S.forward(button(busy || tpBusy ? [spinner(), t("flash.nav.building")] : t(S.editBuild && !thirdParty() ? "flash.update.to_build" : "flash.update.go"), go,
+			{ primary: true, disabled: busy || tpBusy || (!thirdParty() && custom && !S.firmware && !selectedFirmwareRelease()) || (S.updateBackup && !!backupPanel) }));
 	};
 	draw();
 	return out;
@@ -1209,6 +1218,8 @@ function selectRadio(r) {
 	S.firmware = null;
 	S.buildOptions = {};
 	S.firmwarePreset = "full";
+	S.fwSource = "n2ugs";
+	S.tpBuild = null;
 	S.omittedModules = moduleOmissions();
 	S.ownManifest = null;
 	S.ownImageRequest = null;
@@ -1224,6 +1235,100 @@ const firmwareReleases = () => S.data.releases.filter((r) => r.board === S.radio
 function selectedFirmwareRelease() {
 	if (S.firmwarePreset !== "custom") return firmwareReleases().find((r) => firmwarePresetId(r) === S.firmwarePreset);
 	return customFirmwareRelease(firmwareReleases(), S.omittedModules);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Other projects' firmware for this radio (data/thirdparty.json, tools/thirdparty.py): installed by this flasher the
+// same way, the image fetched from the project's own repository at the commit the catalog names and checked by its
+// SHA-256. NXDN-P25-DM32 uses N2UGS Firmware's image and codec format; WaveX its own codec slot (wavexcodec.js)
+
+const thirdPartyProjects = () => (S.data?.thirdparty || []).filter((p) => S.radio?.id === "dm32" && p.builds?.length);
+const thirdParty = () => (S.fwSource && S.fwSource !== "n2ugs" ? thirdPartyProjects().find((p) => p.id === S.fwSource) || null : null);
+const thirdPartyBuild = () => {
+	const p = thirdParty();
+	return p ? p.builds.find((b) => b.id === S.tpBuild) || p.builds[0] : null;
+};
+const tpKey = () => `tp:${S.fwSource}:${thirdPartyBuild()?.sha256}`;
+
+function firmwareSourcePicker(redraw) {
+	const projects = thirdPartyProjects();
+	if (!projects.length) return null;
+	return h("label", { class: "form-row" },
+		h("span", {}, t("flash.tp.label")),
+		h("select", { disabled: !!S.build && !S.build.error, onchange: (e) => {
+			S.fwSource = e.target.value;
+			S.tpBuild = null;
+			S.firmware = null;
+			S.build = null;
+			redraw();
+		} }, h("option", { value: "n2ugs", selected: !thirdParty() }, t("flash.tp.n2ugs")),
+		projects.map((p) => h("option", { value: p.id, selected: S.fwSource === p.id },
+			t("flash.tp.option", { name: p.name, version: p.version, author: p.author })))));
+}
+
+// The chosen project's build, what it is, and what installing it means
+function thirdPartyOptions(redraw) {
+	const p = thirdParty(), b = thirdPartyBuild();
+	const link = (href, key) => h("a", { href, target: "_blank", rel: "noopener" }, t(key));
+	return [
+		p.builds.length > 1 ? h("label", { class: "form-row" }, h("span", {}, t("flash.tp.build")),
+			h("select", { disabled: !!S.build && !S.build.error, onchange: (e) => { S.tpBuild = e.target.value; S.firmware = null; S.build = null; redraw(); } },
+				p.builds.map((x) => h("option", { value: x.id, selected: x.id === b.id }, x.label)))) : null,
+		h("dl", { class: "kv-list" },
+			h("dt", {}, t("flash.tp.project")), h("dd", {}, `${p.name} · ${p.author}`),
+			h("dt", {}, t("flash.fw.version")), h("dd", {}, b.version),
+			h("dt", {}, t("flash.fw.size")), h("dd", {}, t("flash.fw.kb", { n: Math.round(b.size / 1024) })),
+			h("dt", {}, t("flash.tp.license")), h("dd", {}, p.license, " · ", link(p.source, "flash.tp.link_source")),
+			h("dt", {}, "SHA-256"), h("dd", {}, h("code", { class: "small" }, b.sha256))),
+		h("div", { class: "notice info" },
+			h("p", {}, h("b", {}, t("flash.tp.notice_title", { name: p.name })), " ", t("flash.tp.notice_text", { name: p.name })),
+			h("ul", {},
+				h("li", {}, t("flash.tp.notice_channels", { name: p.name })),
+				h("li", {}, t(p.codec === "wavex" ? "flash.tp.notice_codec_wavex" : "flash.tp.notice_codec")),
+				h("li", {}, t("flash.tp.notice_back")),
+				h("li", {}, t("flash.tp.notice_support", { name: p.name }), " ", link(p.homepage, "flash.tp.link_home"), " · ", link(p.issues, "flash.tp.link_issues")))),
+	];
+}
+
+// Download the chosen project's image (and its manifest, where it has one) and check it against the catalog. An image
+// without a manifest (WaveX) gets the one a plain image from the application start gets; its codec slot is made later
+async function requestThirdParty(redraw) {
+	const p = thirdParty(), b = thirdPartyBuild(), key = tpKey();
+	S.build = { selection: key, text: t("flash.tp.loading", { name: p.name }) };
+	redraw();
+	try {
+		const get = async (url) => {
+			const r = await fetch(url, { cache: "no-cache", signal: AbortSignal.timeout(60000) });
+			if (!r.ok) throw new Error(`${url.split("/").pop()}: HTTP ${r.status}`);
+			return r;
+		};
+		const img = new Uint8Array(await (await get(b.image)).arrayBuffer());
+		if (img.length !== b.size || (await sha256(img)) !== b.sha256) throw new Error(t("flash.tp.checksum", { name: p.name }));
+		let m;
+		if (b.manifest) {
+			m = await (await get(b.manifest)).json();
+			if (m.image?.sha256 !== b.sha256 || m.board !== S.board.id) throw new Error(t("flash.tp.checksum", { name: p.name }));
+			await verify(m, img, fb(), S.board.id);
+		} else {
+			m = { ...(await forDevBuild(S.board, img)), version: b.version, dev_build: false };
+		}
+		if (S.build?.selection !== key) return;
+		S.firmware = { manifest: m, image: img, source: `${p.name} ${b.version}${p.builds.length > 1 ? ` (${b.label})` : ""}`, origin: "thirdparty",
+			variant: b.id, thirdparty: { id: p.id, name: p.name, version: b.version, codec: p.codec, homepage: p.homepage, issues: p.issues, source: p.source } };
+		S.build = null;
+		diag.note("third-party image", { project: p.id, build: b.id, version: b.version });
+	} catch (e) {
+		if (S.build?.selection === key) S.build.error = { text: t("flash.tp.unavailable", { name: p.name, error: errorText(e) }), rec: diag.currentError() };
+	}
+	redraw();
+}
+
+// The download's state, as the build's
+function tpImage() {
+	const mine = S.build?.selection === tpKey();
+	return S.firmware?.thirdparty ? notice(t("flash.build.image_ready", { what: S.firmware.source }), "ok")
+		: mine && S.build.error ? buildErrorNotice(S.build.error)
+		: mine ? h("p", { class: "muted", role: "status" }, spinner(), S.build.text) : null;
 }
 
 function firmwarePresetPicker(redraw) {
@@ -1287,12 +1392,23 @@ function customFirmwareOptions(redraw) {
 function buildView() {
 	const wrap = h("div", { class: "flasher" });
 	const go = async () => {
+		if (thirdParty()) {
+			if (!S.firmware) await requestThirdParty(draw);
+			if (S.firmware) next();
+			return;
+		}
 		if (!S.firmware && S.firmwarePreset === "custom" && !selectedFirmwareRelease()) return;
 		if (!S.firmware && S.sim) await ensureFirmware();
 		if (!S.firmware && !S.sim) await requestBuild(draw);
 		if (S.firmware) next();
 	};
 	const draw = () => {
+		if (thirdParty()) {
+			const tpBusy = S.build?.selection === tpKey() && !S.build.error;
+			S.forward(button(tpBusy ? [spinner(), t("flash.fw.loading")] : t(`flash.nav.to_${stepsFor()[S.step + 1]}`), go, { primary: true, disabled: tpBusy }));
+			wrap.replaceChildren(panel(t("flash.fw.title"), firmwareSourcePicker(draw), ...thirdPartyOptions(draw), tpImage()));
+			return;
+		}
 		const custom = S.firmwarePreset === "custom";
 		const rel = selectedFirmwareRelease();
 		const busy = !!S.build && !S.build.error;
@@ -1303,6 +1419,7 @@ function buildView() {
 			: busy ? h("p", { class: "muted", role: "status" }, spinner(), S.build.text)
 			: S.sim && !custom ? h("p", { class: "small muted" }, t("flash.sim.image")) : null;
 		wrap.replaceChildren(panel(t("flash.fw.title"),
+			firmwareSourcePicker(draw),
 			firmwarePresetPicker(draw),
 			custom ? customFirmwareOptions(draw) : rel ? h("dl", { class: "kv-list" },
 				h("dt", {}, t("flash.fw.version")), h("dd", {}, (rel.name || rel.version)),

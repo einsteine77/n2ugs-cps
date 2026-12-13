@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MIT
+# Keeps data/thirdparty.json (the other DM-32UV firmware projects the flasher can install) on their newest releases
+name: Third-party firmware catalog
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Make the catalog
+        run: python tools/thirdparty.py
+      - name: Commit if a project changed
+        run: |
+          if git diff --quiet -- data/thirdparty.json; then echo "no change"; exit 0; fi
+          git config user.name "N2UGS"
+          git config user.email "einsteine77@users.noreply.github.com"
+          git add data/thirdparty.json
+          git commit -m "Third-party firmware: $(python -c "import json;print(', '.join(p['name']+' '+p['version'] for p in json.load(open('data/thirdparty.json'))['projects']))")"
+          git push

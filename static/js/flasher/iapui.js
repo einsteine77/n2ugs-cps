@@ -17,12 +17,12 @@
 
 import { h, t, notice, button, panel, progressBar } from "./dom.js?v=324137b649";
 import { sleep } from "./bytes.js?v=b13dcbcbc9";
-import * as c7 from "./c7000.js?v=ecf1b0cfbc";
+import * as c7 from "./c7000.js?v=783af4a57a";
 import { Usmart, stockName, BUILDS, UNKNOWN_BUILD } from "./usmart.js?v=e66af1c5a7";
 import { trimTail } from "./iap.js?v=43e8367ee7";
 import { variantCode, verdict, writable, groups } from "./variant.js?v=aaf5930a92";
 import * as diag from "../diag.js?v=0363cffb3c";
-import { CodecError } from "./c7000.js?v=ecf1b0cfbc";
+import { CodecError } from "./c7000.js?v=783af4a57a";
 import { errorNotice, reportLine } from "../report.js?v=44ba5c4d9c";
 import { radioPicture, holdKeys } from "./radiotop.js?v=c16ad2fab4";
 import { confirmNoCodec } from "./nocodec.js?v=778f47f8ed";

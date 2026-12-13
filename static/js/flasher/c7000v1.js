@@ -7,7 +7,7 @@
 // the flasher is version 2 only. To remove it, delete this file, its test and its one use in c7000ui.js.
 
 import { crc32, sha256, u32le } from "./bytes.js?v=b13dcbcbc9";
-import { codecMap, slotBytes } from "./c7000.js?v=ecf1b0cfbc";
+import { codecMap, slotBytes } from "./c7000.js?v=783af4a57a";
 
 const V1 = 1, ENTRIES = 7;
 

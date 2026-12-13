@@ -206,6 +206,12 @@ async function readSlot(c, slot) {
 	return { version, run, tabRam, code, tables, rels, end, tag: w(15), crc: w(16), entries: Array.from({ length: ENTRIES }, (_, i) => w(8 + i)) };
 }
 
+// The code and tables in an N2UGS Firmware slot (checked as above), as the stock firmware has them, or null
+export async function slotParts(c, slot) {
+	const r = await readSlot(c, slot);
+	return r ? { code: r.code, tables: r.tables } : null;
+}
+
 // A slot read back (from the radio, a backup or this browser), checked as above and against the board's windows.
 // Returns {length, version, tag, crc, codeSha, name} or null.
 export async function parseSlot(c, boardId, slot) {

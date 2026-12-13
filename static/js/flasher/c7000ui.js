@@ -19,15 +19,16 @@ import { h, t, notice, button, panel, progressBar, logBox, download, filePicker,
 import { hex, sha256, sleep } from "./bytes.js?v=b13dcbcbc9";
 import { SerialStream, Link, CableError, probe, serialSupported, serialApi, knownRadioPort, grantedPorts } from "./link.js?v=876e3dd967";
 import { Stub, stubImages, univForBoard, StubError, DONE_LED, MEM, ROM_REPEAT, hasRomFlag } from "./stub.js?v=f788a1d1d2";
-import * as c7 from "./c7000.js?v=ecf1b0cfbc";
-import { openVendorFile, describe as describeVendorFile, analysisCandidate, whyNot } from "./vendorfile.js?v=8e244a194c";
+import * as c7 from "./c7000.js?v=783af4a57a";
+import { wavexSlot } from "./wavexcodec.js?v=4fe3304f50";
+import { openVendorFile, describe as describeVendorFile, analysisCandidate, whyNot } from "./vendorfile.js?v=c14079353d";
 import { pickProblem } from "./explain.js?v=92b208abf6";
-import { upgradeSlot } from "./c7000v1.js?v=7f1776771f";
+import { upgradeSlot } from "./c7000v1.js?v=53d4d74453";
 import { radioTop, hasNoScreen } from "./radiotop.js?v=c16ad2fab4";
 import { putBlob, getBlob } from "./codecsave.js?v=7540702572";
 import { makeBundle, describeFirmware, bundleName } from "./backup.js?v=31a84ce894";
 import { register } from "./backends.js?v=baeaadb17d";
-import { makeStockRoutes, variantVerdict, noCodecNotice } from "./iapui.js?v=6ab323934e";
+import { makeStockRoutes, variantVerdict, noCodecNotice } from "./iapui.js?v=dadb1245b2";
 import { confirmNoCodec } from "./nocodec.js?v=778f47f8ed";
 import { versionText, writable } from "./variant.js?v=aaf5930a92";
 import { Usmart, stockVersion, stockName } from "./usmart.js?v=e66af1c5a7";
@@ -36,7 +37,7 @@ import { BfLoader } from "./bfloader.js?v=b2c3541dc8";
 import { errorNotice, reportLine, reportButton } from "../report.js?v=44ba5c4d9c";
 import * as diag from "../diag.js?v=0363cffb3c";
 import { fromSerialInfo, isCh340 } from "./adapter.js?v=5cc5c51639";
-import * as crumbs from "./trail.js?v=7760afdee5";
+import * as crumbs from "./trail.js?v=cc8e5c6c72";
 
 // USB-serial chips found in programming cables (tools/serial_loader.py USB_SERIAL), for the port chooser
 export const CABLES = [0x0403, 0x1A86, 0x10C4, 0x067B].map((usbVendorId) => ({ usbVendorId }));
@@ -946,6 +947,21 @@ export function checkView() {
 		}
 	}
 
+	// The decision for WaveX: the codec's code and tables from where the decision found them (the radio's stock firmware,
+	// a stock file, or an N2UGS slot on the radio, in this browser or in a backup), made into WaveX's slot (wavexcodec.js).
+	// A codec WaveX doesn't know: no codec (FM works; WaveX says so on the radio), asked once more before the write
+	async function wavexDecision(d) {
+		if (d.mode === "none") return d;
+		let parts = null;
+		const fromSlot = d.mode === "keep" ? c.slotBytes : d.slot;
+		if (fromSlot) parts = await c7.slotParts(C(), fromSlot);
+		if (!parts) parts = [c.analysis?.codec, c.fileCodec].find((x) => x?.code && x?.tables) || null;
+		const got = parts ? await wavexSlot(parts.code, parts.tables) : null;
+		diag.note("wavex codec", { source: d.source || d.mode, found: !!got, name: got?.name || null });
+		if (!got) return { mode: "none", slot: null, source: null, wavexUnknown: true };
+		return { mode: "write", slot: got.slot, source: d.source || "flash", wavex: got.name };
+	}
+
 	// The codec: kept, carried over from the stock firmware, taken from this browser or a file, or (if asked) none
 	async function decideView() {
 		const saved = await getBlob(store("slot"));
@@ -954,10 +970,14 @@ export function checkView() {
 		const movedSlot = slotInFlash ? null : (await upgradeSlot(C(), boardId(), c.slot)) || (saved ? await upgradeSlot(C(), boardId(), saved) : null);
 		c.decision = await c7.decide(C(), boardId(), { slotInFlash, movedSlot, savedSlot: saved, flashCodec: c.analysis.codec, fileCodec: c.fileCodec,
 			allowNone: S().c7none });
+		// another project's firmware whose codec slot has its own format (WaveX): the same codec, put in its slot. The
+		// N2UGS slot is never kept under it, so a kept slot is written again in WaveX's format
+		if (S().firmware?.thirdparty?.codec === "wavex" && c.decision) c.decision = await wavexDecision(c.decision);
 		const d = c.decision;
 		diag.note(...crumbs.c7Decision(d, c.analysis, c.fileCodec));
 		const text = !d ? t("flash.c7.codec.missing") : d.mode === "keep" ? t("flash.c7.codec.keep")
-			: d.mode === "none" ? t("flash.c7.codec.none") : t(`flash.c7.codec.from_${d.source}`, { name: d.name || "", tag: String(d.tag ?? "").padStart(3, "0") });
+			: d.mode === "none" ? t(d.wavexUnknown ? "flash.tp.wavex_unknown" : "flash.c7.codec.none")
+			: d.wavex ? t("flash.tp.wavex_codec", { name: d.wavex }) : t(`flash.c7.codec.from_${d.source}`, { name: d.name || "", tag: String(d.tag ?? "").padStart(3, "0") });
 		// a first install that skipped the program memory read expects the codec from the stock file: not a problem yet
 		const waiting = !d && c.analysis.notRead;
 		say("codec", d ? (d.mode === "none" ? "bad" : "ok") : waiting ? "skip" : "bad", waiting ? t("flash.c7.codec.from_stock_next") : text);
@@ -997,7 +1017,7 @@ export function checkView() {
 		const action = () => d ? null : h("div", { class: "notice action" }, h("strong", {}, t("flash.c7.codec.action")), h("p", {}, codecActionText()), makePick(),
 			h("p", { class: "small" }, h("a", { href: "#", onclick: async (e) => { e.preventDefault(); S().c7none = true; await decideView(); } }, t("flash.c7.codec.without"))));
 		fill(status, untriedOffer(c), action(),
-			d && d.mode === "none" ? noCodecNotice(c.analysis?.notRead) : null,
+			d && d.mode === "none" ? (d.wavexUnknown ? notice(t("flash.tp.wavex_unknown_long"), "bad") : noCodecNotice(c.analysis?.notRead)) : null,
 			c.progmem ? h("p", { class: "small" }, h("a", { href: "#", onclick: (e) => { e.preventDefault(); saveBundle(); } }, t("flash.c7.check.download_again"))) : null,
 			h("details", { class: "small" }, h("summary", {}, t("flash.c7.log")), c.log.el));
 		forward(button(t("flash.nav.to_write"), () => ctx.next(), { primary: true, disabled: !d }));
@@ -1209,11 +1229,12 @@ export function writeView() {
 	} catch (e) {
 		return panel(t("flash.write.title"), errorNotice(ctx.errorText(e)));
 	}
-	const what = d.mode === "keep" ? t("flash.c7.codec.keep") : d.mode === "none" ? t("flash.c7.codec.none") : t(`flash.c7.codec.from_${d.source}`, { name: d.name || "", tag: String(d.tag ?? "").padStart(3, "0") });
+	const what = d.mode === "keep" ? t("flash.c7.codec.keep") : d.mode === "none" ? t(d.wavexUnknown ? "flash.tp.wavex_none" : "flash.c7.codec.none")
+		: d.wavex ? t("flash.tp.wavex_codec", { name: d.wavex }) : t(`flash.c7.codec.from_${d.source}`, { name: d.name || "", tag: String(d.tag ?? "").padStart(3, "0") });
 	// no codec: asked once more where the click is, with the way back to the check step's file picker (which shows only
 	// while "install without the codec" isn't chosen)
 	const go = button(t("flash.c7.write.go"), async () => {
-		if (d.mode === "none" && !(await confirmNoCodec(() => { S().c7none = false; S().step--; ctx.render(); }))) return;
+		if (d.mode === "none" && !d.wavexUnknown && !(await confirmNoCodec(() => { S().c7none = false; S().step--; ctx.render(); }))) return;
 		write();
 	}, { primary: true });
 	const box = panel(t("flash.c7.write.title"), h("div", { class: "c7-grid" },
@@ -1221,7 +1242,7 @@ export function writeView() {
 			h("dl", { class: "kv-list" },
 				h("dt", {}, t("flash.c7.write.firmware")), h("dd", {}, `${fw.source} (${Math.round(fw.image.length / 1024)} KB)`),
 				h("dt", {}, t("flash.c7.write.codec")), h("dd", {}, what)),
-			d.mode === "none" ? noCodecNotice(c.analysis?.notRead) : null,
+			d.mode === "none" ? (d.wavexUnknown ? notice(t("flash.tp.wavex_unknown_long"), "bad") : noCodecNotice(c.analysis?.notRead)) : null,
 			h("div", { class: "notice" }, h("p", {}, h("b", {}, t("flash.c7.write.careful"))), h("p", {}, t("flash.c7.write.careful_text"))),
 			romEntry(C(), boardId()) !== null ? h("p", { class: "small muted" }, t("flash.c7.write.rom_flag")) : null,
 			prog.el, status, map.el),
@@ -1312,6 +1333,23 @@ export function doneView() {
 		// updater's end of transfer the radio starts N2UGS Firmware by itself with its link up (DM-32UV, hardware-dm32.md
 		// 13.2), so the first check there waits as long, and the power cycle is only the fallback.
 		await sleep(Math.max(0, (c.resetAt || 0) + (S().fakeC7 ? 1500 : BOOT_MS) - Date.now()));
+		// another project's firmware doesn't answer N2UGS Firmware's link: every sector was already checked by CRC as it
+		// was written, so the install is done; its channels are programmed with that project's own CPS
+		const tp = S().firmware?.thirdparty;
+		if (tp) {
+			if (left()) return;
+			diag.note("third-party install done", { project: tp.id, version: tp.version });
+			S().reportResult = "problem";
+			top.set({ led: "off", screen: "off", knob: "cycle" });
+			const link = (href, key) => h("a", { href, target: "_blank", rel: "noopener" }, t(key));
+			fill(status, notice(t("flash.tp.done", { name: tp.name, version: tp.version }), "ok"),
+				h("p", {}, t("flash.tp.done_cycle")),
+				h("p", { class: "small" }, link(tp.homepage, "flash.tp.link_home"), " · ", link(tp.issues, "flash.tp.link_issues"), " · ", link(tp.source, "flash.tp.link_source")),
+				c.backupSaved ? h("p", { class: "small muted" }, t("flash.tp.done_back")) : null);
+			S().forward(button(t("flash.nav.finish"), () => ctx.reset(), { primary: true }));
+			await dropC7();
+			return;
+		}
 		const restartsItself = viaIap() && flash().update_mode === "baofeng";
 		const until = Date.now() + (tries++ || restartsItself ? 20000 : 6000);
 		let p = null;

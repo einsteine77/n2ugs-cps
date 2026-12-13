@@ -106,6 +106,8 @@ PAGES.append(dict(slug="guides/how-to-flash-dm-32uv", nav="How to flash the DM-3
 {fig("flash-install", "Installation complete and verified, with every block shown green", "Green blocks are written and verified. Three green flashes on the radio mean it's done.")}
 <h3 id="step-8">8. Verify and check the version</h3>
 <p>The flasher checks the new firmware over the same cable. On the radio, open <strong>Settings › My radio › About</strong> to see the version. Then <a href="{{root}}guides/program-dm-32uv-cps/">program your channels</a> with the free codeplug editor.</p>
+<h2 id="other-firmware">Installing NXDN-P25-DM32 or WaveX instead</h2>
+<p>On the Firmware step, the <strong>Firmware</strong> list also offers the latest releases of two other open DM-32UV projects: NXDN-P25-DM32 by lyra XE1POC and WaveX. The flasher downloads them from each project's own repository, checks the SHA-256, and installs them with the same backup and the same steps. Your channels don't carry over: program the radio with that project's own CPS afterwards. To come back, run Install again with N2UGS Firmware. See how they <a href="{{root}}compare/">compare</a>.</p>
 <h2 id="update-mode">Putting the radio in update mode by hand</h2>
 <p>Usually the flasher does this for you. If it asks you to do it yourself: switch the radio off, hold <kbd>PTT</kbd> and <kbd>SK1</kbd>, and switch it on. A green LED means it's ready. A radio left in update mode can be restarted with <strong>Radio Stuck in Update Mode</strong> on the task list.</p>
 <h2 id="after">After flashing</h2>
@@ -348,6 +350,7 @@ PAGES.append(dict(slug="compare", nav="Firmware compared", crumb="DM-32UV firmwa
 		("Which DM-32UV firmware supports P25?", "N2UGS Firmware, WaveX, RadioFoundry and NXDN-P25-DM32 all list P25. N2UGS Firmware follows P25 Phase 1 trunked systems from the control channel. OpenDMR lists P25 simplex group calls only.")],
 	body="""<p class="lead">The DM-32UV has more firmware choices than most handhelds. This page lists them side by side, with what each project says about itself. It's written by the maintainer of N2UGS Firmware, so the N2UGS row is highlighted, and everything about the other projects links to their own pages (checked December 2026).</p>
 <div class="tldr"><p><strong>Short answer:</strong> want P25 and DMR trunking that follows the control channel, MDC-1200, fire tone alerts and an APRS street map, all installed and programmed from the browser? That's what <a href="{root}guides/how-to-flash-dm-32uv/">N2UGS Firmware</a> is built for. Want phone-style apps, games and wide receive? Look at WaveX. Want one firmware across several radio models? RadioFoundry.</p></div>
+<div class="notice info"><p><strong>Try them from here.</strong> The <a href="{root}flash/">N2UGS web flasher</a> can also install the latest NXDN-P25-DM32 and WaveX releases. Pick them under <em>Firmware</em> on the Firmware step. Each image is downloaded from the project's own GitHub repository and checked against its SHA-256. The flasher makes the same backup first, never writes the bootloader, and can always put N2UGS Firmware or Baofeng's firmware back. For WaveX it converts the voice codec into WaveX's own slot format.</p></div>
 <h2 id="table">At a glance</h2>
 <table><thead><tr><th>Project</th><th>What it is</th><th>Digital modes</th><th>Trunking</th><th>Install</th><th>License</th></tr></thead><tbody>
 <tr><td>Stock Baofeng</td><td>Factory firmware + Windows CPS</td><td>DMR</td><td>No</td><td>Baofeng's Windows tools</td><td>Proprietary</td></tr>
@@ -390,6 +393,7 @@ PAGES.append(dict(slug="compare", nav="Firmware compared", crumb="DM-32UV firmwa
 <li><strong>P25 Phase 2 trunked receive:</strong> RadioFoundry lists it; N2UGS Firmware follows Phase 1 only.</li>
 <li><strong>Several radio models, one firmware:</strong> RadioFoundry.</li>
 <li><strong>Keep stock, better CPS:</strong> NeonPlug.</li>
+<li><strong>Not sure?</strong> Try one: the <a href="{root}flash/">flasher</a> installs N2UGS Firmware, NXDN-P25-DM32 or WaveX, and Restore takes you back.</li>
 </ul>
 <p class="small muted">Corrections welcome: <a href="https://github.com/einsteine77/n2ugs-cps/issues">open an issue</a> if anything about another project is out of date.</p>
 """))
