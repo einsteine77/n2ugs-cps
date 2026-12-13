@@ -260,6 +260,8 @@ static void on_frame(const ysf_rx_frame_t *f, void *ctx)
 	view_begin(e);
 	e->view.rx_frames++;
 	view_end(e);
+	if (f->fich.dt == YSF_DT_DATA_FR && e->hooks.rx_fr)
+		e->hooks.rx_fr(f, e->ctx);
 	// A DG-ID the squelch does not take ends the call in hand: it is a
 	// different transmission, not a continuation of this one.
 	if (!wanted(e, &f->fich)) {
@@ -321,6 +323,8 @@ static void on_lost(void *ctx)
 {
 	ysf_engine_t *e = ctx;
 
+	if (e->hooks.rx_fr)
+		e->hooks.rx_fr(NULL, e->ctx);
 	if (e->view.rx_active)
 		end_call(e);
 }
@@ -359,7 +363,9 @@ static void tx_data_wrap(void *ctx, unsigned index, uint8_t out[20])
 {
 	ysf_engine_t *e = ctx;
 
-	if (e->hooks.tx_data)
+	if (e->tx_burst && index == 0)
+		memcpy(out, e->tx_burst, 20);
+	else if (e->hooks.tx_data)
 		e->hooks.tx_data(e->ctx, index, out);
 	else
 		memset(out, 0, 20);
@@ -375,7 +381,7 @@ static void top_up(ysf_engine_t *e)
 	bool vw = e->cfg.dt == YSF_DT_VOICE_FR;
 	bool (*next)(uint8_t *, void *) = vw ? e->hooks.tx_vw : half_rate(e->cfg.dt) ? e->hooks.tx_voice : NULL;
 
-	if (!next)
+	if (e->tx_burst || !next)
 		return;
 	while (e->sq_n < 10) {
 		uint8_t *dst = e->buf.tx.sq[(e->sq_head + e->sq_n) % 10];
@@ -459,13 +465,13 @@ static bool build_next(ysf_engine_t *e)
 
 	if (e->frame_no == 0)
 		seq = 0;	// header
-	else if (e->tx_stop && !e->tx_ended &&
+	else if (!e->tx_burst && e->tx_stop && !e->tx_ended &&
 		 ((e->sq_n == 0 && e->stage_n == 0) || e->stop_frames >= YSF_TX_STOP_MAX_FRAMES))
 		seq = terminator;	// no voice left to drain, or the drain is stuck
 	else
 		seq = e->frame_no;
 	if (seq >= 1 && seq <= last_cc &&
-	    (half_rate(e->cfg.dt) || e->cfg.dt == YSF_DT_VOICE_FR) && !stage_voice(e))
+	    (half_rate(e->txcfg.dt) || e->txcfg.dt == YSF_DT_VOICE_FR) && !stage_voice(e))
 		return false;
 	if (!ysf_tx_frame_build(&e->txcfg, seq, e->buf.tx.txframe))
 		return false;	// unknown mode: nothing to send
@@ -478,7 +484,7 @@ static bool build_next(ysf_engine_t *e)
 		e->tx_ended = true;
 	} else {
 		e->txcfg.vw_subheader = false;
-		e->frame_no = e->frame_no >= last_cc ? 1 : e->frame_no + 1;
+		e->frame_no = !e->tx_burst && e->frame_no >= last_cc ? 1 : e->frame_no + 1;
 		if (e->tx_stop && e->stop_frames < 255)
 			e->stop_frames++;
 	}
@@ -520,6 +526,8 @@ static const air_session_ops_t ops = { .tx_fill = tx_fill };	// tx_done, rx_chun
 static void refresh_txcfg(ysf_engine_t *e)
 {
 	e->txcfg.dt = e->cfg.dt;
+	e->txcfg.data = e->hooks.tx_data ? tx_data_wrap : NULL;
+	e->txcfg.data_frames = 0;
 	e->txcfg.dev = e->cfg.narrow ? 1 : 0;
 	e->txcfg.cm = e->cfg.cm;
 	e->txcfg.mr = e->cfg.mr;
@@ -545,7 +553,6 @@ bool ysf_engine_begin(ysf_engine_t *e, const hal_air_t *air, const ysf_engine_cf
 	e->hooks = *hooks;
 	e->ctx = ctx;
 	e->mode = ysf_engine_mode(cfg->narrow);
-	e->txcfg.data = hooks->tx_data ? tx_data_wrap : NULL;
 	e->txcfg.voice = tx_voice_cb;
 	e->txcfg.ctx = e;
 	e->txcfg.cycles = 1;
@@ -577,11 +584,13 @@ void ysf_engine_set(ysf_engine_t *e, const ysf_engine_cfg_t *cfg)
 	e->recheck = true;
 }
 
-bool ysf_engine_tx_prepare(ysf_engine_t *e)
+// A voice over, or (data) one WIRES-X request in a short Data FR burst: group call to ALL ('*'), the source callsign
+// as the downlink, as YSFGateway's WIRES-X handler expects
+static bool tx_prepare(ysf_engine_t *e, const uint8_t *data)
 {
 	const uint8_t *silence = e->cfg.dt == YSF_DT_VOICE_FR ? e->cfg.silence_vw : e->cfg.silence;
 
-	if (!air_session_is_open(&e->session) || !(e->session.fit & AIR_FIT_TX) || !silence)
+	if (!air_session_is_open(&e->session) || !(e->session.fit & AIR_FIT_TX) || (!data && !silence))
 		return false;
 	if (air_session_tx_state(&e->session) == AIR_TX_IDLE) {
 		e->frame_no = 0;
@@ -593,10 +602,30 @@ bool ysf_engine_tx_prepare(ysf_engine_t *e)
 		e->stage_n = 0;	// a new over: no staged frame, no queued blocks
 		e->sq_head = 0;
 		e->sq_n = 0;
+		e->tx_burst = data;
 		refresh_txcfg(e);
-		e->txcfg.vw_subheader = e->cfg.dt == YSF_DT_VOICE_FR;
+		e->txcfg.vw_subheader = !data && e->cfg.dt == YSF_DT_VOICE_FR;
+		if (data) {
+			e->txcfg.dt = YSF_DT_DATA_FR;
+			e->txcfg.data_frames = 2;
+			e->txcfg.data = tx_data_wrap;
+			e->txcfg.cm = YSF_CM_GROUP;
+			memset(e->txcfg.dest, '*', YSF_CALLSIGN_LEN);
+			memcpy(e->txcfg.down, e->cfg.src, YSF_CALLSIGN_LEN);
+			memset(e->txcfg.up, ' ', YSF_CALLSIGN_LEN);
+		}
 	}
 	return air_session_tx_prime(&e->session);
+}
+
+bool ysf_engine_tx_prepare(ysf_engine_t *e)
+{
+	return tx_prepare(e, NULL);
+}
+
+bool ysf_engine_tx_prepare_data(ysf_engine_t *e, const uint8_t data[20])
+{
+	return air_session_tx_state(&e->session) == AIR_TX_IDLE && tx_prepare(e, data);
 }
 
 bool ysf_engine_tx_go(ysf_engine_t *e)
@@ -625,6 +654,7 @@ air_tx_state_t ysf_engine_tx_state(const ysf_engine_t *e)
 void ysf_engine_tx_clear(ysf_engine_t *e)
 {
 	air_session_tx_clear(&e->session);
+	e->tx_burst = NULL;
 }
 
 void ysf_engine_view(const ysf_engine_t *e, ysf_engine_view_t *out)

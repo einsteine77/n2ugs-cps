@@ -13,5 +13,7 @@ BOARD_DIRS := boards/dm32 drivers/rf/rfbus drivers/rf/fd6818 drivers/rf/subaudio
 # The 240x320 panel at full resolution in 16 colors (display_dm32.c): the frame buffer is 37.5 KB (2.5 KB under the
 # 40 KB default) and has 320 rows
 MCU_DEFS   += -DGFX_INDEXED=1 -DGFX_FB_BYTES=38400u -DGFX_MAX_ROWS=320u
+# WIRES-X's request and reply buffers share the spare modem SRAM with voice replay (memory.ld)
+MCU_DEFS   += -DYSF_WX_SECTION='".ysf_wiresx"'
 
 CONFIG_SPLASH_IMAGE ?= y

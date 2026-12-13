@@ -83,6 +83,7 @@ typedef struct {
 	char rem3[YSF_CALLSIGN_LEN];
 	char rem4[YSF_CALLSIGN_LEN];
 	bool vw_subheader;  // send the CSD3 sub-header in the first VW communication frame
+	uint8_t data_frames;  // Data FR only: communication frames in the burst (0 uses the full cycle); WIRES-X uses 2
 	unsigned cycles;  // communication-cycle repeats, >= 1
 	ysf_tx_data_fn data;  // NULL: voice modes omit DT units and rotate only CSD
 	ysf_tx_voice_fn voice;  // NULL: voice blocks are zero-filled (test payload, not AMBE)

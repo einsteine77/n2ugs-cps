@@ -8357,6 +8357,7 @@ static void air_stop(radio_sm_t *sm)
 #if CONFIG_YSF
 	sm->view.ysf.flags &= (uint8_t)~(RADIO_YSF_ON | RADIO_YSF_RX | RADIO_YSF_PLAYED);
 	sm->view.ysf.tx = AIR_TX_IDLE;
+	sm->view.ysf.wx_state = RADIO_WX_IDLE;
 #endif
 #if CONFIG_M17
 	sm->view.m17.flags &= (uint8_t)~(RADIO_M17_ON | RADIO_M17_RX | RADIO_M17_PLAYED);
@@ -8425,6 +8426,10 @@ static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
 	}
 	sm->view.state = RS_TX;		// speaker off, red LED on, before keying
 	sm->view.tx_auto = false;
+#if CONFIG_YSF
+	if (o == &radio_ysf_air)
+		sm->view.tx_auto = radio_ysf_wx_transmitting();	// a WIRES-X request is the radio's own transmission
+#endif
 	sm->view.last_tx_ms = now_ms != 0 ? now_ms : 1;
 	sm->view.tx_deny = TXDENY_NONE;
 	sm->view.tx_elapsed_ms = 0;
@@ -8713,6 +8718,11 @@ static void w2_talk_confirm(radio_sm_t *sm, uint32_t now_ms)
 static void air_tick(radio_sm_t *sm, uint32_t now_ms)
 {
 	const radio_air_ops_t *o = air_ops(sm);
+
+#if CONFIG_YSF
+	if (o == &radio_ysf_air)
+		radio_ysf_wx_tick(now_ms);
+#endif
 
 	if (air_poll(sm)) {
 		changed(sm);
@@ -12313,6 +12323,25 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 		break;
 #endif
 #if CONFIG_YSF
+	case RREQ_YSF_WX:
+		// a WIRES-X request: only on the YSF channel it was asked on, idle, allowed to transmit; it keys the radio
+		// once for the request's short Data FR burst, which ends by itself
+		if (sm->view.ch.mode != RADIO_MODE_YSF || req->arg2 != sm->view.ch.rx_hz)
+			break;
+		if (sm->ptt || sm->standby || sm->power_off_req || sm->air_tx ||
+		    sm->view.state != RS_IDLE || sm->view.scan || dual_running(sm) ||
+		    tx_check(sm) != TXDENY_NONE ||
+		    !radio_ysf_wx_stage((uint8_t)req->arg, (uint32_t)req->arg >> 8, now_ms)) {
+			if (sm->view.ysf.wx_state != RADIO_WX_WAITING)
+				radio_ysf_wx_refused();
+		} else {
+			air_key(sm, now_ms, sm->view.ch.tx_hz);
+			if (sm->view.state != RS_TX)
+				radio_ysf_wx_refused();
+		}
+		radio_ysf_poll(&sm->view.ysf);
+		changed(sm);
+		break;
 	case RREQ_YSF_SET:
 		// The same for YSF; a new data type or deviation starts the engine over (radio_ysf_apply)
 		if (sm->view.vfo && sm->view.ch.mode == RADIO_MODE_YSF && (req->arg & RADIO_YSF_QUICK_DT)) {

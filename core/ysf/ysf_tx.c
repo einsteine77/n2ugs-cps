@@ -18,7 +18,8 @@ static unsigned cc_frames(const ysf_tx_config *cfg)
 	switch (cfg->dt) {
 	case YSF_DT_VD_MODE1: return cfg->data ? 8u : 3u;
 	case YSF_DT_VD_MODE2: return cfg->data ? 8u : 6u;
-	case YSF_DT_DATA_FR: case YSF_DT_VOICE_FR: return 8u;
+	case YSF_DT_DATA_FR: return cfg->data_frames ? cfg->data_frames : 8u;
+	case YSF_DT_VOICE_FR: return 8u;
 	default: return 0;
 	}
 }
@@ -104,7 +105,7 @@ bool ysf_tx_frame_build(const ysf_tx_config *cfg, unsigned frame_no, uint8_t fra
 {
 	unsigned cc_count = cc_frames(cfg);
 	unsigned total = ysf_tx_total_frames(cfg);
-	if (!cc_count || frame_no >= total) return false;
+	if (!cc_count || cc_count > 8 || frame_no >= total) return false;
 	ysf_fich f;
 	memset(&f, 0, sizeof f);
 	f.cs = YSF_CS_CSD;
@@ -119,6 +120,11 @@ bool ysf_tx_frame_build(const ysf_tx_config *cfg, unsigned frame_no, uint8_t fra
 	if (frame_no == 0 || frame_no == total - 1) {
 		f.fi = frame_no == 0 ? YSF_FI_HEADER : YSF_FI_TERMINATOR;
 		f.fn = 0;
+		// a short Data FR burst (a WIRES-X request) names its last FN in the header and the terminator
+		if (cfg->dt == YSF_DT_DATA_FR && cfg->data_frames) {
+			f.ft = (uint8_t)(cc_count - 1);
+			f.fn = frame_no == 0 ? 0 : (uint8_t)(cc_count & 7u);
+		}
 		uint8_t d1[20], d2[20];
 		csd1(cfg, d1);
 		csd2(cfg, d2);

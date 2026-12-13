@@ -786,6 +786,11 @@ void radio_req_nxdn_quick(const radio_nxdn_settings_t *s, uint8_t mask);
 void radio_req_ysf_settings(const radio_ysf_settings_t *s);
 // A stored channel's DG-ID and/or destination for now (mask RADIO_YSF_QUICK_*): the same
 void radio_req_ysf_quick(const radio_ysf_settings_t *s, uint8_t mask);
+// WIRES-X (docs/spec/ysf.md, "WIRES-X"): a request (YSF_WX_DX search, YSF_WX_LINK to room 1..99999, YSF_WX_UNLINK) on
+// the YSF channel shown, tied to its receive frequency so a channel change in between drops it; the state and the
+// node's answer are radio_get_ysf_wx's
+bool radio_req_ysf_wx(uint8_t command, uint32_t room, uint32_t rx_hz);
+void radio_get_ysf_wx(radio_ysf_wx_view_t *out);
 #endif
 #if CONFIG_DMR
 void radio_req_reply_cancel(void);		// BACK on Home: end the DMR reply window

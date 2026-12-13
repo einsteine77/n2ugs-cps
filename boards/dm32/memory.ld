@@ -34,6 +34,7 @@ INCLUDE common.ld
 SECTIONS
 {
 	.dmr_replay (NOLOAD) : { *(.dmr_replay) } > DMR_REPLAY
+	.ysf_wiresx (NOLOAD) : { *(.ysf_wiresx) } > DMR_REPLAY	/* WIRES-X requests and replies (radio_ysf.c) */
 	ASSERT(ORIGIN(DMR_REPLAY) >= __codec_tab_hi, "replay RAM overlaps the codec tables")
 	ASSERT(ORIGIN(DMR_REPLAY) + LENGTH(DMR_REPLAY) <= 0x18007EF0, "replay RAM overlaps the crash area")
 }

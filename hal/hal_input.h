@@ -34,6 +34,7 @@ typedef enum {
 	ACT_HOME_KEY_1, ACT_HOME_KEY_2, ACT_HOME_KEY_3, ACT_HOME_KEY_4,
 	ACT_DMR_REPLAY,		// play the most recent locally retained DMR voice
 	ACT_APRS_MAP,		// N2UGS: the APRS Map (a side key function)
+	ACT_WIRESX,		// N2UGS: WIRES-X room control on a YSF channel (a side key function)
 	ACT_COUNT
 } input_action_t;
 

@@ -39,6 +39,21 @@ static ysf_engine_t *eng;		// while running
 static bool tx_ambe_ready;		// radio task publishes it to the provider task
 static radio_ysf_stats_t stats;
 
+// WIRES-X: the request staged or on air, the reply being gathered, and what the UI shows. On the DM-32UV this lives
+// in the spare modem SRAM (YSF_WX_SECTION), outside the start-up BSS clear, so it is cleared here at init
+#ifdef YSF_WX_SECTION
+__attribute__((section(YSF_WX_SECTION)))
+#endif
+static struct {
+	radio_ysf_wx_view_t view;
+	ysf_wx_rx_t rx;
+	ysf_wx_reply_t reply;
+	uint32_t room, started_ms;
+	uint8_t unit[YSF_WX_UNIT], sequence, command, expected;
+	// The receive side fills reply while ready is false; the radio task copies it to view before releasing it
+	bool ready, staged, transmitting;
+} wx;
+
 #define YSF_PATH_NONE	0u
 #define YSF_PATH_AMBE	1u
 #define YSF_PATH_VW	2u
@@ -58,6 +73,7 @@ void radio_ysf_init(void)
 	set = defaults;
 	quick_mask = 0;
 	eng = NULL;
+	memset(&wx, 0, sizeof(wx));
 }
 
 void radio_ysf_settings(radio_ysf_settings_t *out)
@@ -319,8 +335,95 @@ static bool vw_next(uint8_t imbe[FEC_IMBE88_BYTES], void *ctx)
 }
 #endif
 
+// A Data FR frame (provider task): part of a WIRES-X reply while one is expected, any DG-ID or the channel's
+static void wx_frame(const ysf_rx_frame_t *f, void *ctx)
+{
+	(void)ctx;
+	uint8_t expected = __atomic_load_n(&wx.expected, __ATOMIC_ACQUIRE);
+
+	if (!f || !expected || (f->fich.sc != 0 && f->fich.sc != eng->cfg.rx_dgid && f->fich.sc != eng->cfg.tx_dgid)) {
+		wx.rx.next = 0;
+		return;
+	}
+	if (__atomic_load_n(&wx.ready, __ATOMIC_ACQUIRE))
+		return;
+	if (ysf_wx_rx_frame(&wx.rx, f, &wx.reply) &&
+	    wx.reply.command == (expected == YSF_WX_DX ? YSF_WX_DX : YSF_WX_LINK))
+		__atomic_store_n(&wx.ready, true, __ATOMIC_RELEASE);
+}
+
+static void wx_reset(void)
+{
+	__atomic_store_n(&wx.expected, 0, __ATOMIC_RELEASE);
+	__atomic_store_n(&wx.ready, false, __ATOMIC_RELEASE);
+	wx.staged = wx.transmitting = false;
+	wx.rx.next = 0;
+	memset(&wx.view, 0, sizeof(wx.view));
+}
+
+bool radio_ysf_wx_stage(uint8_t command, uint32_t room, uint32_t now_ms)
+{
+	if (wx.view.state == RADIO_WX_WAITING || !eng ||
+	    (eng->session.fit & (AIR_FIT_RX | AIR_FIT_TX)) != (AIR_FIT_RX | AIR_FIT_TX) ||
+	    eng->cfg.src[0] == ' ' || eng->cfg.src[0] == 0 ||
+	    !ysf_wx_request(command, room, wx.sequence, wx.unit))
+		return false;
+	wx.sequence++;
+	wx.command = command;
+	wx.room = room;
+	wx.started_ms = now_ms;
+	wx.view.state = RADIO_WX_WAITING;
+	wx.staged = true;
+	__atomic_store_n(&wx.ready, false, __ATOMIC_RELEASE);
+	return true;
+}
+
+bool radio_ysf_wx_transmitting(void) { return wx.transmitting; }
+
+void radio_ysf_wx_snapshot(radio_ysf_wx_view_t *out)
+{
+	*out = wx.view;
+}
+
+void radio_ysf_wx_refused(void)
+{
+	wx.staged = false;
+	wx.view.state = RADIO_WX_REFUSED;
+	__atomic_store_n(&wx.expected, 0, __ATOMIC_RELEASE);
+}
+
+// Every tick while YSF runs: a reply that answers the request ends the wait; none in 6 s is a timeout. A search
+// takes any answer; a link takes the room asked for; an unlink takes "not linked"
+void radio_ysf_wx_tick(uint32_t now_ms)
+{
+	if (wx.view.state != RADIO_WX_WAITING || wx.transmitting)
+		return;
+	if (__atomic_load_n(&wx.ready, __ATOMIC_ACQUIRE)) {
+		static const uint8_t states[] = {
+			[YSF_WX_OFFLINE] = RADIO_WX_OFFLINE, [YSF_WX_BUSY] = RADIO_WX_BUSY,
+			[YSF_WX_UNLINKED] = RADIO_WX_UNLINKED, [YSF_WX_LINKED] = RADIO_WX_LINKED,
+		};
+		uint8_t command = __atomic_load_n(&wx.expected, __ATOMIC_ACQUIRE);
+		uint8_t status = wx.reply.status;
+		if (status != YSF_WX_LINKED ||
+		    (command != YSF_WX_UNLINK && (command != YSF_WX_LINK || wx.room == wx.reply.room))) {
+			memcpy(wx.view.node, wx.reply.node, sizeof(wx.view.node));
+			memcpy(wx.view.name, wx.reply.name, sizeof(wx.view.name));
+			wx.view.node_id = wx.reply.node_id;
+			wx.view.room = wx.reply.room;
+			wx.view.state = states[status];
+			__atomic_store_n(&wx.expected, 0, __ATOMIC_RELEASE);
+		}
+		__atomic_store_n(&wx.ready, false, __ATOMIC_RELEASE);
+	}
+	if (wx.view.state == RADIO_WX_WAITING && now_ms - wx.started_ms >= 6000u) {
+		wx.view.state = RADIO_WX_TIMEOUT;
+		__atomic_store_n(&wx.expected, 0, __ATOMIC_RELEASE);
+	}
+}
+
 static const ysf_engine_hooks_t voice_hooks = {
-	.rx_start = v_start, .rx_voice = v_voice, .rx_end = v_end, .tx_voice = v_tx,
+	.rx_start = v_start, .rx_voice = v_voice, .rx_end = v_end, .tx_voice = v_tx, .rx_fr = wx_frame,
 #if CONFIG_P25 && CONFIG_IMBE
 	.rx_vw = vw_voice, .tx_vw = vw_next,
 #endif
@@ -482,6 +585,7 @@ bool radio_ysf_begin(const channel_t *ch, uint16_t number)
 	}
 	rx_calls_base = tx_calls_base = filler_base = rejects_base = frames_base = voice_base = 0;
 	memset(&air_base, 0, sizeof(air_base));
+	wx_reset();
 	return true;
 }
 
@@ -508,6 +612,7 @@ void radio_ysf_end(void)
 	if (owner != YSF_PATH_NONE)
 		voice_end(owner == YSF_PATH_VW);
 	__atomic_store_n(&voice_path, YSF_PATH_NONE, __ATOMIC_RELEASE);
+	wx_reset();
 	eng = NULL;
 }
 
@@ -630,6 +735,7 @@ bool radio_ysf_poll(radio_ysf_view_t *v)
 		strcpy(n.dest, ev.rx.dest);
 		strcpy(n.src, ev.rx.src);
 	}
+	n.wx_state = wx.view.state;
 	settings_view(&n);
 	bool changed = memcmp(&n, v, sizeof(n)) != 0;
 	*v = n;
@@ -653,6 +759,18 @@ static bool ysf_tx_prepare(void)
 	if (__atomic_load_n(&voice_path, __ATOMIC_ACQUIRE) != configured_path() &&
 	    __atomic_load_n(&rx_request, __ATOMIC_ACQUIRE) == YSF_PATH_NONE)
 		voice_poll();
+	// a WIRES-X request staged: this keying sends it, not voice
+	if (wx.staged) {
+		air_session_tx_preamble(&eng->session, 0x77, 200);
+		wx.transmitting = ysf_engine_tx_prepare_data(eng, wx.unit);
+		if (wx.transmitting && ambe_mode())
+			ambeVoiceStop();
+#if CONFIG_P25 && CONFIG_IMBE
+		else if (wx.transmitting && eng->cfg.dt == YSF_DT_VOICE_FR)
+			p25VoicePause();
+#endif
+		return wx.transmitting;
+	}
 	if (__atomic_load_n(&voice_path, __ATOMIC_ACQUIRE) != configured_path())
 		return false;
 	air_session_tx_preamble(&eng->session, 0x77, 200);
@@ -674,6 +792,11 @@ static bool ysf_tx_go(void)
 {
 	if (eng == NULL || !ysf_engine_tx_go(eng))
 		return false;
+	if (wx.transmitting) {	// the request is on air: from its end, the reply is listened for
+		wx.staged = false;
+		__atomic_store_n(&wx.expected, wx.command, __ATOMIC_RELEASE);
+		return true;
+	}
 	if (ambe_mode()) {
 		// The provider has switched from RX to the TX PHY. Start microphone
 		// PCM now so its buffer, interrupt and encoder belong to this call.
@@ -702,7 +825,7 @@ static bool ysf_tx_go(void)
 
 static void ysf_tx_stop(void)
 {
-	if (eng != NULL) {
+	if (eng != NULL && !wx.transmitting) {	// a request burst ends by itself
 		voice_tx(false);	// the engine fills the frame on air with silence
 		ysf_engine_tx_stop(eng);
 	}
@@ -710,6 +833,8 @@ static void ysf_tx_stop(void)
 
 static void ysf_tx_abort(void)
 {
+	if (wx.staged || wx.transmitting)
+		radio_ysf_wx_refused();
 	if (eng != NULL) {
 		__atomic_store_n(&tx_ambe_ready, false, __ATOMIC_RELEASE);
 		voice_tx(false);
@@ -728,6 +853,7 @@ static void ysf_tx_clear(void)
 		__atomic_store_n(&tx_ambe_ready, false, __ATOMIC_RELEASE);
 		voice_tx(false);
 		ysf_engine_tx_clear(eng);
+		wx.transmitting = false;
 		if (ambe_mode()) {
 			// The radio is back in RX. Re-arm PCM for the next incoming call.
 			ambeVoiceStop();

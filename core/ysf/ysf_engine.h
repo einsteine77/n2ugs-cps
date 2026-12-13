@@ -75,6 +75,7 @@ typedef struct {
 	void (*rx_voice)(const uint8_t vch[9], void *ctx);
 	void (*rx_end)(void *ctx);
 	void (*rx_data)(void *ctx, unsigned index, const uint8_t *data, unsigned len);
+	void (*rx_fr)(const ysf_rx_frame_t *f, void *ctx);	// every Data FR frame (WIRES-X replies), NULL when sync is lost
 	// Transmit, from the provider's task: the next 9-byte AMBE frame, false
 	// when none is ready. NULL: every block is `silence`
 	bool (*tx_voice)(uint8_t vch[9], void *ctx);
@@ -127,6 +128,7 @@ typedef struct {
 	unsigned frame_no;	// next sequence frame to build (0 header, 1..8 CC, 9 terminator)
 	bool tx_started;	// the header is queued
 	volatile bool tx_stop;	// the radio core let go: end at the next frame boundary
+	const uint8_t *tx_burst;	// one finite Data FR unit (a WIRES-X request), owned by the caller until tx_clear
 	bool tx_ended;		// ... and the terminator is queued
 	ysf_call_t call;	// the call being tracked
 	bool played;		// the call in hand passes the squelch
@@ -157,6 +159,9 @@ void ysf_engine_set(ysf_engine_t *e, const ysf_engine_cfg_t *cfg);
 // operator let go: the frame on air is finished and a terminator sent. state: AIR_TX_DONE = switch the
 // transmitter off (hal_radio_t.tx_off), then clear
 bool ysf_engine_tx_prepare(ysf_engine_t *e);
+// One short Data FR transmission carrying data (20 bytes, a WIRES-X request), valid until tx_clear: header, two
+// communication frames, terminator. It ends by itself; only from idle
+bool ysf_engine_tx_prepare_data(ysf_engine_t *e, const uint8_t data[20]);
 bool ysf_engine_tx_go(ysf_engine_t *e);
 void ysf_engine_tx_stop(ysf_engine_t *e);
 void ysf_engine_tx_abort(ysf_engine_t *e);

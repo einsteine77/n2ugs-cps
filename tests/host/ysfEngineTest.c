@@ -14,6 +14,7 @@
 
 #include "ysf/ysf_engine.h"
 #include "ysf/ysf_voice.h"
+#include "ysf/ysf_wiresx.h"
 #include "air/air_syms.h"
 #include "dmr/ambe/ambeFec.h"
 
@@ -630,6 +631,83 @@ static void testVW(bool narrow)
 	ysf_engine_end(&r[1].e);
 }
 
+// WIRES-X (ported with donttellmeimcute nxdn-p25 fork ysf-wiresx patches, GPL-3.0-or-later, lyra XE1POC): the
+// request packets, a request burst through the RF engine, and a reply gathered from Data FR frames
+static void testWiresX(void)
+{
+	static const uint8_t expected[] = { 1, 0x5d, 0x23, 0x5f, ' ', '1', '2', '3', '4', '5', 3, 2 };
+	uint8_t command[YSF_WX_UNIT];
+	CHECK(ysf_wx_request(YSF_WX_LINK, 12345, 1, command) &&
+	      memcmp(command, expected, sizeof(expected)) == 0, "WIRES-X known connect packet");
+	CHECK(!ysf_wx_request(YSF_WX_LINK, 100000, 0, command), "WIRES-X rejects a six-digit room");
+	CHECK(ysf_wx_request(YSF_WX_LINK, 14, 3, command) &&
+	      memcmp(command + 5, "00014", 5) == 0, "WIRES-X preserves leading zeroes");
+	CHECK(ysf_wx_request(YSF_WX_UNLINK, 0, 0, command) && command[2] == 0x2a &&
+	      command[4] == 3 && command[5] == 0xe9, "WIRES-X disconnect packet");
+	CHECK(ysf_wx_request(YSF_WX_DX, 0, 0, command) && command[2] == 0x71 &&
+	      command[4] == 3 && command[5] == 0x30, "WIRES-X discovery packet");
+
+	ysf_engine_cfg_t cfg = base_cfg(YSF_DT_VD_MODE2, false);
+	cfg.silence = NULL;  // A Data FR burst needs no speech frames.
+	begin(0, &cfg, &hooks);
+	begin(1, &cfg, &hooks);
+	CHECK(ysf_engine_tx_prepare_data(&r[0].e, command), "prepare Data FR without a vocoder");
+	prov[0].keyed = true;
+	CHECK(ysf_engine_tx_go(&r[0].e), "start Data FR");
+	for (unsigned i = 0; i < 60 && prov[0].on; i++) {
+		step(0);
+		step(1);
+	}
+	CHECK(ysf_engine_tx_state(&r[0].e) == AIR_TX_DONE &&
+	      prov[0].sent_syms == 4 * YSF_FRAME_DIBITS && !prov[0].underruns,
+	      "Data FR finishes after header, two communications, and terminator");
+	CHECK(r[1].starts == 1 && r[1].ends == 1 && r[1].call.fich.dt == YSF_DT_DATA_FR &&
+	      r[1].call.fich.ft == 1 && r[1].call.fich.fn == 2 && !r[1].nvoice &&
+	      r[1].ndata == 1 && memcmp(r[1].data[0], command, sizeof(command)) == 0,
+	      "WIRES-X payload and FICH survive the RF engine");
+	ysf_engine_tx_clear(&r[0].e);
+	CHECK(!ysf_engine_tx_prepare(&r[0].e), "voice still requires its codec after the Data FR burst");
+	ysf_engine_end(&r[0].e);
+	ysf_engine_end(&r[1].e);
+
+	ysf_wx_rx_t rx = {0};
+	ysf_wx_reply_t reply;
+	uint8_t payload[100];
+	memset(payload, ' ', sizeof(payload));
+	memcpy(payload, "\x00\x5d\x41\x5f\x26" "01234NODE-1    ", 20);
+	payload[35] = '3';
+	memcpy(payload + 36, "00014GB-HUBNET", 14);
+	payload[89] = 3;
+	payload[90] = 0;
+	for (unsigned i = 0; i < 90; i++)
+		payload[90] += payload[i];
+	ysf_rx_frame_t f = { .fich = { .fi = YSF_FI_COMMUNICATION, .dt = YSF_DT_DATA_FR, .ft = 3, .fn = 1 },
+			     .dch_len = 20 };
+	memcpy(f.dch2, payload, 20);
+	CHECK(!ysf_wx_rx_frame(&rx, &f, &reply), "WIRES-X waits for the rest of the reply");
+	f.fich.fn = 3;
+	CHECK(!ysf_wx_rx_frame(&rx, &f, &reply), "WIRES-X discards a reply with a missing frame");
+	f.fich.fn = 1;
+	ysf_wx_rx_frame(&rx, &f, &reply);
+	for (unsigned i = 2; i <= 3; i++) {
+		f.fich.fn = (uint8_t)i;
+		memcpy(f.dch, payload + 20 + (i - 2) * 40, 20);
+		memcpy(f.dch2, payload + 40 + (i - 2) * 40, 20);
+		bool got = ysf_wx_rx_frame(&rx, &f, &reply);
+		CHECK(got == (i == 3), "WIRES-X completes only at FT");
+	}
+	CHECK(reply.command == YSF_WX_LINK && reply.status == YSF_WX_LINKED && reply.room == 14 &&
+	      !strcmp(reply.node, "NODE-1") && !strcmp(reply.name, "GB-HUBNET"), "WIRES-X parses the reply");
+	payload[90] ^= 1;
+	for (unsigned i = 1; i <= 3; i++) {
+		f.fich.fn = (uint8_t)i;
+		memcpy(f.dch2, payload + (i - 1) * 40, 20);
+		if (i > 1)
+			memcpy(f.dch, payload + (i - 1) * 40 - 20, 20);
+		CHECK(!ysf_wx_rx_frame(&rx, &f, &reply), "WIRES-X discards a bad checksum");
+	}
+}
+
 // Replay MSB-first packed AMBE parameters through the firmware's TX engine.
 static int capture_call(const char *mode, const char *output)
 {
@@ -677,6 +755,7 @@ int main(int argc, char **argv)
 	testBadData(YSF_DT_VD_MODE2);
 	testVW(false);
 	testVW(true);
+	testWiresX();
 	printf("ysfEngineTest: %d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }

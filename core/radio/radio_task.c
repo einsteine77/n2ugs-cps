@@ -82,6 +82,10 @@ static radio_nxdn_settings_t pending_nxdn;	// radio_req_nxdn_settings -> the rad
 #endif
 #if CONFIG_YSF
 static radio_ysf_settings_t pending_ysf;	// radio_req_ysf_settings -> the radio task, under view_lock
+#ifdef YSF_WX_SECTION
+__attribute__((section(YSF_WX_SECTION)))
+#endif
+static radio_ysf_wx_view_t shared_ysf_wx;	// WIRES-X's state for the UI, under view_lock (cleared before the first view)
 #endif
 #if CONFIG_AIR_RAW
 static volatile bool bench_held, bench_keyed;	// published sm.air_bench, sm.bench_keyed
@@ -166,6 +170,9 @@ static void publish(void)
 	shared_view = sm.view;
 	dtmf_ready = sm.view.dtmf_ready;
 	radio_sm_shown_view(&sm, &shared_view);	// a roaming survey visit: the screens keep the site it left
+#if CONFIG_YSF
+	radio_ysf_wx_snapshot(&shared_ysf_wx);
+#endif
 	shared_serial = sm.serial;
 	shared_settings = sm.set;
 	settings_published = settings_taken;
@@ -338,6 +345,9 @@ void radio_core_start(void)
 #endif
 #if CONFIG_DMR_EMERGENCY
 	dmr_emergency_set_lock(data_lock, data_unlock);	// the same short copies
+#endif
+#if CONFIG_YSF
+	memset(&shared_ysf_wx, 0, sizeof(shared_ysf_wx));
 #endif
 	view_lock = xSemaphoreCreateMutex();
 	requests = xQueueCreate(RADIO_QUEUE_LEN, sizeof(radio_req_t));
@@ -651,6 +661,23 @@ static void ysf_post(const radio_ysf_settings_t *s, uint8_t quick)
 	post(RREQ_YSF_SET, quick, pdMS_TO_TICKS(50));
 }
 void radio_req_ysf_settings(const radio_ysf_settings_t *s) { ysf_post(s, 0); }
+
+bool radio_req_ysf_wx(uint8_t command, uint32_t room, uint32_t rx_hz)
+{
+	radio_req_t req = { .type = RREQ_YSF_WX, .arg = (int32_t)((room << 8) | command), .arg2 = rx_hz };
+	return requests != NULL && room <= YSF_WX_ID_MAX && send(&req, pdMS_TO_TICKS(50));
+}
+
+void radio_get_ysf_wx(radio_ysf_wx_view_t *out)
+{
+	if (view_lock == NULL) {
+		memset(out, 0, sizeof(*out));
+		return;
+	}
+	xSemaphoreTake(view_lock, portMAX_DELAY);
+	*out = shared_ysf_wx;
+	xSemaphoreGive(view_lock);
+}
 void radio_req_ysf_quick(const radio_ysf_settings_t *s, uint8_t mask) { ysf_post(s, mask); }
 #endif
 

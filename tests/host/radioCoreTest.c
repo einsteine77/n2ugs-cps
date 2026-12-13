@@ -4233,6 +4233,13 @@ void radio_req_nxdn_quick(const radio_nxdn_settings_t *s, uint8_t mask)
 #endif
 #if CONFIG_YSF
 // As radio_task.c does it: the settings to the module, the request to the state machine
+void radio_get_ysf_wx(radio_ysf_wx_view_t *out) { radio_ysf_wx_snapshot(out); }
+bool radio_req_ysf_wx(uint8_t command, uint32_t room, uint32_t rx_hz)
+{
+	radio_req_t r = { RREQ_YSF_WX, (int32_t)((room << 8) | command), rx_hz };
+	radio_sm_request(&sm, &r, now);
+	return true;
+}
 void radio_req_ysf_settings(const radio_ysf_settings_t *s)
 {
 	radio_ysf_set_settings(s);
@@ -12841,6 +12848,98 @@ static void test_ysf_pcm_handoff(void)
 	kv_t3_clear();
 }
 
+// WIRES-X through the radio core (ported with donttellmeimcute nxdn-p25 fork, GPL-3.0-or-later, lyra XE1POC)
+static void wx_reply_on_air(uint8_t code, uint8_t status)
+{
+	uint8_t reply[140], csd[20], air[YSF_FRAME_BYTES];
+	const unsigned end = code == 0x51 ? 127 : 89;
+	ysf_fich f = { .dt = YSF_DT_DATA_FR, .ft = code == 0x51 ? 4 : 3, .cs = YSF_CS_CSD };
+
+	memset(reply, ' ', sizeof(reply));
+	reply[0] = 0;
+	reply[1] = 0x5d;
+	reply[2] = code;
+	reply[3] = 0x5f;
+	reply[4] = 0x26;
+	memcpy(reply + 5, "01234YSFNODE   ", 15);
+	reply[35] = status;
+	if (status == '3')
+		memcpy(reply + 36, "32453KC-WIDE", 12);
+	reply[end] = 3;
+	reply[end + 1] = 0;
+	for (unsigned i = 0; i <= end; i++)
+		reply[end + 1] += reply[i];
+	memcpy(csd, "**********YSFNODE   ", sizeof(csd));
+	for (unsigned i = 0; i < f.ft + 3u; i++) {
+		f.fi = i == 0 ? YSF_FI_HEADER : i == f.ft + 2u ? YSF_FI_TERMINATOR : YSF_FI_COMMUNICATION;
+		f.fn = i == 0 ? 0 : (uint8_t)(i - 1u);
+		const uint8_t *d1 = csd, *d2 = csd;
+		if (f.fi == YSF_FI_COMMUNICATION && f.fn) {
+			d2 = reply + (f.fn - 1u) * 40;
+			if (f.fn > 1)
+				d1 = d2 - 20;
+		}
+		ysf_frame_build(&f, d1, d2, air);
+		for (unsigned pos = 0; pos < sizeof(air);) {
+			unsigned len = sizeof(air) - pos;
+			if (len > AIR_CHUNK / 4)
+				len = AIR_CHUNK / 4;
+			air_deliver(&fair[0], air + pos, (uint16_t)(len * 4u));
+			pos += len;
+		}
+	}
+	run(150);
+}
+
+static void test_ysf_wiresx(void)
+{
+	static const char identity[] = "XE1ABC    DOWN      UP        ";
+	dmr_start(true);
+	sm.set.talk_permit = false;
+	kv_t3_set(CODEPLUG_KEY_MODE_SET + CODEPLUG_KIND_YSF, identity, sizeof(identity) - 1);
+	CHECK(debuglink_radio_feature_op(DL_OP_DMR_FIELDS, (const uint8_t[]){ RADIO_MODE_YSF, 0xff, 0 }, 3) == DL_ST_OK);
+	uint32_t hz = sm.view.ch.rx_hz;
+	sm.set.tx_inhibit = true;
+	CHECK(radio_req_ysf_wx(YSF_WX_LINK, 32453, hz));
+	CHECK(sm.view.ysf.wx_state == RADIO_WX_REFUSED && !hw.keyed);
+	sm.set.tx_inhibit = false;
+	CHECK(radio_req_ysf_wx(YSF_WX_DX, 0, hz));
+	CHECK(sm.view.state == RS_TX && sm.view.tx_auto && hw.keyed && !aud.started);
+	run(1000);
+	CHECK(!hw.keyed && aud.started && sm.view.ysf.wx_state == RADIO_WX_WAITING);
+	wx_reply_on_air(0x51, '2');
+	radio_ysf_wx_view_t wx;
+	radio_get_ysf_wx(&wx);
+	CHECK(sm.view.ysf.wx_state == RADIO_WX_UNLINKED && wx.node_id == 1234 &&
+	      !strcmp(wx.node, "YSFNODE"));
+
+	CHECK(radio_req_ysf_wx(YSF_WX_LINK, 32453, hz));
+	run(1000);
+	wx_reply_on_air(0x41, '3');
+	radio_get_ysf_wx(&wx);
+	CHECK(sm.view.ysf.wx_state == RADIO_WX_LINKED && wx.room == 32453 &&
+	      !strcmp(wx.name, "KC-WIDE"));
+
+	CHECK(radio_req_ysf_wx(YSF_WX_UNLINK, 0, hz));
+	run(1000);
+	wx_reply_on_air(0x41, '2');
+	radio_get_ysf_wx(&wx);
+	CHECK(sm.view.ysf.wx_state == RADIO_WX_UNLINKED && wx.room == 0);
+	CHECK(radio_req_ysf_wx(YSF_WX_DX, 0, hz));
+	run(6200);
+	CHECK(!hw.keyed && sm.view.ysf.wx_state == RADIO_WX_TIMEOUT);
+
+	CHECK(radio_req_ysf_wx(YSF_WX_DX, 0, hz + 100));
+	CHECK(!hw.keyed && sm.view.ysf.wx_state == RADIO_WX_TIMEOUT);
+	req(RREQ_PTT, 1);
+	run(200);
+	CHECK(hw.keyed && aud.started && !sm.view.tx_auto && sm.view.ysf.tx_dt == YSF_DT_VD_MODE2);
+	req(RREQ_PTT, 0);
+	run(500);
+	CHECK(!hw.keyed);
+	kv_t3_clear();
+}
+
 // Quick's DG-ID and destination on a stored YSF channel, as P25's: for now and dotted until a save, which writes
 // only those fields. The tag layer is the real one here: a saved channel reads back with them
 static void test_ysf_quick(void)
@@ -13889,6 +13988,7 @@ int main(int argc, char **argv)
 #if CONFIG_YSF
 	test_ysf_vfo_tx();
 	test_ysf_pcm_handoff();
+	test_ysf_wiresx();
 	test_ysf_quick();
 #endif
 #if CONFIG_YSF && CONFIG_P25 && CONFIG_IMBE

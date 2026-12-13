@@ -15,6 +15,7 @@
 #include "config.h"
 #include "codeplug/codeplug.h"
 #include "ysf/ysf_frame.h"
+#include "ysf/ysf_wiresx.h"
 
 // The YSF settings (RAM only, reset at start-up; ysf.md 8.2): the VFO's, and the shape of what is in force
 typedef struct {
@@ -38,6 +39,19 @@ typedef struct {
 #define RADIO_YSF_LATE		0x08u	// ... was entered without its header
 #define RADIO_YSF_NARROW	0x10u	// the deviation in force is Narrow, else Wide
 
+// WIRES-X room control (docs/spec/ysf.md, "WIRES-X"): the state of the last request and the node's answer
+enum {
+	RADIO_WX_IDLE, RADIO_WX_WAITING, RADIO_WX_LINKED, RADIO_WX_UNLINKED,
+	RADIO_WX_BUSY, RADIO_WX_OFFLINE, RADIO_WX_TIMEOUT, RADIO_WX_REFUSED,
+};
+
+typedef struct {
+	uint32_t node_id, room;		// the node's ID, the room it is linked to (RADIO_WX_LINKED)
+	char node[YSF_CALLSIGN_LEN + 1];	// the node's name
+	char name[17];			// the room's name
+	uint8_t state;			// RADIO_WX_*
+} radio_ysf_wx_view_t;
+
 // The radio view's part (radio_view_t.ysf): the call heard now, or the last one
 typedef struct {
 	uint8_t flags;		// RADIO_YSF_*
@@ -51,6 +65,7 @@ typedef struct {
 	char dest[YSF_CALLSIGN_LEN + 1];	// the call heard's destination call sign
 	char src[YSF_CALLSIGN_LEN + 1];	// its source call sign
 	char talk[YSF_CALLSIGN_LEN + 1];	// what PTT calls (the settings' destination)
+	uint8_t wx_state;	// RADIO_WX_*; the node and room are radio_get_ysf_wx's
 } radio_ysf_view_t;
 
 // Counters for the debug link (any task reads them; the radio task writes them while YSF runs)
@@ -112,6 +127,14 @@ bool radio_ysf_poll(radio_ysf_view_t *v);
 
 void radio_ysf_stats(radio_ysf_stats_t *out);
 void radio_ysf_reset_stats(void);
+
+// WIRES-X (radio task): stage a request (YSF_WX_DX search, YSF_WX_LINK to room, YSF_WX_UNLINK) for the next keying,
+// which sends it as one short Data FR burst; the reply is taken from the Data FR frames heard for 6 s after it
+bool radio_ysf_wx_stage(uint8_t command, uint32_t room, uint32_t now_ms);
+bool radio_ysf_wx_transmitting(void);
+void radio_ysf_wx_refused(void);
+void radio_ysf_wx_tick(uint32_t now_ms);
+void radio_ysf_wx_snapshot(radio_ysf_wx_view_t *out);
 #endif
 
 #endif
