@@ -17,10 +17,14 @@ line, add the user's copyright below ours, never in place of it, and tell the us
 
 ## Hard rules
 
-1. **Clean room.** Never open, read, search or copy another radio firmware's source (the aftermarket firmware,
-   OpenRTX, MMDVMHost or any GPL code), vendor SDKs under restrictive licenses, or disassembly. Work from `docs/spec/`,
-   datasheets, public standards (ETSI TS 102 361-1..4, the MMDVM protocol) and permissively licensed code. The full
-   rules are in [docs/CLEANROOM.md](docs/CLEANROOM.md). If a task seems to need foreign code, stop and ask.
+1. **Clean room (upstream RadioFoundry) and this fork.** RadioFoundry itself is clean room: never open, read, search
+   or copy another radio firmware's source, vendor SDKs under restrictive licenses, or disassembly
+   ([docs/CLEANROOM.md](docs/CLEANROOM.md)). **This branch is the N2UGS fork, GPL-3.0-or-later as a whole** (README.md):
+   GPL-3.0-compatible code from other open DM-32UV firmware projects (lyra XE1POC's DM32-nxdn-p25, WaveX) may be
+   ported here, keeping its `SPDX-License-Identifier: GPL-3.0-or-later` and its authors' copyright lines, with the
+   source named in the file header. Never bring in non-commercial, proprietary or license-unknown code, vendor SDKs or
+   disassembly, and never offer GPL-derived files back to RadioFoundry upstream. If a task needs code under any other
+   license, stop and ask.
 2. **Never commit** the AMBE codec, stock firmware images, bootloader keys, memory or flash dumps, or audio recordings.
    `codecs/` and `build/` are ignored for that reason. Don't weaken those ignore rules.
 3. **SPDX header on every new file**, in the style of its neighbors:
