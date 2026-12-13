@@ -202,3 +202,47 @@ the debug link and zone import. The channel format is
 (data type, deviation, DG-IDs, destination call sign) and a 30-byte
 radio-wide identity record (source, downlink and uplink call signs). The
 web editor's `mode_ysf.js` is still to be written against that format.
+
+## 9. WIRES-X
+
+Room control through a WIRES-X node: a YSFGateway hotspot (Pi-Star, WPSD) or a Yaesu node that offers WIRES-X by radio.
+Ported from lyra XE1POC's nxdn-p25 fork (github.com/donttellmeimcute) (GPL-3.0-or-later): `core/ysf/ysf_wiresx.c`, the glue in
+`core/radio/radio_ysf.c`, the screen in `core/ui/ui_wiresx.c`. The layout interoperates with YSFGateway's WIRES-X
+handler.
+
+### 9.1 Request
+
+One short Data FR transmission per command: header, two communication frames (FT 1), terminator. Group call to ALL
+(destination `**********`), the radio's source call sign as both source and downlink, uplink blank. The 20-byte unit is
+the second DCH of FN 1:
+
+| Byte | Search (DX) | Connect | Disconnect |
+|---|---|---|---|
+| 0 | serial | serial | serial |
+| 1-3 | `5D 71 5F` | `5D 23 5F` | `5D 2A 5F` |
+| 4 | ETX `03` | space | ETX `03` |
+| 5-9 | checksum, spaces | room ID, 5 ASCII digits | checksum, spaces |
+| 10 | spaces | ETX `03` | spaces |
+| 11 | | checksum | |
+
+The checksum is the byte sum of everything up to and including ETX. The rest is spaces. `radio_req_ysf_wx` takes the
+request on the YSF channel shown, idle and allowed to transmit, tied to its receive frequency; the transmission ends
+by itself (`tx_auto`).
+
+### 9.2 Reply
+
+Data FR frames FN 1..FT (FT 2..7), each carrying 20 bytes in DCH-2 (FN 1) or 40 bytes in DCH-1 and DCH-2 (FN 2 on).
+A frame out of order or a failed CRC drops the reply. Bytes 1-4 are `5D 51 5F 26` (search) or `5D 41 5F 26`
+(connect / disconnect), 5-9 the node ID, 10-19 its name, 35 its status (`0` offline, `1` busy, `2` not linked, `3`
+linked). Linked: bytes 36-40 the room ID, 41-56 its name. Then ETX and the checksum. Frames with DG-ID 0 or the
+channel's DG-IDs are taken for 6 s after the request ends; none is "No reply".
+
+### 9.3 Favorite rooms
+
+Codeplug settings key `0x7E05` (`CODEPLUG_KEY_FORK_WX_ROOMS`), written by the N2UGS editor: `01`, the count (up to 16),
+then per room a u24 room ID (little endian, 1-99999), the name's length (0-16) and the name (Latin-1). The WIRES-X
+screen lists them between Connect by ID and Disconnect.
+
+### 9.4 Not checked
+
+On-air interoperability with a YSFGateway hotspot or a Yaesu node.

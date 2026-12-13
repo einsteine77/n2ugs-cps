@@ -435,6 +435,25 @@ A YSF channel comes from the radio (the VFO: in YSF, open **Channels**, **New ch
 - **DG-ID** (0-127), **Data type** (V/D-1, Data FR, DN, VW) and **Destination** (up to 10 characters) are in the channel's settings. DG-ID 0 receives every DG-ID. The call signs the radio sends (source, downlink, uplink) are set only from a computer for now (`rfoundry_debug.py radio ysf`).
 - Scan stops on YSF channels and holds on a call you would hear there, at a deviation the radio can receive. Dual watch takes one as A or B.
 
+### WIRES-X
+
+On a YSF channel or the YSF VFO, **Quick** then **9** (WX) opens WIRES-X. A side key can open it too
+(**Settings › Keys**, "WIRES-X"). It talks to a WIRES-X node: a hotspot running YSFGateway (Pi-Star, WPSD) or a Yaesu
+node that offers WIRES-X by radio.
+
+| Row | What it does |
+|---|---|
+| Find node | Asks which node answers and which room it is linked to |
+| Connect by ID | **OK**, type the 5-digit room ID, **OK** |
+| A favorite room | Connects to it (the list comes from the Codeplug Editor's WIRES-X tab) |
+| Disconnect | Asks the node to drop the room |
+| Status, Node, Room | The node's answer |
+
+Each command is one short transmission. Wait for the node's answer before you talk. "No reply" after about 6 s: check
+the radio's YSF call sign, the frequencies and the deviation. For a hotspot, use its frequencies, data type DN,
+destination ALL and DG-ID 00 to start. Set the channel's deviation to match the hotspot's MMDVMHost `LowDeviation`
+(0: Wide, 1: Narrow). WIRES-X hasn't been checked on the air yet.
+
 ### Leaving the VFO
 
 Press **OK**, **4**, then **OK** on the VFO row again ("Back to channels"). Or pick a zone or channel. A **VFO/MR** key
