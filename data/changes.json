@@ -2,6 +2,40 @@
  "about": "What's new, newest first. The site shows the first entry once to each visitor (static/js/whatsnew.js); the What's new button shows it again. Add an entry with each firmware or CPS release.",
  "releases": [
   {
+   "id": "2026.12.13-cp29",
+   "date": "2026-12-13",
+   "firmware": "2026.12.13-cp29-n2ugs",
+   "cps": "2026.12.13",
+   "en": {
+    "title": "N2UGS Firmware cp29: WIRES-X (experimental)",
+    "firmware": [
+     "WIRES-X room control on YSF channels: Quick › 9 (WX) opens it. Find the node, connect to a room by its 5-digit ID or from your favorites, disconnect, and see the node's answer and the linked room.",
+     "A new WIRES-X key function opens the WIRES-X screen from Home.",
+     "Works with a YSFGateway hotspot (Pi-Star, WPSD) or a Yaesu node that offers WIRES-X by radio. Not yet checked on the air: reports welcome."
+    ],
+    "cps": [
+     "A new WIRES-X Rooms tab: up to 16 favorite rooms by name and ID, listed on the radio's WIRES-X screen.",
+     "WIRES-X can be assigned to a key.",
+     "A YSF channel's deviation now says which hotspot setting it matches (LowDeviation 0: Wide, 1: Narrow)."
+    ],
+    "note": "WIRES-X needs cp29 or later on the radio. Update the firmware first, then write your favorite rooms from the editor."
+   },
+   "es": {
+    "title": "Firmware N2UGS cp29: WIRES-X (experimental)",
+    "firmware": [
+     "Control de salas WIRES-X en canales YSF: Menú rápido › 9 (WX) lo abre. Busca el nodo, conecta a una sala por su ID de 5 dígitos o desde tus favoritas, desconecta y ve la respuesta del nodo y la sala enlazada.",
+     "Una nueva función de tecla WIRES-X abre la pantalla WIRES-X desde Inicio.",
+     "Funciona con un hotspot YSFGateway (Pi-Star, WPSD) o un nodo Yaesu que ofrezca WIRES-X por radio. Aún sin probar en el aire: se agradecen reportes."
+    ],
+    "cps": [
+     "Nueva pestaña Salas WIRES-X: hasta 16 salas favoritas por nombre e ID, que aparecen en la pantalla WIRES-X de la radio.",
+     "WIRES-X se puede asignar a una tecla.",
+     "La desviación de un canal YSF ahora indica qué ajuste del hotspot corresponde (LowDeviation 0: Ancha, 1: Estrecha)."
+    ],
+    "note": "WIRES-X necesita cp29 o posterior en la radio. Actualiza primero el firmware y después escribe tus salas favoritas desde el editor."
+   }
+  },
+  {
    "id": "2026.12.12-cp28",
    "date": "2026-12-12",
    "firmware": "2026.12.12-cp28-n2ugs",

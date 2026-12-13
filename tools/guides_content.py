@@ -354,7 +354,7 @@ PAGES.append(dict(slug="compare", nav="Firmware compared", crumb="DM-32UV firmwa
 <h2 id="table">At a glance</h2>
 <table><thead><tr><th>Project</th><th>What it is</th><th>Digital modes</th><th>Trunking</th><th>Install</th><th>License</th></tr></thead><tbody>
 <tr><td>Stock Baofeng</td><td>Factory firmware + Windows CPS</td><td>DMR</td><td>No</td><td>Baofeng's Windows tools</td><td>Proprietary</td></tr>
-<tr class="us"><td><strong>N2UGS Firmware</strong> (this site)</td><td>Firmware + browser flasher + browser CPS</td><td>DMR, P25, NXDN, D-STAR, M17, YSF</td><td>P25 Phase 1 and DMR Tier III / Connect Plus, following the control channel</td><td>Browser (Chrome/Edge)</td><td>GPL-3.0 firmware, MIT site</td></tr>
+<tr class="us"><td><strong>N2UGS Firmware</strong> (this site)</td><td>Firmware + browser flasher + browser CPS</td><td>DMR, P25, NXDN, D-STAR, M17, YSF with WIRES-X room control (experimental)</td><td>P25 Phase 1 and DMR Tier III / Connect Plus, following the control channel</td><td>Browser (Chrome/Edge)</td><td>GPL-3.0 firmware, MIT site</td></tr>
 <tr><td>WaveX</td><td>Firmware with a phone-style app interface</td><td>DMR, P25, NXDN, YSF with WIRES-X, M17, D-STAR, dPMR</td><td>P25 Phase 1 and DMR Tier III, receive</td><td>Browser</td><td>GPL-3.0</td></tr>
 <tr><td>RadioFoundry</td><td>One firmware for several DMR radios + web installer and editor</td><td>DMR, P25, NXDN on the DM-32UV</td><td>P25 (Phase 1; Phase 2 receive)</td><td>Browser</td><td>MIT</td></tr>
 <tr><td>NXDN-P25-DM32</td><td>Multimode firmware + web CPS and flasher</td><td>DMR, P25, NXDN, M17, YSF, D-STAR</td><td>P25, DMR Tier III and NXDN Type-C listed, not yet tested on a real system per the project</td><td>Browser (Chrome/Edge)</td><td>GPL-3.0</td></tr>
@@ -368,6 +368,7 @@ PAGES.append(dict(slug="compare", nav="Firmware compared", crumb="DM-32UV firmwa
 <li><strong>Trunking that follows the control channel:</strong> P25 Phase 1 and DMR Tier III / Connect Plus, with a listen-only scanner mode, talkgroup picking, and a SITE lock marker. <a href="{root}guides/dm-32uv-p25-dmr-trunking/">Guide</a>.</li>
 <li><strong>APRS street map</strong> on the radio, built from OpenStreetMap in the editor. <a href="{root}guides/dm-32uv-aprs-map/">Guide</a>.</li>
 <li><strong>MDC-1200</strong> caller ID decode and send, and <strong>Quick Call II fire tone alerts</strong>. <a href="{root}guides/dm-32uv-fire-tones-mdc1200/">Guide</a>.</li>
+<li><strong>WIRES-X room control</strong> on YSF (cp29, experimental): find the node, connect by room ID or from favorite rooms set in the CPS, disconnect. Ported from lyra XE1POC's code.</li>
 <li><strong>A full browser CPS:</strong> RadioReference P25 system import, RadioID.net database, CSV / CHIRP / qdmr YAML, a problems checker, English and Spanish, offline app. <a href="{root}guides/program-dm-32uv-cps/">Guide</a>.</li>
 <li><strong>Reversible:</strong> the flasher backs up first and never writes the bootloader. <a href="{root}guides/dm-32uv-troubleshooting/">Restore guide</a>.</li>
 </ul>

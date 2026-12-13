@@ -10,11 +10,11 @@ import { recordSize, extent, convert, readHeader } from "../codeplug/iddb.js?v=a
 import { openBundle, bundleFolder } from "../flasher/backup.js?v=31a84ce894";
 import { unzip } from "../flasher/zip.js?v=1a8b14e683";
 import { equal, startsWith, toHex } from "../flasher/bytes.js?v=b13dcbcbc9";
-import { classify } from "../codeplug/detect.js?v=839526ae17";
-import { importStock, STOCK, RDT_MD380 } from "../codeplug/stock_tyt.js?v=25661c4d81";
-import { DM32_STOCK, importStock as importDm32 } from "../codeplug/stock_baofeng.js?v=35dc6fadc8";
-import { empty, encode } from "../codeplug/model.js?v=5c84a43a7e";
-import { KEY_BASE, KEY_MAX, withoutSecrets } from "../codeplug/channelmodes.js?v=777a3d0fcc";
+import { classify } from "../codeplug/detect.js?v=3ed3b719d4";
+import { importStock, STOCK, RDT_MD380 } from "../codeplug/stock_tyt.js?v=2fd3d5d6e2";
+import { DM32_STOCK, importStock as importDm32 } from "../codeplug/stock_baofeng.js?v=e1e9170109";
+import { empty, encode } from "../codeplug/model.js?v=2386ef5e26";
+import { KEY_BASE, KEY_MAX, withoutSecrets } from "../codeplug/channelmodes.js?v=ffd3d763d0";
 import { areaForWrite, decodeArea, putArea, KV_ADDR, KV_SIZE } from "../codeplug/kv.js?v=4217a3fb1e";
 
 // code: the editor.err.* text; params: what the file was, for the error report (never its contents)

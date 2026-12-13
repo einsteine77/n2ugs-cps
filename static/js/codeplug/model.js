@@ -13,15 +13,16 @@ import {
 	ZONE_BITMAP, ZONE_DATA, ZONE_RECORD, CONTACTS, CONTACT_SIZE, decodeContact, encodeContact, LIST_COUNTS, LISTS,
 	LIST_SIZE, decodeList, encodeList, DTMF_CONTACTS, decodeDtmf, encodeDtmf, validDtmf, APRS_BASE, APRS_SIZE,
 	decodeAprs, encodeAprs, decodeGeneral, encodeGeneral, VFO, LUCZ,
-} from "./records.js?v=4afcd01af9";
+} from "./records.js?v=14f388a515";
 import { parseTone, nameBytes } from "./fields.js?v=33f6aa5be1";
 import { readHeader } from "./iddb.js?v=acc878c452";
 import { decodeChannelMdc, mdcDmrId, validateChannelMdc } from "./mdctx.js?v=8d56a2f97e";
 import { decodeMdc, withMdcContacts, encodeMdcTable, encodeMdcIddb, validateMdc } from "./mdcunits.js?v=ac7b2835aa";
 import { decodeFire, encodeFire, OLD_FIRE_KEYS, validateFire } from "./firetones.js?v=8641bd74ec";
 import { decodeIdRanges, encodeIdRanges, validateIdRanges } from "./idranges.js?v=f1121f8a35";
+import { decodeWxRooms, encodeWxRooms, validateWxRooms } from "./wxrooms.js?v=8a9ec0bd19";
 import { decodeArea, keyValid, KEYS, RECORD_KEYS, recordValid, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=4217a3fb1e";
-import { decodeModes, encodeModes, syncModes, setKind, removeModes, validateModes, modeAreaUse, MODE_LIMITS } from "./channelmodes.js?v=777a3d0fcc";
+import { decodeModes, encodeModes, syncModes, setKind, removeModes, validateModes, modeAreaUse, MODE_LIMITS } from "./channelmodes.js?v=ffd3d763d0";
 
 import { decodeKpg, encodeKpg, syncKpg } from "./kpg.js?v=80eb835bbb";
 import { decodeContactModes, encodeContactModes, idOutOfRange, decodeContactSystems, encodeContactSystems } from "./contactmodes.js?v=2fb97fcd24";
@@ -35,7 +36,7 @@ export function decode(image) {
 	const b = image.bytes;
 	const m = {
 		general: decodeGeneral(b),
-		channels: [], vfo: [], zones: [], contacts: [], rxLists: [], dtmfContacts: [], aprs: [], systems: [], scanLists: [], fireTones: [], mdcUnits: [], mdcTable: [],
+		channels: [], vfo: [], zones: [], contacts: [], rxLists: [], dtmfContacts: [], aprs: [], systems: [], scanLists: [], fireTones: [], mdcUnits: [], mdcTable: [], wxRooms: [],
 		iddb: readHeader(b),
 		base: image,
 	};
@@ -80,6 +81,7 @@ export function decode(image) {
 	decodeHideTg(m, b);	// W2WFP
 	decodeFire(m, b);	// N2UGS: fire tone departments and the channels that watch them
 	decodeIdRanges(m, b);	// N2UGS: names for spans of unit IDs
+	decodeWxRooms(m, b);	// N2UGS: WIRES-X favorite rooms
 	decodeKpg(m, b);	// W2WFP: systems, personalities, linked copies
 	decodeScans(m, b);	// W2WFP: scan lists, and the list each zone scans
 	decodeContactModes(m, b);	// W2WFP: each contact's mode
@@ -277,6 +279,7 @@ function encodeAll(m) {
 	encodeModes(m, b, () => channelNames(m.base.bytes));
 	encodeFire(m, b);	// N2UGS: the old color boot image's area holds the fire tones (after the channels' numbers)
 	encodeIdRanges(m, b);	// N2UGS
+	encodeWxRooms(m, b);	// N2UGS: WIRES-X favorite rooms (settings area key 0x7E05)
 	fixLucz(b, m);
 	return img;
 }
@@ -463,6 +466,7 @@ export function validate(m, { bands = null, features = null } = {}) {
 	}
 	validateFire(m, err, warn);	// N2UGS
 	validateIdRanges(m, err, warn);	// N2UGS
+	validateWxRooms(m, err, warn);	// N2UGS
 	validateModes(m, err, warn, { features, baseNames: () => (m.base ? channelNames(m.base.bytes) : new Map()) });
 	// The settings area's size (kv.js encodeArea throws "codeplug settings area full"): the lists' keys are counted with
 	// every other family's, so a codeplug that grew past its sector is a Problem before the save fails

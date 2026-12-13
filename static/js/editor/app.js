@@ -5,40 +5,41 @@
 // written back to the radio. Everything runs in the page; the codeplug never leaves it unless the user puts it in a
 // bug report (report.js). The working codeplug is kept in this browser (IndexedDB) so a reload doesn't lose edits.
 
-import { openRrImport } from "./rrpart.js?v=a90895804a";
-import { w2RadioPart } from "./w2radio.js?v=de4220d3bb";
-import { personalityTab } from "./kpg.js?v=7e75d1cc10";
-import { scanTab } from "./scan.js?v=fd6edfef80";
-import { talkgroupsTab } from "./talkgroups.js?v=848e2e398e";
+import { openRrImport } from "./rrpart.js?v=69e031c0ae";
+import { w2RadioPart } from "./w2radio.js?v=9729467919";
+import { personalityTab } from "./kpg.js?v=762203f8c9";
+import { scanTab } from "./scan.js?v=46290265da";
+import { talkgroupsTab } from "./talkgroups.js?v=18b9c2e26b";
 import { isTalkgroup } from "../codeplug/contactfolders.js?v=350075d87d";
 import { supportAfterSuccess } from "../support.js?v=10ba9525e4";
 import { h, t, ROOT, HOME, button, notice, download, progressBar, num as fmtNum, date as fmtDate } from "../flasher/dom.js?v=324137b649";
 import { equal } from "../flasher/bytes.js?v=b13dcbcbc9";
 import { SerialStream, serialSupported, serialApi, N2UGS_USB, browserErrorKey, knownRadioPort } from "../flasher/link.js?v=876e3dd967";
 import { CodeplugImage, IDDB_HEADER, EDITOR_REGIONS } from "../codeplug/image.js?v=703fd88836";
-import { decode, encode, empty, remove, validate, newChannel, newContact, numberAll, assignNumbers } from "../codeplug/model.js?v=5c84a43a7e";
-import { LIMITS, decodeGeneral } from "../codeplug/records.js?v=4afcd01af9";
+import { decode, encode, empty, remove, validate, newChannel, newContact, numberAll, assignNumbers } from "../codeplug/model.js?v=2386ef5e26";
+import { LIMITS, decodeGeneral } from "../codeplug/records.js?v=14f388a515";
 import { BOOT_IMAGE_EDGE, packBootImage } from "../codeplug/bootimage.js?v=6e2dafd957";
-import { CpsSerial, TransportError, estimate, keepIdentity, IDENTITY, iddbRanges } from "../codeplug/transport.js?v=0647d75a9a";
+import { CpsSerial, TransportError, estimate, keepIdentity, IDENTITY, iddbRanges } from "../codeplug/transport.js?v=a81f55e374";
 import { FastError } from "../codeplug/fastlink.js?v=6edb4f663a";
 import { areaForWrite, KEYS, RECORD_KEYS, SIG_STEPS, SIG_HZ_MAX, SIG_HZ_UNIT, SIG_MS_MAX, recordValid, sameRecord } from "../codeplug/kv.js?v=4217a3fb1e";
 import { toSerial, CLICK_WAIT_MS } from "../flasher/netmode.js?v=b609664e43";
 import { convert as convertDb, readHeader as dbHeader } from "../codeplug/iddb.js?v=acc878c452";
-import { convertIddb, iddbEnd } from "../codeplug/sources/output.js?v=7a7c834af5";
+import { convertIddb, iddbEnd } from "../codeplug/sources/output.js?v=0fe5104f85";
 import { FakeCpsRadio } from "../codeplug/fakecps.js?v=96fe220db6";
 import { Grid } from "./grid.js?v=77fe694e63";
-import { History } from "./undo.js?v=15572a7b77";
+import { History } from "./undo.js?v=9a46b10591";
 import { unitHex, mdcIddbChanged } from "../codeplug/mdcunits.js?v=ac7b2835aa";
 import { mdcHex, parseMdcId } from "../codeplug/mdctx.js?v=8d56a2f97e";
 import { FIRE_MAX, QC2_GROUPS, newFireTone, playFire } from "../codeplug/firetones.js?v=8641bd74ec";
 import { ID_RANGE_MAX, newIdRange } from "../codeplug/idranges.js?v=f1121f8a35";
-import { bulkColumns, columns, channelForm, formDialog, membersDialog, refLabel, parseAreaKey } from "./views.js?v=c289e392d6";
-import { systemsTab, systemsShown, modeSettingsPart, keyringPart } from "./modesview.js?v=9b7fdd1ef8";
+import { WX_ROOM_MAX, newWxRoom } from "../codeplug/wxrooms.js?v=8a9ec0bd19";
+import { bulkColumns, columns, channelForm, formDialog, membersDialog, refLabel, parseAreaKey } from "./views.js?v=ef254d9226";
+import { systemsTab, systemsShown, modeSettingsPart, keyringPart } from "./modesview.js?v=70af62e615";
 import { drawBootPreview, BOOT_PREVIEW_WIDTH, BOOT_PREVIEW_HEIGHT } from "./bootpreview.js?v=68ddc1886b";
-import { syncModes, withoutSecrets, MODE_KEY } from "../codeplug/channelmodes.js?v=777a3d0fcc";
-import { openFile, saveBytes, secretFreeBytes, stockAesAreaForWrite, tftpBytes, datedName, FileError, imageFrom, saveDraft, loadDraft, clearDraft } from "./files.js?v=961d612704";
+import { syncModes, withoutSecrets, MODE_KEY } from "../codeplug/channelmodes.js?v=ffd3d763d0";
+import { openFile, saveBytes, secretFreeBytes, stockAesAreaForWrite, tftpBytes, datedName, FileError, imageFrom, saveDraft, loadDraft, clearDraft } from "./files.js?v=e799a318fa";
 import { extensions } from "./extensions.js?v=f1b127df20";
-import "./parts.js?v=7932a6c687";
+import "./parts.js?v=2a804ff378";
 import { aprsMapTab } from "./aprsmappart.js?v=be7784c691";
 import * as diag from "../diag.js?v=0363cffb3c";
 import { initReporting, reportedLine } from "../report.js?v=44ba5c4d9c";
@@ -50,7 +51,7 @@ const TAB_GROUPS = [
 	["", ["radio"]],
 	["memory", ["channels", "zones", "w2scan", "w2pers"]],
 	["calling", ["talkgroups", "contacts", "idRanges", "rxLists", "dtmfContacts", "mdcUnits", "fireTones"]],
-	["network", ["systems", "aprs", "aprsMap", "iddb"]],
+	["network", ["systems", "aprs", "aprsMap", "wxRooms", "iddb"]],
 	["check", ["problems"]],
 ];
 // 20 px line icons, drawn for this editor
@@ -66,6 +67,7 @@ const TAB_ICONS = {
 	rxLists: "M4 13h4l2 3h4l2-3h4M4 13l2.5-8h11L20 13v6H4zM9 9h6",
 	dtmfContacts: "M6 4h.01M12 4h.01M18 4h.01M6 10h.01M12 10h.01M18 10h.01M6 16h.01M12 16h.01M18 16h.01M12 21h.01",
 	mdcUnits: "M4 7h11v10H4zM15 10l5-3v10l-5-3M7 10h2M7 13h5",
+	wxRooms: "M12 20a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM8.5 14.5a5 5 0 0 1 7 0M5.5 11.5a9.2 9.2 0 0 1 13 0M2.5 8.5a13.4 13.4 0 0 1 19 0",
 	fireTones: "M12 3c1.5 3.2 5 5.4 5 10a5 5 0 0 1-10 0c0-2.2 1-3.8 2.2-5 .3 1.6 1 2.6 2 3 .1-3 .3-5.4.8-8zM10.5 17.5a1.5 1.5 0 0 0 3 0c0-1-.8-1.8-1.5-2.8-.7 1-1.5 1.8-1.5 2.8z",
 	aprs: "M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
 	aprsMap: "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14",
@@ -96,8 +98,8 @@ function tabIcon(k) {
 	return svg;
 }
 
-const TABS = ["radio", "channels", "zones", "w2scan", "w2pers", "talkgroups", "contacts", "idRanges", "rxLists", "dtmfContacts", "mdcUnits", "fireTones", "aprs", "aprsMap", "systems", "iddb", "problems"];
-const TABLE_MAX = { channels: LIMITS.channels, zones: LIMITS.zones, contacts: LIMITS.contacts, rxLists: LIMITS.rxLists, dtmfContacts: LIMITS.dtmfContacts, aprs: LIMITS.aprs, fireTones: FIRE_MAX, idRanges: ID_RANGE_MAX, mdcUnits: 65536 * 68 };	// MDC units: the ID database's, not contact slots
+const TABS = ["radio", "channels", "zones", "w2scan", "w2pers", "talkgroups", "contacts", "idRanges", "rxLists", "dtmfContacts", "mdcUnits", "fireTones", "aprs", "aprsMap", "wxRooms", "systems", "iddb", "problems"];
+const TABLE_MAX = { channels: LIMITS.channels, zones: LIMITS.zones, contacts: LIMITS.contacts, rxLists: LIMITS.rxLists, dtmfContacts: LIMITS.dtmfContacts, aprs: LIMITS.aprs, fireTones: FIRE_MAX, idRanges: ID_RANGE_MAX, wxRooms: WX_ROOM_MAX, mdcUnits: 65536 * 68 };	// MDC units: the ID database's, not contact slots
 
 const S = {
 	model: null,
@@ -199,6 +201,7 @@ function refresh() {
 		rxLists: S.model.rxLists.length, dtmfContacts: S.model.dtmfContacts.length, aprs: S.model.aprs.length,
 		fireTones: (S.model.fireTones ??= []).length,
 		idRanges: (S.model.idRanges ??= []).length,
+		wxRooms: (S.model.wxRooms ??= []).length,
 		mdcUnits: (S.model.mdcUnits ??= []).length,
 		systems: S.model.systems?.length || 0, w2scan: S.model.scanLists?.length || 0, w2pers: S.model.w2systems?.length || 0,
 		talkgroups: S.model.contacts.filter(isTalkgroup).length, iddb: S.model.iddb?.count || 0, problems: p.length,
@@ -405,6 +408,7 @@ function blank(tab) {
 	}
 	case "fireTones": return newFireTone(fireName(S.model.fireTones));
 	case "idRanges": return newIdRange(S.model.idRanges);
+	case "wxRooms": return newWxRoom(S.model.wxRooms);
 	case "aprs": return { number: null, name: "APRS", ssid: 7, lat: 0, lon: 0, path1: "WIDE1-1", path2: "", symTable: "/", symCode: ">", comment: "", txHz: 0, baud300: false, useFixed: false, qsy: false, silent: false, ambiguity: 0 };
 	}
 }

@@ -12,7 +12,7 @@ import { t3Kind, t3System } from "./mode_t3.js?v=98efba3ff6";
 import { p25Kind, p25TrunkKind, p25System } from "./mode_p25.js?v=cb26d9ea3d";
 import { nxdnKind, nxdnScramblerKind } from "./mode_nxdn.js?v=7492ae3cf5";
 import { amKind } from "./mode_am.js?v=ae5812568d";
-import { ysfKind } from "./mode_ysf.js?v=d2c2a3b748";
+import { ysfKind } from "./mode_ysf.js?v=02eacd32fc";
 
 import { m17Kind } from "./mode_m17.js?v=26a460e50d";
 import { dstarKind } from "./mode_dstar.js?v=be167b4ff5";

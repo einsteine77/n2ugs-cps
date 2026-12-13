@@ -46,7 +46,7 @@ const KEYS_MARKER = 0x4B02, KEYS_MARKER_V1 = 0x4B01;
 // keyfn_t (keyassign.h), in its order: append only
 export const KEY_FNS = ["default", "none", "monitor", "talkTarget", "power", "zoneUp", "zoneDown", "scan", "emergency",
 	"hearAll", "monitorLatch", "keyLock", "callBack", "homeZone", "copyVfo", "dualWatch", "ab", "vfoToggle", "toneBurst", "talkLabel",
-	"dmrReplay", "nightMode", "scanMode", "brightDark", "aprsMap"];	// this fork's order: lyra's DMR replay is 20, W2WFP's after it; N2UGS: the APRS Map 24
+	"dmrReplay", "nightMode", "scanMode", "brightDark", "aprsMap", "wiresx"];	// this fork's order: lyra's DMR replay is 20, W2WFP's after it; N2UGS: the APRS Map 24, WIRES-X 25
 export const KEY_FN_RETIRED = [9, 10];		// read as Default
 export const KEY_FN_PRESS_ONLY = [2, 18];	// Monitor, Tone burst: no long press (and never on a home key)
 export const KEY_FN_HOLD_ONLY = [8];		// Emergency: hold only

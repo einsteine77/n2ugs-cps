@@ -12,7 +12,7 @@
 
 import { CodeplugImage, EDITOR_REGIONS, IDDB_HEADER, CODEPLUG_SPAN } from "./image.js?v=703fd88836";
 import { readHeader, extent, AREA1, AREA1_SIZE, AREA2 } from "./iddb.js?v=acc878c452";
-import { GENERAL, BOOT_TEXT } from "./records.js?v=4afcd01af9";
+import { GENERAL, BOOT_TEXT } from "./records.js?v=14f388a515";
 import { Link, probe, whyNoAnswer } from "../flasher/link.js?v=876e3dd967";
 import { crc32, sleep } from "../flasher/bytes.js?v=b13dcbcbc9";
 import { encodeBlock } from "../flasher/lz4.js?v=047bf2e6c1";
