@@ -29,7 +29,7 @@ Settings (environment, /etc/n2ugs-stats.env under systemd):
     STATS_DB             database file (default ./stats.db)
     STATS_BIND           address to listen on (default 127.0.0.1: cloudflared runs beside it)
     STATS_PORT           port (default 8787)
-    STATS_ORIGINS        pages allowed to report, comma separated (default https://einsteine77.github.io)
+    STATS_ORIGINS        pages allowed to report, comma separated (default https://www.flashmydm32.com,https://einsteine77.github.io)
     STATS_USER           login name for the stats page (default n2ugs)
     STATS_PASSWORD_HASH  pbkdf2_sha256:<iterations>:<salt hex>:<hash hex>, from hash-password; unset: page locked
     STATS_TRAIL_DAYS     days a flash's step log is kept (default 90)
@@ -58,7 +58,7 @@ VERSION = "1.0.0"
 DB_PATH = os.environ.get("STATS_DB", str(HERE / "stats.db"))
 BIND = os.environ.get("STATS_BIND", "127.0.0.1")
 PORT = int(os.environ.get("STATS_PORT", "8787"))
-ORIGINS = {o.strip().rstrip("/") for o in os.environ.get("STATS_ORIGINS", "https://einsteine77.github.io").split(",") if o.strip()}
+ORIGINS = {o.strip().rstrip("/") for o in os.environ.get("STATS_ORIGINS", "https://www.flashmydm32.com,https://einsteine77.github.io").split(",") if o.strip()}
 USER = os.environ.get("STATS_USER", "n2ugs")
 PASSWORD_HASH = os.environ.get("STATS_PASSWORD_HASH", "")
 TRAIL_DAYS = int(os.environ.get("STATS_TRAIL_DAYS", "90"))

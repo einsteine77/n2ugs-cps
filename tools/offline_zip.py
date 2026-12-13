@@ -175,12 +175,12 @@ README = """N2UGS CPS Codeplug Editor — copia sin conexión / offline copy
 ES  Abre codeplug-editor-es.html con cualquier navegador moderno (doble clic, sin servidor ni conexión).
     Edita canales, zonas, contactos, listas y ajustes, importa/exporta CSV y YAML de qdmr, y guarda el
     codeplug como .bin para escribirlo luego en la radio. La transferencia por USB necesita la app
-    instalada o el sitio (https://einsteine77.github.io/n2ugs-cps/).
+    instalada o el sitio (https://www.flashmydm32.com/).
 
 EN  Open codeplug-editor-en.html in any modern browser (double click, no server, no connection).
     Edit channels, zones, contacts, lists and settings, import/export CSV and qdmr YAML, and save the
     codeplug as .bin to write to the radio later. USB transfer needs the installed app or the site
-    (https://einsteine77.github.io/n2ugs-cps/).
+    (https://www.flashmydm32.com/).
 """
 
 

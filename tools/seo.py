@@ -15,7 +15,7 @@ import os
 import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BASE = "https://einsteine77.github.io/n2ugs-cps/"
+BASE = "https://www.flashmydm32.com/"
 REPO = "https://github.com/einsteine77/n2ugs-cps"
 OG = BASE + "static/img/og-card.jpg"
 with open(os.path.join(ROOT, "data", "releases.json"), encoding="utf-8") as f:

@@ -56,8 +56,8 @@ if [ ! -f "$ENV" ]; then
 STATS_DB=$DATA/stats.db
 STATS_BIND=${BIND:-127.0.0.1}
 STATS_PORT=8787
-# the pages allowed to send reports (the flasher on GitHub Pages)
-STATS_ORIGINS=https://einsteine77.github.io
+# the pages allowed to send reports (the flasher at www.flashmydm32.com, and the old GitHub Pages address)
+STATS_ORIGINS=https://www.flashmydm32.com,https://einsteine77.github.io
 STATS_USER=n2ugs
 # make it with: python3 $APP/n2ugs_stats.py hash-password
 STATS_PASSWORD_HASH=

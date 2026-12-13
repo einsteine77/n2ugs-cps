@@ -1,6 +1,6 @@
 # N2UGS CPS — free Baofeng DM-32UV firmware and programming software (CPS)
 
-**Open it in your browser: <https://einsteine77.github.io/n2ugs-cps/>**
+**Open it in your browser: <https://www.flashmydm32.com/>**
 
 A free, open-source **web flasher and codeplug editor for the Baofeng DM-32UV** (also sold as the **DM-32**), and
 the **N2UGS firmware** it installs: P25 and DMR trunking, NXDN, D-STAR, M17, YSF, AM airband and an APRS street map
@@ -63,7 +63,7 @@ firmware from your backup whenever you want.
 2. Plug in the DM-32UV's USB programming cable.
 
 **Already on N2UGS Firmware (update):** switch the radio on, select an analog FM channel and stop scanning and dual
-watch. Open the **[Flasher](https://einsteine77.github.io/n2ugs-cps/flash/)**, choose **Update**, then **Connect**,
+watch. Open the **[Flasher](https://www.flashmydm32.com/flash/)**, choose **Update**, then **Connect**,
 and **Install**. An update keeps your channels, settings, calibration and codec. Check the version on the radio in
 **Settings > My radio > About**.
 
@@ -71,7 +71,7 @@ and **Install**. An update keeps your channels, settings, calibration and codec.
 way back to the stock firmware. If asked, put the radio in update mode (switch it off, hold **PTT** and **SK1**, switch
 it on; a green LED means it's ready).
 
-**Then:** open the **[Codeplug editor](https://einsteine77.github.io/n2ugs-cps/codeplug/)** and choose **Read from
+**Then:** open the **[Codeplug editor](https://www.flashmydm32.com/codeplug/)** and choose **Read from
 Radio**. For the APRS Map, build a map of your area in the editor's **APRS Map** tab and write it to the radio.
 
 The site also installs as an app (the install icon in Chrome's address bar) and then works offline. A single-file
