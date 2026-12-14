@@ -272,7 +272,12 @@
   "This site only hosts the firmware image without the AMBE codec (proprietary to DVSI). The flasher takes the codec from your radio's memory (read during the backup) or from the original Baofeng firmware file you pick, and merges it with the image inside the browser. The codec is never uploaded to any server or distributed here.": "Этот сайт размещает только образ прошивки без кодека AMBE (собственность DVSI). Прошивальщик берёт кодек из памяти вашей рации (считанной при резервном копировании) или из выбранного вами оригинального файла прошивки Baofeng и объединяет его с образом прямо в браузере. Кодек никогда не загружается на сервер и не распространяется здесь.",
   "Install, back up and restore the Baofeng DM-32UV's firmware over the programming cable. Needs Chrome or Edge on a desktop computer.": "Установка, резервное копирование и восстановление прошивки Baofeng DM-32UV через кабель программирования. Нужен Chrome или Edge на настольном компьютере.",
   "The installer never writes the radio's bootloader, so a radio that stops working can always be installed again or restored to the manufacturer's firmware.": "Установщик никогда не записывает загрузчик рации, поэтому переставшую работать рацию всегда можно прошить заново или вернуть заводскую прошивку.",
-  "The page you asked for isn't here. It may have moved.": "Запрошенной страницы здесь нет. Возможно, она была перемещена."
+  "The page you asked for isn't here. It may have moved.": "Запрошенной страницы здесь нет. Возможно, она была перемещена.",
+  "Free firmware and CPS for the": "Бесплатная прошивка и CPS для",
+  ", in your browser.": ", прямо в браузере.",
+  "DM-32UV firmware flasher": "Прошивальщик DM-32UV",
+  "DM-32UV codeplug editor (CPS)": "Редактор кодплага DM-32UV (CPS)",
+  "Free Baofeng DM-32UV programming software (CPS) that runs online: channels, zones, talkgroups, contacts, P25 and DMR trunking, the DMR ID database and APRS maps. No install.": "Бесплатная программа для программирования Baofeng DM-32UV (CPS) онлайн: каналы, зоны, разговорные группы, контакты, транкинг P25 и DMR, база DMR ID и карты APRS. Без установки."
  },
  "catalog": {
   "flash.preset.label": "Набор прошивки",

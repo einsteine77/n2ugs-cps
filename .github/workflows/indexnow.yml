@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: MIT
+# After each push to main, tells IndexNow (Bing, Yandex, Seznam, Naver) which pages changed (tools/indexnow.py).
+# Run it by hand to send every page in sitemap.txt.
+name: IndexNow
+
+on:
+  push:
+    branches: [main]
+    paths: ["**.html", "sitemap.txt"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Wait for GitHub Pages to publish the push
+        run: |
+          key=$(ls | grep -E '^[0-9a-f]{32}\.txt$' | head -1)
+          for i in $(seq 1 30); do
+            curl -fsS "https://www.flashmydm32.com/$key" >/dev/null && sleep 120 && exit 0
+            sleep 20
+          done
+          echo "the key file isn't live yet"; exit 1
+      - name: Send the changed pages
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.event.before }}" = "0000000000000000000000000000000000000000" ]; then
+            python tools/indexnow.py
+          else
+            files=$(git diff --name-only "${{ github.event.before }}" "${{ github.sha }}" -- '*.html' | tr '\n' ' ')
+            python tools/indexnow.py $files
+          fi

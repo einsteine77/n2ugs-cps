@@ -272,7 +272,12 @@
   "This site only hosts the firmware image without the AMBE codec (proprietary to DVSI). The flasher takes the codec from your radio's memory (read during the backup) or from the original Baofeng firmware file you pick, and merges it with the image inside the browser. The codec is never uploaded to any server or distributed here.": "Ta strona udostępnia tylko obraz oprogramowania bez kodeka AMBE (własność DVSI). Instalator pobiera kodek z pamięci radia (odczytanej podczas kopii zapasowej) lub z wybranego oryginalnego pliku oprogramowania Baofeng i łączy go z obrazem w przeglądarce. Kodek nigdy nie jest wysyłany na żaden serwer ani tu rozpowszechniany.",
   "Install, back up and restore the Baofeng DM-32UV's firmware over the programming cable. Needs Chrome or Edge on a desktop computer.": "Instalacja, kopia zapasowa i przywracanie oprogramowania Baofeng DM-32UV przez kabel programujący. Wymaga Chrome lub Edge na komputerze stacjonarnym.",
   "The installer never writes the radio's bootloader, so a radio that stops working can always be installed again or restored to the manufacturer's firmware.": "Instalator nigdy nie zapisuje bootloadera radia, więc radio, które przestanie działać, zawsze można zainstalować ponownie lub przywrócić do oprogramowania producenta.",
-  "The page you asked for isn't here. It may have moved.": "Strony, której szukasz, tu nie ma. Mogła zostać przeniesiona."
+  "The page you asked for isn't here. It may have moved.": "Strony, której szukasz, tu nie ma. Mogła zostać przeniesiona.",
+  "Free firmware and CPS for the": "Darmowe oprogramowanie i CPS dla",
+  ", in your browser.": ", prosto w przeglądarce.",
+  "DM-32UV firmware flasher": "Instalator oprogramowania DM-32UV",
+  "DM-32UV codeplug editor (CPS)": "Edytor codeplugu DM-32UV (CPS)",
+  "Free Baofeng DM-32UV programming software (CPS) that runs online: channels, zones, talkgroups, contacts, P25 and DMR trunking, the DMR ID database and APRS maps. No install.": "Darmowe oprogramowanie do programowania Baofeng DM-32UV (CPS) online: kanały, strefy, grupy rozmówców, kontakty, trunking P25 i DMR, baza identyfikatorów DMR i mapy APRS. Bez instalacji."
  },
  "catalog": {
   "flash.preset.label": "Wariant oprogramowania",

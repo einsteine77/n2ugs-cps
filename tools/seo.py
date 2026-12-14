@@ -85,8 +85,8 @@ PAGES = {('en', ''): {'title': 'Baofeng DM-32UV Firmware & Free CPS in Your Brow
                             'first, keeps calibration and codec, and restores stock firmware.',
                     'crumb': 'Flasher'},
  ('en', 'codeplug/'): {'title': 'DM-32UV Codeplug Editor (CPS) Online, Free · N2UGS',
-                       'desc': 'Program the Baofeng DM-32UV online, free: channels, zones, talkgroups, contacts, P25 '
-                               'and DMR trunking, the DMR ID database and APRS maps. No install.',
+                       'desc': 'Free Baofeng DM-32UV programming software (CPS) that runs online: channels, zones, '
+                               'talkgroups, contacts, P25 and DMR trunking, the DMR ID database and APRS maps. No install.',
                        'crumb': 'Codeplug editor'},
  ('es', ''): {'title': 'Firmware y CPS gratis para el Baofeng DM-32UV · N2UGS',
               'desc': 'Firmware y CPS libres y gratis para el Baofeng DM-32UV (DM-32): troncales P25 y DMR, NXDN, '
@@ -96,8 +96,8 @@ PAGES = {('en', ''): {'title': 'Baofeng DM-32UV Firmware & Free CPS in Your Brow
                             'Respalda primero, conserva calibración y códec, y restaura el original.',
                     'crumb': 'Flasher'},
  ('es', 'codeplug/'): {'title': 'Editor de codeplug (CPS) del DM-32UV en línea, gratis · N2UGS',
-                       'desc': 'Programa el Baofeng DM-32UV en línea y gratis: canales, zonas, grupos, contactos, '
-                               'troncales P25 y DMR, ID DMR y mapas APRS. Sin instalar nada.',
+                       'desc': 'Software de programación (CPS) gratis para el Baofeng DM-32UV, en línea: canales, zonas, '
+                               'grupos, contactos, troncales P25 y DMR, ID DMR y mapas APRS. Sin instalar nada.',
                        'crumb': 'Editor de codeplug'}}
 
 

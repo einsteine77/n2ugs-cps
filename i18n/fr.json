@@ -272,7 +272,12 @@
   "This site only hosts the firmware image without the AMBE codec (proprietary to DVSI). The flasher takes the codec from your radio's memory (read during the backup) or from the original Baofeng firmware file you pick, and merges it with the image inside the browser. The codec is never uploaded to any server or distributed here.": "Ce site n’héberge que l’image du firmware, sans le codec AMBE (propriété de DVSI). L’installateur prend le codec dans la mémoire de votre radio (lue pendant la sauvegarde) ou dans le fichier de firmware Baofeng d’origine que vous choisissez, et l’assemble avec l’image dans le navigateur. Le codec n’est jamais envoyé vers un serveur ni distribué ici.",
   "Install, back up and restore the Baofeng DM-32UV's firmware over the programming cable. Needs Chrome or Edge on a desktop computer.": "Installez, sauvegardez et restaurez le firmware du Baofeng DM-32UV par le câble de programmation. Nécessite Chrome ou Edge sur un ordinateur de bureau.",
   "The installer never writes the radio's bootloader, so a radio that stops working can always be installed again or restored to the manufacturer's firmware.": "L’installateur n’écrit jamais le bootloader de la radio : une radio qui ne fonctionne plus peut toujours être réinstallée ou remise au firmware du fabricant.",
-  "The page you asked for isn't here. It may have moved.": "La page demandée n’est pas ici. Elle a peut-être été déplacée."
+  "The page you asked for isn't here. It may have moved.": "La page demandée n’est pas ici. Elle a peut-être été déplacée.",
+  "Free firmware and CPS for the": "Firmware et CPS gratuits pour le",
+  ", in your browser.": ", dans votre navigateur.",
+  "DM-32UV firmware flasher": "Installateur de firmware DM-32UV",
+  "DM-32UV codeplug editor (CPS)": "Éditeur de codeplug DM-32UV (CPS)",
+  "Free Baofeng DM-32UV programming software (CPS) that runs online: channels, zones, talkgroups, contacts, P25 and DMR trunking, the DMR ID database and APRS maps. No install.": "Logiciel de programmation (CPS) gratuit pour le Baofeng DM-32UV, en ligne : canaux, zones, groupes de discussion, contacts, trunking P25 et DMR, base d’ID DMR et cartes APRS. Sans installation."
  },
  "catalog": {
   "flash.preset.label": "Préréglage du firmware",
