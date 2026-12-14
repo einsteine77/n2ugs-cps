@@ -67,7 +67,7 @@ def ld(p):
 		art = {"@type": "TechArticle", "@id": url + "#article", "headline": p["h1"][:110], "description": p["desc"], "url": url,
 			"mainEntityOfPage": url, "inLanguage": "en", "datePublished": p.get("published", MODIFIED), "dateModified": MODIFIED,
 			"author": AUTHOR, "publisher": PUBLISHER, "isPartOf": {"@id": BASE + "#site"},
-			"about": [{"@type": "Product", "name": "Baofeng DM-32UV", "brand": {"@type": "Brand", "name": "Baofeng"}}],
+			"about": [{"@type": "Thing", "name": "Baofeng DM-32UV"}],
 			"image": [BASE + "static/img/guides/" + p["image"] + ".webp"] if p.get("image") else [OG]}
 		if p.get("proficiency"):
 			art["proficiencyLevel"] = p["proficiency"]
