@@ -1,7 +1,7 @@
 # N2UGS Firmware for the Baofeng DM-32UV
 
 > **This is the `firmware-source` branch of [einsteine77/n2ugs-cps](https://github.com/einsteine77/n2ugs-cps):** the
-> source of the N2UGS firmware the [N2UGS CPS](https://einsteine77.github.io/n2ugs-cps/) installs. It is
+> source of the N2UGS firmware the [N2UGS CPS](https://www.flashmydm32.com/) installs. It is
 > RadioFoundry, by way of [Open25-DM32](https://github.com/tylerwatt12/Open25-DM32) and lyra XE1POC's
 > [P25/NXDN fork](https://github.com/donttellmeimcute/DM32-nxdn-p25), with N2UGS's changes and the
 > [RadioWorks](https://github.com/w2wfp/radioworks) (W2WFP) features. GPL-3.0-or-later as a whole; files keep their

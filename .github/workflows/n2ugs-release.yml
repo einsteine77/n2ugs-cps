@@ -153,7 +153,7 @@ jobs:
           else
             notes="N2UGS firmware $VERSION for the Baofeng DM-32UV, built from \`$(git rev-parse --short HEAD)\` on the firmware-source branch.
 
-          Online CPS and flasher: https://einsteine77.github.io/n2ugs-cps/
+          Online CPS and flasher: https://www.flashmydm32.com/
 
           Flash \`rfoundry-dm32-$VERSION.bin\` first, then write your codeplug. The image does not include the AMBE codec; the radio keeps its own."
             args=(--title "N2UGS firmware $VERSION" --notes "$notes")
