@@ -71,6 +71,14 @@ turns it off for one visit, and practice mode never reports.
 - **Data:** `/var/lib/n2ugs-stats/stats.db` (SQLite). Proxmox's container backups cover it.
 - **Log:** `journalctl -u n2ugs-stats -f` (no IP addresses are logged).
 
+## Codeplug Editor writes
+
+After Write to Radio the Codeplug Editor sends `POST /v1/codeplugs` (no login, CORS limited like the flash reports):
+the radio, its firmware, the kind of cable, the browser and system families, the result, the write's size and time,
+how many entries each part of the codeplug has and how many channels use each mode. The server keeps only whole
+numbers for the counts; no name, frequency, ID or other value from a codeplug is accepted. The stats page shows them in
+the Codeplug Editor writes card, and each write sends a Pushover alert like a flash.
+
 ## Pushover alerts
 
 Every flash sends one alert when it ends: the radio, the task and the result, the firmware before and after, the country,

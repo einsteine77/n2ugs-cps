@@ -60,7 +60,7 @@ import urllib.request
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 HERE = Path(__file__).resolve().parent
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 
 DB_PATH = os.environ.get("STATS_DB", str(HERE / "stats.db"))
 BIND = os.environ.get("STATS_BIND", "127.0.0.1")
@@ -104,7 +104,17 @@ CREATE TABLE IF NOT EXISTS events (
 	at INTEGER NOT NULL, event TEXT NOT NULL, result TEXT, reason TEXT
 );
 CREATE INDEX IF NOT EXISTS events_flash ON events(flash_id);
+CREATE TABLE IF NOT EXISTS codeplugs (
+	id TEXT PRIMARY KEY,
+	created INTEGER NOT NULL,
+	tool_version TEXT, radio TEXT, firmware TEXT, cable TEXT, country TEXT, language TEXT, browser TEXT, os TEXT, install TEXT,
+	result TEXT, reason TEXT, bytes INTEGER, write_ms INTEGER, counts TEXT, modes TEXT, alerted INTEGER
+);
+CREATE INDEX IF NOT EXISTS codeplugs_created ON codeplugs(created);
 """
+# What a codeplug write may count (editor/usage.js codeplugCounts): each a whole number, nothing else
+COUNT_KEYS = ("channels", "zones", "contacts", "rx_lists", "dtmf_contacts", "aprs", "systems", "scan_lists", "fire_tones",
+	      "mdc_units", "wx_rooms", "iddb")
 
 _local = threading.local()
 _write_lock = threading.Lock()
@@ -316,6 +326,39 @@ def speed(con, t0):
 	return out
 
 
+def codeplug_stats(con, t0):
+	"""Codeplug Editor writes: totals, by radio and firmware, the typical size of each part, how many codeplugs use each
+	part and each channel mode."""
+	rows = con.execute("SELECT radio, firmware, result, counts, modes FROM codeplugs WHERE created >= ?", (t0,)).fetchall()
+	n = len(rows)
+	ok = sum(r["result"] == "success" for r in rows)
+	parts, modes, by_radio, by_fw = {}, {}, {}, {}
+	for r in rows:
+		try:
+			c, m = json.loads(r["counts"] or "{}"), json.loads(r["modes"] or "{}")
+		except ValueError:
+			c, m = {}, {}
+		for k, v in c.items():
+			parts.setdefault(k, []).append(v)
+		for k, v in m.items():
+			e = modes.setdefault(k, {"key": k, "codeplugs": 0, "channels": 0})
+			e["codeplugs"] += v > 0
+			e["channels"] += v
+		for d, k in ((by_radio, r["radio"] or "(none)"), (by_fw, r["firmware"] or "(none)")):
+			e = d.setdefault(k, {"key": k, "n": 0, "ok": 0, "fail": 0})
+			e["n"] += 1
+			e["ok"] += r["result"] == "success"
+			e["fail"] += r["result"] == "fail"
+	size = []
+	for k in COUNT_KEYS:
+		v = sorted(parts.get(k, []))
+		if v:
+			size.append({"key": k, "used": sum(x > 0 for x in v), "median": v[len(v) // 2], "max": v[-1]})
+	top = lambda d: sorted(d.values(), key=lambda x: -x["n"])[:15]
+	return {"n": n, "ok": ok, "fail": n - ok, "parts": size, "modes": sorted(modes.values(), key=lambda x: -x["channels"]),
+		"radio": top(by_radio), "firmware": top(by_fw)}
+
+
 def country_detail(con, t0):
 	"""Per country: its radios, firmware, cable chips, browsers and failure kinds, top 5 each, for the map's panel."""
 	out = {}
@@ -386,6 +429,7 @@ def stats(days):
 		"upgrade": group(con, "COALESCE(from_firmware, '?') || ' → ' || COALESCE(firmware, '?')", t0, 25, "AND task IN ('install', 'update')"),
 		"attempt": group(con, "CASE WHEN attempt IS NULL THEN NULL WHEN attempt >= 4 THEN '4th or later' WHEN attempt = 1 THEN '1st try' WHEN attempt = 2 THEN '2nd try' ELSE '3rd try' END", t0, 10),
 		"speed": speed(con, t0),
+		"codeplugs": codeplug_stats(con, t0),
 		"language": group(con, "language", t0, 20),
 		"reasons": [{"key": k, "n": n} for k, n in sorted(reasons.items(), key=lambda x: -x[1])[:25]],
 	}
@@ -501,7 +545,7 @@ class Handler(BaseHTTPRequestHandler):
 
 	# CORS preflight: the flasher's JSON POST and PATCH ask first
 	def do_OPTIONS(self):
-		if urlsplit(self.path).path.startswith("/v1/flashes"):
+		if urlsplit(self.path).path.startswith(("/v1/flashes", "/v1/codeplugs")):
 			self.send_response(204)
 			self.cors()
 			self.send_header("Access-Control-Allow-Methods", "POST, PATCH, OPTIONS")
@@ -517,6 +561,8 @@ class Handler(BaseHTTPRequestHandler):
 		parts = path.split("/")
 		if path == "/v1/flashes":
 			return self.report(self.start_flash)
+		if path == "/v1/codeplugs":
+			return self.report(self.add_codeplug)
 		if len(parts) == 5 and parts[1:3] == ["v1", "flashes"] and parts[4] == "events":
 			return self.report(lambda b: self.add_event(parts[3], b))
 		self.send(404, {"error": "not found"}, cors=True)
@@ -566,6 +612,34 @@ class Handler(BaseHTTPRequestHandler):
 		except sqlite3.IntegrityError:
 			return 409, {"error": "this id was already reported"}
 		return 201, {"id": fid, "status": "recorded"}
+
+	def add_codeplug(self, b):
+		"""One Write to Radio from the Codeplug Editor: counts only (no value from the codeplug is accepted)."""
+		cid = s(b.get("id"), 36)
+		if not cid or not ID_RE.match(cid):
+			return 400, {"error": "id: a random UUID"}
+		result = s(b.get("result"), 8)
+		if result not in RESULTS:
+			return 400, {"error": "result: success or fail"}
+		counts = b.get("counts") if isinstance(b.get("counts"), dict) else {}
+		counts = {k: i(counts.get(k)) for k in COUNT_KEYS if i(counts.get(k)) is not None and i(counts.get(k)) < 10 ** 7}
+		modes = b.get("modes") if isinstance(b.get("modes"), dict) else {}
+		modes = {k: i(v) for k, v in list(modes.items())[:20] if isinstance(k, str) and re.fullmatch(r"[A-Za-z0-9?-]{1,12}", k) and i(v) is not None and i(v) < 10 ** 6}
+		now = int(time.time())
+		row = {
+			"id": cid, "created": now, "tool_version": s(b.get("tool_version"), 40), "radio": s(b.get("radio"), 32),
+			"firmware": s(b.get("firmware"), 64), "cable": s(b.get("cable"), 24), "country": s(self.headers.get("CF-IPCountry"), 2),
+			"language": (s(b.get("language"), 8) or "").lower() or None, "browser": s(b.get("browser"), 32), "os": s(b.get("os"), 16),
+			"install": s(b.get("install"), 8), "result": result, "reason": reason_of(b.get("reason")) if result == "fail" else None,
+			"bytes": i(b.get("bytes")), "write_ms": i(b.get("write_ms")), "counts": json.dumps(counts), "modes": json.dumps(modes),
+		}
+		try:
+			with tx() as con:
+				con.execute(f"INSERT INTO codeplugs ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})", tuple(row.values()))
+		except sqlite3.IntegrityError:
+			return 409, {"error": "this id was already reported"}
+		threading.Thread(target=alert_codeplug, args=(cid,), daemon=True).start()
+		return 201, {"id": cid, "status": "recorded"}
 
 	def add_event(self, fid, b):
 		if not ID_RE.match(fid or ""):
@@ -744,6 +818,44 @@ def alert_flash(fid):
 			title, msg = alert_text(r)
 			pushover(title, msg, url=PUBLIC_URL.rstrip("/") + "/#flash=" + fid if PUBLIC_URL else None,
 				 failed=r["result"] == "fail", at=r["created"])
+	except Exception as e:
+		sys.stderr.write("alert: %s\n" % e)
+
+
+def alert_codeplug(cid):
+	if not (PUSHOVER_TOKEN and PUSHOVER_USER):
+		return
+	try:
+		with tx() as con:
+			if con.execute("UPDATE codeplugs SET alerted = ? WHERE id = ? AND alerted IS NULL", (int(time.time()), cid)).rowcount != 1:
+				return
+		r = db().execute("SELECT * FROM codeplugs WHERE id = ?", (cid,)).fetchone()
+		if not r:
+			return
+		ok = r["result"] == "success"
+		title = "%s codeplug write %s" % ((r["radio"] or "Radio").upper(), "✅ succeeded" if ok else "❌ failed")
+		c = json.loads(r["counts"] or "{}")
+		m = json.loads(r["modes"] or "{}")
+		lines = [datetime.datetime.fromtimestamp(r["created"], TZ).strftime("%b %-d, %-I:%M %p %Z")]
+		if r["firmware"]:
+			lines.append("Firmware: " + r["firmware"])
+		if r["country"]:
+			lines.append("Where: %s (%s)" % (COUNTRY_NAMES.get(r["country"], r["country"]), r["country"]))
+		size = ", ".join("%d %s" % (c[k], k.replace("_", " ")) for k in ("channels", "zones", "contacts", "rx_lists", "scan_lists", "aprs", "systems", "iddb") if c.get(k))
+		if size:
+			lines.append("Codeplug: " + size.replace("iddb", "IDs in the database").replace("aprs", "APRS configs").replace("rx lists", "RX lists"))
+		if m:
+			lines.append("Modes: " + ", ".join("%s %d" % (k, v) for k, v in sorted(m.items(), key=lambda x: -x[1])))
+		via = " · ".join(x for x in (r["cable"], r["browser"], r["os"], {"app": "installed app", "tab": "browser tab"}.get(r["install"])) if x)
+		if via:
+			lines.append("Via: " + via)
+		if r["write_ms"]:
+			lines.append("Time: " + took(r["write_ms"]) + ("; %d KB" % (r["bytes"] // 1000) if r["bytes"] else ""))
+		if not ok and r["reason"]:
+			lines.append("Reason: " + r["reason"])
+		if r["tool_version"]:
+			lines.append("Tool: editor " + r["tool_version"])
+		pushover(title[:250], "\n".join(lines)[:1024], url=PUBLIC_URL or None, failed=not ok, at=r["created"])
 	except Exception as e:
 		sys.stderr.write("alert: %s\n" % e)
 

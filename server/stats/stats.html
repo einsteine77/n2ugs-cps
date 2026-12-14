@@ -109,6 +109,8 @@ details.table-view table { margin-top: 8px; font-size: 12px; }
 .side .mini td.key { width: 65%; }
 .side .mini b { display: block; font-weight: 500; color: var(--muted); font-size: 12px; margin-bottom: 2px; }
 tr.selrow td { background: var(--surface-2); }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; }
+.sub3 { font: 500 13px var(--sans); color: var(--muted); margin: 0 0 6px; }
 @media (prefers-reduced-motion: no-preference) { .mbar { transition: width .3s ease; } }
 </style>
 </head>
@@ -170,6 +172,15 @@ tr.selrow td { background: var(--surface-2); }
 	</div>
 
 	<section class="card" style="margin-top:18px">
+		<div class="card-head"><h2>Codeplug Editor writes</h2><span class="legend" id="cp-sum"></span></div>
+		<div class="grid3">
+			<div><h3 class="sub3">Parts of the codeplug</h3><div id="cp-parts"></div></div>
+			<div><h3 class="sub3">Channel modes</h3><div id="cp-modes"></div></div>
+			<div><h3 class="sub3">By radio firmware</h3><div id="cp-firmware"></div></div>
+		</div>
+	</section>
+
+	<section class="card">
 		<div class="card-head">
 			<h2>Latest flashes</h2>
 			<div class="seg" role="group" aria-label="Show" id="filter">
@@ -312,12 +323,12 @@ function niceStep(max) {
 }
 
 // A breakdown: name, a bar for the count (one hue: magnitude), the count, and the success rate of the finished ones
-function breakdown(id, rows, { rate = true } = {}) {
+function breakdown(id, rows, { rate = true, label = "Flashes" } = {}) {
 	const box = $(id);
 	if (!rows.length) return box.replaceChildren(el("p", { class: "empty" }, "Nothing reported in this range."));
 	const max = Math.max(...rows.map((r) => r.n));
 	box.replaceChildren(el("table", {},
-		el("thead", {}, el("tr", {}, el("th", {}, ""), el("th", { class: "mcell" }, el("span", { class: "sr" }, "")), el("th", { class: "num" }, "Flashes"),
+		el("thead", {}, el("tr", {}, el("th", {}, ""), el("th", { class: "mcell" }, el("span", { class: "sr" }, "")), el("th", { class: "num" }, label),
 			rate ? el("th", { class: "num" }, "Succeeded") : null)),
 		el("tbody", {}, rows.map((r) => {
 			const done = r.ok + r.fail, p = pct(r.ok, done);
@@ -382,6 +393,35 @@ async function openDetail(id) {
 	$("#detail").showModal();
 }
 $("#detail-close").addEventListener("click", () => $("#detail").close());
+
+const PART_NAMES = { channels: "Channels", zones: "Zones", contacts: "Contacts", rx_lists: "RX group lists", dtmf_contacts: "DTMF contacts",
+	aprs: "APRS configurations", systems: "Trunked systems", scan_lists: "Scan lists", fire_tones: "Fire tones", mdc_units: "MDC units",
+	wx_rooms: "WIRES-X rooms", iddb: "ID database entries" };
+function drawCodeplugs(cp) {
+	const empty = (id, text) => $(id).replaceChildren(el("p", { class: "empty" }, text));
+	if (!cp?.n) {
+		$("#cp-sum").textContent = "";
+		for (const id of ["#cp-parts", "#cp-modes", "#cp-firmware"]) empty(id, "No codeplug writes in this range.");
+		return;
+	}
+	$("#cp-sum").textContent = `${fmt(cp.n)} write${cp.n === 1 ? "" : "s"} · ${pct(cp.ok, cp.n)}% succeeded · ${fmt(cp.fail)} failed. Counts only; no codeplug values are sent.`;
+	const max = Math.max(1, ...cp.parts.map((r) => r.used));
+	$("#cp-parts").replaceChildren(el("table", {}, el("thead", {}, el("tr", {}, el("th", {}, "Part"), el("th", { class: "mcell" }, ""), el("th", { class: "num" }, "Used in"),
+		el("th", { class: "num" }, "Median"), el("th", { class: "num" }, "Largest"))),
+		el("tbody", {}, cp.parts.filter((r) => r.used).sort((a, b) => b.used - a.used).map((r) => el("tr", { title: `${PART_NAMES[r.key] || r.key}: used in ${r.used} of ${cp.n} codeplugs` },
+			el("td", { class: "key" }, PART_NAMES[r.key] || r.key),
+			el("td", { class: "mcell" }, el("div", { class: "mbar", style: `width:${(r.used / max) * 100}%` })),
+			el("td", { class: "num" }, `${pct(r.used, cp.n)}%`), el("td", { class: "num" }, fmt(r.median)), el("td", { class: "num" }, fmt(r.max)))))));
+	if (!cp.modes.length) empty("#cp-modes", "No channels in these codeplugs.");
+	else {
+		const mm = Math.max(...cp.modes.map((r) => r.channels));
+		$("#cp-modes").replaceChildren(el("table", {}, el("thead", {}, el("tr", {}, el("th", {}, "Mode"), el("th", { class: "mcell" }, ""), el("th", { class: "num" }, "Channels"), el("th", { class: "num" }, "Codeplugs"))),
+			el("tbody", {}, cp.modes.map((r) => el("tr", {}, el("td", { class: "key" }, r.key),
+				el("td", { class: "mcell" }, el("div", { class: "mbar", style: `width:${(r.channels / mm) * 100}%` })),
+				el("td", { class: "num" }, fmt(r.channels)), el("td", { class: "num" }, `${fmt(r.codeplugs)} (${pct(r.codeplugs, cp.n)}%)`))))));
+	}
+	breakdown("#cp-firmware", cp.firmware, { label: "Writes" });
+}
 
 const kbs = (bytes, ms) => `${(bytes / ms).toFixed(1)} KB/s`;
 
@@ -509,6 +549,7 @@ async function load() {
 		breakdown("#g-end_kind", st.end_kind || [], { rate: false });
 		breakdown("#g-error_type", st.error_type || [], { rate: false });
 		drawSpeed(st.speed);
+		drawCodeplugs(st.codeplugs);
 		await drawMap(st);
 		await drawRecent();
 		$("#error").hidden = true;

@@ -43,6 +43,7 @@ import "./parts.js?v=e7b1fee7c9";
 import { aprsMapTab } from "./aprsmappart.js?v=be7784c691";
 import * as diag from "../diag.js?v=0363cffb3c";
 import { initReporting, reportedLine } from "../report.js?v=f731d27c9a";
+import { initUsage, reportWrite } from "./usage.js?v=d9494dd458";
 import { updateFor } from "../flasher/version.js?v=7514186121";
 
 const CABLES = [0x0403, 0x1A86, 0x10C4, 0x067B].map((usbVendorId) => ({ usbVendorId }));
@@ -1409,6 +1410,7 @@ function keepPref(v) {
 function writeChosen(c, { want }, iddb, prepared) {
 	return exclusive(async () => {
 		let step = "write codeplug";
+		const t0 = performance.now();
 		try {
 			const res = await withProgress(t("editor.writing", { radio: c.radio.name }), async (bar, signal) => {
 				// the CPS rewrites the whole codeplug with a database; the fast protocol checks every block's CRC itself
@@ -1420,6 +1422,7 @@ function writeChosen(c, { want }, iddb, prepared) {
 				return r;
 			});
 			diag.note("write done", { bytes: res.bytes, sectors: res.sectors });
+			reportWrite({ sim: S.sim, conn: c, model: S.model, ok: true, bytes: res.bytes, ms: performance.now() - t0 });
 			c.image = want.clone();
 			if (iddb) c.dbKnown = true;
 			S.iddbChanged = false;
@@ -1430,6 +1433,7 @@ function writeChosen(c, { want }, iddb, prepared) {
 			refresh();
 			say(prepared + t("editor.write_done", { radio: c.radio.name, bytes: fmtNum(res.bytes) }), "ok", { offerSupport: true });
 		} catch (e) {
+			reportWrite({ sim: S.sim, conn: c, model: S.model, ok: false, reason: diag.scrub(`${step}: ${e?.name && e.name !== "Error" ? e.name + ": " : ""}${e?.message || e}`), ms: performance.now() - t0 });
 			await fail(step, e);
 		}
 	});
@@ -1591,6 +1595,7 @@ function reportFiles() {
 
 async function start() {
 	initReporting({ tool: "editor", context: reportContext, attachments: reportFiles });
+	initUsage();
 	root.replaceChildren(h("div", { class: "ed-head" }, h("div", { class: "ed-doc" }, docIcon(), status), toolbar), messages, h("aside", { class: "ed-rail" }, tabs), view);
 	try {
 		const r = await fetch(`${ROOT}data/radios.json`);
