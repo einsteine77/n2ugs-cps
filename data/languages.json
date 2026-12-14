@@ -1,0 +1,11 @@
+{
+  "about": "The site's languages, in switcher order. en is the source at the site root; es and the rest live under /<code>/. es pages are maintained by tools/seo.py and tools/guides.py; the others are generated from the English pages by tools/langs.py with i18n/<code>.json. flag: static/img/flags/<flag>.svg. hint/go/no: the first-visit language bar (static/js/langhint.js). more: the menu's More label.",
+  "languages": [
+    {"code": "en", "name": "English", "flag": "us", "locale": "en_US", "hint": "This site is also in English.", "go": "View in English", "no": "No, thanks", "more": "More"},
+    {"code": "es", "name": "Español", "flag": "es", "locale": "es_ES", "hint": "Este sitio también está en español.", "go": "Ver en español", "no": "No, gracias", "more": "Más"},
+    {"code": "pl", "name": "Polski", "flag": "pl", "locale": "pl_PL", "hint": "Ta strona jest też dostępna po polsku.", "go": "Zobacz po polsku", "no": "Nie, dziękuję", "more": "Więcej"},
+    {"code": "fr", "name": "Français", "flag": "fr", "locale": "fr_FR", "hint": "Ce site existe aussi en français.", "go": "Voir en français", "no": "Non, merci", "more": "Plus"},
+    {"code": "de", "name": "Deutsch", "flag": "de", "locale": "de_DE", "hint": "Diese Seite gibt es auch auf Deutsch.", "go": "Auf Deutsch ansehen", "no": "Nein, danke", "more": "Mehr"},
+    {"code": "ru", "name": "Русский", "flag": "ru", "locale": "ru_RU", "hint": "Этот сайт есть и на русском.", "go": "Открыть на русском", "no": "Нет, спасибо", "more": "Ещё"}
+  ]
+}

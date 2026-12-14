@@ -17,9 +17,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = ROOT / "static"
 
+# The home page, flasher and editor in every language of data/languages.json (English at the root)
 PAGES = [
-    "index.html", "flash/index.html", "codeplug/index.html",
-    "es/index.html", "es/flash/index.html", "es/codeplug/index.html",
+    (f"{code}/" if code != "en" else "") + page
+    for code in [l["code"] for l in json.loads((ROOT / "data/languages.json").read_text(encoding="utf-8"))["languages"]]
+    for page in ("index.html", "flash/index.html", "codeplug/index.html")
 ]
 RUNTIME_ONLY = ("downloads/", "firmware/")  # cached on fetch, never precached
 

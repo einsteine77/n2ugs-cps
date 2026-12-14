@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 N2UGS
-"""Search and sharing for the site's six pages (home, flasher, editor; English and Spanish): titles and descriptions,
+"""Search and sharing for the site's home, flasher and editor pages in every language (data/languages.json; this
+script writes the English and Spanish ones, tools/langs.py builds the rest from English): titles and descriptions,
 canonical and hreflang links, the Open Graph / Twitter card (static/img/og-card.jpg), schema.org JSON-LD (WebSite,
 WebApplication, the firmware as SoftwareApplication, FAQPage, BreadcrumbList), the home page's visible FAQ (the same
 words as its FAQPage), sitemap.xml and sitemap.txt, and noindex on the 404 pages. Idempotent; run after tools/set_firmware.py:
@@ -20,6 +21,10 @@ REPO = "https://github.com/einsteine77/n2ugs-cps"
 OG = BASE + "static/img/og-card.jpg"
 with open(os.path.join(ROOT, "data", "releases.json"), encoding="utf-8") as f:
 	FW_VER = json.load(f)["releases"][0]["version"]
+with open(os.path.join(ROOT, "data", "languages.json"), encoding="utf-8") as f:
+	LANGS = json.load(f)["languages"]
+CODES = [l["code"] for l in LANGS]
+LOCALE = {l["code"]: l["locale"] for l in LANGS}
 
 FAQ = {'en': [('Is there free programming software for the Baofeng DM-32UV?',
          'Yes. The N2UGS codeplug editor is free and runs in Chrome or Edge on Windows, macOS, Linux and ChromeOS, '
@@ -149,7 +154,7 @@ def video_section(lang):
 
 
 def url(lang, sub):
-	return BASE + ("es/" if lang == "es" else "") + sub
+	return BASE + ("" if lang == "en" else lang + "/") + sub
 
 
 def e(t):
@@ -162,7 +167,7 @@ def ld(lang, sub, p):
 	free = {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
 	if sub == "":
 		g.append({"@type": "WebSite", "@id": BASE + "#site", "name": "FlashMyDM32",
-			  "alternateName": ["Flash My DM32", "flashmydm32.com", "N2UGS CPS"], "url": BASE, "inLanguage": ["en", "es"]})
+			  "alternateName": ["Flash My DM32", "flashmydm32.com", "N2UGS CPS"], "url": BASE, "inLanguage": CODES})
 		g.append({"@type": "WebApplication", "@id": BASE + "#cps", "name": "N2UGS CPS", "url": home, "description": p["desc"],
 			"applicationCategory": "UtilitiesApplication", "operatingSystem": "Windows, macOS, Linux, ChromeOS",
 			"browserRequirements": "Chrome or Edge with Web Serial", "isAccessibleForFree": True, "offers": free,
@@ -199,20 +204,18 @@ def page(lang, sub, p):
 	s = re.sub(r"\n<!-- seo -->.*?<!-- /seo -->", "", s, flags=re.S)
 	alt = "Baofeng DM-32UV firmware and CPS: the radio showing the APRS Map" if lang == "en" else \
 		"Firmware y CPS del Baofeng DM-32UV: la radio con el Mapa APRS"
-	other = "es_ES" if lang == "en" else "en_US"
+	others = "".join(f'<meta property="og:locale:alternate" content="{LOCALE[c]}">\n' for c in CODES if c != lang)
+	alternates = "".join(f'<link rel="alternate" hreflang="{c}" href="{url(c, sub)}">\n' for c in CODES)
 	block = f"""
 <!-- seo -->
 <link rel="canonical" href="{url(lang, sub)}">
-<link rel="alternate" hreflang="en" href="{url('en', sub)}">
-<link rel="alternate" hreflang="es" href="{url('es', sub)}">
-<link rel="alternate" hreflang="x-default" href="{url('en', sub)}">
+{alternates}<link rel="alternate" hreflang="x-default" href="{url('en', sub)}">
 <meta property="og:url" content="{url(lang, sub)}">
 <meta property="og:image" content="{OG}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="{e(alt)}">
-<meta property="og:locale:alternate" content="{other}">
-<meta name="twitter:card" content="summary_large_image">
+{others}<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{e(p['title'])}">
 <meta name="twitter:description" content="{e(p['desc'])}">
 <meta name="twitter:image" content="{OG}">
@@ -249,19 +252,21 @@ def sitemap():
 	today = datetime.date.today().isoformat()
 	out = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
 	for sub in ("", "flash/", "codeplug/"):
-		for lang in ("en", "es"):
+		for lang in CODES:
 			out.append(f"  <url>\n    <loc>{url(lang, sub)}</loc>\n    <lastmod>{today}</lastmod>\n  </url>")
 	out.append("</urlset>\n")
 	with open(os.path.join(ROOT, "sitemap.xml"), "w", encoding="utf-8", newline="\n") as f:
 		f.write("\n".join(out))
 	# The same pages as a text sitemap (one URL per line), which Search Console also takes
 	with open(os.path.join(ROOT, "sitemap.txt"), "w", encoding="utf-8", newline="\n") as f:
-		f.write("".join(url(lang, sub) + "\n" for sub in ("", "flash/", "codeplug/") for lang in ("en", "es")))
+		f.write("".join(url(lang, sub) + "\n" for sub in ("", "flash/", "codeplug/") for lang in CODES))
 
 
 def noindex_404():
-	for name in ("404.html", "es/404.html"):
+	for name in ["404.html"] + [c + "/404.html" for c in CODES if c != "en"]:
 		path = os.path.join(ROOT, name)
+		if not os.path.exists(path):
+			continue
 		with open(path, encoding="utf-8") as f:
 			s = f.read()
 		if 'name="robots"' not in s:
@@ -275,4 +280,4 @@ if __name__ == "__main__":
 		page(lang, sub, p)
 	sitemap()
 	noindex_404()
-	print("seo: 6 pages, sitemap.xml; firmware", FW_VER)
+	print(f"seo: {len(PAGES)} pages, sitemap.xml for {len(CODES)} languages; firmware", FW_VER)

@@ -238,3 +238,12 @@ dialog.whatsnew::backdrop { background: rgb(14 20 26 / 70%); backdrop-filter: bl
 @media (max-width: 760px) {
 	.faq-list { grid-template-columns: 1fr; }
 }
+
+/* Language menu with flags (tools/langs.py) */
+.lang-switch summary { display: flex; align-items: center; gap: 6px; padding: 0 10px; }
+.lang-switch .flag { width: 20px; height: 14px; flex: none; border-radius: 2px; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.3); object-fit: cover; }
+.lang-switch .lang-code { font-size: 0.78rem; letter-spacing: 0.04em; }
+.lang-switch nav { min-width: 11rem; }
+.lang-switch nav a { display: flex; align-items: center; gap: 10px; }
+.lang-switch nav a[aria-current] { background: var(--surface-2); }
+@media (max-width: 520px) { .lang-switch .lang-code { display: none; } .lang-switch summary { padding: 0 8px; } }

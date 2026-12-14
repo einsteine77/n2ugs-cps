@@ -7,13 +7,23 @@ const KEY = "n2ugs-whatsnew";
 const body = document.body;
 const root = body.dataset.root ?? "";
 const home = body.dataset.home ?? "";
-const lang = document.documentElement.lang === "es" ? "es" : "en";
-const T = {
+const lang = document.documentElement.lang || "en";
+const UI = {
 	en: { heading: "What's new", fw: "Firmware", cps: "CPS", radio: "On the radio", editor: "In the CPS",
 		how: "How to update", flash: "Update the Radio", close: "Got It", dismiss: "Close" },
 	es: { heading: "Novedades", fw: "Firmware", cps: "CPS", radio: "En la radio", editor: "En el CPS",
 		how: "Cómo actualizar", flash: "Actualizar la radio", close: "Entendido", dismiss: "Cerrar" },
-}[lang];
+	pl: { heading: "Co nowego", fw: "Oprogramowanie", cps: "CPS", radio: "W radiu", editor: "W CPS",
+		how: "Jak zaktualizować", flash: "Zaktualizuj radio", close: "Rozumiem", dismiss: "Zamknij" },
+	fr: { heading: "Nouveautés", fw: "Firmware", cps: "CPS", radio: "Sur la radio", editor: "Dans le CPS",
+		how: "Comment mettre à jour", flash: "Mettre à jour la radio", close: "Compris", dismiss: "Fermer" },
+	ru: { heading: "Что нового", fw: "Прошивка", cps: "CPS", radio: "На рации", editor: "В CPS",
+		how: "Как обновиться", flash: "Обновить рацию", close: "Понятно", dismiss: "Закрыть" },
+	de: { heading: "Neuigkeiten", fw: "Firmware", cps: "CPS", radio: "Am Funkgerät", editor: "In der CPS",
+		how: "So aktualisieren Sie", flash: "Funkgerät aktualisieren", close: "Verstanden", dismiss: "Schließen" },
+	/* more languages: tools/langs.py */
+};
+const T = UI[lang] || UI.en;
 
 let seen = null;
 try {

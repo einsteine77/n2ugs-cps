@@ -29,7 +29,11 @@ firmware from your backup whenever you want.
 - An importer for RadioReference talkgroups and the RadioID.net DMR ID database
 - The radio's keys, display styles (Standard, Tactical, Modern), night mode, audio, boot text and startup image
 - Open and save `.bin` codeplugs, CSV and qdmr YAML. There is a problems checker before you write.
-- Dark and light themes, in English (default) and Spanish (at `/es/`)
+- Dark and light themes, in English (default), Spanish, Polish, French, German and Russian (`/es/`, `/pl/`, `/fr/`,
+  `/de/`, `/ru/`), with a flag menu in the header. The guides, comparison and changelog are in English.
+  The Polish, French, German and Russian pages are built from the English ones by `tools/langs.py` from
+  `i18n/<code>.json`; run it after `tools/set_firmware.py`, `tools/seo.py` and `tools/guides.py`, then
+  `tools/stamp.py` and `tools/make_pwa.py`.
 
 **The N2UGS firmware** builds on Open25-DM32 and lyra XE1POC's P25 and NXDN work, with:
 
