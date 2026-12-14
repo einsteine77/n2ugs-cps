@@ -21,48 +21,48 @@ import { supportAfterSuccess } from "../support.js?v=10ba9525e4";
 import { hex, sha256, toHex, fromHex, startsWith, sleep } from "./bytes.js?v=b13dcbcbc9";
 import { unzip } from "./zip.js?v=1a8b14e683";
 import * as stockfw from "./stockfw.js?v=de02f2c4b3";
-import { openVendorFile, describe as describeVendorFile, analysisCandidate, offerFile, logId, whyNot } from "./vendorfile.js?v=c14079353d";
+import { openVendorFile, describe as describeVendorFile, analysisCandidate, offerFile, logId, whyNot } from "./vendorfile.js?v=8895d2a1d0";
 import { pickProblem, errorProblem, vendorContext, supportedFiles, foldSupported, keepNote, nowFor, nowChoice, OFFER } from "./explain.js?v=92b208abf6";
-import { confirmNoCodec } from "./nocodec.js?v=778f47f8ed";
+import { confirmNoCodec } from "./nocodec.js?v=3ce6723e77";
 import { makePlan, KEEP, MERGE } from "./plan.js?v=60b41549c4";
-import { radioPicture, holdKeys, hasNoScreen } from "./radiotop.js?v=c16ad2fab4";
+import { radioPicture, holdKeys, hasNoScreen } from "./radiotop.js?v=758986d3ea";
 import { validRef, refShort, defaultRef, firmwareName, betaLink } from "./version.js?v=7514186121";
 import { verify, segments, forDevBuild } from "./manifest.js?v=304e6dd353";
 import { Dfu, DfuError, NormalModeError, WebUsbTransport, checkKey, usbSupported } from "./dfu.js?v=6af8d2af3e";
-import { Link, LinkError, CableError, SerialStream, N2UGS_USB, N2UGS_NET, probe, whyNoAnswer, noAnswerKey, serialSupported, serialApi, browserErrorKey, knownRadioPort } from "./link.js?v=876e3dd967";
-import { readRadio, makeBundle, openBundle, bundleFolder, notBundle, bundleName, describeFirmware, CODEPLUG_SPAN } from "./backup.js?v=31a84ce894";
-import { targets, planInternal, planStock, codeplugSectors, writeCodeplug, codeplugLayout } from "./restore.js?v=d32a281998";
+import { Link, LinkError, CableError, SerialStream, N2UGS_USB, N2UGS_NET, probe, whyNoAnswer, noAnswerKey, serialSupported, serialApi, browserErrorKey, knownRadioPort, linkStats } from "./link.js?v=133367856f";
+import { readRadio, makeBundle, openBundle, bundleFolder, notBundle, bundleName, describeFirmware, CODEPLUG_SPAN } from "./backup.js?v=e584bd0a0f";
+import { targets, planInternal, planStock, codeplugSectors, writeCodeplug, codeplugLayout } from "./restore.js?v=85dad4d2b6";
 import { Selection } from "./select.js?v=814aad575e";
 import { codecPresent, decideCodec, DecisionError } from "./decide.js?v=d28c51b745";
 import { tooBig } from "./buildfit.js?v=1a03787aad";
 import { suggestPack, packCode, startCode, startLanguages, startLanguage, setStartLanguage } from "./langsuggest.js?v=dfcf554486";
 import { readBootKey } from "./bootkey.js?v=1768f3855c";
 import { codecSegments, loadCodec, readCodec, saveCodec } from "./codecsave.js?v=7540702572";
-import { FakeRadio, simulation, randomBytes, rng } from "./fake.js?v=1cb376c5d2";
-import { t, tOr, num, LANG, ROOT, HOME, h, download, filePicker, progressBar, stopBars, logBox, notice, button, spinner, panel, localTime, partNames, barsRunning } from "./dom.js?v=324137b649";
+import { FakeRadio, simulation, randomBytes, rng } from "./fake.js?v=676b30b451";
+import { t, tOr, num, LANG, ROOT, HOME, h, download, filePicker, progressBar, stopBars, logBox, notice, button, spinner, panel, localTime, partNames, barsRunning, barStats } from "./dom.js?v=e2c534bcab";
 import { stepHistory } from "./stephistory.js?v=f06bcf949c";
-import * as c7ui from "./c7000ui.js?v=a535c49c51";
-import { variantWarning, variantVerdict } from "./iapui.js?v=dadb1245b2";
+import * as c7ui from "./c7000ui.js?v=35fe84dceb";
+import { variantWarning, variantVerdict } from "./iapui.js?v=8f2089a461";
 import { groups as variantGroups } from "./variant.js?v=aaf5930a92";
-import { FakeC7000, c7000Simulation, fakeC7000Options } from "./fakec7000.js?v=f96244dd3b";
+import { FakeC7000, c7000Simulation, fakeC7000Options } from "./fakec7000.js?v=9d0c466eb2";
 import { APP_ENTRY } from "./iap.js?v=43e8367ee7";
-import { slotBytes, locateCodec } from "./c7000.js?v=783af4a57a";
-import { Stub, StubError } from "./stub.js?v=f788a1d1d2";
-import { F4Stub, f4Image, registerShort, withCodec } from "./f4stub.js?v=971375d47b";
-import { f4LoaderReader } from "./readers.js?v=c18800b98b";
-import * as openfw from "./openfw.js?v=6904f94850";
+import { slotBytes, locateCodec } from "./c7000.js?v=e97a0c5767";
+import { Stub, StubError } from "./stub.js?v=7609cd097e";
+import { F4Stub, f4Image, registerShort, withCodec } from "./f4stub.js?v=4dff96c4d9";
+import { f4LoaderReader } from "./readers.js?v=d715cc75af";
+import * as openfw from "./openfw.js?v=9a00d371e7";
 import { register, backendOf, bundleBackend, allBackends } from "./backends.js?v=baeaadb17d";
 import * as diag from "../diag.js?v=0363cffb3c";
-import { initReporting, reportLine, reportingActive, errorNotice, reportButton, setAdapter, REPORTING } from "../report.js?v=44ba5c4d9c";
+import { initReporting, reportLine, reportingActive, errorNotice, reportButton, setAdapter, REPORTING } from "../report.js?v=f731d27c9a";
 import * as adapter from "./adapter.js?v=5cc5c51639";
-import * as crumbs from "./trail.js?v=cc8e5c6c72";
-import { missingApi, kitPanel, kitLine } from "./manual.js?v=fc97157577";
+import * as crumbs from "./trail.js?v=f0d6b9e51c";
+import { missingApi, kitPanel, kitLine } from "./manual.js?v=2336c8416d";
 import { showBetaNotice } from "./beta.js?v=577af8a3f5";
 import { DROP_OK, START_KEEP, currentBuild, planUpdate } from "./update.js?v=68d25d0058";
 import { availableModules, customFirmwareRelease, isStandardPreset, localBuildCommand, moduleEnabled, moduleMissingDependency, moduleOmissions } from "./custommodes.js?v=8d01b5d2f8";
 import { readDfuInfo, choiceFor, hwoptAction, pendingHwopt, majorsFor, runsOriginal, BOOTLOADER } from "./origversion.js?v=dac060c353";
 import { readOriginal, deviceKind, spiSeconds, Guard } from "./origbackup.js?v=e4edab3501";
-import { toSerial, CLICK_WAIT_MS } from "./netmode.js?v=b609664e43";
+import { toSerial, CLICK_WAIT_MS } from "./netmode.js?v=ebc3e0e00a";
 
 // ---------------------------------------------------------------------------------------------------------------
 // strings and DOM
@@ -333,6 +333,42 @@ async function noteReadout(data) {
 	} catch (e) { diag.error("flash/readout hash", e); }
 }
 
+// The browser and system families for the flash statistics: name and major version only (never the full user agent),
+// since Web Serial and WebUSB behave differently between them
+function browserFamily() {
+	const d = navigator.userAgentData;
+	const brand = d?.brands?.find((b) => /edge|opera|chrom|brave|vivaldi|samsung/i.test(b.brand) && !/^chromium$/i.test(b.brand))
+		|| d?.brands?.find((b) => /chrom/i.test(b.brand));
+	if (brand) return `${brand.brand.replace(/^Google /, "").replace(/^Microsoft /, "")} ${brand.version}`;
+	const ua = navigator.userAgent;
+	for (const [re, name] of [[/Edg\/(\d+)/, "Edge"], [/OPR\/(\d+)/, "Opera"], [/Firefox\/(\d+)/, "Firefox"], [/Chrome\/(\d+)/, "Chrome"], [/Version\/(\d+).*Safari/, "Safari"]]) {
+		const m = ua.match(re);
+		if (m) return `${name} ${m[1]}`;
+	}
+	return "other";
+}
+function osFamily() {
+	const p = navigator.userAgentData?.platform || navigator.platform || "";
+	const ua = navigator.userAgent;
+	if (/android/i.test(p + ua)) return "Android";
+	if (/cros/i.test(p + ua)) return "ChromeOS";
+	if (/win/i.test(p)) return "Windows";
+	if (/mac/i.test(p)) return "macOS";
+	if (/iphone|ipad|ios/i.test(p + ua)) return "iOS";
+	if (/linux/i.test(p)) return "Linux";
+	return "other";
+}
+// What ran on the radio before this flash, short: the upgrade path the statistics group by
+function firmwareBefore() {
+	const n = S.now;
+	if (!n?.kind) return "";
+	if (n.kind === "rfoundry") return `N2UGS ${n.probe?.git || ""}`.trim();
+	if (n.kind === "stock") return `stock ${n.version || ""}`.trim();
+	if (n.kind === "openfw") return `openfw ${n.git || ""}`.trim();
+	return n.kind;
+}
+const flashAttempts = {};	// tries of each task in this visit: the 2nd and later are retries
+
 // Fire and forget: a flash never waits for these or fails because of them. The vendor firmware known by now goes along
 function flashStarted(what) {
 	diag.note("flash started", what);
@@ -340,10 +376,29 @@ function flashStarted(what) {
 	const id = useId();
 	if (!id) return null;
 	S.useId = null;
+	linkStats.timeouts = 0;
+	Object.assign(barStats, { done: 0, total: 0 });
+	const attempt = (flashAttempts[what?.task || "?"] = (flashAttempts[what?.task || "?"] || 0) + 1);
+	const env = { browser: browserFamily(), os: osFamily(), install: matchMedia("(display-mode: standalone)").matches ? "app" : "tab",
+		from_firmware: firmwareBefore().slice(0, 64), attempt };
 	const sent = fetch(new URL("flashes", REPORT_API), { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ id, tool: "web", tool_version: S.data.site.version || "", languages: browserLanguages(), ...stockLog(), ...(S.adapter ? { adapter: S.adapter } : {}), ...what }) }).catch(() => {});
+		body: JSON.stringify({ id, tool: "web", tool_version: S.data.site.version || "", languages: browserLanguages(), ...env, ...stockLog(), ...(S.adapter ? { adapter: S.adapter } : {}), ...what }) }).catch(() => {});
 	S.lastFlashId = id;
-	return (S.lastStarted = { id, sent, marked: new Set() });
+	return (S.lastStarted = { id, sent, marked: new Set(), t0: performance.now(), t1: null, t2: null });
+}
+
+// How a failed flash ended, for the statistics: cancelled by the user, the cable unplugged or lost, or an error; and the
+// error's type (its class, a cable fault's code, or the browser's DOMException name)
+function endKind(e) {
+	const raw = e?.message || String(e);
+	if (e?.name === "AbortError" || /^stopped$/i.test(raw)) return "cancelled";
+	if ((e instanceof CableError && e.code === "dropped") || ["flash.err.disconnected", "flash.err.connection_lost"].includes(browserErrorKey(e))) return "unplugged";
+	return "error";
+}
+function errorType(e) {
+	if (e instanceof CableError) return `CableError:${e.code}`;
+	const n = e?.name && e.name !== "Error" ? e.name : e?.constructor?.name;
+	return (n || typeof e).slice(0, 40);
 }
 
 // A milestone of the use: first_byte, last_byte (data on the radio) or verify (the check after, with its outcome). Each is
@@ -351,6 +406,8 @@ function flashStarted(what) {
 async function flashMark(started, event, outcome = null) {
 	if (!started || started.marked.has(event)) return;
 	started.marked.add(event);
+	if (event === "first_byte") started.t1 = performance.now();
+	if (event === "last_byte") started.t2 = performance.now();
 	diag.note("flash " + event, outcome);
 	await started.sent;
 	if (!REPORT_API) return;
@@ -365,7 +422,11 @@ async function flashFinished(started, error = null) {
 	if (!started) return;
 	await started.sent;
 	// the readout may have come after the start (the backup task), so the end carries it too
-	const body = { ...stockLog(), ...(error ? { result: "fail", reason: errorText(error).slice(0, 300) } : { result: "success" }),
+	const now = performance.now(), ms = (a, b) => (a != null && b != null && b >= a ? Math.round(b - a) : undefined);
+	const perf = { total_ms: ms(started.t0, now), write_ms: ms(started.t1, started.t2 ?? (error ? null : now)), timeouts: linkStats.timeouts,
+		...(barStats.done ? { bytes: barStats.done } : {}), ...(linkStats.api ? { link: `${linkStats.api} ${linkStats.baud || ""}`.trim() } : {}),
+		...(error ? { end_kind: endKind(error), error_type: errorType(error) } : {}) };
+	const body = { ...stockLog(), ...perf, ...(error ? { result: "fail", reason: errorText(error).slice(0, 300) } : { result: "success" }),
 		...(S.adapter ? { adapter: S.adapter } : {}), trail: diag.trail(200).map((l) => diag.scrub(l).slice(0, 300)) };
 	// a keepalive request carries 64 KB at most: the oldest steps go first
 	let json = JSON.stringify(body);
@@ -2674,7 +2735,7 @@ async function bringChannels(status, { finish }) {
 	const saved = S.backupDone ? S.backupParts?.find((x) => x.what === "spi-flash")?.data : null;
 	let m;
 	try {
-		m = await import("./migrate.js?v=5f9aa02dd9");
+		m = await import("./migrate.js?v=5f75a320c4");
 	} catch (e) {
 		diag.error("flash/channels load", e);
 	}

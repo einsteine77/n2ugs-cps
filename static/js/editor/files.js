@@ -7,7 +7,7 @@
 
 import { CodeplugImage, CODEPLUG_SPAN, TFTP_SIZE } from "../codeplug/image.js?v=703fd88836";
 import { recordSize, extent, convert, readHeader } from "../codeplug/iddb.js?v=acc878c452";
-import { openBundle, bundleFolder } from "../flasher/backup.js?v=31a84ce894";
+import { openBundle, bundleFolder } from "../flasher/backup.js?v=e584bd0a0f";
 import { unzip } from "../flasher/zip.js?v=1a8b14e683";
 import { equal, startsWith, toHex } from "../flasher/bytes.js?v=b13dcbcbc9";
 import { classify } from "../codeplug/detect.js?v=3ed3b719d4";

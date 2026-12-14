@@ -25,6 +25,10 @@ const DL_UNAVAILABLE = 4;
 
 export class LinkError extends Error {}
 
+// For the flash statistics: how the last serial port was opened (the API and the line speed) and how many waits for the
+// radio ran out since the flash began (app.js flashStarted resets it). Counts only, no data
+export const linkStats = { api: null, baud: null, timeouts: 0 };
+
 // A fault of the programming cable itself (its USB-serial adapter, its driver, its wiring), told from a radio that
 // doesn't answer, so the page can say what to do about the cable. code: "stalled" (the adapter or its driver stopped
 // taking data, or never opened), "noise" (data keeps coming that nothing asked for), "dropped" (the cable left the
@@ -209,6 +213,8 @@ export class SerialStream {
 		await openFresh({ baudRate, bufferSize: 65536 });
 		const s = new SerialStream(port);
 		s.baud = baudRate;
+		linkStats.api = port instanceof UsbSerialPort ? "webusb" : port?.constructor?.name === "NativeSerialPort" ? "native" : "webserial";
+		linkStats.baud = baudRate;
 		s.pumping = s.pump();
 		return s;
 	}
@@ -329,7 +335,7 @@ export class Link {
 		for (;;) {
 			const r = test(this.s.buf);
 			if (r !== undefined) return r;
-			if (Date.now() > until) return undefined;
+			if (Date.now() > until) { linkStats.timeouts++; return undefined; }
 			await sleep(2);
 		}
 	}

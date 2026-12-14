@@ -86,6 +86,10 @@ export function stopBars() {
 }
 
 // stay: the warning to keep the page in front, shown only while the bar moves (a radio transfer; false for a download)
+// For the flash statistics: the furthest any progress bar got since the flash began (app.js flashStarted resets it):
+// how many bytes a write or read moved. Counts only
+export const barStats = { done: 0, total: 0 };
+
 export function progressBar({ stay = true } = {}) {
 	const bar = h("span");
 	const text = h("span", { class: "small muted" });
@@ -111,6 +115,7 @@ export function progressBar({ stay = true } = {}) {
 	return {
 		el,
 		set(done, total, label = "") {
+			if (Number.isFinite(done) && Number.isFinite(total) && total > 1024 && done >= barStats.done) Object.assign(barStats, { done, total });
 			const pct = total ? Math.round((100 * done) / total) : 0;
 			bar.style.width = pct + "%";
 			track.setAttribute("aria-valuenow", pct);

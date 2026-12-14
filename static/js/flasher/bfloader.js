@@ -7,7 +7,7 @@
 // included, before it takes the first block, and never writes itself, so update mode stays whatever is written.
 
 import { sleep } from "./bytes.js?v=b13dcbcbc9";
-import { crc16 } from "./link.js?v=876e3dd967";
+import { crc16 } from "./link.js?v=133367856f";
 import * as protect from "./protect.js?v=25399c3a60";
 
 export class BfError extends Error {}

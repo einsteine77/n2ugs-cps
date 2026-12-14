@@ -16,8 +16,8 @@ import { setKind, newSystem, syncModes } from "../codeplug/channelmodes.js?v=ffd
 import { typeRow } from "../codeplug/modes.js?v=6e72410d49";
 import { LIMITS } from "../codeplug/records.js?v=14f388a515";
 import { PROTOS, TRUNK, LINKED, SYSTEMS_MAX, followPersonality, fits, protoFor } from "../codeplug/kpg.js?v=80eb835bbb";
-import { systemDialog } from "./modesview.js?v=70af62e615";
-import { powerOptions } from "./views.js?v=ef254d9226";
+import { systemDialog } from "./modesview.js?v=90e64b2d39";
+import { powerOptions } from "./views.js?v=3ac9debdf7";
 import { openRrImport } from "./rrpart.js?v=69e031c0ae";
 
 const KIND = { nxdn: 4, p25: 2, p25t: 3, dmrt: 1 };

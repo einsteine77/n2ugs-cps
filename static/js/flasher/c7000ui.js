@@ -15,29 +15,29 @@
 // it is written, and a second pass checks them all; a failed or interrupted install is resumed by running it again
 // (only what still differs is written).
 
-import { h, t, notice, button, panel, progressBar, logBox, download, filePicker, localTime, partNames } from "./dom.js?v=324137b649";
+import { h, t, notice, button, panel, progressBar, logBox, download, filePicker, localTime, partNames } from "./dom.js?v=e2c534bcab";
 import { hex, sha256, sleep } from "./bytes.js?v=b13dcbcbc9";
-import { SerialStream, Link, CableError, probe, serialSupported, serialApi, knownRadioPort, grantedPorts } from "./link.js?v=876e3dd967";
-import { Stub, stubImages, univForBoard, StubError, DONE_LED, MEM, ROM_REPEAT, hasRomFlag } from "./stub.js?v=f788a1d1d2";
-import * as c7 from "./c7000.js?v=783af4a57a";
+import { SerialStream, Link, CableError, probe, serialSupported, serialApi, knownRadioPort, grantedPorts } from "./link.js?v=133367856f";
+import { Stub, stubImages, univForBoard, StubError, DONE_LED, MEM, ROM_REPEAT, hasRomFlag } from "./stub.js?v=7609cd097e";
+import * as c7 from "./c7000.js?v=e97a0c5767";
 import { wavexSlot } from "./wavexcodec.js?v=4fe3304f50";
-import { openVendorFile, describe as describeVendorFile, analysisCandidate, whyNot } from "./vendorfile.js?v=c14079353d";
+import { openVendorFile, describe as describeVendorFile, analysisCandidate, whyNot } from "./vendorfile.js?v=8895d2a1d0";
 import { pickProblem } from "./explain.js?v=92b208abf6";
-import { upgradeSlot } from "./c7000v1.js?v=53d4d74453";
-import { radioTop, hasNoScreen } from "./radiotop.js?v=c16ad2fab4";
+import { upgradeSlot } from "./c7000v1.js?v=afce82af57";
+import { radioTop, hasNoScreen } from "./radiotop.js?v=758986d3ea";
 import { putBlob, getBlob } from "./codecsave.js?v=7540702572";
-import { makeBundle, describeFirmware, bundleName } from "./backup.js?v=31a84ce894";
+import { makeBundle, describeFirmware, bundleName } from "./backup.js?v=e584bd0a0f";
 import { register } from "./backends.js?v=baeaadb17d";
-import { makeStockRoutes, variantVerdict, noCodecNotice } from "./iapui.js?v=dadb1245b2";
-import { confirmNoCodec } from "./nocodec.js?v=778f47f8ed";
+import { makeStockRoutes, variantVerdict, noCodecNotice } from "./iapui.js?v=8f2089a461";
+import { confirmNoCodec } from "./nocodec.js?v=3ce6723e77";
 import { versionText, writable } from "./variant.js?v=aaf5930a92";
-import { Usmart, stockVersion, stockName } from "./usmart.js?v=e66af1c5a7";
+import { Usmart, stockVersion, stockName } from "./usmart.js?v=236eedb6cc";
 import { Iap, checkInstallImage } from "./iap.js?v=43e8367ee7";
-import { BfLoader } from "./bfloader.js?v=b2c3541dc8";
-import { errorNotice, reportLine, reportButton } from "../report.js?v=44ba5c4d9c";
+import { BfLoader } from "./bfloader.js?v=4c14ac6ea6";
+import { errorNotice, reportLine, reportButton } from "../report.js?v=f731d27c9a";
 import * as diag from "../diag.js?v=0363cffb3c";
 import { fromSerialInfo, isCh340 } from "./adapter.js?v=5cc5c51639";
-import * as crumbs from "./trail.js?v=cc8e5c6c72";
+import * as crumbs from "./trail.js?v=f0d6b9e51c";
 
 // USB-serial chips found in programming cables (tools/serial_loader.py USB_SERIAL), for the port chooser
 export const CABLES = [0x0403, 0x1A86, 0x10C4, 0x067B].map((usbVendorId) => ({ usbVendorId }));
@@ -1401,8 +1401,8 @@ async function bringChannels(c, status, left) {
 	let m, tr, conv;
 	const from = c.calArea ? "backup" : "radio";
 	try {
-		m = await import("./migrate.js?v=5f9aa02dd9");
-		const { CpsSerial } = await import("../codeplug/transport.js?v=a81f55e374");
+		m = await import("./migrate.js?v=5f75a320c4");
+		const { CpsSerial } = await import("../codeplug/transport.js?v=6f4651f502");
 		tr = new CpsSerial(c.stream, { cable: true });
 		let stock = c.calArea;
 		if (!stock) {

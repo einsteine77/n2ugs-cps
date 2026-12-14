@@ -7,6 +7,7 @@ Python 3.9+ standard library only: an HTTP server and SQLite. Run behind a Cloud
 
     python3 n2ugs_stats.py serve                 the server (settings from the environment, below)
     python3 n2ugs_stats.py hash-password         make STATS_PASSWORD_HASH for the stats page's login
+    python3 n2ugs_stats.py test-alert            send a sample Pushover alert now (checks the token and user key)
     python3 n2ugs_stats.py purge                 delete step logs older than STATS_TRAIL_DAYS now
 
 The reporting API (what the flasher already sends; anyone may call it, CORS limited to STATS_ORIGINS):
@@ -33,6 +34,10 @@ Settings (environment, /etc/n2ugs-stats.env under systemd):
     STATS_USER           login name for the stats page (default n2ugs)
     STATS_PASSWORD_HASH  pbkdf2_sha256:<iterations>:<salt hex>:<hash hex>, from hash-password; unset: page locked
     STATS_TRAIL_DAYS     days a flash's step log is kept (default 90)
+    STATS_PUSHOVER_TOKEN Pushover application token: with STATS_PUSHOVER_USER, an alert for every flash (unset: none)
+    STATS_PUSHOVER_USER  Pushover user or group key the alerts go to
+    STATS_PUBLIC_URL     the stats page's address, linked from each alert (default https://n2ugs-stats.flashmydm32.com/)
+    STATS_ALERT_AFTER    minutes before a flash that sent no end is alerted as unfinished (default 15)
     STATS_TZ             time zone for the stats page and its per-day chart (default America/New_York)
     STATS_RATE           reports per minute from one address (default 60)
 """
@@ -51,10 +56,11 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+import urllib.request
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 HERE = Path(__file__).resolve().parent
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 DB_PATH = os.environ.get("STATS_DB", str(HERE / "stats.db"))
 BIND = os.environ.get("STATS_BIND", "127.0.0.1")
@@ -65,6 +71,10 @@ PASSWORD_HASH = os.environ.get("STATS_PASSWORD_HASH", "")
 TRAIL_DAYS = int(os.environ.get("STATS_TRAIL_DAYS", "90"))
 RATE = int(os.environ.get("STATS_RATE", "60"))
 TZ_NAME = os.environ.get("STATS_TZ", "America/New_York")
+PUSHOVER_TOKEN = os.environ.get("STATS_PUSHOVER_TOKEN", "").strip()
+PUSHOVER_USER = os.environ.get("STATS_PUSHOVER_USER", "").strip()
+PUBLIC_URL = os.environ.get("STATS_PUBLIC_URL", "https://n2ugs-stats.flashmydm32.com/").strip()
+ALERT_AFTER = int(os.environ.get("STATS_ALERT_AFTER", "15"))	# minutes before a flash without an end is alerted as unfinished
 try:
 	from zoneinfo import ZoneInfo
 	TZ = ZoneInfo(TZ_NAME)
@@ -131,10 +141,24 @@ class tx:
 		return False
 
 
+# Columns added after 1.0 (a database made by 1.0 gets them on start): the browser and system families, installed app or
+# tab, the firmware before, the try number, and at the end how it ended, the link, waits that ran out, bytes and timings
+ADDED = {"browser": "TEXT", "os": "TEXT", "install": "TEXT", "from_firmware": "TEXT", "attempt": "INTEGER",
+	 "end_kind": "TEXT", "error_type": "TEXT", "link": "TEXT", "timeouts": "INTEGER", "bytes": "INTEGER",
+	 "write_ms": "INTEGER", "total_ms": "INTEGER", "alerted": "INTEGER"}
+
+
 def init_db():
 	Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
 	with _write_lock:
-		db().executescript(SCHEMA)
+		con = db()
+		con.executescript(SCHEMA)
+		have = {r[1] for r in con.execute("PRAGMA table_info(flashes)")}
+		for col, kind in ADDED.items():
+			if col not in have:
+				con.execute(f"ALTER TABLE flashes ADD COLUMN {col} {kind}")
+				if col == "alerted":	# flashes from before alerts existed are never alerted
+					con.execute("UPDATE flashes SET alerted = 0")
 
 
 # --- cleaning what comes in: everything is optional, capped, and of the expected type -------------------------------
@@ -277,6 +301,34 @@ def group(con, col, t0, limit=25, where=""):
 	return [{"key": r["k"], "n": r["n"], "ok": r["ok"] or 0, "fail": r["fail"] or 0} for r in rows]
 
 
+def speed(con, t0):
+	"""Writing speed by cable chip and by link: the median bytes a second over finished writes long enough to time."""
+	out = {}
+	for col in ("adapter_chip", "link"):
+		per = {}
+		for r in con.execute(f"SELECT COALESCE({col}, '(none)') k, bytes, write_ms FROM flashes WHERE created >= ? AND bytes > 4096 AND write_ms > 500", (t0,)):
+			per.setdefault(r["k"], []).append(r["bytes"] * 1000 / r["write_ms"])
+		rows = []
+		for k, v in per.items():
+			v.sort()
+			rows.append({"key": k, "n": len(v), "bps": round(v[len(v) // 2])})
+		out[col] = sorted(rows, key=lambda x: -x["n"])[:15]
+	return out
+
+
+def country_detail(con, t0):
+	"""Per country: its radios, firmware, cable chips, browsers and failure kinds, top 5 each, for the map's panel."""
+	out = {}
+	for key, col, where in (("radio", "radio", ""), ("firmware", "firmware", "AND task IN ('install', 'update')"), ("adapter", "adapter_chip", ""),
+				("browser", "browser", ""), ("end_kind", "end_kind", "AND result = 'fail'")):
+		for r in con.execute(f"SELECT country c, COALESCE({col}, '(none)') k, COUNT(*) n, SUM(result='success') ok, SUM(result='fail') fail "
+				     f"FROM flashes WHERE created >= ? AND country IS NOT NULL {where} GROUP BY c, k ORDER BY n DESC", (t0,)):
+			lst = out.setdefault(r["c"], {}).setdefault(key, [])
+			if len(lst) < 5:
+				lst.append({"key": r["k"], "n": r["n"], "ok": r["ok"] or 0, "fail": r["fail"] or 0})
+	return out
+
+
 def normalize_reason(r):
 	# group failures that differ only in numbers, addresses or quoted names
 	r = re.sub(r"0x[0-9a-fA-F]+", "0x…", r or "")
@@ -323,13 +375,24 @@ def stats(days):
 		"source": group(con, "source", t0),
 		"adapter": group(con, "adapter_chip", t0),
 		"stock": group(con, "stock_id", t0, 20, "AND stock_id IS NOT NULL"),
-		"country": group(con, "country", t0, 40),
+		"country": group(con, "country", t0, 300),
+		"country_detail": country_detail(con, t0),
+		"browser": group(con, "browser", t0),
+		"os": group(con, "os", t0),
+		"install": group(con, "install", t0),
+		"link": group(con, "link", t0),
+		"end_kind": group(con, "end_kind", t0, 10, "AND result = 'fail'"),
+		"error_type": group(con, "error_type", t0, 20, "AND result = 'fail'"),
+		"upgrade": group(con, "COALESCE(from_firmware, '?') || ' → ' || COALESCE(firmware, '?')", t0, 25, "AND task IN ('install', 'update')"),
+		"attempt": group(con, "CASE WHEN attempt IS NULL THEN NULL WHEN attempt >= 4 THEN '4th or later' WHEN attempt = 1 THEN '1st try' WHEN attempt = 2 THEN '2nd try' ELSE '3rd try' END", t0, 10),
+		"speed": speed(con, t0),
 		"language": group(con, "language", t0, 20),
 		"reasons": [{"key": k, "n": n} for k, n in sorted(reasons.items(), key=lambda x: -x[1])[:25]],
 	}
 
 
 LIST_COLS = ("id, created, finished, tool, tool_version, task, source, radio, firmware, variant, adapter, country, language, "
+	     "browser, os, from_firmware, attempt, end_kind, "
 	     "stock_id, readout_id, first_byte, last_byte, verify_result, verify_reason, result, reason")
 
 
@@ -492,6 +555,8 @@ class Handler(BaseHTTPRequestHandler):
 			"build": json.dumps(build)[:2000] if isinstance(build, (dict, list)) else None,
 			"languages": langs, "language": lang,
 			"country": s(self.headers.get("CF-IPCountry"), 2),
+			"browser": s(b.get("browser"), 32), "os": s(b.get("os"), 16), "install": s(b.get("install"), 8),
+			"from_firmware": s(b.get("from_firmware"), 64), "attempt": i(b.get("attempt")) if (i(b.get("attempt")) or 0) < 1000 else None,
 			**common_fields(b),
 		}
 		cols = ", ".join(row)
@@ -533,6 +598,12 @@ class Handler(BaseHTTPRequestHandler):
 		now = int(time.time())
 		row = {"result": result, "reason": reason_of(b.get("reason")) if result == "fail" else None,
 		       "trail": trail_of(b.get("trail")), "finished": now, "updated": now, **common_fields(b)}
+		end_kind = s(b.get("end_kind"), 12)
+		row.update({k: v for k, v in {
+			"end_kind": end_kind if result == "fail" and end_kind in ("cancelled", "unplugged", "error") else None,
+			"error_type": s(b.get("error_type"), 40) if result == "fail" else None,
+			"link": s(b.get("link"), 24), "timeouts": i(b.get("timeouts")), "bytes": i(b.get("bytes")),
+			"write_ms": i(b.get("write_ms")), "total_ms": i(b.get("total_ms"))}.items() if v is not None})
 		with tx() as con:
 			cur = con.execute("SELECT finished FROM flashes WHERE id = ?", (fid,)).fetchone()
 			if not cur:
@@ -540,6 +611,7 @@ class Handler(BaseHTTPRequestHandler):
 			if cur["finished"]:
 				return 409, {"error": "already finished"}
 			con.execute(f"UPDATE flashes SET {', '.join(k + ' = ?' for k in row)} WHERE id = ?", (*row.values(), fid))
+		alert_later(fid)
 		return 200, {"status": "recorded"}
 
 	def do_HEAD(self):
@@ -552,7 +624,7 @@ class Handler(BaseHTTPRequestHandler):
 			return self.send(200, {"ok": True, "version": VERSION})
 		if path == "/robots.txt":
 			return self.send(200, "User-agent: *\nDisallow: /\n", "text/plain")
-		if path in ("/", "/v1/stats", "/v1/flashes") or path.startswith("/v1/flashes/"):
+		if path in ("/", "/world.json", "/v1/stats", "/v1/flashes") or path.startswith("/v1/flashes/"):
 			if not PASSWORD_HASH:
 				return self.send(503, {"error": "no STATS_PASSWORD_HASH set: the stats page is locked"})
 			if not self.authed():
@@ -567,6 +639,8 @@ class Handler(BaseHTTPRequestHandler):
 				page = (HERE / "stats.html").read_bytes()
 				return self.send(200, page, "text/html", extra={
 					"Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'"})
+			if path == "/world.json":	# the map's country shapes (Natural Earth, through world-atlas)
+				return self.send(200, (HERE / "world.json").read_bytes(), "application/json")
 			if path == "/v1/stats":
 				return self.send(200, stats(num("days", 30)))
 			if path == "/v1/flashes":
@@ -574,6 +648,120 @@ class Handler(BaseHTTPRequestHandler):
 			d = flash_detail(path.split("/")[3])
 			return self.send(200, d) if d else self.send(404, {"error": "unknown id"})
 		self.send(404, {"error": "not found"})
+
+
+# --- Pushover alerts: one per flash, when it ends (or when it has sent no end for STATS_ALERT_AFTER minutes) ----------
+
+def _country_names():
+	try:
+		return json.loads((HERE / "world.json").read_text()).get("names", {})
+	except (OSError, ValueError):
+		return {}
+
+
+COUNTRY_NAMES = _country_names()
+ORDINAL = {1: "1st", 2: "2nd", 3: "3rd"}
+
+
+def took(ms):
+	sec = round(ms / 1000)
+	return "%d min %d s" % divmod(sec, 60) if sec >= 60 else "%d s" % sec
+
+
+def alert_text(r):
+	"""Title and message (Pushover caps them at 250 and 1024 characters) for one flash row."""
+	state = {"success": "✅ succeeded", "fail": "❌ failed"}.get(r["result"], "⏳ unfinished")
+	title = "%s %s %s" % (r["radio"] or "Radio", r["task"] or "flash", state)
+	when = datetime.datetime.fromtimestamp(r["created"], TZ).strftime("%b %-d, %-I:%M %p %Z")
+	lines = [when]
+	fw = r["firmware"] or ""
+	if r["from_firmware"] and r["task"] in ("install", "update"):
+		fw = "%s → %s" % (r["from_firmware"], fw or "?")
+	if fw:
+		lines.append("Firmware: " + fw + (" (%s)" % r["variant"] if r["variant"] else ""))
+	if r["country"]:
+		lines.append("Where: %s (%s)" % (COUNTRY_NAMES.get(r["country"], r["country"]), r["country"]))
+	cable = " · ".join(x for x in (r["adapter_chip"] or r["adapter"], r["link"]) if x)
+	if cable:
+		lines.append("Cable: " + cable)
+	who = " · ".join(x for x in (r["browser"], r["os"], {"app": "installed app", "tab": "browser tab"}.get(r["install"])) if x)
+	if who:
+		lines.append("Browser: " + who)
+	if r["attempt"] and r["attempt"] > 1:
+		lines.append("Try: %s in this visit" % ORDINAL.get(r["attempt"], "%dth" % r["attempt"]))
+	if r["total_ms"]:
+		t = "Time: " + took(r["total_ms"])
+		if r["bytes"] and r["write_ms"]:
+			t += "; moved %d KB at %.1f KB/s" % (r["bytes"] // 1000, r["bytes"] / r["write_ms"])
+		lines.append(t)
+	if r["timeouts"]:
+		lines.append("Waits that ran out: %d" % r["timeouts"])
+	if r["result"] == "fail":
+		if r["end_kind"]:
+			lines.append("Ended: %s%s" % (r["end_kind"], " (%s)" % r["error_type"] if r["error_type"] else ""))
+		if r["reason"]:
+			lines.append("Reason: " + r["reason"])
+	if r["verify_result"] == "fail":
+		lines.append("Check after: failed" + (": " + r["verify_reason"] if r["verify_reason"] else ""))
+	if not r["result"]:
+		lines.append("No end report after %d min (tab closed, or still running)" % ALERT_AFTER)
+	tool = " ".join(x for x in (r["tool"], r["tool_version"]) if x)
+	if tool:
+		lines.append("Tool: " + tool)
+	return title[:250], "\n".join(lines)[:1024]
+
+
+def pushover(title, message, url=None, failed=False, at=None):
+	"""Send one Pushover message; True when Pushover took it. Never raises."""
+	if not (PUSHOVER_TOKEN and PUSHOVER_USER):
+		return False
+	form = {"token": PUSHOVER_TOKEN, "user": PUSHOVER_USER, "title": title, "message": message}
+	if url:
+		form.update(url=url, url_title="Open the flash statistics")
+	if failed:
+		form["sound"] = "falling"
+	if at:
+		form["timestamp"] = str(int(at))
+	try:
+		req = urllib.request.Request("https://api.pushover.net/1/messages.json", data=urlencode(form).encode(), method="POST")
+		with urllib.request.urlopen(req, timeout=15) as resp:
+			return resp.status == 200
+	except Exception as e:	# a dead network or a bad key never stops a report
+		sys.stderr.write("pushover: %s\n" % e)
+		return False
+
+
+def alert_flash(fid):
+	"""Alert one flash once: the row is marked first, so two ends or the unfinished sweep can't alert it twice."""
+	if not (PUSHOVER_TOKEN and PUSHOVER_USER):
+		return
+	try:
+		with tx() as con:
+			if con.execute("UPDATE flashes SET alerted = ? WHERE id = ? AND alerted IS NULL", (int(time.time()), fid)).rowcount != 1:
+				return
+		r = db().execute("SELECT * FROM flashes WHERE id = ?", (fid,)).fetchone()
+		if r:
+			title, msg = alert_text(r)
+			pushover(title, msg, url=PUBLIC_URL.rstrip("/") + "/#flash=" + fid if PUBLIC_URL else None,
+				 failed=r["result"] == "fail", at=r["created"])
+	except Exception as e:
+		sys.stderr.write("alert: %s\n" % e)
+
+
+def alert_later(fid):
+	threading.Thread(target=alert_flash, args=(fid,), daemon=True).start()
+
+
+def alert_unfinished_loop():
+	while True:
+		time.sleep(60)
+		try:
+			cut = int(time.time()) - ALERT_AFTER * 60
+			for r in db().execute("SELECT id FROM flashes WHERE finished IS NULL AND alerted IS NULL AND created < ? "
+					      "AND created > ? LIMIT 20", (cut, cut - 86400)).fetchall():
+				alert_flash(r["id"])
+		except Exception as e:
+			sys.stderr.write("alert sweep: %s\n" % e)
 
 
 def main(argv):
@@ -590,13 +778,29 @@ def main(argv):
 	if cmd == "purge":
 		print("step logs removed from %d flashes" % purge())
 		return 0
+	if cmd == "test-alert":
+		if not (PUSHOVER_TOKEN and PUSHOVER_USER):
+			sys.exit("set STATS_PUSHOVER_TOKEN and STATS_PUSHOVER_USER first (in /etc/n2ugs-stats.env)")
+		now = int(time.time())
+		sample = {k: None for k in ("id", "radio", "task", "result", "created", "firmware", "variant", "from_firmware", "country", "adapter",
+					    "adapter_chip", "link", "browser", "os", "install", "attempt", "total_ms", "bytes", "write_ms", "timeouts",
+					    "end_kind", "error_type", "reason", "verify_result", "verify_reason", "tool", "tool_version")}
+		sample.update(radio="DM32", task="install", result="success", created=now, firmware="cp29", from_firmware="stock 1.03", country="US",
+			      adapter_chip="CH340", link="webserial 115200", browser="Chrome 131", os="Windows", install="tab", attempt=1,
+			      total_ms=84000, bytes=412000, write_ms=46000, tool="web", tool_version="test")
+		title, msg = alert_text(sample)
+		ok = pushover("Test: " + title, msg, url=PUBLIC_URL or None, at=now)
+		print("sent" if ok else "Pushover did not take it: check the token and user key (the service log says why)")
+		return 0 if ok else 1
 	if cmd != "serve":
 		sys.exit(__doc__)
 	threading.Thread(target=purge_daily, daemon=True).start()
+	threading.Thread(target=alert_unfinished_loop, daemon=True).start()
 	srv = ThreadingHTTPServer((BIND, PORT), Handler)
 	srv.daemon_threads = True
-	sys.stderr.write("n2ugs-stats %s on http://%s:%d (db %s, origins %s, login %s)\n" % (
-		VERSION, BIND, PORT, DB_PATH, ", ".join(sorted(ORIGINS)) or "none", "set" if PASSWORD_HASH else "NOT SET: page locked"))
+	sys.stderr.write("n2ugs-stats %s on http://%s:%d (db %s, origins %s, login %s, alerts %s)\n" % (
+		VERSION, BIND, PORT, DB_PATH, ", ".join(sorted(ORIGINS)) or "none", "set" if PASSWORD_HASH else "NOT SET: page locked",
+		"to Pushover" if PUSHOVER_TOKEN and PUSHOVER_USER else "off"))
 	try:
 		srv.serve_forever()
 	except KeyboardInterrupt:

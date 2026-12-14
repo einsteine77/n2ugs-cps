@@ -9,7 +9,7 @@
 //   - a new tab on the radio's own page, SERIAL_MODE_URL (docs/spec/tcp-services.md 5): a navigation is allowed
 //     where a fetch is not. The tab closes itself. Needs the link up (the host routes 12.0.0.0/8 through the radio).
 
-import { N2UGS_NET, N2UGS_USB, serialApi, serialSupported } from "./link.js?v=876e3dd967";
+import { N2UGS_NET, N2UGS_USB, serialApi, serialSupported } from "./link.js?v=133367856f";
 import { sleep } from "./bytes.js?v=b13dcbcbc9";
 
 export const SERIAL_MODE_REQUEST = 0x53;

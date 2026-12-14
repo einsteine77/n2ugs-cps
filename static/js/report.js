@@ -6,7 +6,7 @@
 // last steps (diag.trail) but no wire log or radio data, and the dialog can send the whole report too. ?reporting=0 turns sending off.
 
 import * as diag from "./diag.js?v=0363cffb3c";
-import { h, t, num, ROOT, button, download, stopBars } from "./flasher/dom.js?v=324137b649";
+import { h, t, num, ROOT, button, download, stopBars } from "./flasher/dom.js?v=e2c534bcab";
 import { zip } from "./flasher/zip.js?v=1a8b14e683";
 import { reportBody, sendProblemReport, contactOk, practiceFetch } from "./problemreport.js?v=a09a3add8c";
 

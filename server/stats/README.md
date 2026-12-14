@@ -71,6 +71,27 @@ turns it off for one visit, and practice mode never reports.
 - **Data:** `/var/lib/n2ugs-stats/stats.db` (SQLite). Proxmox's container backups cover it.
 - **Log:** `journalctl -u n2ugs-stats -f` (no IP addresses are logged).
 
+## Pushover alerts
+
+Every flash sends one alert when it ends: the radio, the task and the result, the firmware before and after, the country,
+the cable chip and link, the browser and system, the try number, how long it took, and for a failure how it ended and
+why. A flash that sends no end gets an "unfinished" alert after `STATS_ALERT_AFTER` minutes (15). Each alert links to
+that flash on the stats page.
+
+1. At [pushover.net](https://pushover.net), copy **Your User Key**, then create an application ("N2UGS Flash Stats")
+   and copy its **API Token**.
+2. In the container, put both in `/etc/n2ugs-stats.env` (`STATS_PUSHOVER_USER=`, `STATS_PUSHOVER_TOKEN=`), or give
+   them to the installer: `curl -fsSL …/install.sh | STATS_PUSHOVER_USER=… STATS_PUSHOVER_TOKEN=… sh`.
+3. `systemctl restart n2ugs-stats`, then send a test:
+   `sudo -u n2ugs-stats env $(grep -v '^#' /etc/n2ugs-stats.env | xargs) python3 /opt/n2ugs-stats/n2ugs_stats.py test-alert`
+
+Leave either setting empty to turn alerts off.
+
+## The map
+
+`world.json` holds the stats page's country shapes, projected ahead of time (Natural Earth, public domain, through the
+world-atlas package, ISC) so the page needs no map library.
+
 ## What is stored
 
 For each install, update, backup or restore: a random ID, the tool and its version, the task, radio, firmware version,

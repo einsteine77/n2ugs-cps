@@ -90,6 +90,25 @@ pre.trail { background: #10161c; border: 1px solid var(--border); border-radius:
 details.table-view { margin-top: 10px; color: var(--muted); font-size: 12px; }
 details.table-view summary { cursor: pointer; }
 details.table-view table { margin-top: 8px; font-size: 12px; }
+.map { position: relative; }
+.map svg { display: block; width: 100%; height: auto; }
+.map path.c, .map circle.c { stroke: var(--bg); stroke-width: .6; vector-effect: non-scaling-stroke; }
+.map circle.c { stroke-width: 1.5; }
+.map .has { cursor: pointer; }
+.map .has:hover, .map .sel { stroke: var(--text); stroke-width: 1.4; }
+.scale { display: flex; align-items: center; gap: 0; margin: 6px 0 12px; font-size: 11px; color: var(--faint); flex-wrap: wrap; }
+.scale .st { display: flex; flex-direction: column; align-items: flex-start; flex: 1; min-width: 0; }
+.scale .st i { height: 10px; width: 100%; display: block; border-right: 2px solid var(--surface); }
+.scale .none i { background: #2c3845; }
+.side { max-height: 300px; overflow: auto; }
+.side h3 + .sub, .side .sub { margin-top: -2px; }
+.side h3 { font: 600 17px/1.2 var(--display); margin: 0 0 6px; }
+.side .sub { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
+.side table td.key { max-width: 150px; }
+.side .mini { margin-bottom: 12px; max-width: 460px; }
+.side .mini td.key { width: 65%; }
+.side .mini b { display: block; font-weight: 500; color: var(--muted); font-size: 12px; margin-bottom: 2px; }
+tr.selrow td { background: var(--surface-2); }
 @media (prefers-reduced-motion: no-preference) { .mbar { transition: width .3s ease; } }
 </style>
 </head>
@@ -132,8 +151,22 @@ details.table-view table { margin-top: 8px; font-size: 12px; }
 		<section class="card"><h2>Stock firmware used</h2><div id="g-stock"></div></section>
 		<section class="card"><h2>By tool</h2><div id="g-tool"></div></section>
 		<section class="card"><h2>Firmware source</h2><div id="g-source"></div></section>
-		<section class="card"><h2>By country</h2><div id="g-country"></div></section>
+		<section class="card">
+			<h2>By country</h2>
+			<div class="map" id="map"><svg role="img" aria-label="World map of flashes by country"></svg><div class="tip"></div></div>
+			<div class="scale" id="map-scale"></div>
+			<div class="side" id="map-side"></div>
+		</section>
 		<section class="card"><h2>Browser language</h2><div id="g-language"></div></section>
+		<section class="card"><h2>Upgrade path (before → after)</h2><div id="g-upgrade"></div></section>
+		<section class="card"><h2>How failures ended</h2><div id="g-end_kind"></div></section>
+		<section class="card"><h2>Browser</h2><div id="g-browser"></div></section>
+		<section class="card"><h2>Operating system</h2><div id="g-os"></div></section>
+		<section class="card"><h2>Installed app or browser tab</h2><div id="g-install"></div></section>
+		<section class="card"><h2>Try number</h2><div id="g-attempt"></div></section>
+		<section class="card"><h2>Serial link</h2><div id="g-link"></div></section>
+		<section class="card"><h2>Error type (failures)</h2><div id="g-error_type"></div></section>
+		<section class="card"><h2>Writing speed by cable chip</h2><div id="g-speed"></div></section>
 	</div>
 
 	<section class="card" style="margin-top:18px">
@@ -336,6 +369,12 @@ async function openDetail(id) {
 		["Country", d.country], ["Languages", Array.isArray(d.languages) ? d.languages.join(", ") : d.languages],
 		["Writing", d.first_byte ? `started ${when(d.first_byte).slice(11)}, ${d.last_byte ? `ended ${when(d.last_byte).slice(11)}` : "did not end"}` : null],
 		["Check after", d.verify_result ? `${d.verify_result}${d.verify_reason ? `: ${d.verify_reason}` : ""}` : null],
+		["Ended by", d.end_kind ? `${d.end_kind}${d.error_type ? ` (${d.error_type})` : ""}` : null],
+		["Firmware before", d.from_firmware], ["Try", d.attempt ? `${d.attempt}${d.attempt > 1 ? " (a retry in the same visit)" : ""}` : null],
+		["Browser", [d.browser, d.os, d.install === "app" ? "installed app" : d.install === "tab" ? "browser tab" : null].filter(Boolean).join(" · ")],
+		["Serial link", d.link ? `${d.link} baud${d.timeouts ? `, ${fmt(d.timeouts)} waits ran out` : ""}` : null],
+		["Moved", d.bytes ? `${fmt(d.bytes)} B${d.write_ms ? ` in ${(d.write_ms / 1000).toFixed(1)} s (${kbs(d.bytes, d.write_ms)})` : ""}` : null],
+		["Took", d.total_ms ? `${(d.total_ms / 1000).toFixed(1)} s from start to end` : null],
 		["Features", d.features ? el("span", { class: "mono" }, d.features.split(",").join(", ")) : null]].filter(([, v]) => v);
 	const trail = Array.isArray(d.trail) && d.trail.length ? el("pre", { class: "trail" }, d.trail.join("\n"))
 		: el("p", { class: "empty" }, d.finished ? "No step log (older than the retention period, or none sent)." : "No end report, so no step log.");
@@ -343,6 +382,118 @@ async function openDetail(id) {
 	$("#detail").showModal();
 }
 $("#detail-close").addEventListener("click", () => $("#detail").close());
+
+const kbs = (bytes, ms) => `${(bytes / ms).toFixed(1)} KB/s`;
+
+function drawSpeed(sp) {
+	const rows = (sp?.adapter_chip || []).map((r) => ({ ...r }));
+	const box = $("#g-speed");
+	if (!rows.length) return box.replaceChildren(el("p", { class: "empty" }, "No timed writes in this range."));
+	const max = Math.max(...rows.map((r) => r.bps));
+	box.replaceChildren(el("table", {}, el("thead", {}, el("tr", {}, el("th", {}, "Cable chip"), el("th", { class: "mcell" }, ""), el("th", { class: "num" }, "Median"), el("th", { class: "num" }, "Writes timed"))),
+		el("tbody", {}, rows.map((r) => el("tr", {}, el("td", { class: "key" }, r.key),
+			el("td", { class: "mcell" }, el("div", { class: "mbar", style: `width:${(r.bps / max) * 100}%` })),
+			el("td", { class: "num" }, `${(r.bps / 1000).toFixed(1)} KB/s`), el("td", { class: "num" }, fmt(r.n)))))));
+}
+
+// The world map: one blue, dark (few flashes) to light (many), on log steps; countries without flashes in the surface gray.
+// Small countries the map is too coarse to draw are dots. The side panel lists the countries, or one country's details
+let world = null, mapSel = null;
+const RAMP = ["#0f4a96", "#2370cd", "#338ced", "#6aabf1", "#b6d5f8"], NONE = "#2c3845";
+const cname = (c) => world?.names?.[c] || c;
+function mapBins(max) {
+	const edges = [1];
+	for (let k = 1; k < RAMP.length; k++) {
+		const e = Math.max(edges[edges.length - 1] + 1, Math.round(max ** (k / RAMP.length)));
+		if (e > max) break;
+		edges.push(e);
+	}
+	return edges;	// bin i covers edges[i] up to edges[i+1]-1
+}
+async function drawMap(st) {
+	if (!world) world = await get("world.json");
+	const rows = (st.country || []).filter((r) => r.key && r.key !== "(none)");
+	const by = Object.fromEntries(rows.map((r) => [r.key, r]));
+	const max = Math.max(1, ...rows.map((r) => r.n));
+	const edges = mapBins(max);
+	const bin = (n) => { let b = 0; for (let k = 0; k < edges.length; k++) if (n >= edges[k]) b = k; return b; };
+	// with fewer bins than ramp steps, spread them over the ramp so the top is always the lightest
+	const color = (n) => (n ? RAMP[edges.length === 1 ? RAMP.length - 1 : Math.round((bin(n) * (RAMP.length - 1)) / (edges.length - 1))] : NONE);
+	const box = $("#map"), s = box.querySelector("svg"), tip = box.querySelector(".tip");
+	s.setAttribute("viewBox", `0 0 ${world.w} ${world.h}`);
+	s.replaceChildren();
+	const hover = (c, node) => {
+		node.addEventListener("mousemove", (e) => showTip(e, c));
+		node.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+		if (by[c]) node.addEventListener("click", () => { mapSel = mapSel === c ? null : c; drawMap(st); });
+	};
+	for (const [c, d] of Object.entries(world.shapes)) {
+		const p = svg("path", { d, class: `c${by[c] ? " has" : ""}${mapSel === c ? " sel" : ""}`, fill: color(by[c]?.n || 0) });
+		hover(c, p); s.append(p);
+	}
+	// the dots only for small countries that reported, so the oceans stay clear
+	for (const [c, [x, y]] of Object.entries(world.dots)) {
+		if (!by[c]) continue;
+		const p = svg("circle", { cx: x, cy: y, r: 4.5, class: `c has${mapSel === c ? " sel" : ""}`, fill: color(by[c].n) });
+		hover(c, p); s.append(p);
+	}
+	function showTip(e, c) {
+		const r = by[c];
+		const done = r ? r.ok + r.fail : 0;
+		tip.replaceChildren(el("b", {}, cname(c)), r
+			? [el("div", {}, `${fmt(r.n)} flash${r.n === 1 ? "" : "es"}`),
+				el("div", { class: "row" }, el("i", { class: "sw ok" }), `Succeeded ${fmt(r.ok)}${done ? ` (${pct(r.ok, done)}%)` : ""}`),
+				el("div", { class: "row" }, el("i", { class: "sw fail" }), `Failed ${fmt(r.fail)}`),
+				el("div", { class: "row" }, el("i", { class: "sw open" }), `Unfinished ${fmt(r.n - done)}`)]
+			: el("div", { style: "color:var(--muted)" }, "No flashes in this range"));
+		tip.style.display = "block";
+		const b = box.getBoundingClientRect();
+		let left = e.clientX - b.left + 14;
+		if (left + tip.offsetWidth > b.width) left = e.clientX - b.left - tip.offsetWidth - 14;
+		tip.style.left = `${left}px`;
+		tip.style.top = `${Math.max(0, e.clientY - b.top - tip.offsetHeight - 10)}px`;
+	}
+	// the scale: one swatch per bin with its range, then "none"
+	$("#map-scale").replaceChildren(...edges.map((lo, k) => {
+		const hi = k + 1 < edges.length ? edges[k + 1] - 1 : max;
+		return el("span", { class: "st" }, el("i", { style: `background:${color(lo)}` }), lo === hi ? fmt(lo) : `${fmt(lo)}–${fmt(hi)}`);
+	}), el("span", { class: "st none" }, el("i", {}), "none"));
+	drawSide(st, rows, by);
+}
+function drawSide(st, rows, by) {
+	const side = $("#map-side");
+	const unknown = (st.country || []).find((r) => !r.key || r.key === "(none)");
+	if (!mapSel || !by[mapSel]) {
+		mapSel = null;
+		if (!rows.length) return side.replaceChildren(el("p", { class: "empty" }, "No countries reported in this range."));
+		const max = Math.max(...rows.map((r) => r.n));
+		return side.replaceChildren(...[
+			unknown ? el("p", { class: "sub" }, `${fmt(unknown.n)} flash${unknown.n === 1 ? "" : "es"} without a country`) : null,
+			el("table", {}, el("thead", {}, el("tr", {}, el("th", {}, "Country"), el("th", { class: "mcell" }, ""), el("th", { class: "num" }, "Flashes"), el("th", { class: "num" }, "Succeeded"))),
+				el("tbody", {}, rows.map((r) => {
+					const done = r.ok + r.fail, p = pct(r.ok, done);
+					const dot = p === null ? "var(--open)" : p >= 95 ? "var(--ok)" : p >= 80 ? "var(--accent)" : "var(--bad)";
+					const pick = () => { mapSel = r.key; drawMap(st); };
+					return el("tr", { tabindex: 0, onclick: pick, onkeydown: (e) => { if (e.key === "Enter") pick(); } },
+						el("td", { class: "key", title: cname(r.key) }, cname(r.key)),
+						el("td", { class: "mcell" }, el("div", { class: "mbar", style: `width:${(r.n / max) * 100}%` })),
+						el("td", { class: "num" }, fmt(r.n)),
+						el("td", { class: "num rate" }, el("i", { style: `background:${dot}`, "aria-hidden": "true" }), p === null ? "–" : `${p}%`));
+				})))].filter(Boolean));
+	}
+	const r = by[mapSel], d = st.country_detail?.[mapSel] || {}, done = r.ok + r.fail;
+	const rank = rows.findIndex((x) => x.key === mapSel) + 1;
+	const mini = (title, list, rate = true) => list?.length ? el("div", { class: "mini" }, el("b", {}, title), el("table", {}, el("tbody", {}, list.map((x) => {
+		const dd = x.ok + x.fail;
+		return el("tr", {}, el("td", { class: "key", title: x.key }, x.key), el("td", { class: "num" }, fmt(x.n)), rate ? el("td", { class: "num" }, dd ? `${pct(x.ok, dd)}%` : "–") : null);
+	})))) : null;
+	const back = el("button", { class: "btn", onclick: () => { mapSel = null; drawMap(st); } }, "← All countries");
+	side.replaceChildren(...[el("div", { style: "display:flex;align-items:center;gap:10px;margin-bottom:8px" }, back),
+		el("h3", {}, `${cname(mapSel)} `, el("span", { class: "mono", style: "color:var(--faint)" }, mapSel)),
+		el("p", { class: "sub" }, `#${rank} of ${rows.length} · ${fmt(r.n)} flashes · ${done ? `${pct(r.ok, done)}% succeeded` : "none finished"} · ${fmt(r.fail)} failed · ${fmt(r.n - done)} unfinished`),
+		mini("Radios", d.radio), mini("Firmware installed", d.firmware), mini("Cable chips", d.adapter), mini("Browsers", d.browser), mini("How failures ended", d.end_kind, false)].filter(Boolean));
+	back.focus({ preventScroll: true });
+}
 
 let lastStats = null;
 async function load() {
@@ -354,7 +505,11 @@ async function load() {
 		drawDaily(st);
 		breakdown("#g-firmware", st.firmware);
 		reasons(st.reasons);
-		for (const k of ["task", "radio", "adapter", "stock", "tool", "source", "country", "language"]) breakdown(`#g-${k}`, st[k]);
+		for (const k of ["task", "radio", "adapter", "stock", "tool", "source", "language", "upgrade", "browser", "os", "install", "attempt", "link"]) breakdown(`#g-${k}`, st[k] || []);
+		breakdown("#g-end_kind", st.end_kind || [], { rate: false });
+		breakdown("#g-error_type", st.error_type || [], { rate: false });
+		drawSpeed(st.speed);
+		await drawMap(st);
 		await drawRecent();
 		$("#error").hidden = true;
 		$("#updated").textContent = `Updated ${new Date().toLocaleTimeString("en-US", { timeZone: TZ })}`;
@@ -377,8 +532,13 @@ $("#filter").addEventListener("click", (e) => {
 });
 let resizeT;
 addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => lastStats && drawDaily(lastStats), 150); });
+$("#map-side").addEventListener("keydown", (e) => { if (e.key === "Escape" && mapSel) { mapSel = null; lastStats && drawMap(lastStats); } });
 pressed("#range", "days", state.days); pressed("#filter", "result", state.result);
 load();
+// a Pushover alert links here with #flash=<id>: that flash opens
+const openFromHash = () => { const m = location.hash.match(/^#flash=([0-9a-f-]{36})$/i); if (m) openDetail(m[1]).catch(() => {}); };
+openFromHash();
+addEventListener("hashchange", openFromHash);
 setInterval(() => { if (!document.hidden && !$("#detail").open) load(); }, 60000);
 </script>
 </body>

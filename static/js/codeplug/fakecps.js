@@ -5,7 +5,7 @@
 // room are refused as the radio refuses them (cps-protocol.md 2.3). For the tests and the page's #sim mode.
 
 import { concat } from "../flasher/bytes.js?v=b13dcbcbc9";
-import { frame, parseFrames } from "../flasher/link.js?v=876e3dd967";
+import { frame, parseFrames } from "../flasher/link.js?v=133367856f";
 
 export class FakeCpsRadio {
 	// foreign: the settings region still holds another firmware's data until a STORAGE CLAIM (settings-store.md 5).

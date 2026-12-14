@@ -9,7 +9,7 @@
 // Once N2UGS Firmware runs, the radio is reached the way the other HR_C7000 radios are (stub.js, c7000.js).
 
 import { sleep } from "./bytes.js?v=b13dcbcbc9";
-import { univFits } from "./stub.js?v=f788a1d1d2";
+import { univFits } from "./stub.js?v=7609cd097e";
 
 export class UsmartError extends Error {}
 

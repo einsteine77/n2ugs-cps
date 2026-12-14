@@ -6,7 +6,7 @@
 // channels, plan rows) in a table per class, and its secret behind a button. What a type holds comes from its mode
 // module (codeplug/mode_*.js); no mode is named here.
 
-import { formDialog, fallbackOptions } from "./views.js?v=ef254d9226";
+import { formDialog, fallbackOptions } from "./views.js?v=3ac9debdf7";
 import { specField, parseSpec, formatSpec, label } from "./modefields.js?v=de323eb434";
 import { SYSTEM_TYPES, typeRow, typeName, offeredTypes, offeredKinds } from "../codeplug/modes.js?v=6e72410d49";
 import { newSystem, syncModes, SHARE, MODE_LIMITS, KEY_ALGS, KEY_MAX, keyAlg, keyBytes, validKeyHex, newKey, scramblerSeed, scramblerKeyHex } from "../codeplug/channelmodes.js?v=ffd3d763d0";

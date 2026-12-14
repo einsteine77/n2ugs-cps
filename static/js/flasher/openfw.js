@@ -18,7 +18,7 @@
 // known key (family usb-dfu, key_sha256). Everything else about the radio comes from the board data.
 
 import { hex, sha256 } from "./bytes.js?v=b13dcbcbc9";
-import { LinkError, parseRadioInfo, flashBytes, RADIO_INFO_LEN } from "./link.js?v=876e3dd967";
+import { LinkError, parseRadioInfo, flashBytes, RADIO_INFO_LEN } from "./link.js?v=133367856f";
 import { findKey } from "./bootkey.js?v=1768f3855c";
 import { fromFlash, fromMoved } from "./stockfw.js?v=de02f2c4b3";
 import { profilesFor } from "./codecsave.js?v=7540702572";
