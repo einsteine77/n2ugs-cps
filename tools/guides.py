@@ -243,7 +243,7 @@ def wire_site():
 		s = re.sub(r'\s*<p class="footer-links">.*?</p>', "", s, flags=re.S)
 		links = (f'<a href="{r}guides/">{foot}</a> · <a href="{r}guides/how-to-flash-dm-32uv/">{"Cómo instalar" if es else "How to flash"}</a> · '
 			f'<a href="{r}guides/dm-32uv-troubleshooting/">{"Solución de problemas" if es else "Troubleshooting"}</a> · <a href="{r}compare/">{"Comparación" if es else "Compare firmware"}</a> · '
-			f'<a href="{r}changelog/">{"Cambios" if es else "Changelog"}</a> · <a href="https://youtu.be/VApaov51IIU">YouTube</a> · <a href="https://github.com/einsteine77/n2ugs-cps">GitHub</a>')
+			f'<a href="{r}changelog/">{"Cambios" if es else "Changelog"}</a> · <a href="https://youtu.be/VApaov51IIU">YouTube</a> · <a href="https://discord.gg/Zp2DEa7WAP">Discord</a> · <a href="https://github.com/einsteine77/n2ugs-cps">GitHub</a>')
 		s = s.replace('<p class="footer-brand">', f'<p class="footer-links">{links}</p>\n\t\t<p class="footer-brand">', 1)
 		if name in ("index.html", "es/index.html"):
 			s = re.sub(r'<section class="wrap home-section" aria-labelledby="guides-title".*?</section>\n\n', "", s, flags=re.S)

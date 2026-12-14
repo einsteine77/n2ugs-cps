@@ -102,6 +102,12 @@ make BOARD=dm32 CONFIG_M17=y CONFIG_MDC1200=y
 You need the C-SKY toolchain; the branch's README covers setup. `tools/set_firmware.py` points this site at a new
 build.
 
+## Help and discussion
+
+Questions, flashing help, codeplug tips and feature ideas: join the
+[N2UGS Discord server](https://discord.gg/Zp2DEa7WAP). Bugs can also go to
+[GitHub issues](https://github.com/einsteine77/n2ugs-cps/issues), with the report the flasher offers.
+
 ## A word of caution
 
 This is experimental, community-made firmware. Keep the backup the flasher makes. Transmit only on frequencies
