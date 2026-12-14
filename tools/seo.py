@@ -72,25 +72,25 @@ FAQ = {'en': [('Is there free programming software for the Baofeng DM-32UV?',
          'Sí. El firmware es GPL-3.0 o posterior y el sitio es MIT, con todo el código en GitHub. Se basa en '
          'RadioFoundry, Open25-DM32, el trabajo de P25 y NXDN de lyra XE1POC y RadioWorks (W2WFP).')]}
 
-PAGES = {('en', ''): {'title': 'Baofeng DM-32UV Firmware & Free CPS in Your Browser · N2UGS',
+PAGES = {('en', ''): {'title': 'FlashMyDM32: Baofeng DM-32UV Firmware & Free CPS in Your Browser',
               'desc': 'Free, open-source firmware and CPS for the Baofeng DM-32UV (DM-32): P25 and DMR trunking, '
                       'NXDN, D-STAR, M17, YSF and an APRS map. Runs in Chrome or Edge.'},
- ('en', 'flash/'): {'title': 'DM-32UV Firmware Flasher: Install, Update and Back Up · N2UGS',
+ ('en', 'flash/'): {'title': 'DM-32UV Firmware Flasher: Install, Update and Back Up · FlashMyDM32',
                     'desc': 'Install or update N2UGS Firmware on the Baofeng DM-32UV from your browser. It backs up '
                             'first, keeps calibration and codec, and restores stock firmware.',
                     'crumb': 'Flasher'},
- ('en', 'codeplug/'): {'title': 'DM-32UV Codeplug Editor (CPS) Online, Free · N2UGS',
+ ('en', 'codeplug/'): {'title': 'DM-32UV Codeplug Editor (CPS) Online, Free · FlashMyDM32',
                        'desc': 'Program the Baofeng DM-32UV online, free: channels, zones, talkgroups, contacts, P25 '
                                'and DMR trunking, the DMR ID database and APRS maps. No install.',
                        'crumb': 'Codeplug editor'},
- ('es', ''): {'title': 'Firmware y CPS gratis para el Baofeng DM-32UV · N2UGS',
+ ('es', ''): {'title': 'FlashMyDM32: firmware y CPS gratis para el Baofeng DM-32UV',
               'desc': 'Firmware y CPS libres y gratis para el Baofeng DM-32UV (DM-32): troncales P25 y DMR, NXDN, '
                       'D-STAR, M17, YSF y mapa APRS. En Chrome o Edge.'},
- ('es', 'flash/'): {'title': 'Flasher del DM-32UV: instalar, actualizar y respaldar · N2UGS',
+ ('es', 'flash/'): {'title': 'Flasher del DM-32UV: instalar, actualizar y respaldar · FlashMyDM32',
                     'desc': 'Instala o actualiza el firmware N2UGS en el Baofeng DM-32UV desde el navegador. '
                             'Respalda primero, conserva calibración y códec, y restaura el original.',
                     'crumb': 'Flasher'},
- ('es', 'codeplug/'): {'title': 'Editor de codeplug (CPS) del DM-32UV en línea, gratis · N2UGS',
+ ('es', 'codeplug/'): {'title': 'Editor de codeplug (CPS) del DM-32UV en línea, gratis · FlashMyDM32',
                        'desc': 'Programa el Baofeng DM-32UV en línea y gratis: canales, zonas, grupos, contactos, '
                                'troncales P25 y DMR, ID DMR y mapas APRS. Sin instalar nada.',
                        'crumb': 'Editor de codeplug'}}
@@ -161,7 +161,8 @@ def ld(lang, sub, p):
 	home = url(lang, "")
 	free = {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
 	if sub == "":
-		g.append({"@type": "WebSite", "@id": BASE + "#site", "name": "N2UGS CPS", "url": BASE, "inLanguage": ["en", "es"]})
+		g.append({"@type": "WebSite", "@id": BASE + "#site", "name": "FlashMyDM32",
+			  "alternateName": ["Flash My DM32", "flashmydm32.com", "N2UGS CPS"], "url": BASE, "inLanguage": ["en", "es"]})
 		g.append({"@type": "WebApplication", "@id": BASE + "#cps", "name": "N2UGS CPS", "url": home, "description": p["desc"],
 			"applicationCategory": "UtilitiesApplication", "operatingSystem": "Windows, macOS, Linux, ChromeOS",
 			"browserRequirements": "Chrome or Edge with Web Serial", "isAccessibleForFree": True, "offers": free,
@@ -180,7 +181,7 @@ def ld(lang, sub, p):
 			"acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in FAQ[lang]]})
 	else:
 		g.append({"@type": "BreadcrumbList", "itemListElement": [
-			{"@type": "ListItem", "position": 1, "name": "N2UGS CPS", "item": home},
+			{"@type": "ListItem", "position": 1, "name": "FlashMyDM32", "item": home},
 			{"@type": "ListItem", "position": 2, "name": p["crumb"], "item": url(lang, sub)}]})
 		g.append({"@type": "WebApplication", "name": p["title"].split(" · ")[0], "url": url(lang, sub), "description": p["desc"],
 			"applicationCategory": "UtilitiesApplication", "operatingSystem": "Windows, macOS, Linux, ChromeOS",

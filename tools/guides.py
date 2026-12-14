@@ -22,7 +22,7 @@ BASE = "https://www.flashmydm32.com/"
 OG = BASE + "static/img/og-card.jpg"
 MODIFIED = "2026-12-13"
 AUTHOR = {"@type": "Person", "name": "N2UGS", "url": "https://github.com/einsteine77"}
-PUBLISHER = {"@type": "Organization", "name": "N2UGS CPS", "url": BASE, "logo": {"@type": "ImageObject", "url": BASE + "static/img/icon-192.png"}}
+PUBLISHER = {"@type": "Organization", "name": "FlashMyDM32", "url": BASE, "logo": {"@type": "ImageObject", "url": BASE + "static/img/icon-192.png"}}
 
 
 def e(t):
@@ -54,7 +54,7 @@ def page_url(slug):
 
 def ld(p):
 	url = page_url(p["slug"])
-	crumbs = [{"@type": "ListItem", "position": 1, "name": "N2UGS CPS", "item": BASE}]
+	crumbs = [{"@type": "ListItem", "position": 1, "name": "FlashMyDM32", "item": BASE}]
 	if p["slug"].startswith("guides/") and p["slug"] != "guides":
 		crumbs.append({"@type": "ListItem", "position": 2, "name": "Guides", "item": page_url("guides")})
 	crumbs.append({"@type": "ListItem", "position": len(crumbs) + 1, "name": p["crumb"], "item": url})

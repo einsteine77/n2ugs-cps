@@ -31,7 +31,7 @@ PAGES = []
 
 # ------------------------------------------------------------------ hub
 PAGES.append(dict(slug="guides", kind="hub", nav="All guides", crumb="Guides",
-	title="Baofeng DM-32UV Guides: Firmware, CPS, Trunking & APRS · N2UGS",
+	title="Baofeng DM-32UV Guides: Firmware, CPS, Trunking & APRS · FlashMyDM32",
 	h1="Baofeng DM-32UV guides",
 	desc="Free step-by-step guides for the Baofeng DM-32UV (DM-32): flash new firmware, program it with a free browser CPS, set up P25 and DMR trunking, APRS maps, fire tones and recovery.",
 	body=f"""<p class="lead">Everything you need to get more out of a Baofeng DM-32UV (also sold as the DM-32): install free firmware from your browser, program it without Baofeng's CPS, and set up the features stock firmware doesn't have.</p>
