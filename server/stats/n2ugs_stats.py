@@ -33,6 +33,7 @@ Settings (environment, /etc/n2ugs-stats.env under systemd):
     STATS_USER           login name for the stats page (default n2ugs)
     STATS_PASSWORD_HASH  pbkdf2_sha256:<iterations>:<salt hex>:<hash hex>, from hash-password; unset: page locked
     STATS_TRAIL_DAYS     days a flash's step log is kept (default 90)
+    STATS_TZ             time zone for the stats page and its per-day chart (default America/New_York)
     STATS_RATE           reports per minute from one address (default 60)
 """
 import base64
@@ -53,7 +54,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 HERE = Path(__file__).resolve().parent
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 DB_PATH = os.environ.get("STATS_DB", str(HERE / "stats.db"))
 BIND = os.environ.get("STATS_BIND", "127.0.0.1")
@@ -63,6 +64,12 @@ USER = os.environ.get("STATS_USER", "n2ugs")
 PASSWORD_HASH = os.environ.get("STATS_PASSWORD_HASH", "")
 TRAIL_DAYS = int(os.environ.get("STATS_TRAIL_DAYS", "90"))
 RATE = int(os.environ.get("STATS_RATE", "60"))
+TZ_NAME = os.environ.get("STATS_TZ", "America/New_York")
+try:
+	from zoneinfo import ZoneInfo
+	TZ = ZoneInfo(TZ_NAME)
+except Exception:  # no zoneinfo or tzdata: fall back to UTC
+	TZ_NAME, TZ = "UTC", datetime.timezone.utc
 
 MAX_BODY = 64 * 1024
 ID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -285,12 +292,17 @@ def stats(days):
 			  "SUM(verify_result='fail') vfail, MIN(created) first, MAX(created) last FROM flashes WHERE created >= ?",
 			  (t0,)).fetchone()
 	all_time = con.execute("SELECT COUNT(*) n FROM flashes").fetchone()["n"]
-	# per day, in UTC, the whole window (days without flashes included, so the chart has no gaps)
-	rows = con.execute("SELECT date(created, 'unixepoch') d, COUNT(*) n, SUM(result='success') ok, SUM(result='fail') fail "
-			   "FROM flashes WHERE created >= ? GROUP BY d ORDER BY d", (t0,)).fetchall()
-	by_day = {r["d"]: {"n": r["n"], "ok": r["ok"] or 0, "fail": r["fail"] or 0} for r in rows}
-	span = days if days > 0 else max(1, (datetime.date.today() - datetime.date.fromtimestamp(tot["first"] or time.time())).days + 1)
-	today = datetime.datetime.now(datetime.timezone.utc).date()
+	# per day, in the page's time zone (STATS_TZ), the whole window (days without flashes included, so the chart has no gaps)
+	by_day = {}
+	for r in con.execute("SELECT created, result FROM flashes WHERE created >= ?", (t0,)):
+		d = datetime.datetime.fromtimestamp(r["created"], TZ).date().isoformat()
+		b = by_day.setdefault(d, {"n": 0, "ok": 0, "fail": 0})
+		b["n"] += 1
+		b["ok"] += r["result"] == "success"
+		b["fail"] += r["result"] == "fail"
+	today = datetime.datetime.now(TZ).date()
+	first = datetime.datetime.fromtimestamp(tot["first"] or time.time(), TZ).date()
+	span = days if days > 0 else max(1, (today - first).days + 1)
 	daily = []
 	for k in range(min(span, 3660) - 1, -1, -1):
 		d = (today - datetime.timedelta(days=k)).isoformat()
@@ -300,7 +312,7 @@ def stats(days):
 		k = normalize_reason(r["reason"] or "(no reason given)")
 		reasons[k] = reasons.get(k, 0) + 1
 	return {
-		"version": VERSION, "days": days, "generated": int(time.time()),
+		"version": VERSION, "days": days, "generated": int(time.time()), "tz": TZ_NAME,
 		"total": {"n": tot["n"], "ok": tot["ok"] or 0, "fail": tot["fail"] or 0, "open": tot["open"] or 0,
 			  "verify_fail": tot["vfail"] or 0, "first": tot["first"], "last": tot["last"], "all_time": all_time},
 		"daily": daily,

@@ -29,7 +29,7 @@ BIND="${STATS_BIND:-}"
 
 echo "== packages"
 apt-get update -qq
-DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 curl ca-certificates >/dev/null
+DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 curl ca-certificates tzdata >/dev/null
 
 echo "== user and folders"
 id n2ugs-stats >/dev/null 2>&1 || useradd --system --home "$DATA" --shell /usr/sbin/nologin n2ugs-stats
@@ -62,6 +62,7 @@ STATS_USER=n2ugs
 # make it with: python3 $APP/n2ugs_stats.py hash-password
 STATS_PASSWORD_HASH=
 STATS_TRAIL_DAYS=90
+STATS_TZ=America/New_York
 STATS_RATE=60
 EOF
 	chmod 640 "$ENV"

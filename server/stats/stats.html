@@ -109,7 +109,7 @@ details.table-view table { margin-top: 8px; font-size: 12px; }
 </header>
 <main class="wrap">
 	<h1>Flash Statistics</h1>
-	<p class="lead">What the web flasher and n2ugs-flash report: every install, update, backup and restore, and whether it worked. Times are UTC.</p>
+	<p class="lead">What the web flasher and n2ugs-flash report: every install, update, backup and restore, and whether it worked. Times are <span id="tzname">Eastern</span>.</p>
 	<div id="error" class="error" hidden></div>
 
 	<section class="tiles" id="tiles" aria-label="Totals"></section>
@@ -178,7 +178,10 @@ function ago(t) {
 	const m = Math.max(0, Math.round((Date.now() / 1000 - t) / 60));
 	return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
 }
-const when = (t) => (t ? new Date(t * 1000).toISOString().replace("T", " ").slice(0, 16) : "");
+// Times show in the server's STATS_TZ (Eastern by default); the stats reply says which
+let TZ = "America/New_York";
+const when = (t) => (t ? new Intl.DateTimeFormat("sv-SE", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(t * 1000)) : "");
+const zone = (t) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, timeZoneName: "short" }).formatToParts(t ? new Date(t * 1000) : new Date()).find((p) => p.type === "timeZoneName").value;
 const state = { days: Number(sessionStorage.getItem("days") ?? 30), result: "", limit: 25 };
 
 async function get(path) {
@@ -202,7 +205,7 @@ function drawTiles(st) {
 		tile("Failed", fmt(t.fail), done ? `${pct(t.fail, done)}% of finished` : "", "var(--bad)"),
 		tile("Unfinished", fmt(t.open), "no end report (tab closed or still running)", "var(--open)"),
 		tile("Check after install failed", fmt(t.verify_fail), "the radio's answer after the restart"),
-		tile("Last report", t.last ? ago(t.last) : "–", t.last ? `${when(t.last)} UTC` : ""));
+		tile("Last report", t.last ? ago(t.last) : "–", t.last ? `${when(t.last)} ${zone(t.last)}` : ""));
 }
 
 // Stacked columns: succeeded at the baseline, failed, then unfinished; 2px surface gaps; hover tooltip per day
@@ -316,7 +319,7 @@ async function drawRecent() {
 	const box = $("#recent");
 	if (!rows.length) return box.replaceChildren(el("p", { class: "empty" }, "Nothing reported in this range."));
 	box.replaceChildren(el("table", {},
-		el("thead", {}, el("tr", {}, ["When (UTC)", "Task", "Radio", "Firmware", "Tool", "Cable", "Country", "Result", "Reason"].map((h) => el("th", {}, h)))),
+		el("thead", {}, el("tr", {}, [`When (${zone()})`, "Task", "Radio", "Firmware", "Tool", "Cable", "Country", "Result", "Reason"].map((h) => el("th", {}, h)))),
 		el("tbody", {}, rows.map((f) => el("tr", { tabindex: 0, onclick: () => openDetail(f.id), onkeydown: (e) => { if (e.key === "Enter") openDetail(f.id); } },
 			el("td", {}, when(f.created)), el("td", {}, f.task || ""), el("td", {}, f.radio || ""), el("td", { class: "mono" }, f.firmware || ""),
 			el("td", {}, [f.tool, f.tool_version].filter(Boolean).join(" ")), el("td", {}, f.adapter || ""), el("td", {}, f.country || ""),
@@ -326,7 +329,7 @@ async function drawRecent() {
 
 async function openDetail(id) {
 	const d = await get(`v1/flashes/${encodeURIComponent(id)}`);
-	$("#detail-title").textContent = `${d.task || "flash"} · ${when(d.created)} UTC`;
+	$("#detail-title").textContent = `${d.task || "flash"} · ${when(d.created)} ${zone(d.created)}`;
 	const kv = [["Result", outcome(d)], ["Reason", d.reason], ["ID", el("span", { class: "mono" }, d.id)], ["Tool", [d.tool, d.tool_version].filter(Boolean).join(" ")],
 		["Radio", d.radio], ["Firmware", [d.firmware, d.variant].filter(Boolean).join(" · ")], ["Source", d.source], ["Cable", d.adapter],
 		["Stock firmware", d.stock_id ? `${d.stock_id} (${fmt(d.stock_len)} B)` : null], ["Read from radio", d.readout_id ? `${d.readout_id} (${fmt(d.readout_len)} B)` : null],
@@ -345,6 +348,7 @@ let lastStats = null;
 async function load() {
 	try {
 		const st = await get(`v1/stats?days=${state.days}`);
+		if (st.tz) { TZ = st.tz; $("#tzname").textContent = TZ === "America/New_York" ? "Eastern" : TZ; }
 		lastStats = st;
 		drawTiles(st);
 		drawDaily(st);
@@ -353,7 +357,7 @@ async function load() {
 		for (const k of ["task", "radio", "adapter", "stock", "tool", "source", "country", "language"]) breakdown(`#g-${k}`, st[k]);
 		await drawRecent();
 		$("#error").hidden = true;
-		$("#updated").textContent = `Updated ${new Date().toLocaleTimeString()}`;
+		$("#updated").textContent = `Updated ${new Date().toLocaleTimeString("en-US", { timeZone: TZ })}`;
 	} catch (e) {
 		$("#error").hidden = false;
 		$("#error").textContent = `Could not load the statistics: ${e.message}`;
