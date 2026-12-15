@@ -7,7 +7,7 @@ const KEY = "n2ugs-whatsnew";
 const body = document.body;
 const root = body.dataset.root ?? "";
 const home = body.dataset.home ?? "";
-const lang = document.documentElement.lang || "en";
+const lang = (document.documentElement.lang || "en").split("-")[0];
 const UI = {
 	en: { heading: "What's new", fw: "Firmware", cps: "CPS", radio: "On the radio", editor: "In the CPS",
 		how: "How to update", flash: "Update the Radio", close: "Got It", dismiss: "Close" },
@@ -21,6 +21,18 @@ const UI = {
 		how: "Как обновиться", flash: "Обновить рацию", close: "Понятно", dismiss: "Закрыть" },
 	de: { heading: "Neuigkeiten", fw: "Firmware", cps: "CPS", radio: "Am Funkgerät", editor: "In der CPS",
 		how: "So aktualisieren Sie", flash: "Funkgerät aktualisieren", close: "Verstanden", dismiss: "Schließen" },
+	it: { heading: "Novità", fw: "Firmware", cps: "CPS", radio: "Sulla radio", editor: "Nel CPS",
+		how: "Come aggiornare", flash: "Aggiorna la radio", close: "Ho capito", dismiss: "Chiudi" },
+	pt: { heading: "Novidades", fw: "Firmware", cps: "CPS", radio: "No rádio", editor: "No CPS",
+		how: "Como atualizar", flash: "Atualizar o rádio", close: "Entendi", dismiss: "Fechar" },
+	sr: { heading: "Šta je novo", fw: "Firmver", cps: "CPS", radio: "Na radiju", editor: "U CPS-u",
+		how: "Kako ažurirati", flash: "Ažuriraj radio", close: "Razumem", dismiss: "Zatvori" },
+	el: { heading: "Τι νέο υπάρχει", fw: "Firmware", cps: "CPS", radio: "Στον ασύρματο", editor: "Στο CPS",
+		how: "Πώς γίνεται η ενημέρωση", flash: "Ενημέρωση ασυρμάτου", close: "Εντάξει", dismiss: "Κλείσιμο" },
+	fil: { heading: "Ano ang bago", fw: "Firmware", cps: "CPS", radio: "Sa radyo", editor: "Sa CPS",
+		how: "Paano mag-update", flash: "I-update ang Radyo", close: "Sige", dismiss: "Isara" },
+	ms: { heading: "Apa yang baharu", fw: "Firmware", cps: "CPS", radio: "Pada radio", editor: "Dalam CPS",
+		how: "Cara mengemas kini", flash: "Kemas Kini Radio", close: "Faham", dismiss: "Tutup" },
 	/* more languages: tools/langs.py */
 };
 const T = UI[lang] || UI.en;

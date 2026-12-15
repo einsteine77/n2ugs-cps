@@ -247,3 +247,4 @@ dialog.whatsnew::backdrop { background: rgb(14 20 26 / 70%); backdrop-filter: bl
 .lang-switch nav a { display: flex; align-items: center; gap: 10px; }
 .lang-switch nav a[aria-current] { background: var(--surface-2); }
 @media (max-width: 520px) { .lang-switch .lang-code { display: none; } .lang-switch summary { padding: 0 8px; } }
+.lang-switch nav { max-height: calc(100vh - 90px); overflow-y: auto; overscroll-behavior: contain; }

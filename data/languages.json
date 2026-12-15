@@ -1,11 +1,139 @@
 {
-  "about": "The site's languages, in switcher order. en is the source at the site root; es and the rest live under /<code>/. es pages are maintained by tools/seo.py and tools/guides.py; the others are generated from the English pages by tools/langs.py with i18n/<code>.json. flag: static/img/flags/<flag>.svg. hint/go/no: the first-visit language bar (static/js/langhint.js). more: the menu's More label.",
+  "about": "The site's languages, in switcher order. en is the source at the site root; es and the rest live under /<code>/. es pages are maintained by tools/seo.py and tools/guides.py; the others are generated from the English pages by tools/langs.py with i18n/<code>.json. flag: static/img/flags/<flag>.svg. hint/go/no: the first-visit language bar (static/js/langhint.js). more: the menu's More label. tag: the BCP 47 tag for lang and hreflang when it isn't the code (pt-BR, sr-Latn). label: the word for Language in that language.",
   "languages": [
-    {"code": "en", "name": "English", "flag": "us", "locale": "en_US", "hint": "This site is also in English.", "go": "View in English", "no": "No, thanks", "more": "More"},
-    {"code": "es", "name": "Español", "flag": "es", "locale": "es_ES", "hint": "Este sitio también está en español.", "go": "Ver en español", "no": "No, gracias", "more": "Más"},
-    {"code": "pl", "name": "Polski", "flag": "pl", "locale": "pl_PL", "hint": "Ta strona jest też dostępna po polsku.", "go": "Zobacz po polsku", "no": "Nie, dziękuję", "more": "Więcej"},
-    {"code": "fr", "name": "Français", "flag": "fr", "locale": "fr_FR", "hint": "Ce site existe aussi en français.", "go": "Voir en français", "no": "Non, merci", "more": "Plus"},
-    {"code": "de", "name": "Deutsch", "flag": "de", "locale": "de_DE", "hint": "Diese Seite gibt es auch auf Deutsch.", "go": "Auf Deutsch ansehen", "no": "Nein, danke", "more": "Mehr"},
-    {"code": "ru", "name": "Русский", "flag": "ru", "locale": "ru_RU", "hint": "Этот сайт есть и на русском.", "go": "Открыть на русском", "no": "Нет, спасибо", "more": "Ещё"}
+    {
+      "code": "en",
+      "name": "English",
+      "flag": "us",
+      "locale": "en_US",
+      "hint": "This site is also in English.",
+      "go": "View in English",
+      "no": "No, thanks",
+      "more": "More",
+      "label": "Language"
+    },
+    {
+      "code": "es",
+      "name": "Español",
+      "flag": "es",
+      "locale": "es_ES",
+      "hint": "Este sitio también está en español.",
+      "go": "Ver en español",
+      "no": "No, gracias",
+      "more": "Más",
+      "label": "Idioma"
+    },
+    {
+      "code": "pt",
+      "tag": "pt-BR",
+      "name": "Português",
+      "flag": "br",
+      "locale": "pt_BR",
+      "hint": "Este site também está em português.",
+      "go": "Ver em português",
+      "no": "Não, obrigado",
+      "more": "Mais",
+      "label": "Idioma"
+    },
+    {
+      "code": "fr",
+      "name": "Français",
+      "flag": "fr",
+      "locale": "fr_FR",
+      "hint": "Ce site existe aussi en français.",
+      "go": "Voir en français",
+      "no": "Non, merci",
+      "more": "Plus",
+      "label": "Langue"
+    },
+    {
+      "code": "it",
+      "name": "Italiano",
+      "flag": "it",
+      "locale": "it_IT",
+      "hint": "Questo sito è disponibile anche in italiano.",
+      "go": "Vedi in italiano",
+      "no": "No, grazie",
+      "more": "Altro",
+      "label": "Lingua"
+    },
+    {
+      "code": "de",
+      "name": "Deutsch",
+      "flag": "de",
+      "locale": "de_DE",
+      "hint": "Diese Seite gibt es auch auf Deutsch.",
+      "go": "Auf Deutsch ansehen",
+      "no": "Nein, danke",
+      "more": "Mehr",
+      "label": "Sprache"
+    },
+    {
+      "code": "pl",
+      "name": "Polski",
+      "flag": "pl",
+      "locale": "pl_PL",
+      "hint": "Ta strona jest też dostępna po polsku.",
+      "go": "Zobacz po polsku",
+      "no": "Nie, dziękuję",
+      "more": "Więcej",
+      "label": "Język"
+    },
+    {
+      "code": "ru",
+      "name": "Русский",
+      "flag": "ru",
+      "locale": "ru_RU",
+      "hint": "Этот сайт есть и на русском.",
+      "go": "Открыть на русском",
+      "no": "Нет, спасибо",
+      "more": "Ещё",
+      "label": "Язык"
+    },
+    {
+      "code": "sr",
+      "tag": "sr-Latn",
+      "name": "Srpski",
+      "flag": "rs",
+      "locale": "sr_RS",
+      "hint": "Ovaj sajt je dostupan i na srpskom.",
+      "go": "Prikaži na srpskom",
+      "no": "Ne, hvala",
+      "more": "Više",
+      "label": "Jezik"
+    },
+    {
+      "code": "el",
+      "name": "Ελληνικά",
+      "flag": "gr",
+      "locale": "el_GR",
+      "hint": "Αυτός ο ιστότοπος είναι διαθέσιμος και στα ελληνικά.",
+      "go": "Προβολή στα ελληνικά",
+      "no": "Όχι, ευχαριστώ",
+      "more": "Περισσότερα",
+      "label": "Γλώσσα"
+    },
+    {
+      "code": "fil",
+      "name": "Filipino",
+      "flag": "ph",
+      "locale": "fil_PH",
+      "hint": "Available din ang site na ito sa Filipino.",
+      "go": "Tingnan sa Filipino",
+      "no": "Hindi, salamat",
+      "more": "Higit pa",
+      "label": "Wika"
+    },
+    {
+      "code": "ms",
+      "name": "Bahasa Melayu",
+      "flag": "my",
+      "locale": "ms_MY",
+      "hint": "Laman ini juga tersedia dalam Bahasa Melayu.",
+      "go": "Lihat dalam Bahasa Melayu",
+      "no": "Tidak, terima kasih",
+      "more": "Lagi",
+      "label": "Bahasa"
+    }
   ]
 }

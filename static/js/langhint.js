@@ -26,15 +26,17 @@ function remember(code) {
 export function initLanguageHint(doc = document) {
 	const links = [...doc.querySelectorAll(".lang-switch a[hreflang]")];
 	if (!links.length) return;
-	const page = doc.documentElement.lang;
+	// hreflang can carry a region or script (pt-BR, sr-Latn); languages are matched on the primary subtag
+	const primary = (t) => String(t).split("-")[0].toLowerCase();
+	const page = primary(doc.documentElement.lang);
 	for (const a of links) a.addEventListener("click", () => remember(a.hreflang));
 	// the menu closes on a click anywhere else
 	const menu = doc.querySelector("details.lang-switch");
 	doc.addEventListener("click", (e) => { if (menu?.open && !menu.contains(e.target)) menu.open = false; });
 	let chosen = null;
 	try { chosen = localStorage.getItem(KEY); } catch (e) { /* private mode: nothing remembered */ }
-	const code = suggestLanguage(globalThis.navigator?.languages, links.map((a) => a.hreflang), page, chosen);
-	const a = links.find((x) => x.hreflang === code);
+	const code = suggestLanguage(globalThis.navigator?.languages, links.map((a) => primary(a.hreflang)), page, chosen);
+	const a = links.find((x) => primary(x.hreflang) === code);
 	if (!a) return;
 	const bar = doc.createElement("div");
 	bar.className = "lang-hint";

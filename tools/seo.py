@@ -24,6 +24,7 @@ with open(os.path.join(ROOT, "data", "releases.json"), encoding="utf-8") as f:
 with open(os.path.join(ROOT, "data", "languages.json"), encoding="utf-8") as f:
 	LANGS = json.load(f)["languages"]
 CODES = [l["code"] for l in LANGS]
+TAG = {l["code"]: l.get("tag", l["code"]) for l in LANGS}
 LOCALE = {l["code"]: l["locale"] for l in LANGS}
 
 FAQ = {'en': [('Is there free programming software for the Baofeng DM-32UV?',
@@ -174,7 +175,7 @@ def ld(lang, sub, p):
 	free = {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
 	if sub == "":
 		g.append({"@type": "WebSite", "@id": BASE + "#site", "name": "FlashMyDM32",
-			  "alternateName": ["Flash My DM32", "flashmydm32.com", "N2UGS CPS"], "url": BASE, "inLanguage": CODES})
+			  "alternateName": ["Flash My DM32", "flashmydm32.com", "N2UGS CPS"], "url": BASE, "inLanguage": [TAG[c] for c in CODES]})
 		g.append({"@type": "WebApplication", "@id": BASE + "#cps", "name": "N2UGS CPS", "url": home, "description": p["desc"],
 			"applicationCategory": "UtilitiesApplication", "operatingSystem": "Windows, macOS, Linux, ChromeOS",
 			"browserRequirements": "Chrome or Edge with Web Serial", "isAccessibleForFree": True, "offers": free,
@@ -212,7 +213,7 @@ def page(lang, sub, p):
 	alt = "Baofeng DM-32UV firmware and CPS: the radio showing the APRS Map" if lang == "en" else \
 		"Firmware y CPS del Baofeng DM-32UV: la radio con el Mapa APRS"
 	others = "".join(f'<meta property="og:locale:alternate" content="{LOCALE[c]}">\n' for c in CODES if c != lang)
-	alternates = "".join(f'<link rel="alternate" hreflang="{c}" href="{url(c, sub)}">\n' for c in CODES)
+	alternates = "".join(f'<link rel="alternate" hreflang="{TAG[c]}" href="{url(c, sub)}">\n' for c in CODES)
 	block = f"""
 <!-- seo -->
 <link rel="canonical" href="{url(lang, sub)}">

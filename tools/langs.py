@@ -24,12 +24,12 @@ BASE = "https://www.flashmydm32.com/"
 PAGES = ("index.html", "flash/index.html", "codeplug/index.html", "404.html")
 SUBS = {"index.html": "", "flash/index.html": "flash/", "codeplug/index.html": "codeplug/"}
 EN_ONLY = ("guides/", "compare/", "changelog/")
-LABEL = {"en": "Language", "es": "Idioma", "pl": "Język", "fr": "Langue", "de": "Sprache", "ru": "Язык"}
 
 with open(os.path.join(ROOT, "data", "languages.json"), encoding="utf-8") as f:
 	LANGS = json.load(f)["languages"]
 CODES = [l["code"] for l in LANGS]
 BY = {l["code"]: l for l in LANGS}
+TAG = {l["code"]: l.get("tag", l["code"]) for l in LANGS}
 BUILT = [c for c in CODES if c not in ("en", "es")]
 
 TEXT_ATTRS = {"title", "alt", "aria-label", "placeholder", "data-title", "label"}
@@ -37,7 +37,8 @@ META_OK = {"description", "og:title", "og:description", "twitter:title", "twitte
 	"twitter:image:alt", "apple-mobile-web-app-title", "application-name"}
 URL_ATTRS = {"href", "src", "action", "poster"}
 LD_KEYS = {"name", "description", "text", "headline", "caption", "alternateName", "about"}
-PLURAL_EXTRA = {"pl": ("few", "many"), "ru": ("few", "many"), "fr": ("many",)}
+PLURAL_EXTRA = {"pl": ("few", "many"), "ru": ("few", "many"), "fr": ("many",), "it": ("many",), "pt": ("many",),
+	"sr": ("few",)}
 
 
 def lang_path(lang, page):
@@ -68,10 +69,10 @@ def switcher(lang, page):
 	for l in LANGS:
 		c = l["code"]
 		cur_attr = ' aria-current="true"' if c == lang else ""
-		links.append(f'<a href="{rel(lang_path(c, page), me)}"{cur_attr} lang="{c}" hreflang="{c}" '
+		links.append(f'<a href="{rel(lang_path(c, page), me)}"{cur_attr} lang="{TAG[c]}" hreflang="{TAG[c]}" '
 			f'data-hint="{html.escape(l["hint"])}" data-go="{html.escape(l["go"])}" data-no="{html.escape(l["no"])}">'
 			f'{flag(l)}<span>{html.escape(l["name"])}</span></a>')
-	label = LABEL.get(lang, "Language")
+	label = cur.get("label", "Language")
 	return (f'<details class="lang-switch"><summary aria-label="{label}: {html.escape(cur["name"])}" title="{label}">'
 		f'{flag(cur)}<span class="lang-code">{lang.upper()}</span></summary><nav aria-label="{label}">{"".join(links)}</nav></details>')
 
@@ -157,7 +158,7 @@ def catalog_for(en, tr):
 	families = {k.rsplit(".", 1)[0] for k in en if re.search(r"\.(one|other)$", k)}
 	for k, v in en.items():
 		out[k] = tr.catalog.get(k, v)
-	for fam in families:
+	for fam in sorted(families):
 		for form in PLURAL_EXTRA.get(tr.lang, ()):
 			if f"{fam}.{form}" in tr.catalog:
 				out[f"{fam}.{form}"] = tr.catalog[f"{fam}.{form}"]
@@ -223,7 +224,7 @@ def build(lang, page):
 			out.append(tr.data(tok))
 	s = "".join(out)
 	# The language in the head: <html lang>, Open Graph locale, canonical and og:url
-	s = re.sub(r'<html lang="en"', f'<html lang="{lang}"', s, count=1)
+	s = re.sub(r'<html lang="en"', f'<html lang="{TAG[lang]}"', s, count=1)
 	s = s.replace('<meta property="og:locale" content="en_US">', f'<meta property="og:locale" content="{info["locale"]}">', 1)
 	s = re.sub(r'\n<meta property="og:locale:alternate" content="[^"]*">', "", s)
 	others = "".join(f'\n<meta property="og:locale:alternate" content="{l["locale"]}">' for l in LANGS if l["code"] != lang)

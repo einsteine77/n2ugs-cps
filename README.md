@@ -29,9 +29,10 @@ firmware from your backup whenever you want.
 - An importer for RadioReference talkgroups and the RadioID.net DMR ID database
 - The radio's keys, display styles (Standard, Tactical, Modern), night mode, audio, boot text and startup image
 - Open and save `.bin` codeplugs, CSV and qdmr YAML. There is a problems checker before you write.
-- Dark and light themes, in English (default), Spanish, Polish, French, German and Russian (`/es/`, `/pl/`, `/fr/`,
-  `/de/`, `/ru/`), with a flag menu in the header. The guides, comparison and changelog are in English.
-  The Polish, French, German and Russian pages are built from the English ones by `tools/langs.py` from
+- Dark and light themes, in 12 languages with a flag menu in the header: English (default), Spanish, Brazilian
+  Portuguese, French, Italian, German, Polish, Russian, Serbian (Latin), Greek, Filipino and Malay (`/es/`, `/pt/`,
+  `/fr/`, `/it/`, `/de/`, `/pl/`, `/ru/`, `/sr/`, `/el/`, `/fil/`, `/ms/`). The guides, comparison and changelog are in English.
+  Every language but English and Spanish is built from the English pages by `tools/langs.py` from
   `i18n/<code>.json`; run it after `tools/set_firmware.py`, `tools/seo.py` and `tools/guides.py`, then
   `tools/stamp.py` and `tools/make_pwa.py`.
 

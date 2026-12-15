@@ -89,6 +89,90 @@
      "Der Hub eines YSF-Kanals zeigt jetzt, welcher Hotspot-Einstellung er entspricht (LowDeviation 0: Breit, 1: Schmal)."
     ],
     "note": "WIRES-X erfordert cp29 oder neuer auf dem Funkgerät. Aktualisieren Sie zuerst die Firmware und schreiben Sie dann Ihre Lieblingsräume aus dem Editor."
+   },
+   "it": {
+    "title": "N2UGS Firmware cp29: WIRES-X (sperimentale)",
+    "firmware": [
+     "Controllo delle room WIRES-X sui canali YSF: Quick › 9 (WX) lo apre. Trova il nodo, connettiti a una room tramite il suo ID a 5 cifre o dai preferiti, disconnettiti e visualizza la risposta del nodo e la room collegata.",
+     "Una nuova funzione tasto WIRES-X apre la schermata WIRES-X dalla Home.",
+     "Funziona con un hotspot YSFGateway (Pi-Star, WPSD) o con un nodo Yaesu che offre WIRES-X via radio. Non ancora verificato in aria: le segnalazioni sono benvenute."
+    ],
+    "cps": [
+     "Una nuova scheda Room WIRES-X: fino a 16 room preferite per nome e ID, elencate nella schermata WIRES-X della radio.",
+     "WIRES-X può essere assegnato a un tasto.",
+     "La deviazione di un canale YSF ora indica a quale impostazione dell'hotspot corrisponde (LowDeviation 0: Larga, 1: Stretta)."
+    ],
+    "note": "WIRES-X richiede cp29 o successivo sulla radio. Aggiorna prima il firmware, poi scrivi le tue room preferite dall'editor."
+   },
+   "pt": {
+    "title": "N2UGS Firmware cp29: WIRES-X (experimental)",
+    "firmware": [
+     "Controle de salas WIRES-X em canais YSF: Quick › 9 (WX) abre o controle. Encontre o nó, conecte-se a uma sala pelo ID de 5 dígitos ou pelos favoritos, desconecte e veja a resposta do nó e a sala conectada.",
+     "Uma nova função de tecla WIRES-X abre a tela WIRES-X a partir da tela inicial.",
+     "Funciona com um hotspot YSFGateway (Pi-Star, WPSD) ou um nó Yaesu que ofereça WIRES-X por rádio. Ainda não verificado no ar: relatos são bem-vindos."
+    ],
+    "cps": [
+     "Uma nova aba Salas WIRES-X: até 16 salas favoritas por nome e ID, listadas na tela WIRES-X do rádio.",
+     "O WIRES-X pode ser atribuído a uma tecla.",
+     "O desvio de um canal YSF agora indica a qual configuração do hotspot corresponde (LowDeviation 0: Largo, 1: Estreito)."
+    ],
+    "note": "O WIRES-X requer cp29 ou posterior no rádio. Atualize primeiro o firmware e depois grave suas salas favoritas pelo editor."
+   },
+   "sr": {
+    "title": "N2UGS firmver cp29: WIRES-X (eksperimentalno)",
+    "firmware": [
+     "Upravljanje WIRES-X sobama na YSF kanalima: otvara se preko Quick › 9 (WX). Pronađite čvor, povežite se na sobu preko njenog 5-cifrenog ID-ja ili iz omiljenih, prekinite vezu i pogledajte odgovor čvora i povezanu sobu.",
+     "Nova funkcija tastera WIRES-X otvara WIRES-X ekran sa početnog ekrana.",
+     "Radi sa YSFGateway hotspotom (Pi-Star, WPSD) ili Yaesu čvorom koji nudi WIRES-X preko radija. Još nije provereno u eteru: izveštaji su dobrodošli."
+    ],
+    "cps": [
+     "Nova kartica WIRES-X sobe: do 16 omiljenih soba po nazivu i ID-ju, navedenih na WIRES-X ekranu radija.",
+     "WIRES-X se može dodeliti tasteru.",
+     "Devijacija YSF kanala sada navodi kojem podešavanju hotspota odgovara (LowDeviation 0: Široka, 1: Uska)."
+    ],
+    "note": "Za WIRES-X je na radiju potreban cp29 ili noviji. Prvo ažurirajte firmver, zatim upišite omiljene sobe iz editora."
+   },
+   "el": {
+    "title": "N2UGS Firmware cp29: WIRES-X (πειραματικό)",
+    "firmware": [
+     "Έλεγχος δωματίων WIRES-X σε κανάλια YSF: το Quick › 9 (WX) τον ανοίγει. Βρείτε τον κόμβο, συνδεθείτε σε δωμάτιο με το 5ψήφιο ID του ή από τα αγαπημένα σας, αποσυνδεθείτε, και δείτε την απάντηση του κόμβου και το συνδεδεμένο δωμάτιο.",
+     "Μια νέα λειτουργία πλήκτρου WIRES-X ανοίγει την οθόνη WIRES-X από την αρχική οθόνη.",
+     "Λειτουργεί με hotspot YSFGateway (Pi-Star, WPSD) ή με κόμβο Yaesu που προσφέρει WIRES-X ασύρματα. Δεν έχει ελεγχθεί ακόμη στον αέρα: οι αναφορές είναι ευπρόσδεκτες."
+    ],
+    "cps": [
+     "Νέα καρτέλα Δωμάτια WIRES-X: έως 16 αγαπημένα δωμάτια με όνομα και ID, που εμφανίζονται στην οθόνη WIRES-X του ασυρμάτου.",
+     "Το WIRES-X μπορεί να ανατεθεί σε πλήκτρο.",
+     "Η απόκλιση ενός καναλιού YSF δείχνει πλέον σε ποια ρύθμιση hotspot αντιστοιχεί (LowDeviation 0: Ευρεία, 1: Στενή)."
+    ],
+    "note": "Το WIRES-X απαιτεί cp29 ή νεότερο στον ασύρματο. Ενημερώστε πρώτα το firmware και μετά γράψτε τα αγαπημένα σας δωμάτια από τον επεξεργαστή."
+   },
+   "fil": {
+    "title": "N2UGS Firmware cp29: WIRES-X (experimental)",
+    "firmware": [
+     "WIRES-X room control sa mga YSF channel: binubuksan ito ng Quick › 9 (WX). Hanapin ang node, kumonekta sa room gamit ang 5-digit na ID nito o mula sa mga paborito ninyo, mag-disconnect, at makita ang sagot ng node at ang naka-link na room.",
+     "Binubuksan ng bagong WIRES-X key function ang WIRES-X screen mula sa Home.",
+     "Gumagana sa YSFGateway hotspot (Pi-Star, WPSD) o sa Yaesu node na nag-aalok ng WIRES-X sa radyo. Hindi pa nasusubukan on the air: welcome ang mga ulat."
+    ],
+    "cps": [
+     "Bagong WIRES-X Rooms tab: hanggang 16 na paboritong room ayon sa pangalan at ID, nakalista sa WIRES-X screen ng radyo.",
+     "Puwedeng italaga ang WIRES-X sa isang key.",
+     "Sinasabi na ngayon ng deviation ng YSF channel kung aling hotspot setting ang katugma nito (LowDeviation 0: Wide, 1: Narrow)."
+    ],
+    "note": "Kailangan ng WIRES-X ang cp29 o mas bago sa radyo. I-update muna ang firmware, saka isulat ang mga paboritong room ninyo mula sa editor."
+   },
+   "ms": {
+    "title": "N2UGS Firmware cp29: WIRES-X (eksperimen)",
+    "firmware": [
+     "Kawalan bilik WIRES-X pada saluran YSF: Quick › 9 (WX) membukanya. Cari nod, sambung ke bilik menggunakan ID 5 digitnya atau daripada kegemaran anda, putuskan sambungan, dan lihat jawapan nod serta bilik yang dipautkan.",
+     "Fungsi kekunci WIRES-X baharu membuka skrin WIRES-X dari skrin utama.",
+     "Berfungsi dengan hotspot YSFGateway (Pi-Star, WPSD) atau nod Yaesu yang menawarkan WIRES-X melalui radio. Belum disemak di udara: laporan dialu-alukan."
+    ],
+    "cps": [
+     "Tab Bilik WIRES-X baharu: sehingga 16 bilik kegemaran mengikut nama dan ID, disenaraikan pada skrin WIRES-X radio.",
+     "WIRES-X boleh ditetapkan pada kekunci.",
+     "Sisihan saluran YSF kini menyatakan tetapan hotspot yang sepadan (LowDeviation 0: Lebar, 1: Sempit)."
+    ],
+    "note": "WIRES-X memerlukan cp29 atau lebih baharu pada radio. Kemas kini firmware dahulu, kemudian tulis bilik kegemaran anda dari penyunting."
    }
   },
   {
@@ -197,6 +281,108 @@
      "Ein neues Aussehen für die Seite und dieses Neuigkeiten-Fenster."
     ],
     "note": "Das Schreiben einer Karte erfordert cp28 oder neuer auf dem Funkgerät. Aktualisieren Sie zuerst die Firmware und schreiben Sie dann die Karte aus dem Editor."
+   },
+   "it": {
+    "title": "N2UGS Firmware cp28 e un nuovo CPS",
+    "firmware": [
+     "Mappa APRS: una mappa stradale della tua zona sulla radio, con le stazioni che ricevi disegnate con i loro simboli APRS e nominativi. Aprila da Strumenti > Mappa APRS, oppure assegnala a un tasto.",
+     "Il tracciamento sintonizza la radio sulla frequenza APRS e ti restituisce il tuo canale quando esci dalla mappa. Senza una mappa caricata, ottieni invece dei cerchi radar intorno a te.",
+     "Menu in stile WaveX: una griglia di riquadri delle app nel menu ed elenchi su schede arrotondate, nello stile di visualizzazione WaveX.",
+     "Canali trunking in solo ascolto: premi Su o Giù per un elenco dei gruppi di conversazione monitorati e scegline uno da ascoltare da solo.",
+     "La scheda di stato della Home mostra il gruppo di conversazione che stai monitorando, o quello su cui arriva una chiamata, e torna alla scheda GPS quando non ce n'è nessuno."
+    ],
+    "cps": [
+     "Una nuova scheda Mappa APRS: cerca un luogo, scegli un raggio, crea la mappa da OpenStreetMap, visualizzane l'anteprima e scrivila sulla radio. Le mappe possono essere salvate e aperte come file .n2map.",
+     "La Mappa APRS può essere assegnata a un tasto.",
+     "Il database ID DMR ora si ferma sotto lo spazio della mappa (fino a circa 5,4 MB).",
+     "Un nuovo aspetto per il sito e questa finestra delle novità."
+    ],
+    "note": "La scrittura di una mappa richiede cp28 o successivo sulla radio. Aggiorna prima il firmware, poi scrivi la mappa dall'editor."
+   },
+   "pt": {
+    "title": "N2UGS Firmware cp28 e um novo CPS",
+    "firmware": [
+     "Mapa APRS: um mapa de ruas da sua área no rádio, com as estações que você ouve desenhadas com seus símbolos APRS e indicativos. Abra-o em Tools > APRS Map ou atribua-o a uma tecla.",
+     "O rastreamento sintoniza o rádio na frequência APRS e devolve seu canal quando você sai do mapa. Sem mapa carregado, você vê anéis de radar ao seu redor.",
+     "Menus no estilo WaveX: uma grade de blocos de aplicativos no menu e listas em cartões arredondados, no estilo de exibição WaveX.",
+     "Canais troncalizados só de escuta: pressione Cima ou Baixo para ver a lista de grupos de conversação monitorados e escolha um para ouvir só ele.",
+     "O cartão de status da tela inicial mostra o grupo de conversação que você está monitorando, ou aquele em que a chamada cai, e volta ao cartão de GPS quando não há nenhum."
+    ],
+    "cps": [
+     "Uma nova aba Mapa APRS: busque um lugar, escolha um raio, monte o mapa a partir do OpenStreetMap, veja a prévia e grave-o no rádio. Os mapas podem ser salvos e abertos como arquivos .n2map.",
+     "O Mapa APRS pode ser atribuído a uma tecla.",
+     "O banco de IDs DMR agora termina abaixo do espaço do mapa (até cerca de 5,4 MB).",
+     "Um novo visual para o site e esta janela de Novidades."
+    ],
+    "note": "Gravar um mapa requer cp28 ou posterior no rádio. Atualize primeiro o firmware e depois grave o mapa pelo editor."
+   },
+   "sr": {
+    "title": "N2UGS firmver cp28 i novi CPS",
+    "firmware": [
+     "APRS mapa: mapa ulica Vašeg područja na radiju, sa stanicama koje čujete prikazanim njihovim APRS simbolima i pozivnim znacima. Otvorite je iz Tools > APRS Map ili je stavite na taster.",
+     "Praćenje podešava radio na APRS frekvenciju i vraća Vaš kanal kada napustite mapu. Bez učitane mape, umesto toga dobijate radarske krugove oko sebe.",
+     "Meniji u WaveX stilu: mreža pločica aplikacija u meniju i liste na zaobljenim karticama, u WaveX stilu prikaza.",
+     "Trunking kanali samo za slušanje: pritisnite Gore ili Dole za listu praćenih grupa za razgovor i izaberite jednu da biste slušali samo nju.",
+     "Kartica statusa na početnom ekranu prikazuje grupu za razgovor koju pratite ili onu na kojoj stiže poziv, a vraća se na GPS karticu kada je nema."
+    ],
+    "cps": [
+     "Nova kartica APRS mapa: potražite mesto, izaberite poluprečnik, napravite mapu iz OpenStreetMap-a, pregledajte je i upišite u radio. Mape se mogu čuvati i otvarati kao .n2map datoteke.",
+     "APRS mapa se može dodeliti tasteru.",
+     "Baza DMR ID-jeva se sada završava ispod prostora mape (do oko 5,4 MB).",
+     "Novi izgled sajta i ovaj prozor Šta je novo."
+    ],
+    "note": "Za upisivanje mape na radiju je potreban cp28 ili noviji. Prvo ažurirajte firmver, zatim upišite mapu iz editora."
+   },
+   "el": {
+    "title": "N2UGS Firmware cp28 και νέο CPS",
+    "firmware": [
+     "Χάρτης APRS: οδικός χάρτης της περιοχής σας στον ασύρματο, με τους σταθμούς που ακούτε σχεδιασμένους με τα σύμβολα APRS και τα διακριτικά τους. Ανοίξτε τον από Tools > APRS Map ή βάλτε τον σε πλήκτρο.",
+     "Η παρακολούθηση συντονίζει τον ασύρματο στη συχνότητα APRS και σας επιστρέφει το κανάλι σας όταν βγείτε από τον χάρτη. Χωρίς φορτωμένο χάρτη, βλέπετε αντί γι' αυτόν κύκλους ραντάρ γύρω σας.",
+     "Μενού σε στυλ WaveX: πλέγμα με πλακίδια εφαρμογών στο μενού και λίστες σε στρογγυλεμένες κάρτες, στο στυλ εμφάνισης WaveX.",
+     "Trunked κανάλια μόνο ακρόασης: πατήστε Πάνω ή Κάτω για λίστα των ομάδων συνομιλίας που παρακολουθούνται και επιλέξτε μία για να την ακούτε μόνη της.",
+     "Η κάρτα κατάστασης της αρχικής οθόνης δείχνει την ομάδα συνομιλίας που παρακολουθείτε ή αυτή όπου καταλήγει μια κλήση, και επιστρέφει στην κάρτα GPS όταν δεν υπάρχει."
+    ],
+    "cps": [
+     "Νέα καρτέλα Χάρτης APRS: αναζητήστε τόπο, επιλέξτε ακτίνα, δημιουργήστε τον χάρτη από το OpenStreetMap, δείτε προεπισκόπηση και γράψτε τον στον ασύρματο. Οι χάρτες αποθηκεύονται και ανοίγουν ως αρχεία .n2map.",
+     "Ο Χάρτης APRS μπορεί να ανατεθεί σε πλήκτρο.",
+     "Η βάση DMR ID σταματά πλέον κάτω από τον χώρο του χάρτη (έως περίπου 5,4 MB).",
+     "Νέα εμφάνιση για τον ιστότοπο, και αυτό το παράθυρο «Τι νέο υπάρχει»."
+    ],
+    "note": "Η εγγραφή χάρτη απαιτεί cp28 ή νεότερο στον ασύρματο. Ενημερώστε πρώτα το firmware και μετά γράψτε τον χάρτη από τον επεξεργαστή."
+   },
+   "fil": {
+    "title": "N2UGS Firmware cp28 at bagong CPS",
+    "firmware": [
+     "APRS Map: street map ng lugar ninyo sa radyo, kasama ang mga istasyong naririnig ninyo na iginuhit gamit ang APRS symbol at call nila. Buksan ito mula sa Tools > APRS Map, o ilagay ito sa isang key.",
+     "Itinu-tune ng Tracking ang radyo sa APRS frequency at ibinabalik ang channel ninyo kapag umalis kayo sa map. Kapag walang naka-load na map, radar ring sa paligid ninyo ang makikita.",
+     "Mga menu na WaveX-style: grid ng mga app tile sa menu at mga listahan sa bilugang card, sa WaveX display style.",
+     "Mga trunked na listen-only channel: pindutin ang Up o Down para sa listahan ng mga mino-monitor na talkgroup, at pumili ng isa para pakinggan nang mag-isa.",
+     "Ipinapakita ng status card sa Home ang talkgroup na mino-monitor ninyo, o kung saan napunta ang call, at bumabalik sa GPS card kapag wala."
+    ],
+    "cps": [
+     "Bagong APRS Map tab: maghanap ng lugar, pumili ng radius, i-build ang map mula sa OpenStreetMap, i-preview ito at isulat sa radyo. Puwedeng i-save at buksan ang mga map bilang .n2map file.",
+     "Puwedeng italaga ang APRS Map sa isang key.",
+     "Humihinto na ngayon ang DMR ID database sa ibaba ng espasyo ng map (hanggang mga 5.4 MB).",
+     "Bagong hitsura ng site, at ang window na Ano ang bago."
+    ],
+    "note": "Kailangan ng cp28 o mas bago sa radyo para makapagsulat ng map. I-update muna ang firmware, saka isulat ang map mula sa editor."
+   },
+   "ms": {
+    "title": "N2UGS Firmware cp28 dan CPS baharu",
+    "firmware": [
+     "Peta APRS: peta jalan kawasan anda pada radio, dengan stesen yang anda dengar dilukis bersama simbol APRS dan tanda panggilannya. Bukanya daripada Tools > APRS Map, atau letakkannya pada kekunci.",
+     "Penjejakan menala radio ke frekuensi APRS dan mengembalikan saluran anda apabila anda meninggalkan peta. Tanpa peta dimuatkan, anda mendapat gelang radar di sekeliling anda sebaliknya.",
+     "Menu gaya WaveX: grid jubin aplikasi pada menu dan senarai pada kad bulat, dalam gaya paparan WaveX.",
+     "Saluran trunked dengar sahaja: tekan Atas atau Bawah untuk senarai kumpulan bual yang dipantau, dan pilih satu untuk didengar secara tersendiri.",
+     "Kad status skrin utama menunjukkan kumpulan bual yang anda pantau, atau kumpulan bual tempat panggilan masuk, dan kembali ke kad GPS apabila tiada."
+    ],
+    "cps": [
+     "Tab Peta APRS baharu: cari tempat, pilih jejari, bina peta daripada OpenStreetMap, pratonton dan tulisnya ke radio. Peta boleh disimpan dan dibuka sebagai fail .n2map.",
+     "Peta APRS boleh ditetapkan pada kekunci.",
+     "Pangkalan data ID DMR kini berhenti di bawah ruang peta (sehingga kira-kira 5.4 MB).",
+     "Rupa baharu untuk laman ini, dan tetingkap Apa yang baharu ini."
+    ],
+    "note": "Menulis peta memerlukan cp28 atau lebih baharu pada radio. Kemas kini firmware dahulu, kemudian tulis peta dari penyunting."
    }
   }
  ]
