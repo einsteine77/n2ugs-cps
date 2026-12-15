@@ -26,6 +26,7 @@ TOKEN="${1:-}"
 BIND="${STATS_BIND:-}"
 PO_USER="${STATS_PUSHOVER_USER:-}"
 PO_TOKEN="${STATS_PUSHOVER_TOKEN:-}"
+DC_HOOK="${STATS_DISCORD_WEBHOOK:-}"
 
 [ "$(id -u)" = 0 ] || { echo "run as root"; exit 1; }
 
@@ -69,6 +70,8 @@ STATS_TZ=America/New_York
 STATS_PUSHOVER_USER=
 STATS_PUSHOVER_TOKEN=
 STATS_PUBLIC_URL=https://n2ugs-stats.flashmydm32.com/
+# Discord: the same alerts posted to a channel. Channel settings > Integrations > Webhooks > New Webhook > Copy Webhook URL
+STATS_DISCORD_WEBHOOK=
 STATS_RATE=60
 EOF
 	chmod 640 "$ENV"
@@ -86,6 +89,17 @@ fi
 case "$PO_USER$PO_TOKEN" in *[!A-Za-z0-9]*) echo "a Pushover key has characters it can't have: not set"; PO_USER=; PO_TOKEN= ;; esac
 [ -n "$PO_USER" ] && sed -i "s|^STATS_PUSHOVER_USER=.*|STATS_PUSHOVER_USER=$PO_USER|" "$ENV"
 [ -n "$PO_TOKEN" ] && sed -i "s|^STATS_PUSHOVER_TOKEN=.*|STATS_PUSHOVER_TOKEN=$PO_TOKEN|" "$ENV"
+if ! grep -q '^STATS_DISCORD_WEBHOOK=' "$ENV"; then
+	printf '%s\n' '# Discord: the same alerts posted to a channel. Channel settings > Integrations > Webhooks > New Webhook > Copy Webhook URL' \
+		'STATS_DISCORD_WEBHOOK=' >> "$ENV"
+fi
+if [ -n "$DC_HOOK" ]; then
+	if printf '%s' "$DC_HOOK" | grep -Eq '^https://(canary\.|ptb\.)?discord(app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]+$'; then
+		sed -i "s|^STATS_DISCORD_WEBHOOK=.*|STATS_DISCORD_WEBHOOK=$DC_HOOK|" "$ENV"
+	else
+		echo "that isn't a Discord webhook URL: not set"
+	fi
+fi
 echo "listening on $(sed -n 's/^STATS_BIND=//p' "$ENV"):$(sed -n 's/^STATS_PORT=//p' "$ENV")"
 if ! grep -q '^STATS_PASSWORD_HASH=pbkdf2' "$ENV"; then
 	if [ -e /dev/tty ] && (: < /dev/tty) 2>/dev/null; then

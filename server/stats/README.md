@@ -77,7 +77,7 @@ After Write to Radio the Codeplug Editor sends `POST /v1/codeplugs` (no login, C
 the radio, its firmware, the kind of cable, the browser and system families, the result, the write's size and time,
 how many entries each part of the codeplug has and how many channels use each mode. The server keeps only whole
 numbers for the counts; no name, frequency, ID or other value from a codeplug is accepted. The stats page shows them in
-the Codeplug Editor writes card, and each write sends a Pushover alert like a flash.
+the Codeplug Editor writes card, and each write sends an alert (Pushover and Discord) like a flash.
 
 ## Pushover alerts
 
@@ -94,6 +94,21 @@ that flash on the stats page.
    `sudo -u n2ugs-stats env $(grep -v '^#' /etc/n2ugs-stats.env | xargs) python3 /opt/n2ugs-stats/n2ugs_stats.py test-alert`
 
 Leave either setting empty to turn alerts off.
+
+## Discord alerts
+
+The same alerts can also go to a Discord channel, as a message with a green (succeeded), red (failed) or amber
+(unfinished) bar and the title linking to that flash on the stats page. Use a private channel: the alerts show the
+country, browser and failure reasons.
+
+1. In Discord, open the channel's **Edit Channel > Integrations > Webhooks > New Webhook**, name it ("Flash Alerts"),
+   and **Copy Webhook URL**. Treat the URL like a password: anyone who has it can post in the channel.
+2. In the container, put it in `/etc/n2ugs-stats.env` (`STATS_DISCORD_WEBHOOK=`), or give it to the installer:
+   `curl -fsSL …/install.sh | STATS_DISCORD_WEBHOOK=… sh`.
+3. `systemctl restart n2ugs-stats`, then send a test with the `test-alert` line above: it reports Pushover and Discord
+   separately.
+
+Pushover and Discord work independently; either one alone is enough to turn alerts on.
 
 ## The map
 

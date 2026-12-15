@@ -7,7 +7,7 @@ Python 3.9+ standard library only: an HTTP server and SQLite. Run behind a Cloud
 
     python3 n2ugs_stats.py serve                 the server (settings from the environment, below)
     python3 n2ugs_stats.py hash-password         make STATS_PASSWORD_HASH for the stats page's login
-    python3 n2ugs_stats.py test-alert            send a sample Pushover alert now (checks the token and user key)
+    python3 n2ugs_stats.py test-alert            send a sample alert now to Pushover and Discord (checks the settings)
     python3 n2ugs_stats.py purge                 delete step logs older than STATS_TRAIL_DAYS now
 
 The reporting API (what the flasher already sends; anyone may call it, CORS limited to STATS_ORIGINS):
@@ -36,6 +36,7 @@ Settings (environment, /etc/n2ugs-stats.env under systemd):
     STATS_TRAIL_DAYS     days a flash's step log is kept (default 90)
     STATS_PUSHOVER_TOKEN Pushover application token: with STATS_PUSHOVER_USER, an alert for every flash (unset: none)
     STATS_PUSHOVER_USER  Pushover user or group key the alerts go to
+    STATS_DISCORD_WEBHOOK  a Discord channel's webhook URL: the same alerts posted there too (unset: none)
     STATS_PUBLIC_URL     the stats page's address, linked from each alert (default https://n2ugs-stats.flashmydm32.com/)
     STATS_ALERT_AFTER    minutes before a flash that sent no end is alerted as unfinished (default 15)
     STATS_TZ             time zone for the stats page and its per-day chart (default America/New_York)
@@ -56,11 +57,12 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import urllib.error
 import urllib.request
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 HERE = Path(__file__).resolve().parent
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 
 DB_PATH = os.environ.get("STATS_DB", str(HERE / "stats.db"))
 BIND = os.environ.get("STATS_BIND", "127.0.0.1")
@@ -73,6 +75,7 @@ RATE = int(os.environ.get("STATS_RATE", "60"))
 TZ_NAME = os.environ.get("STATS_TZ", "America/New_York")
 PUSHOVER_TOKEN = os.environ.get("STATS_PUSHOVER_TOKEN", "").strip()
 PUSHOVER_USER = os.environ.get("STATS_PUSHOVER_USER", "").strip()
+DISCORD_WEBHOOK = os.environ.get("STATS_DISCORD_WEBHOOK", "").strip()
 PUBLIC_URL = os.environ.get("STATS_PUBLIC_URL", "https://n2ugs-stats.flashmydm32.com/").strip()
 ALERT_AFTER = int(os.environ.get("STATS_ALERT_AFTER", "15"))	# minutes before a flash without an end is alerted as unfinished
 try:
@@ -724,7 +727,7 @@ class Handler(BaseHTTPRequestHandler):
 		self.send(404, {"error": "not found"})
 
 
-# --- Pushover alerts: one per flash, when it ends (or when it has sent no end for STATS_ALERT_AFTER minutes) ----------
+# --- Alerts (Pushover and Discord): one per flash, when it ends (or when it has sent no end for STATS_ALERT_AFTER minutes) ----------
 
 def _country_names():
 	try:
@@ -805,9 +808,55 @@ def pushover(title, message, url=None, failed=False, at=None):
 		return False
 
 
+DISCORD_COLORS = {"ok": 0x2ECC71, "fail": 0xE74C3C, "pending": 0xF1C40F}
+
+
+def discord(title, message, url=None, state="ok", at=None):
+	"""Post one alert to the Discord channel's webhook as an embed; True when Discord took it. Never raises."""
+	if not DISCORD_WEBHOOK:
+		return False
+	embed = {"title": title[:256], "description": message[:4096], "color": DISCORD_COLORS.get(state, DISCORD_COLORS["ok"]),
+		 "footer": {"text": "N2UGS flash stats " + VERSION}}
+	if url:
+		embed["url"] = url
+	if at:
+		embed["timestamp"] = datetime.datetime.fromtimestamp(int(at), datetime.timezone.utc).isoformat()
+	body = json.dumps({"username": "Flash Alerts", "embeds": [embed], "allowed_mentions": {"parse": []}}).encode()
+	for _ in range(2):	# one retry when Discord asks us to slow down
+		try:
+			req = urllib.request.Request(DISCORD_WEBHOOK, data=body, method="POST", headers={
+				"Content-Type": "application/json", "User-Agent": "n2ugs-stats/%s (+https://www.flashmydm32.com)" % VERSION})
+			with urllib.request.urlopen(req, timeout=15) as resp:
+				return 200 <= resp.status < 300
+		except urllib.error.HTTPError as e:
+			if e.code == 429:
+				try:
+					wait = float(json.loads(e.read() or b"{}").get("retry_after", 2))
+				except ValueError:
+					wait = 2
+				time.sleep(min(wait, 10))
+				continue
+			sys.stderr.write("discord: HTTP %s\n" % e.code)	# never log the webhook URL: it is a secret
+			return False
+		except Exception as e:
+			sys.stderr.write("discord: %s\n" % type(e).__name__)
+			return False
+	return False
+
+
+def alerts_on():
+	return bool((PUSHOVER_TOKEN and PUSHOVER_USER) or DISCORD_WEBHOOK)
+
+
+def notify(title, message, url=None, state="ok", at=None):
+	"""Send one alert everywhere that is set up: Pushover and the Discord channel."""
+	return {"pushover": pushover(title, message, url=url, failed=state == "fail", at=at),
+		"discord": discord(title, message, url=url, state=state, at=at)}
+
+
 def alert_flash(fid):
 	"""Alert one flash once: the row is marked first, so two ends or the unfinished sweep can't alert it twice."""
-	if not (PUSHOVER_TOKEN and PUSHOVER_USER):
+	if not alerts_on():
 		return
 	try:
 		with tx() as con:
@@ -816,14 +865,14 @@ def alert_flash(fid):
 		r = db().execute("SELECT * FROM flashes WHERE id = ?", (fid,)).fetchone()
 		if r:
 			title, msg = alert_text(r)
-			pushover(title, msg, url=PUBLIC_URL.rstrip("/") + "/#flash=" + fid if PUBLIC_URL else None,
-				 failed=r["result"] == "fail", at=r["created"])
+			notify(title, msg, url=PUBLIC_URL.rstrip("/") + "/#flash=" + fid if PUBLIC_URL else None,
+			       state={"success": "ok", "fail": "fail"}.get(r["result"], "pending"), at=r["created"])
 	except Exception as e:
 		sys.stderr.write("alert: %s\n" % e)
 
 
 def alert_codeplug(cid):
-	if not (PUSHOVER_TOKEN and PUSHOVER_USER):
+	if not alerts_on():
 		return
 	try:
 		with tx() as con:
@@ -855,7 +904,7 @@ def alert_codeplug(cid):
 			lines.append("Reason: " + r["reason"])
 		if r["tool_version"]:
 			lines.append("Tool: editor " + r["tool_version"])
-		pushover(title[:250], "\n".join(lines)[:1024], url=PUBLIC_URL or None, failed=not ok, at=r["created"])
+		notify(title[:250], "\n".join(lines)[:1024], url=PUBLIC_URL or None, state="ok" if ok else "fail", at=r["created"])
 	except Exception as e:
 		sys.stderr.write("alert: %s\n" % e)
 
@@ -891,8 +940,8 @@ def main(argv):
 		print("step logs removed from %d flashes" % purge())
 		return 0
 	if cmd == "test-alert":
-		if not (PUSHOVER_TOKEN and PUSHOVER_USER):
-			sys.exit("set STATS_PUSHOVER_TOKEN and STATS_PUSHOVER_USER first (in /etc/n2ugs-stats.env)")
+		if not alerts_on():
+			sys.exit("set STATS_PUSHOVER_TOKEN and STATS_PUSHOVER_USER, or STATS_DISCORD_WEBHOOK, first (in /etc/n2ugs-stats.env)")
 		now = int(time.time())
 		sample = {k: None for k in ("id", "radio", "task", "result", "created", "firmware", "variant", "from_firmware", "country", "adapter",
 					    "adapter_chip", "link", "browser", "os", "install", "attempt", "total_ms", "bytes", "write_ms", "timeouts",
@@ -901,8 +950,12 @@ def main(argv):
 			      adapter_chip="CH340", link="webserial 115200", browser="Chrome 131", os="Windows", install="tab", attempt=1,
 			      total_ms=84000, bytes=412000, write_ms=46000, tool="web", tool_version="test")
 		title, msg = alert_text(sample)
-		ok = pushover("Test: " + title, msg, url=PUBLIC_URL or None, at=now)
-		print("sent" if ok else "Pushover did not take it: check the token and user key (the service log says why)")
+		sent = notify("Test: " + title, msg, url=PUBLIC_URL or None, at=now)
+		ok = True
+		for name, on in (("Pushover", PUSHOVER_TOKEN and PUSHOVER_USER), ("Discord", DISCORD_WEBHOOK)):
+			if on:
+				print("%s: %s" % (name, "sent" if sent[name.lower()] else "not taken: check its setting (the message above says why)"))
+				ok = ok and sent[name.lower()]
 		return 0 if ok else 1
 	if cmd != "serve":
 		sys.exit(__doc__)
@@ -912,7 +965,7 @@ def main(argv):
 	srv.daemon_threads = True
 	sys.stderr.write("n2ugs-stats %s on http://%s:%d (db %s, origins %s, login %s, alerts %s)\n" % (
 		VERSION, BIND, PORT, DB_PATH, ", ".join(sorted(ORIGINS)) or "none", "set" if PASSWORD_HASH else "NOT SET: page locked",
-		"to Pushover" if PUSHOVER_TOKEN and PUSHOVER_USER else "off"))
+		" and ".join(n for n, on in (("Pushover", PUSHOVER_TOKEN and PUSHOVER_USER), ("Discord", DISCORD_WEBHOOK)) if on) or "off"))
 	try:
 		srv.serve_forever()
 	except KeyboardInterrupt:
