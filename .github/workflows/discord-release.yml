@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 N2UGS
+# Posts each new release to the #releases channel of the flashmyDM32.com Discord server.
+# Needs the repository secret DISCORD_RELEASES_WEBHOOK (the channel's webhook URL: Edit Channel > Integrations >
+# Webhooks > Copy Webhook URL). Drafts are never posted; pre-releases are posted and marked as such.
+# "Run workflow" posts an existing release again (give its tag, or leave it empty for the latest).
+name: Discord release post
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to post (empty: the latest release)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post to Discord
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, re, sys, urllib.error, urllib.request
+
+          hook = os.environ.get("WEBHOOK", "").strip()
+          if not hook:
+              print("::warning::DISCORD_RELEASES_WEBHOOK is not set: nothing posted")
+              sys.exit(0)
+
+          def gh(path):
+              req = urllib.request.Request("https://api.github.com/repos/%s/%s" % (os.environ["REPO"], path), headers={
+                  "Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept": "application/vnd.github+json"})
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  return json.load(r)
+
+          if os.environ.get("GITHUB_EVENT_NAME") == "release":
+              rel = json.load(open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8"))["release"]
+          else:
+              tag = os.environ.get("TAG", "").strip()
+              rel = gh("releases/tags/" + tag) if tag else gh("releases/latest")
+          if rel.get("draft"):
+              print("draft: not posted")
+              sys.exit(0)
+
+          body = (rel.get("body") or "").replace("\r\n", "\n").strip()
+          body = re.sub(r"<!--.*?-->", "", body, flags=re.S).strip()
+          if len(body) > 3500:
+              body = body[:3500].rsplit("\n", 1)[0] + "\n…"
+          body += "\n\n**Install or update:** https://www.flashmydm32.com/flash/ (Update keeps your channels)"
+
+          fields = [{"name": "Version", "value": "`%s`" % rel["tag_name"], "inline": True}]
+          if rel.get("prerelease"):
+              fields.append({"name": "Channel", "value": "Pre-release (testing)", "inline": True})
+
+          embed = {
+              "title": (rel.get("name") or rel["tag_name"])[:256],
+              "url": rel["html_url"],
+              "description": body[:4096],
+              "color": 0xF1C40F if rel.get("prerelease") else 0x2ECC71,
+              "fields": fields,
+              "footer": {"text": "N2UGS firmware · github.com/" + os.environ["REPO"]},
+              "timestamp": rel.get("published_at") or rel.get("created_at"),
+          }
+          payload = {
+              "username": "N2UGS Releases",
+              "content": "🚀 **New N2UGS firmware release!**" if not rel.get("prerelease") else "🧪 **New N2UGS test build**",
+              "embeds": [embed],
+              "allowed_mentions": {"parse": []},
+          }
+          req = urllib.request.Request(hook, data=json.dumps(payload).encode(), method="POST", headers={
+              "Content-Type": "application/json", "User-Agent": "n2ugs-release-post (+https://www.flashmydm32.com)"})
+          try:
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  print("posted %s to Discord (HTTP %d)" % (rel["tag_name"], r.status))
+          except urllib.error.HTTPError as e:
+              print("::error::Discord answered HTTP %d: %s" % (e.code, e.read()[:300].decode("utf-8", "replace")))
+              sys.exit(1)
+          EOF
