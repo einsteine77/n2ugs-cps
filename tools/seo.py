@@ -52,7 +52,7 @@ FAQ = {'en': [('Is there free programming software for the Baofeng DM-32UV?',
          'Yes. The firmware is GPL-3.0-or-later and the site is MIT, with all the source on GitHub. It builds on '
          "RadioFoundry, Open25-DM32, lyra XE1POC's P25 and NXDN work, and RadioWorks (W2WFP)."),
         ('Where can I get help with the DM-32UV firmware or CPS?',
-         'Join the N2UGS Discord server (discord.gg/Zp2DEa7WAP) for questions, flashing help and codeplug tips from '
+         'Join the N2UGS Discord server (discord.gg/dTmbPCrXvA) for questions, flashing help and codeplug tips from '
          'other DM-32UV owners. Bugs can also be reported as issues on GitHub, with the report the flasher offers.')],
  'es': [('¿Hay un programa gratis para programar el Baofeng DM-32UV?',
          'Sí. El editor de codeplug de N2UGS es gratis y funciona en Chrome o Edge en Windows, macOS, Linux y '
@@ -80,7 +80,7 @@ FAQ = {'en': [('Is there free programming software for the Baofeng DM-32UV?',
          'Sí. El firmware es GPL-3.0 o posterior y el sitio es MIT, con todo el código en GitHub. Se basa en '
          'RadioFoundry, Open25-DM32, el trabajo de P25 y NXDN de lyra XE1POC y RadioWorks (W2WFP).'),
         ('¿Dónde puedo pedir ayuda con el firmware o el CPS del DM-32UV?',
-         'Únete al servidor de Discord de N2UGS (discord.gg/Zp2DEa7WAP) para dudas, ayuda con la instalación y '
+         'Únete al servidor de Discord de N2UGS (discord.gg/dTmbPCrXvA) para dudas, ayuda con la instalación y '
          'consejos de codeplug de otros usuarios del DM-32UV. Los errores también se pueden reportar como issues en '
          'GitHub, con el informe que ofrece el flasher.')]}
 

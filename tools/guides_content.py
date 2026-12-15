@@ -306,7 +306,7 @@ PAGES.append(dict(slug="guides/dm-32uv-troubleshooting", nav="Troubleshooting an
 <li>Follow the prompts. If you used a stock firmware file instead of a full backup, that file can restore the original firmware too.</li>
 </ol>
 <h2 id="report">Still stuck?</h2>
-<p>Download the report the flasher offers and <a href="https://github.com/einsteine77/n2ugs-cps/issues">open an issue on GitHub</a> describing what happened, or ask on the <a href="https://discord.gg/Zp2DEa7WAP">N2UGS Discord server</a>, where other DM-32UV owners and N2UGS can help.</p>
+<p>Download the report the flasher offers and <a href="https://github.com/einsteine77/n2ugs-cps/issues">open an issue on GitHub</a> describing what happened, or ask on the <a href="https://discord.gg/dTmbPCrXvA">N2UGS Discord server</a>, where other DM-32UV owners and N2UGS can help.</p>
 """))
 
 # ------------------------------------------------------------------ which radio

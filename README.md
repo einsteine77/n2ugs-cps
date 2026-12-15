@@ -105,7 +105,7 @@ build.
 ## Help and discussion
 
 Questions, flashing help, codeplug tips and feature ideas: join the
-[N2UGS Discord server](https://discord.gg/Zp2DEa7WAP). Bugs can also go to
+[N2UGS Discord server](https://discord.gg/dTmbPCrXvA). Bugs can also go to
 [GitHub issues](https://github.com/einsteine77/n2ugs-cps/issues), with the report the flasher offers.
 
 ## A word of caution
