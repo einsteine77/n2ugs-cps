@@ -1,6 +1,6 @@
 {
  "about": "Other projects' DM-32UV firmware the flasher can install, fetched from their own repositories at the commit named, checked by SHA-256. Made by tools/thirdparty.py.",
- "checked": "2026-12-17",
+ "checked": "2026-12-18",
  "projects": [
   {
    "id": "nxdn-p25",
@@ -328,22 +328,22 @@
    "name": "WaveX",
    "author": "uv32-wavex",
    "license": "GPL-3.0",
-   "version": "1.6",
+   "version": "1.7",
    "codec": "wavex",
    "homepage": "https://wavexradio.com/dm32/",
    "source": "https://github.com/uv32-wavex/wavex-dm32",
    "issues": "https://github.com/uv32-wavex/wavex-dm32/issues",
-   "from": "https://github.com/uv32-wavex/wavex-dm32/tree/c1cf91dd88b48c8ec5a58010d44416325139e10e",
-   "commit": "c1cf91dd88b48c8ec5a58010d44416325139e10e",
+   "from": "https://github.com/uv32-wavex/wavex-dm32/tree/0641959d09ad34b024bbd93bd8ec2f2468af31ae",
+   "commit": "0641959d09ad34b024bbd93bd8ec2f2468af31ae",
    "builds": [
     {
      "id": "full",
-     "label": "WaveX 1.6",
-     "version": "1.6",
-     "image": "https://raw.githubusercontent.com/uv32-wavex/wavex-dm32/c1cf91dd88b48c8ec5a58010d44416325139e10e/firmware/wavex-dm32-1.6.bin",
+     "label": "WaveX 1.7",
+     "version": "1.7",
+     "image": "https://raw.githubusercontent.com/uv32-wavex/wavex-dm32/0641959d09ad34b024bbd93bd8ec2f2468af31ae/firmware/wavex-dm32-1.7.bin",
      "manifest": null,
-     "size": 736140,
-     "sha256": "d1e206fac43da4d6153744c6b3cad482eb98898770465348e89a436483e4da54"
+     "size": 804056,
+     "sha256": "bf120ab214f9af6b39299ab534b7a95af5724c643469223c244a621bd2c923bc"
     }
    ]
   }
