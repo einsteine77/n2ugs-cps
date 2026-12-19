@@ -9,7 +9,6 @@
 #if CONFIG_GPS_SKY
 #include <string.h>
 #if CONFIG_GPS_UTM
-#include <math.h>
 #endif
 #include "ui_nav.h"
 #include "fmt.h"
@@ -178,6 +177,38 @@ typedef struct {
 	uint32_t east, north;
 } gps_utm_t;
 
+// N2UGS: sine, cosine and square root for the projection without libm, whose double sin and cos carry an argument
+// reduction for any angle (about 5 KB). Here |x| <= 1.47 rad (latitude up to 84 degrees): Taylor series to x^19 / x^18
+// are exact to double precision there; the root's argument (1 - e2 sin^2) lies in 0.993..1, where Newton from 1 settles
+// in a few steps
+static double utm_sin(double x)
+{
+	double x2 = x * x, t = x, s = x;
+	for (int n = 2; n < 20; n += 2) {
+		t *= -x2 / (double)(n * (n + 1));
+		s += t;
+	}
+	return s;
+}
+
+static double utm_cos(double x)
+{
+	double x2 = x * x, t = 1.0, s = 1.0;
+	for (int n = 1; n < 19; n += 2) {
+		t *= -x2 / (double)(n * (n + 1));
+		s += t;
+	}
+	return s;
+}
+
+static double utm_sqrt(double v)
+{
+	double r = 1.0;
+	for (int i = 0; i < 6; i++)
+		r = 0.5 * (r + v / r);
+	return r;
+}
+
 // WGS 84. Snyder, USGS PP 1395, equations (8-9), (8-10), (3-21).
 static bool project_utm(int32_t lat_e7, int32_t lon_e7, gps_utm_t *utm)
 {
@@ -194,9 +225,9 @@ static bool project_utm(int32_t lat_e7, int32_t lon_e7, gps_utm_t *utm)
 	const double ep2 = e2 / (1.0 - e2);
 	double phi = lat_e7 * (1e-7 * rad);
 	double dlambda = (lon_e7 * 1e-7 - ((int)zone * 6 - 183)) * rad;
-	double s = sin(phi), c = cos(phi), s2 = s * s, c2 = c * c;
+	double s = utm_sin(phi), c = utm_cos(phi), s2 = s * s, c2 = c * c;
 	double t = s2 / c2, ecc = ep2 * c2;
-	double v = a / sqrt(1.0 - e2 * s2);
+	double v = a / utm_sqrt(1.0 - e2 * s2);
 	double d = dlambda * c, d2 = d * d, d4 = d2 * d2;
 	// sin(2 phi), sin(4 phi), and sin(6 phi) from the same sine and cosine.
 	double s2p = 2.0 * s * c, s4p = 2.0 * s2p * (c2 - s2);
