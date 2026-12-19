@@ -33,6 +33,7 @@ import { mdcHex, parseMdcId } from "../codeplug/mdctx.js?v=8d56a2f97e";
 import { FIRE_MAX, QC2_GROUPS, newFireTone, playFire } from "../codeplug/firetones.js?v=8641bd74ec";
 import { ID_RANGE_MAX, newIdRange } from "../codeplug/idranges.js?v=f1121f8a35";
 import { WX_ROOM_MAX, newWxRoom } from "../codeplug/wxrooms.js?v=8a9ec0bd19";
+import { DTMF_DIGITS, DTMF_MS_MIN, DTMF_MS_MAX, emptyDtmf, dtmfDigitsOk, normDigits, newClearToken } from "../codeplug/dtmfsig.js";
 import { bulkColumns, columns, channelForm, formDialog, membersDialog, refLabel, parseAreaKey } from "./views.js?v=3ac9debdf7";
 import { systemsTab, systemsShown, modeSettingsPart, keyringPart } from "./modesview.js?v=90e64b2d39";
 import { drawBootPreview, BOOT_PREVIEW_WIDTH, BOOT_PREVIEW_HEIGHT } from "./bootpreview.js?v=68ddc1886b";
@@ -599,6 +600,59 @@ function mdcIdField(g) {
 		h("span", { class: "small muted" }, t("editor.general.mdc_id_help")), err);
 }
 
+// N2UGS: DTMF signaling (settings area key 0x7E06): the radio's ANI sent as PTT ID, the codes it listens for, the
+// timing, and a request to clear a remote stun or kill on the next write
+function dtmfSection() {
+	const d = S.model.dtmf ?? emptyDtmf();
+	const set = (patch) => change(t("editor.undo.edit"), () => (S.model.dtmf = { ...(S.model.dtmf ?? emptyDtmf()), ...patch }));
+	const digits = (key, label, help) => {
+		const input = h("input", { type: "text", value: d[key] ?? "", maxlength: DTMF_DIGITS, id: "dtmf-" + key,
+			spellcheck: "false", autocomplete: "off", placeholder: key === "ani" ? "101" : "" });
+		const err = h("span", { class: "small ed-err" });
+		input.addEventListener("change", () => {
+			const v = normDigits(input.value);
+			if (!dtmfDigitsOk(v)) {
+				err.textContent = t("editor.problem.dtmf_digits");
+				return;
+			}
+			err.textContent = "";
+			set({ [key]: v });
+		});
+		return h("div", { class: "form-row" }, h("label", { for: "dtmf-" + key }, label), input,
+			help ? h("span", { class: "small muted" }, help) : null, err);
+	};
+	const ms = (key, label) => {
+		const input = h("input", { type: "number", value: d[key] ?? 80, min: DTMF_MS_MIN, max: DTMF_MS_MAX, id: "dtmf-" + key });
+		const err = h("span", { class: "small ed-err" });
+		input.addEventListener("change", () => {
+			const n = Number(input.value);
+			if (!Number.isInteger(n) || n < DTMF_MS_MIN || n > DTMF_MS_MAX) {
+				err.textContent = t("editor.err.range", { min: DTMF_MS_MIN, max: DTMF_MS_MAX });
+				return;
+			}
+			err.textContent = "";
+			set({ [key]: n });
+		});
+		return h("div", { class: "form-row" }, h("label", { for: "dtmf-" + key }, label), input, err);
+	};
+	const clear = button(t("editor.dtmf.clear"), () => set({ token: newClearToken(d.token) }), { quiet: true });
+	return h("div", {},
+		h("h3", {}, t("editor.dtmf.section")),
+		h("p", { class: "small muted" }, t("editor.dtmf.intro")),
+		h("div", { class: "form-grid" },
+			digits("ani", t("editor.dtmf.ani"), t("editor.dtmf.ani_help")),
+			ms("toneMs", t("editor.dtmf.tone_ms")),
+			ms("gapMs", t("editor.dtmf.gap_ms")),
+			digits("selcall", t("editor.dtmf.selcall"), t("editor.dtmf.selcall_code_help")),
+			h("p", { class: "small ed-err" }, t("editor.dtmf.remote_warning")),
+			digits("stun", t("editor.dtmf.stun")),
+			digits("kill", t("editor.dtmf.kill")),
+			digits("revive", t("editor.dtmf.revive")),
+			h("div", { class: "form-row" }, h("span", {}, t("editor.dtmf.clear_label")), clear,
+				h("span", { class: "small muted" }, d.token ? t("editor.dtmf.clear_set", { token: d.token.toString(16).toUpperCase() }) :
+					t("editor.dtmf.clear_help")))));
+}
+
 function radioTab() {
 	const g = S.model.general;
 	const field = (key, label, max, help, parse) => {
@@ -674,6 +728,7 @@ function radioTab() {
 				onOff("batteryTone", t("editor.general.battery_tone")),
 				onOff("txDenyTone", t("editor.general.tx_deny_tone"))),
 			signalingTones(g),
+			dtmfSection(),
 			section(t("editor.general.section_network"),
 				field("arsServer", t("editor.general.ars_server"), 8, t("editor.general.ars_server_help"), areaKey("arsServer")),
 				field("ipGateway", t("editor.general.ip_gateway"), 8, t("editor.general.ip_gateway_help"), areaKey("ipGateway"))),

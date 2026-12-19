@@ -251,6 +251,9 @@ export function columns(table, m, t, { features = null } = {}) {
 			// N2UGS: send the MDC-1200 PTT ID (the channel's own ID or the radio's, in the channel dialog)
 			only("fm", col("mdcTx", "editor.col.mdc", "select", pick, { options: () => [[0, t("editor.general.off")],
 				[1, t("editor.mdc.short1")], [2, t("editor.mdc.short2")], [3, t("editor.mdc.short3")]] })),
+			// N2UGS: DTMF PTT ID (the radio's ANI)
+			only("fm", col("dtmfTx", "editor.col.dtmf", "select", pick, { options: () => [[0, t("editor.general.off")],
+				[1, t("editor.mdc.short1")], [2, t("editor.mdc.short2")], [3, t("editor.mdc.short3")]] })),
 			...((m.fireTones || []).length ? [{
 				key: "fire", label: t("editor.col.fire"), type: "text", readOnly: true,
 				get: (r) => {
@@ -578,6 +581,13 @@ export function channelForm(m, t, { features = null, record = null } = {}) {
 		}, (v) => mdcHex(v)), show: (r, value) => r.mode === "fm" && !r.kind && !!r.mdcTx,
 			help: m.general?.mdcId ? t("editor.mdc.id_help", { id: mdcHex(m.general.mdcId) }) : t("editor.mdc.id_help_none") },
 		fm({ ...chk("mdcDecode", "editor.col.mdc_decode"), help: t("editor.mdc.decode_help") }),
+		// N2UGS: DTMF signaling, the radio's ANI (Radio tab) as PTT ID; decode and selective call
+		fm({ group: t("editor.form.dtmf") }),
+		fm({ ...sel("dtmfTx", "editor.col.dtmf_tx", () => [[0, t("editor.general.off")], [1, t("editor.mdc.tx1")],
+			[2, t("editor.mdc.tx2")], [3, t("editor.mdc.tx3")]]), get: (r) => r.dtmfTx ?? 0,
+			help: m.dtmf?.ani ? t("editor.dtmf.tx_help", { ani: m.dtmf.ani }) : t("editor.dtmf.tx_help_none") }),
+		fm({ ...chk("dtmfDecode", "editor.col.dtmf_decode"), help: t("editor.dtmf.decode_help") }),
+		fm({ ...chk("dtmfSelcall", "editor.col.dtmf_selcall"), help: t("editor.dtmf.selcall_help") }),
 		// N2UGS: the fire tone departments this channel listens for, picked by dispatch (up to 32)
 		...((m.fireTones || []).length ? [
 			fm({ group: t("editor.form.fire") }),

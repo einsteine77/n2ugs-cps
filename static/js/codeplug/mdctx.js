@@ -12,6 +12,8 @@
 export const MDC_ID_KEY = 0x7E04;
 const MARK = 0x80;
 const TYPE_MDC = 1;
+const TYPE_DTMF = 2;	// N2UGS DTMF PTT ID (dtmfsig.js): the radio's ANI; bytes 0x28-0x29 are flags, bit 0 selective call
+const DTMF_SELCALL = 1;
 const OPT_PRE = 1, OPT_POST = 2, OPT_DECODE = 4;
 
 // After the modes are decoded (a channel of a kind keeps its unit ID in dmrId): split the plain FM channels' MDC IDs out
@@ -25,10 +27,24 @@ export function decodeChannelMdc(m) {
 			c.mdcDecode = (opts & OPT_DECODE) !== 0;
 			c.mdcId = c.dmrId & 0xFFFF;
 			c.dmrId = 0;
+			c.dtmfTx = 0;
+			c.dtmfDecode = c.dtmfSelcall = false;
+		} else if (c.dmrId && (b & MARK) && (b & 0x0F) === TYPE_DTMF) {
+			const opts = (b >> 4) & 7;
+			c.dtmfTx = (opts & OPT_PRE ? 1 : 0) | (opts & OPT_POST ? 2 : 0);
+			c.dtmfDecode = (opts & OPT_DECODE) !== 0;
+			c.dtmfSelcall = (c.dmrId & DTMF_SELCALL) !== 0;
+			c.dtmfRaw = c.dmrId;	// written back as read while nothing changes (other flag bits kept)
+			c.dmrId = 0;
+			c.mdcTx = 0;
+			c.mdcDecode = false;
+			c.mdcId = 0;
 		} else {
 			c.mdcTx = 0;
 			c.mdcDecode = false;
 			c.mdcId = 0;
+			c.dtmfTx = 0;
+			c.dtmfDecode = c.dtmfSelcall = false;
 		}
 	}
 }
@@ -37,7 +53,13 @@ export function decodeChannelMdc(m) {
 export function mdcDmrId(c) {
 	if (c.mode !== "fm" || c.kind || c.mdcTx === undefined) return c.dmrId;
 	const opts = (c.mdcTx & 1 ? OPT_PRE : 0) | (c.mdcTx & 2 ? OPT_POST : 0) | (c.mdcDecode ? OPT_DECODE : 0);
-	if (!opts) return c.dmrId;
+	if (!opts) {
+		// N2UGS: a DTMF signaling ID (one type a channel: MDC wins, validation says so)
+		const dopts = (c.dtmfTx & 1 ? OPT_PRE : 0) | (c.dtmfTx & 2 ? OPT_POST : 0) | (c.dtmfDecode ? OPT_DECODE : 0);
+		if (!dopts && !c.dtmfSelcall) return c.dmrId;
+		const flags = ((c.dtmfRaw ?? 0) & 0xFFFE) | (c.dtmfSelcall ? DTMF_SELCALL : 0);
+		return ((((MARK | (dopts << 4) | TYPE_DTMF) << 16) | flags) >>> 0);
+	}
 	return ((((MARK | (opts << 4) | TYPE_MDC) << 16) | ((c.mdcId ?? 0) & 0xFFFF)) >>> 0);
 }
 

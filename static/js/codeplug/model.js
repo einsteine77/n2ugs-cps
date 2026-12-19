@@ -21,6 +21,7 @@ import { decodeMdc, withMdcContacts, encodeMdcTable, encodeMdcIddb, validateMdc 
 import { decodeFire, encodeFire, OLD_FIRE_KEYS, validateFire } from "./firetones.js?v=8641bd74ec";
 import { decodeIdRanges, encodeIdRanges, validateIdRanges } from "./idranges.js?v=f1121f8a35";
 import { decodeWxRooms, encodeWxRooms, validateWxRooms } from "./wxrooms.js?v=8a9ec0bd19";
+import { decodeDtmfSig, encodeDtmfSig, validateDtmfSig } from "./dtmfsig.js";
 import { decodeArea, keyValid, KEYS, RECORD_KEYS, recordValid, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=4217a3fb1e";
 import { decodeModes, encodeModes, syncModes, setKind, removeModes, validateModes, modeAreaUse, MODE_LIMITS } from "./channelmodes.js?v=ffd3d763d0";
 
@@ -82,6 +83,7 @@ export function decode(image) {
 	decodeFire(m, b);	// N2UGS: fire tone departments and the channels that watch them
 	decodeIdRanges(m, b);	// N2UGS: names for spans of unit IDs
 	decodeWxRooms(m, b);	// N2UGS: WIRES-X favorite rooms
+	decodeDtmfSig(m, b);	// N2UGS: DTMF signaling (settings area key 0x7E06)
 	decodeKpg(m, b);	// W2WFP: systems, personalities, linked copies
 	decodeScans(m, b);	// W2WFP: scan lists, and the list each zone scans
 	decodeContactModes(m, b);	// W2WFP: each contact's mode
@@ -280,6 +282,7 @@ function encodeAll(m) {
 	encodeFire(m, b);	// N2UGS: the old color boot image's area holds the fire tones (after the channels' numbers)
 	encodeIdRanges(m, b);	// N2UGS
 	encodeWxRooms(m, b);	// N2UGS: WIRES-X favorite rooms (settings area key 0x7E05)
+	encodeDtmfSig(m, b);	// N2UGS: DTMF signaling (settings area key 0x7E06)
 	fixLucz(b, m);
 	return img;
 }
@@ -305,7 +308,7 @@ export function newChannel(fields = {}) {
 		txTone: "", bw: 12.5, rxOnly: false, allSkip: false, zoneSkip: false, hideTg: false, vox: false, squelch: 0, colorCode: 1,
 		timeslot: 1, contact: null, rxList: null, aprs: null, dmrId: 0, noBeep: false, noEco: false, dmo: false,
 		roam: false, aliasTs1: 0, aliasTs2: 0, useLocation: false, lat: 0, lon: 0, sfr: false, sfrA: 0, sfrB: 0,
-		toneBurst: false, acceptBadCrc: false, mdcTx: 0, mdcDecode: false, mdcId: 0, kind: 0, w2sys: -1, w2link: null, ...fields,
+		toneBurst: false, acceptBadCrc: false, mdcTx: 0, mdcDecode: false, mdcId: 0, dtmfTx: 0, dtmfDecode: false, dtmfSelcall: false, kind: 0, w2sys: -1, w2link: null, ...fields,
 	};
 }
 
@@ -467,6 +470,7 @@ export function validate(m, { bands = null, features = null } = {}) {
 	validateFire(m, err, warn);	// N2UGS
 	validateIdRanges(m, err, warn);	// N2UGS
 	validateWxRooms(m, err, warn);	// N2UGS
+	validateDtmfSig(m, err, warn);	// N2UGS
 	validateModes(m, err, warn, { features, baseNames: () => (m.base ? channelNames(m.base.bytes) : new Map()) });
 	// The settings area's size (kv.js encodeArea throws "codeplug settings area full"): the lists' keys are counted with
 	// every other family's, so a codeplug that grew past its sector is a Problem before the save fails
