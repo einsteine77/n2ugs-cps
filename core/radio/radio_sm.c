@@ -56,6 +56,9 @@
 #endif
 #if CONFIG_M17
 #include "m17/m17_voice.h"	// M17 voice (docs/spec/m17.md 6): the beep mixer
+#if CONFIG_M17_PACKET
+#include "aprs/aprs.h"	// N2UGS: M17 text messages share APRS's Messages store
+#endif
 #endif
 #if CONFIG_NET_USRP || CONFIG_APRS_RX
 #include "usbaudio/audio_mux.h"	// the PCM stream shared with a host audio session and APRS
@@ -12630,6 +12633,24 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 			air_begin(sm);		// not running at the old rate: perhaps at the new one
 		}
 		radio_nxdn_poll(&sm->view.nxdn);	// the settings in the view now, running or not
+		changed(sm);
+		break;
+#endif
+#if CONFIG_M17_PACKET
+	case RREQ_M17_SMS:
+		// N2UGS: an M17 text message: only on the M17 channel it was asked on, idle (not receiving: the channel is
+		// clear), allowed to transmit; keyed once for the packet, which ends by itself. Filed as sent or as failed
+		if (sm->view.ch.mode != RADIO_MODE_M17 || req->arg2 != sm->view.ch.rx_hz || !radio_m17_running() ||
+		    sm->ptt || sm->standby || sm->power_off_req || sm->air_tx || sm->view.state != RS_IDLE || sm->view.scan ||
+		    dual_running(sm) || tx_check(sm) != TXDENY_NONE) {
+			(void)radio_m17_sms_take(false, now_ms);
+		} else if (radio_m17_sms_take(true, now_ms)) {
+			air_key(sm, now_ms, sm->view.ch.tx_hz);
+			if (sm->view.state != RS_TX)
+				aprs_msg_sent_failed();	// refused at keying (air_key dropped the packet)
+			else
+				sm->view.tx_auto = true;	// the radio's own transmission, as a WIRES-X request
+		}
 		changed(sm);
 		break;
 #endif

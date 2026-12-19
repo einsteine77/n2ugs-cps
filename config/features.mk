@@ -417,6 +417,16 @@ endif
 endif
 FEATURES += DTMF_RX
 
+# M17 Packet Mode (N2UGS): M17 packets received and sent on an M17 channel, their SMS text messages kept in Messages
+# with the APRS ones (core/m17/m17_packet.c, docs/spec/m17.md 9). On with M17 where APRS receive keeps that store
+CONFIG_M17_PACKET ?= $(if $(and $(filter y,$(CONFIG_M17)),$(filter y,$(CONFIG_APRS_RX))),y,n)
+ifeq ($(CONFIG_M17_PACKET),y)
+ifneq ($(CONFIG_M17)$(CONFIG_APRS_RX),yy)
+$(error M17_PACKET needs M17=y and APRS_RX=y (the Messages store it shares))
+endif
+endif
+FEATURES += M17_PACKET
+
 # APRS Map (N2UGS): an offline street map from the data flash (written by the CPS's APRS Map page) with the heard
 # stations on it, or a radar view (core/ui/ui_aprs_map.c). On with the display styles: the N2UGS build's
 CONFIG_APRS_MAP ?= $(CONFIG_W2_STYLES)

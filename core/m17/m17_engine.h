@@ -11,8 +11,12 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "config.h"
 #include "air/air_session.h"
 #include "m17_frame.h"
+#if CONFIG_M17_PACKET
+#include "m17_packet.h"
+#endif
 
 #define M17_CAN_ANY		0xFFu	// rx_can: every channel access number
 
@@ -40,6 +44,9 @@ typedef struct {
 	void (*rx_end)(void *ctx);
 	// Transmit, from the provider's task: the next 16 bytes, false when none are ready. NULL: every frame is silent
 	bool (*tx_voice)(uint8_t data[M17_STREAM_BYTES], void *ctx);
+	// N2UGS (CONFIG_M17_PACKET), from the provider's task: a packet received whole with its CRC holding, of our CAN
+	// (or any): its data without the CRC, protocol byte first. c: its LSF's fields
+	void (*rx_packet)(const m17_call_t *c, const uint8_t *data, uint16_t n, void *ctx);
 } m17_engine_hooks_t;
 
 typedef struct {
@@ -53,6 +60,7 @@ typedef struct {
 	uint32_t lsf_ok, lsf_late;	// N2UGS: LSFs taken from their frame, and rebuilt from LICH chunks (late entry)
 	uint32_t lsf_bad;		// N2UGS: LSF sync bursts heard whose frame failed its FEC or CRC
 	uint32_t tx_filler;		// silent frames sent because the encoder had none ready
+	uint32_t pkt_ok, pkt_bad;	// N2UGS: packets received whole, and dropped (order, count or CRC)
 } m17_engine_view_t;
 
 typedef struct {
@@ -80,6 +88,18 @@ typedef struct {
 	volatile bool tx_stop;		// the radio core let go: the next frame is the last
 	volatile uint8_t seq;		// odd while the provider's task writes view
 	m17_engine_view_t view;
+#if CONFIG_M17_PACKET
+	// N2UGS: Packet Mode. Receive: the packet being gathered (opened by a packet LSF); transmit: one staged by
+	// m17_engine_tx_packet, sent instead of voice by the next transmission
+	uint8_t pkt_frame[M17_PKT_FRAME_BYTES];
+	m17_pkt_rx_t prx;
+	uint8_t prx_buf[M17_PKT_MAX];
+	bool tx_pkt;
+	uint8_t tx_pkt_k;
+	uint16_t tx_pkt_len;
+	uint64_t tx_pkt_dst;
+	uint8_t tx_pkt_buf[M17_PKT_MAX];
+#endif
 	uint8_t frame[M17_FRAME_BYTES];	// the framer's frame buffer ...
 	int8_t soft[M17_FRAME_SYMS];	// ... and its soft values
 } m17_engine_t;
@@ -105,5 +125,13 @@ air_tx_state_t m17_engine_tx_state(const m17_engine_t *e);
 void m17_engine_tx_clear(m17_engine_t *e);
 
 void m17_engine_view(const m17_engine_t *e, m17_engine_view_t *out);
+
+#if CONFIG_M17_PACKET
+// N2UGS: the next transmission is this packet (n data bytes, protocol byte first; the CRC is added) to dst instead
+// of voice: preamble, a packet LSF, its frames, the EoT, then AIR_TX_DONE by itself. Radio core's task, before
+// m17_engine_tx_prepare, while idle. False: too long, or busy
+bool m17_engine_tx_packet(m17_engine_t *e, uint64_t dst, const uint8_t *data, uint16_t n);
+bool m17_engine_tx_is_packet(const m17_engine_t *e);
+#endif
 
 #endif

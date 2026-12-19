@@ -1093,6 +1093,57 @@ static void test_messages(void)
 
 // Messages from APRS-IS reach RF through an iGate as third-party packets ("}SRC>DST,TCPIP,IGATE*:info"): the message
 // inside is from SRC, kept and acked to SRC; the station list holds the iGate, the station actually heard
+
+// N2UGS: M17 text messages kept in the same store (docs/spec/m17.md 9): beside APRS ones, newest first, tagged by
+// source, ours read and marked when they fail, the store's sequence moving with each, the oldest dropped when full
+static void test_m17_store(void)
+{
+#if CONFIG_APRS_RX
+	reset();
+	aprs_set_test_call("Q1TST");
+	configure(0, false);
+	aprs_view_t v;
+	aprs_get_view(&v);
+	uint16_t seq0 = v.store_seq;
+	rx_line("Q1ABC-9>APQRX,WIDE2-1::Q1TST-7  :Hi from APRS{12");
+	CHECK(wait_start(1, 5000));
+	wait_idle();
+	aprs_msg_store(APRS_MSG_SRC_M17, "N0CALL", "ALL", "CQ M17", 0, 1000);
+	aprs_msg_store(APRS_MSG_SRC_M17, "W1AW", "", "QSL", APRS_MSG_F_SENT, 2000);
+	aprs_get_view(&v);
+	CHECK(aprs_msg_count() == 3 && v.unread == 2 && (uint16_t)(v.store_seq - seq0) == 3);
+	aprs_msg_t m;
+	CHECK(aprs_msg_peek(0, &m) && m.src == APRS_MSG_SRC_M17 && m.flags == APRS_MSG_F_SENT && m.read &&
+	      strcmp(m.from, "W1AW") == 0 && strcmp(m.text, "QSL") == 0 && m.ms == 2000);
+	CHECK(aprs_msg_peek(1, &m) && m.src == APRS_MSG_SRC_M17 && !m.read && strcmp(m.from, "N0CALL") == 0 &&
+	      strcmp(m.to, "ALL") == 0 && strcmp(m.text, "CQ M17") == 0);
+	CHECK(aprs_msg_peek(2, &m) && m.src == APRS_MSG_SRC_APRS && m.flags == 0 && strcmp(m.from, "Q1ABC-9") == 0);
+	// ours failed: marked, the sequence moves (the UI's warning)
+	aprs_msg_sent_failed();
+	aprs_get_view(&v);
+	CHECK(aprs_msg_peek(0, &m) && (m.flags & APRS_MSG_F_FAILED) && (uint16_t)(v.store_seq - seq0) == 4);
+	// a heard one on top: nothing to mark
+	aprs_msg_store(APRS_MSG_SRC_M17, "N0CALL", "Q1TST", "Direct", 0, 3000);
+	uint16_t s1 = v.store_seq;
+	aprs_msg_sent_failed();
+	aprs_get_view(&v);
+	CHECK(v.store_seq == (uint16_t)(s1 + 1u) && aprs_msg_peek(0, &m) && !(m.flags & APRS_MSG_F_FAILED));
+	// read and delete as the Messages screens do
+	CHECK(aprs_msg(0, &m) && aprs_msg_peek(0, &m) && m.read);
+	// a long text is cut to the store's 67
+	char longtext[120];
+	memset(longtext, 'x', sizeof longtext - 1u);
+	longtext[sizeof longtext - 1u] = '\0';
+	aprs_msg_store(APRS_MSG_SRC_M17, "N0CALL", "ALL", longtext, 0, 4000);
+	CHECK(aprs_msg_peek(0, &m) && strlen(m.text) == sizeof m.text - 1u);
+	// full: the oldest (the APRS one) went
+	CHECK(aprs_msg_count() == APRS_MESSAGES);
+	for (uint8_t i = 0; aprs_msg_peek(i, &m); i++)
+		CHECK(m.src == APRS_MSG_SRC_M17);
+	CHECK(aprs_msg_delete(0) && aprs_msg_count() == APRS_MESSAGES - 1u);
+#endif
+}
+
 static void test_third_party_messages(void)
 {
 #if CONFIG_APRS_RX
@@ -2875,6 +2926,7 @@ int main(void)
 	test_messages();
 	test_message_ends_blocked();
 	test_third_party_messages();
+	test_m17_store();
 	test_message_options();
 	test_message_replaces_pending();
 #if CONFIG_APRS_RX

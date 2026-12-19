@@ -49,7 +49,18 @@
 // it). All-zero bits are no silence: they decode at speech level
 #define M17_C2_SILENCE		{ 0x01, 0x00, 0x09, 0x43, 0x9C, 0xE4, 0x21, 0x08, 0x01, 0x00, 0x09, 0x43, 0x9C, 0xE4, 0x21, 0x08 }
 #define M17_TYPE_VOICE(can)	((uint16_t)(M17_TYPE_STREAM | (M17_DT_VOICE << 1) | (((can) & 15u) << 7)))
+// Packet Mode: the packet/stream bit clear, data type 01 (data), no encryption
+#define M17_TYPE_PACKET(can)	((uint16_t)((M17_DT_DATA << 1) | (((can) & 15u) << 7)))
 #define M17_CAN_MAX		15u
+
+// Packet Mode (docs/spec/m17.md 9): a packet (its data, then a CRC-16 over it, big-endian) goes out in 25-byte chunks,
+// one per frame, each followed by a metadata byte: bit 7 EOF, bits 6-2 a counter, bits 1-0 zero. EOF clear: the counter
+// is the frame's number (0-31); EOF set: the number of the packet's bytes in this last frame (1-25)
+#define M17_PKT_CHUNK		25
+#define M17_PKT_FRAME_BYTES	26	// a chunk and its metadata byte
+#define M17_PKT_FRAMES_MAX	33	// 32 numbered frames, then the last
+#define M17_PKT_MAX		(M17_PKT_FRAMES_MAX * M17_PKT_CHUNK)	// 825: data and CRC
+#define M17_PKT_EOF		0x80u
 
 typedef struct {
 	uint64_t dst, src;		// 48-bit addresses
@@ -85,6 +96,8 @@ bool m17_lsf_unpack(const uint8_t in[M17_LSF_BYTES], m17_lsf_t *l);
 void m17_lsf_frame(const uint8_t lsf[M17_LSF_BYTES], uint8_t syms[M17_FRAME_BYTES]);
 void m17_stream_frame(const uint8_t lsf[M17_LSF_BYTES], uint8_t cnt, uint16_t fn,
 		      const uint8_t data[M17_STREAM_BYTES], uint8_t syms[M17_FRAME_BYTES]);
+// A packet frame: 25 bytes and the metadata byte (M17_PKT_*), coded with the 4 flush bits, P3 punctured (7 of 8 kept)
+void m17_packet_frame(const uint8_t in[M17_PKT_FRAME_BYTES], uint8_t syms[M17_FRAME_BYTES]);
 // The 192 symbols of the EoT marker
 void m17_eot_frame(uint8_t syms[M17_FRAME_BYTES]);
 
@@ -100,5 +113,8 @@ typedef struct {
 	int errs;			// bits the Viterbi decoder corrected in the stream contents
 } m17_stream_t;
 void m17_stream_decode(const uint8_t *hard, const int8_t *soft, m17_work_t *w, m17_stream_t *out);
+// A received packet frame: its 26 bytes, and the bits the Viterbi decoder corrected (no CRC of its own: the packet's
+// CRC covers the whole packet)
+int m17_packet_decode(const uint8_t *hard, const int8_t *soft, m17_work_t *w, uint8_t out[M17_PKT_FRAME_BYTES]);
 
 #endif

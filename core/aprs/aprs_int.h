@@ -77,6 +77,7 @@ typedef struct {
 	uint8_t nst;
 	aprs_msg_t msgs[APRS_MESSAGES];
 	uint8_t nmsg;
+	uint16_t store_seq;	// N2UGS: every message stored
 	aprs_dedup_t dedup_gate, dedup_digi, dedup_is;
 	afsk_demod_t demod;
 	bool rx_running;

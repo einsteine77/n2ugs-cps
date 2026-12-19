@@ -42,6 +42,9 @@
 #if CONFIG_AIR_RAW
 #include "debuglink/debuglink_air.h"
 #endif
+#if CONFIG_M17_PACKET
+#include "radio/radio_m17.h"
+#endif
 #include "FreeRTOS.h"
 #include "task.h"
 #include "queue.h"
@@ -335,6 +338,7 @@ static void copy_unlock(void) { (void)xTaskResumeAll(); }
 
 void radio_core_start(void)
 {
+
 #if CONFIG_APRS
 	aprs_set_lock(copy_lock, copy_unlock);
 #endif
@@ -671,6 +675,19 @@ bool radio_req_ysf_wx(uint8_t command, uint32_t room, uint32_t rx_hz)
 	radio_req_t req = { .type = RREQ_YSF_WX, .arg = (int32_t)((room << 8) | command), .arg2 = rx_hz };
 	return requests != NULL && room <= YSF_WX_ID_MAX && send(&req, pdMS_TO_TICKS(50));
 }
+
+#if CONFIG_M17_PACKET
+bool radio_req_m17_sms(const char *to, const char *text, uint32_t rx_hz)
+{
+	if (requests == NULL || !radio_m17_sms_queue(to, text))
+		return false;
+	radio_req_t req = { .type = RREQ_M17_SMS, .arg2 = rx_hz };
+	if (send(&req, pdMS_TO_TICKS(50)))
+		return true;
+	radio_m17_sms_cancel();
+	return false;
+}
+#endif
 
 void radio_get_ysf_wx(radio_ysf_wx_view_t *out)
 {

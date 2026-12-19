@@ -81,6 +81,8 @@ typedef struct {
 	uint32_t radio_checks, call_alerts, messages_sent;
 	char last_text[48];
 	char last_aprs_to[11];	// destination callsign of the last APRS message
+	char last_m17_to[11];	// N2UGS: destination of the last M17 message ("" = ALL)
+	uint32_t m17_sent;
 	uint8_t last_aprs_flags;
 	uint32_t beeps;			// beeps asked of the radio (any kind)
 	uint8_t last_beep;		// ui_beep_t of the last one

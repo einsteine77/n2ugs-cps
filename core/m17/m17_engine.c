@@ -11,8 +11,11 @@
 // when its LICH decodes (four Golay words, a counter of 0-5), or, inside a call, when the Viterbi decoder corrected
 // no more than this many of the 272 coded bits (frames of noise: 27 or more in m17Test's 500)
 #define M17_ERRS_MAX	15
+// N2UGS: a packet frame is taken (only while a packet LSF has opened one) when the Viterbi decoder corrected no more
+// than this many of its 368 coded bits; the packet's CRC checks the rest
+#define M17_PKT_ERRS_MAX	24
 
-enum { SYNC_STREAM, SYNC_LSF, SYNC_EOT };
+enum { SYNC_STREAM, SYNC_LSF, SYNC_EOT, SYNC_PACKET };
 enum { TX_PRE, TX_LSF, TX_STREAM, TX_EOT, TX_END };
 
 static uint16_t rx_head(const air_frame_t *f, void *ctx);
@@ -32,7 +35,7 @@ const air_mode_t m17_air_mode = {
 		.sync_every_syms = 0,		// no 24-symbol pattern
 		.sync_any_syms = M17_FRAME_SYMS,	// a sync burst opens every frame
 		.idle = M17_PREAMBLE_BYTE,
-		.nsyncs = 3,
+		.nsyncs = CONFIG_M17_PACKET ? 4 : 3,
 		.sync = {
 			{ .id = SYNC_STREAM, .nsyms = 8, .max_errs = 1, .flags = AIR_SYNC_PERIODIC, .frame_at = 0,
 			  .syms = { 0xFF, 0x5D } },
@@ -42,6 +45,11 @@ const air_mode_t m17_air_mode = {
 			// The EoT marker: the head hook ends the call on it
 			{ .id = SYNC_EOT, .nsyms = 8, .max_errs = 1, .flags = AIR_SYNC_PERIODIC, .frame_at = 0,
 			  .syms = { 0x55, 0x5D } },
+#if CONFIG_M17_PACKET
+			// N2UGS: packet frames (taken only after a packet LSF)
+			{ .id = SYNC_PACKET, .nsyms = 8, .max_errs = 1, .flags = AIR_SYNC_PERIODIC, .frame_at = 0,
+			  .syms = { 0x75, 0xFF } },
+#endif
 		},
 	},
 	.frame_syms = M17_FRAME_SYMS,
@@ -129,12 +137,23 @@ static void call_lsf(m17_engine_t *e, const uint8_t lsf[M17_LSF_BYTES], bool lat
 	e->call.type = l.type;
 	m17_addr_decode(l.src, e->call.src);
 	m17_addr_decode(l.dst, e->call.dst);
+#if CONFIG_M17_PACKET
+	// A packet LSF (heard as such, not rebuilt: packets have no LICH) of data in the clear and our CAN opens a packet
+	bool pkt = !late && !(l.type & M17_TYPE_STREAM) && M17_TYPE_DT(l.type) == M17_DT_DATA && M17_TYPE_ENC(l.type) == 0 &&
+		   (e->cfg.rx_can == M17_CAN_ANY || M17_TYPE_CAN(l.type) == e->cfg.rx_can);
+	if (pkt)
+		m17_pkt_rx_open(&e->prx, e->prx_buf);
+	else
+		e->prx.on = false;
+#else
+	bool pkt = false;
+#endif
 	view_begin(e);
 	if (late)
 		e->view.lsf_late++;
 	else
 		e->view.lsf_ok++;
-	if (!wanted(e))
+	if (!wanted(e) && !pkt)
 		e->view.rx_rejects++;
 	view_end(e);
 	judge(e);
@@ -145,9 +164,22 @@ static uint16_t rx_head(const air_frame_t *f, void *ctx)
 	m17_engine_t *e = ctx;
 	uint8_t id = (f->flags & AIR_FRAME_NO_SYNC) ? SYNC_STREAM : f->sync_id;
 
+#if CONFIG_M17_PACKET
+	if ((f->flags & AIR_FRAME_NO_SYNC) && e->prx.on)
+		id = SYNC_PACKET;	// inside a packet a frame whose sync burst was missed is a packet frame
+#endif
 	e->kind = 0;
 	if (id == SYNC_EOT || ((f->flags & AIR_FRAME_NO_SYNC) && !e->locked))
 		return 0;
+#if CONFIG_M17_PACKET
+	if (id == SYNC_PACKET) {
+		if (!e->prx.on || m17_packet_decode(f->hard, f->soft, &e->work, e->pkt_frame) > M17_PKT_ERRS_MAX)
+			return 0;
+		e->kind = SYNC_PACKET + 1;
+		e->locked = true;
+		return M17_FRAME_SYMS;
+	}
+#endif
 	if (id == SYNC_LSF) {
 		if (m17_lsf_decode(f->hard, f->soft, &e->work, e->acc) < 0) {
 			view_begin(e);
@@ -179,6 +211,24 @@ static void rx_frame(const air_frame_t *f, void *ctx)
 		e->acc_mask = 0x3F;	// nothing more to rebuild
 		return;
 	}
+#if CONFIG_M17_PACKET
+	if (e->kind == SYNC_PACKET + 1) {
+		uint8_t r = m17_pkt_rx_frame(&e->prx, e->pkt_frame);
+
+		if (r == M17_PKT_DONE || r == M17_PKT_BAD) {
+			view_begin(e);
+			if (r == M17_PKT_DONE)
+				e->view.pkt_ok++;
+			else
+				e->view.pkt_bad++;
+			view_end(e);
+			if (r == M17_PKT_DONE && e->hooks.rx_packet)
+				e->hooks.rx_packet(&e->call, e->prx.buf, (uint16_t)(e->prx.len - 2u), e->ctx);
+			call_end(e);
+		}
+		return;
+	}
+#endif
 	if (e->kind != SYNC_STREAM + 1)
 		return;
 	if (!e->in_call)
@@ -215,6 +265,14 @@ static void rx_lost(void *ctx)
 	m17_engine_t *e = ctx;
 
 	e->locked = false;
+#if CONFIG_M17_PACKET
+	if (e->prx.on) {
+		e->prx.on = false;	// the packet's frames stopped before its last
+		view_begin(e);
+		e->view.pkt_bad++;
+		view_end(e);
+	}
+#endif
 	call_end(e);
 }
 
@@ -242,6 +300,16 @@ static void tx_fill(void *ctx)
 				e->tx_phase = TX_STREAM;
 				break;
 			case TX_STREAM:
+#if CONFIG_M17_PACKET
+				if (e->tx_pkt) {
+					uint8_t f[M17_PKT_FRAME_BYTES];
+
+					if (!m17_pkt_tx_frame(e->tx_pkt_buf, e->tx_pkt_len, e->tx_pkt_k++, f))
+						e->tx_phase = TX_EOT;	// that was the last
+					m17_packet_frame(f, e->tx_syms);
+					break;
+				}
+#endif
 				last = e->tx_stop;
 				if (e->hooks.tx_voice && e->hooks.tx_voice(data, e->ctx)) {
 					// (voice ready)
@@ -318,6 +386,13 @@ bool m17_engine_tx_prepare(m17_engine_t *e)
 		return false;
 	if (air_session_tx_state(&e->session) == AIR_TX_IDLE) {
 		m17_lsf_t l = { .dst = e->cfg.dst, .src = e->cfg.src, .type = M17_TYPE_VOICE(e->cfg.tx_can) };
+#if CONFIG_M17_PACKET
+		if (e->tx_pkt) {
+			l.dst = e->tx_pkt_dst;
+			l.type = M17_TYPE_PACKET(e->cfg.tx_can);
+			e->tx_pkt_k = 0;
+		}
+#endif
 
 		m17_lsf_pack(&l, e->tx_lsf);
 		e->tx_stop = false;
@@ -344,7 +419,28 @@ void m17_engine_tx_stop(m17_engine_t *e)
 void m17_engine_tx_abort(m17_engine_t *e)
 {
 	air_session_tx_abort(&e->session);
+#if CONFIG_M17_PACKET
+	e->tx_pkt = false;	// a refused or cut packet is dropped: PTT never sends it later
+#endif
 }
+
+#if CONFIG_M17_PACKET
+bool m17_engine_tx_packet(m17_engine_t *e, uint64_t dst, const uint8_t *data, uint16_t n)
+{
+	if (air_session_tx_state(&e->session) != AIR_TX_IDLE || n == 0 || n > M17_PKT_MAX - 2u)
+		return false;
+	memcpy(e->tx_pkt_buf, data, n);
+	e->tx_pkt_len = m17_pkt_seal(e->tx_pkt_buf, n);
+	e->tx_pkt_dst = dst;
+	e->tx_pkt = e->tx_pkt_len != 0;
+	return e->tx_pkt;
+}
+
+bool m17_engine_tx_is_packet(const m17_engine_t *e)
+{
+	return e->tx_pkt;
+}
+#endif
 
 air_tx_state_t m17_engine_tx_state(const m17_engine_t *e)
 {
@@ -354,6 +450,9 @@ air_tx_state_t m17_engine_tx_state(const m17_engine_t *e)
 void m17_engine_tx_clear(m17_engine_t *e)
 {
 	air_session_tx_clear(&e->session);
+#if CONFIG_M17_PACKET
+	e->tx_pkt = false;	// sent (or cut): the next transmission is voice again
+#endif
 }
 
 void m17_engine_view(const m17_engine_t *e, m17_engine_view_t *out)

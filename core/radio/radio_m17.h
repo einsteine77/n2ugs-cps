@@ -91,6 +91,17 @@ void radio_m17_apply(const channel_t *ch, uint16_t number);
 void radio_m17_monitor(bool on);
 // Every tick: the view. True when it changed
 bool radio_m17_poll(radio_m17_view_t *v);
+#if CONFIG_M17_PACKET
+// N2UGS: the longest M17 text message kept and sent: what the Messages store it shares with APRS holds (M17 carries
+// up to 821; a longer one heard is cut)
+#define RADIO_M17_SMS_MAX	67
+// N2UGS: an M17 text message (docs/spec/m17.md 9). queue (any task, through radio_req_m17_sms): the message to send,
+// false while one waits; cancel drops it. take (radio task): the waiting message staged as the next transmission's
+// packet when can_send, and filed in the inbox as sent (or as failed). True: staged
+bool radio_m17_sms_queue(const char *to, const char *text);
+void radio_m17_sms_cancel(void);
+bool radio_m17_sms_take(bool can_send, uint32_t now_ms);
+#endif
 #endif
 
 #endif

@@ -13,6 +13,11 @@
 #include "m17/m17_codeplug.h"
 #include "m17/m17_voice.h"
 #include "codeplug/codeplug_modes.h"
+#if CONFIG_M17_PACKET
+#include "hal_time.h"
+#include "m17/m17_packet.h"
+#include "aprs/aprs.h"
+#endif
 
 // M17's memory while it runs: the engine, then Codec 2's arena, then the codec's stack. Where the vocoder lends its
 // code window (HAL_VOCODER_WINDOW: idle while no DMR voice runs, and M17 is no DMR voice) M17 keeps no RAM of its
@@ -52,6 +57,56 @@ static void mem_put(void)
 }
 static radio_m17_settings_t set;
 static bool monitor;
+
+#if CONFIG_M17_PACKET
+// N2UGS: a packet heard whole (the provider's task): an SMS into Messages (the store APRS messages share, its text
+// cut to RADIO_M17_SMS_MAX); another protocol as a line saying so
+static void on_packet(const m17_call_t *c, const uint8_t *data, uint16_t n, void *ctx)
+{
+	char text[RADIO_M17_SMS_MAX + 1];
+
+	(void)ctx;
+	if (!m17_sms_decode(data, n, text, sizeof text))
+		strcpy(text, "(M17 data packet)");
+	aprs_msg_store(APRS_MSG_SRC_M17, c->src, c->dst, text, 0, hal_millis());
+}
+
+// A message the UI asked to send (radio_m17_sms_queue), until the radio task takes it (radio_m17_sms_take)
+static char sms_to[M17_CALLSIGN_LEN + 1];
+static char sms_text[RADIO_M17_SMS_MAX + 1];
+static volatile bool sms_pending;
+
+bool radio_m17_sms_queue(const char *to, const char *text)
+{
+	if (sms_pending || text == NULL || text[0] == '\0')
+		return false;
+	strncpy(sms_to, to != NULL && to[0] != '\0' ? to : M17_DEST_ALL, M17_CALLSIGN_LEN);
+	sms_to[M17_CALLSIGN_LEN] = '\0';
+	strncpy(sms_text, text, RADIO_M17_SMS_MAX);
+	sms_text[RADIO_M17_SMS_MAX] = '\0';
+	sms_pending = true;
+	return true;
+}
+
+void radio_m17_sms_cancel(void)
+{
+	sms_pending = false;
+}
+
+bool radio_m17_sms_take(bool can_send, uint32_t now_ms)
+{
+	if (!sms_pending)
+		return false;
+	uint8_t data[RADIO_M17_SMS_MAX + 2];
+	uint16_t n = m17_sms_encode(sms_text, RADIO_M17_SMS_MAX, data, sizeof data);
+	bool ok = can_send && eng != NULL && n != 0 && m17_engine_tx_packet(eng, m17_dest_encode(sms_to), data, n);
+
+	aprs_msg_store(APRS_MSG_SRC_M17, sms_to, "", sms_text,
+		       ok ? APRS_MSG_F_SENT : (uint8_t)(APRS_MSG_F_SENT | APRS_MSG_F_FAILED), now_ms);
+	sms_pending = false;
+	return ok;
+}
+#endif
 
 void radio_m17_init(const hal_audio_t *audio)
 {
@@ -138,7 +193,11 @@ bool radio_m17_begin(const channel_t *ch, uint16_t number)
 	run = board.vocoder->call_on_stack;
 #endif
 	m17VoiceBegin(mem + ENG_BYTES, M17_VOICE_ARENA, run, top, board.air->now_us);
-	if (!m17_engine_begin(eng, board.air, &cfg, m17VoiceHooks(), NULL)) {
+	m17_engine_hooks_t hooks = *m17VoiceHooks();
+#if CONFIG_M17_PACKET
+	hooks.rx_packet = on_packet;
+#endif
+	if (!m17_engine_begin(eng, board.air, &cfg, &hooks, NULL)) {
 		m17VoiceEnd();
 		eng = NULL;
 		mem_put();
@@ -268,6 +327,10 @@ static bool m17_tx_prepare(void)
 
 static bool m17_tx_go(void)
 {
+#if CONFIG_M17_PACKET
+	if (eng != NULL && m17_engine_tx_is_packet(eng))
+		return m17_engine_tx_go(eng);	// a packet: no microphone
+#endif
 	if (eng == NULL || !m17_engine_tx_go(eng))
 		return false;
 	// The provider is in the TX PHY: the microphone stream starts now, so its encoder belongs to this call

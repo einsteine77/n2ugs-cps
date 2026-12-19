@@ -221,6 +221,7 @@ typedef enum {
 	RREQ_NXDN_SET,		// radio_task.c: the pending NXDN settings were copied (radio_nxdn_set_settings); applied here
 	RREQ_YSF_SET,		// radio_task.c: the pending YSF settings were copied (radio_ysf_set_settings); applied here
 	RREQ_YSF_WX,		// WIRES-X: arg = room << 8 | command, arg2 = the receive frequency of the channel it was asked on
+	RREQ_M17_SMS,		// N2UGS: send the M17 text message queued (radio_m17_sms_queue); arg2 = the channel's RX frequency
 	RREQ_TONE_SCAN,		// arg: radio_tscan_cmd_t
 #if CONFIG_CW
 	RREQ_CW_TOOL,		// action, WPM and pitch packed in arg

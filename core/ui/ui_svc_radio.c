@@ -663,6 +663,14 @@ void ui_svc_dtmf_block(bool blocked)
 	input_set_dtmf_block(blocked);
 }
 
+#if CONFIG_M17_PACKET
+bool ui_svc_m17_send(const char *to, const char *text)
+{
+	radio_get_view(&ui_svc_view);	// (not on the stack: the view is large)
+	return ui_svc_view.ch.mode == RADIO_MODE_M17 && radio_req_m17_sms(to, text, ui_svc_view.ch.rx_hz);
+}
+#endif
+
 void ui_svc_dtmf_sel(uint8_t cmd)
 {
 	radio_req_dtmf_sel(cmd);

@@ -417,29 +417,48 @@ static char message_buffer[UI_MSG_TEXT_MAX + 48];
 static char aprs_to[AX25_CALL_LEN + 4];
 static char aprs_compose_to[AX25_CALL_LEN + 4];
 static uint8_t aprs_message_flags;
-static bool aprs_composing;
+// What the composer sends: a DMR text message, an APRS message or (N2UGS) an M17 one; aprs_to holds the last two's
+// callsign ("" for M17: ALL)
+enum { COMPOSE_DMR, COMPOSE_APRS, COMPOSE_M17 };
+#ifndef M17_DEST_ALL
+#define M17_DEST_ALL		"ALL"	// (a build without M17)
+#define M17_CALLSIGN_LEN	9
+#endif
+static uint8_t compose_mode;
 #if CONFIG_APRS_AFSK
 static void ui_text_open_to(char *target, uint8_t max);
 #endif
 #if CONFIG_DMR_SMS || CONFIG_APRS_AFSK
-static void ui_text_open_message(bool aprs);
+static void ui_text_open_message(uint8_t mode);
 #endif
-static bool compose_aprs(void) { return aprs_composing; }
+static bool compose_aprs(void) { return compose_mode == COMPOSE_APRS; }
+static bool compose_m17(void) { return CONFIG_M17_PACKET && compose_mode == COMPOSE_M17; }
+static bool compose_call(void) { return compose_mode != COMPOSE_DMR; }	// a To callsign row
 
 void ui_aprs_compose(const char *call)
 {
 	str_copy(aprs_compose_to, sizeof aprs_compose_to, call);
-	ui_push(SCR_COMPOSE, 1);
+	ui_push(SCR_COMPOSE, COMPOSE_APRS);
 }
 
-static uint16_t compose_count(void) { return CANNED_N + 1u + (compose_aprs() ? 3u : 0u); }
+#if CONFIG_M17_PACKET
+// N2UGS: an M17 message to call ("" or "ALL": everyone on the channel)
+static void ui_m17_compose(const char *call)
+{
+	str_copy(aprs_compose_to, sizeof aprs_compose_to, strcmp(call, M17_DEST_ALL) == 0 ? "" : call);
+	ui_push(SCR_COMPOSE, COMPOSE_M17);
+}
+#endif
+
+static uint16_t compose_count(void) { return CANNED_N + 1u + (compose_aprs() ? 3u : compose_m17() ? 1u : 0u); }
 
 static void compose_item(uint16_t i, ui_item_t *it)
 {
-	if (compose_aprs()) {
+	if (compose_call()) {
 		if (i == 0) {
 			str_copy(it->label, sizeof it->label, TR(MSG_LABEL_TO_CALLSIGN, "To callsign"));
-			str_copy(it->value, sizeof it->value, aprs_to[0] ? aprs_to : TR(MSG_VALUE_ENTER, "Enter"));
+			str_copy(it->value, sizeof it->value, aprs_to[0] ? aprs_to :
+				 compose_m17() ? M17_DEST_ALL : TR(MSG_VALUE_ENTER, "Enter"));
 			return;
 		}
 		i--;
@@ -463,12 +482,13 @@ static void compose_item(uint16_t i, ui_item_t *it)
 	}
 }
 
-static void send_text(const char *text, bool aprs)
+static void send_text(const char *text, uint8_t mode)
 {
 	static char msg[40];
 	char name[24];
-	if (aprs) {
-		str_copy(name, sizeof name, aprs_to);
+	bool aprs = mode == COMPOSE_APRS;
+	if (mode != COMPOSE_DMR) {
+		str_copy(name, sizeof name, aprs_to[0] || aprs ? aprs_to : M17_DEST_ALL);
 		if (text != message_buffer)
 			str_copy(message_buffer, sizeof message_buffer, text);
 		for (char *p = message_buffer; *p != '\0'; p++) {
@@ -481,9 +501,11 @@ static void send_text(const char *text, bool aprs)
 	} else {
 		ui_sb_target(name, sizeof name, &ui_target);
 	}
-	if (aprs ? !ui_svc_aprs_send_message(aprs_to, text, aprs_message_flags) :
+	if (mode == COMPOSE_M17 ? !ui_svc_m17_send(aprs_to, text) :
+	    aprs ? !ui_svc_aprs_send_message(aprs_to, text, aprs_message_flags) :
 	    !ui_svc_msg_send(ui_target.id, ui_target.group, text)) {
-		ui_toast(TR(MSG_TOAST_SEND_FAILED, "Couldn't send: try again"));
+		ui_toast(mode == COMPOSE_M17 && ui_view()->ch.mode != RADIO_MODE_M17 ?
+			 TR(M17_TOAST_NEEDS_M17, "Use an M17 channel") : TR(MSG_TOAST_SEND_FAILED, "Couldn't send: try again"));
 		return;
 	}
 	sbuf_t b;
@@ -497,22 +519,21 @@ static void send_text(const char *text, bool aprs)
 static void compose_select(uint16_t i, bool hold)
 {
 	(void)hold;
-	if (compose_aprs()) {
+	if (compose_call()) {
 		if (i == 0) {
 #if CONFIG_APRS_AFSK
-			ui_text_open_to(aprs_to, sizeof(aprs_to) - 1u);
+			ui_text_open_to(aprs_to, compose_m17() ? M17_CALLSIGN_LEN : (uint8_t)(sizeof(aprs_to) - 1u));
 #endif
 			return;
 		}
 		i--;
 	}
 	if (i < CANNED_N) {
-		bool aprs = compose_aprs();
-		send_text(tr(canned[i]), aprs);
+		send_text(tr(canned[i]), compose_mode);
 	}
 	else if (i == CANNED_N) {
 #if CONFIG_DMR_SMS || CONFIG_APRS_AFSK
-		ui_text_open_message(compose_aprs());
+		ui_text_open_message(compose_mode);
 	#endif
 	} else if (compose_aprs()) {
 		aprs_message_flags ^= i == CANNED_N + 1u ? APRS_MSG_ACK : APRS_MSG_POSITION;
@@ -522,8 +543,8 @@ static void compose_select(uint16_t i, bool hold)
 static const char *compose_title(void)
 {
 	static char t[32];
-	if (compose_aprs())
-		str_copy(t, sizeof t, aprs_to[0] ? aprs_to : TR(TEXT_TITLE_CALLSIGN, "Callsign"));
+	if (compose_call())
+		str_copy(t, sizeof t, aprs_to[0] ? aprs_to : compose_m17() ? M17_DEST_ALL : TR(TEXT_TITLE_CALLSIGN, "Callsign"));
 	else
 		ui_sb_target(t, sizeof t, &ui_target);
 	return t;
@@ -531,8 +552,8 @@ static const char *compose_title(void)
 
 static void compose_enter(void)
 {
-	aprs_composing = ui_frame()->arg == 1u;
-	str_copy(aprs_to, sizeof aprs_to, compose_aprs() ? aprs_compose_to : "");
+	compose_mode = (uint8_t)ui_frame()->arg;
+	str_copy(aprs_to, sizeof aprs_to, compose_call() ? aprs_compose_to : "");
 	aprs_compose_to[0] = 0;
 	aprs_message_flags = APRS_MSG_ACK;
 }
@@ -752,7 +773,7 @@ static bool text_page_key(const input_event_t *ev, uint16_t *first, uint16_t max
 
 // ======================= Messages =======================
 
-#define MSG_APRS_ARG	0x8000u
+#define MSG_APRS_ARG	UI_MSG_APRS_ARG
 #define MSG_LONG_ARG	0x4000u	// the message screen shortens the text: Full message is the first row (set on entry)
 #define MSG_INDEX(arg)	((uint16_t)((arg) & ~(MSG_APRS_ARG | MSG_LONG_ARG)))
 _Static_assert(DMR_DATA_INBOX_SIZE <= MSG_LONG_ARG && APRS_MESSAGES <= MSG_LONG_ARG,
@@ -768,9 +789,40 @@ static bool aprs_new_available(void)
 #endif
 }
 
+// N2UGS: a "New M17 message" row while on an M17 channel, after "New APRS message"
+static bool m17_new_available(void)
+{
+	return CONFIG_M17_PACKET && ui_view()->ch.mode == RADIO_MODE_M17;
+}
+
 static uint16_t msgs_count(void)
 {
-	return ui_svc_msg_count() + ui_svc_aprs_msg_count() + (aprs_new_available() ? 1u : 0u);
+	return ui_svc_msg_count() + ui_svc_aprs_msg_count() + (aprs_new_available() ? 1u : 0u) +
+	       (m17_new_available() ? 1u : 0u);
+}
+
+// The extra row i is: 1 New APRS message, 2 New M17 message, 0 a message
+static uint8_t msgs_new_row(uint16_t i)
+{
+	uint16_t n = (uint16_t)(ui_svc_msg_count() + ui_svc_aprs_msg_count());
+	if (aprs_new_available() && i == n++)
+		return 1;
+	return m17_new_available() && i == n ? 2 : 0;
+}
+
+// N2UGS: an M17 message of the APRS store: who, marked "M17", "> dst" when not to everyone
+static bool m17_msg(const aprs_msg_t *m) { return CONFIG_M17_PACKET && m->src == APRS_MSG_SRC_M17; }
+
+// The composer for an answer to a message of the APRS store: back by APRS, or by M17 to the M17 sender
+static void reply_compose(const aprs_msg_t *m)
+{
+#if CONFIG_M17_PACKET
+	if (m17_msg(m)) {
+		ui_m17_compose(m->from);
+		return;
+	}
+#endif
+	ui_aprs_compose(m->from);
 }
 
 // Both inboxes are newest first. Merge their small RAM lists by age for the shared Messages screen.
@@ -804,10 +856,10 @@ static bool msg_row(uint16_t row, bool *aprs, uint16_t *index)
 
 static void msgs_item(uint16_t i, ui_item_t *it)
 {
-	uint16_t dmr_count = ui_svc_msg_count();
-	uint16_t aprs_count = ui_svc_aprs_msg_count();
-	if (aprs_new_available() && i == dmr_count + aprs_count) {
-		str_copy(it->label, sizeof it->label, TR(MSG_ROW_NEW_APRS, "New APRS message"));
+	uint8_t nr = msgs_new_row(i);
+	if (nr != 0) {
+		str_copy(it->label, sizeof it->label, nr == 1 ? TR(MSG_ROW_NEW_APRS, "New APRS message") :
+			 TR(MSG_ROW_NEW_M17, "New M17 message"));
 		return;
 	}
 	bool aprs;
@@ -820,12 +872,17 @@ static void msgs_item(uint16_t i, ui_item_t *it)
 			return;
 		sbuf_t b;
 		sb_init(&b, it->label, sizeof it->label);
+		if (m17_msg(&m)) {
+			if (m.flags & APRS_MSG_F_SENT)
+				sb_str(&b, GLYPH_ARROW);
+			sb_str(&b, "M17 ");
+		}
 		sb_str(&b, m.from);
 		sb_str(&b, ": ");
 		sb_str(&b, m.text);
 		ui_sb_age(it->value, sizeof it->value, ui_st.now_ms - m.ms);
 		it->flags |= UI_ITEM_PREVIEW;
-		if (!m.read)
+		if (!m.read || (m.flags & APRS_MSG_F_FAILED))
 			it->flags |= UI_ITEM_WARN;
 		return;
 	}
@@ -851,8 +908,13 @@ static void msgs_item(uint16_t i, ui_item_t *it)
 static void msgs_select(uint16_t i, bool hold)
 {
 	(void)hold;
-	if (aprs_new_available() && i == ui_svc_msg_count() + ui_svc_aprs_msg_count())
+	uint8_t nr = msgs_new_row(i);
+	if (nr == 1)
 		ui_aprs_compose("");
+#if CONFIG_M17_PACKET
+	else if (nr == 2)
+		ui_m17_compose("");
+#endif
 	else {
 		bool aprs;
 		uint16_t index;
@@ -881,7 +943,7 @@ static void msgs_context(uint16_t i)
 	if (aprs) {
 		aprs_msg_t m;
 		if (ui_svc_aprs_msg((uint8_t)index, &m, false))
-			ui_aprs_compose(m.from);
+			reply_compose(&m);
 		return;
 	}
 	ui_target_t t;
@@ -965,12 +1027,14 @@ static void msg_select(uint16_t i, bool hold)
 		if (message_aprs()) {
 			aprs_msg_t m;
 			if (ui_svc_aprs_msg(message_aprs_index(), &m, false)) {
-				str_copy(aprs_to, sizeof aprs_to, m.from);
+				// an M17 message is answered by M17, to its sender (a sent one: to where it went)
+				bool m17 = m17_msg(&m);
+				str_copy(aprs_to, sizeof aprs_to, m17 && strcmp(m.from, M17_DEST_ALL) == 0 ? "" : m.from);
 				aprs_message_flags = APRS_MSG_ACK;
-				send_text(tr(i == MV_REPLY_OK ? canned[0] : canned[1]), true);
+				send_text(tr(i == MV_REPLY_OK ? canned[0] : canned[1]), m17 ? COMPOSE_M17 : COMPOSE_APRS);
 			}
 		} else {
-			send_text(tr(i == MV_REPLY_OK ? canned[0] : canned[1]), false);
+			send_text(tr(i == MV_REPLY_OK ? canned[0] : canned[1]), COMPOSE_DMR);
 		}
 		break;
 	case MV_CALL:
@@ -1006,7 +1070,7 @@ static void msg_context(uint16_t i)
 	if (message_aprs()) {
 		aprs_msg_t m;
 		if (ui_svc_aprs_msg(message_aprs_index(), &m, false))
-			ui_aprs_compose(m.from);
+			reply_compose(&m);
 	} else {
 		ui_target_t t;
 		msg_target_of(message_index(), &t);
@@ -1038,10 +1102,18 @@ static const char *msg_body(void)
 			return TR(MSG_TOAST_DELETED, "Message deleted");
 		sbuf_t b;
 		sb_init(&b, message_buffer, sizeof message_buffer);
-		sb_str(&b, TR(MSG_BODY_FROM, "From "));
+		bool m17 = m17_msg(&m);
+		// N2UGS, M17: "From N0CALL > N2UGS, 2m ago (M17)" (> only when not to everyone); ours "To ALL, ... (M17)"
+		sb_str(&b, m17 && (m.flags & APRS_MSG_F_SENT) ? TR(MSG_BODY_TO, "To ") : TR(MSG_BODY_FROM, "From "));
 		sb_str(&b, m.from);
+		if (m17 && m.to[0] && strcmp(m.to, M17_DEST_ALL) != 0) {
+			sb_str(&b, " > ");
+			sb_str(&b, m.to);
+		}
 		sb_str(&b, ", ");
 		sb_age_long(&b, ui_st.now_ms - m.ms);
+		if (m17)
+			sb_str(&b, (m.flags & APRS_MSG_F_FAILED) ? TR(M17_BODY_NOT_SENT, " (M17, not sent)") : " (M17)");
 		sb_chr(&b, '\n');
 		sb_str(&b, m.text);
 		return message_buffer;
@@ -2181,13 +2253,14 @@ static void text_open(char *target, uint8_t max, uint8_t screen)
 static void message_text_kept(void)
 {
 	if (message_buffer[0] != '\0')
-		send_text(message_buffer, compose_aprs());
+		send_text(message_buffer, compose_mode);
 }
 
-static void ui_text_open_message(bool aprs)
+static void ui_text_open_message(uint8_t mode)
 {
 	message_buffer[0] = '\0';
-	text_open(message_buffer, aprs ? APRS_MSG_TEXT_MAX : UI_MSG_TEXT_MAX, SCR_MESSAGE_TEXT);
+	// APRS and (N2UGS) M17 keep 67 characters in their store; a DMR message more
+	text_open(message_buffer, mode != COMPOSE_DMR ? APRS_MSG_TEXT_MAX : UI_MSG_TEXT_MAX, SCR_MESSAGE_TEXT);
 	text_done = message_text_kept;
 }
 #endif

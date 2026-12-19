@@ -813,6 +813,9 @@ void radio_req_ysf_quick(const radio_ysf_settings_t *s, uint8_t mask);
 // the YSF channel shown, tied to its receive frequency so a channel change in between drops it; the state and the
 // node's answer are radio_get_ysf_wx's
 bool radio_req_ysf_wx(uint8_t command, uint32_t room, uint32_t rx_hz);
+// N2UGS (CONFIG_M17_PACKET): send an M17 text message on the M17 channel tuned to rx_hz, to a callsign or "ALL"
+// (docs/spec/m17.md 9). False: one is still waiting, or no M17 here. It is filed in the M17 inbox as sent or failed
+bool radio_req_m17_sms(const char *to, const char *text, uint32_t rx_hz);
 void radio_get_ysf_wx(radio_ysf_wx_view_t *out);
 #endif
 #if CONFIG_DMR

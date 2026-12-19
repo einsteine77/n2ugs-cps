@@ -43,7 +43,7 @@ to that callsign.
 <img src="../ux/screens/160x120i5/message_long.png" width="200" alt="A long message: the Full message row, and its whole text">
 <img src="../ux/screens/160x120i5/message_read.png" width="200" alt="">
 
-The radio keeps DMR and APRS messages in memory. They are lost when the radio turns off.
+The radio keeps DMR, APRS and M17 messages in memory. They are lost when the radio turns off.
 
 ## Sending a message
 
@@ -88,6 +88,30 @@ text plus coordinates exceeds 67 characters. The position is part of the message
 The APRS destination is a callsign, not a DMR ID. A new outgoing message replaces one still awaiting an acknowledgment.
 Sending is refused if the callsign or text is invalid or the APRS RF path is unavailable. **Tools > APRS** shows the
 configured frequency and any blocking reason. Received APRS messages appear in Messages; replies go over APRS.
+
+### M17 messages
+
+On an M17 channel the radio also sends and receives M17 text messages (M17 packet mode, SMS). They use the same
+Messages list, banner, tone and "M" unread count as DMR and APRS messages.
+
+- **Receiving.** A message heard on the M17 channel you are on (its CAN, or any CAN with digital monitor) shows the
+  message banner with the sender's callsign. In Messages it is marked **M17** before the callsign. Opening it shows
+  "From N0CALL, 2m ago (M17)", with "> CALL" after the sender when it was addressed to one station rather than to
+  everyone. A packet of another kind than a text message appears as "(M17 data packet)".
+- **Replying.** **Reply "OK"**, **Reply "On my way"** and **#** (which opens the composer) answer over M17 on the
+  M17 channel you are on, addressed to the sender's callsign. You must be on an M17 channel; elsewhere the radio says
+  "Use an M17 channel". **Call** is unavailable for M17 messages, as for APRS ones: the M17 destination PTT calls is
+  the channel's.
+- **Sending a new one.** On an M17 channel, Messages ends with **New M17 message**. **To callsign** starts as ALL
+  (everyone on the channel); enter a callsign to address one station. Then pick a preset or **Write...** and press
+  **OK**. The radio sends the message at once, as one short transmission, with your M17 callsign (Settings > My
+  radio) as the sender. It waits for nothing: there is no delivery confirmation in M17.
+- **Not sent.** The radio sends only when the channel is idle (nothing being received) and you may transmit there. When
+  it can't, the message is kept marked "(M17, not sent)" and a banner says "M17 message not sent". Send it again.
+- **Length.** M17 carries up to 821 characters, but the radio keeps and sends up to 67, the size of the store it
+  shares with APRS. A longer message heard is cut. Characters outside plain ASCII show as "?".
+- The messages you send are kept in the list too, marked with an arrow. Like the others they are lost at power-off.
+  APRS and M17 messages share room for four; when a fifth arrives, the oldest goes.
 
 ## Message formats
 

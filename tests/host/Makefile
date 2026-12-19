@@ -161,13 +161,16 @@ ysfEngineTest: ysfEngineTest.c $(CORE)/ysf/ysf_engine.c $(YSF) $(wildcard $(CORE
 # M17 frames, their FEC, and the engine on two made-up providers and through the soft modem (core/m17); M17 voice
 # on the vendored Codec 2 (core/codec2: its own flags, and -ffunction-sections with --gc-sections as the firmware's,
 # since its other modes' code is referenced but not built; core/codec2/README.md)
-M17     := $(CORE)/m17/m17_frame.c $(CORE)/m17/m17_engine.c
+M17     := $(CORE)/m17/m17_frame.c $(CORE)/m17/m17_engine.c $(CORE)/m17/m17_packet.c
 CODEC2  := $(wildcard $(CORE)/codec2/*.c)
 C2FLAGS := -O2 -w $(SANFLAGS) -ffunction-sections -fdata-sections -D__EMBEDDED__ -DNDEBUG -DCODEC2_FIXED_3200=1 -DCODEC2_MODE_EN_DEFAULT=0 \
            -DCODEC2_MODE_3200_EN=1 -Dmalloc=codec2_malloc -Dcalloc=codec2_calloc -Dfree=codec2_free
-TESTS   += m17Test m17VoiceTest codec2FixedDecodeTest
+TESTS   += m17Test m17TestNoPacket m17VoiceTest codec2FixedDecodeTest
 m17Test: m17Test.c $(M17) $(wildcard $(CORE)/m17/*.h) $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c $(FEC)
-	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_AIR=1 -DCONFIG_M17=1 -o $@ m17Test.c $(M17) $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c $(FEC) -lm
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_AIR=1 -DCONFIG_M17=1 -DCONFIG_M17_PACKET=1 -o $@ m17Test.c $(M17) $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c $(FEC) -lm
+# The same without Packet Mode (CONFIG_M17_PACKET=0): the stream voice engine as before
+m17TestNoPacket: m17Test.c $(M17) $(wildcard $(CORE)/m17/*.h) $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c $(FEC)
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_AIR=1 -DCONFIG_M17=1 -DCONFIG_M17_PACKET=0 -o $@ m17Test.c $(M17) $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c $(FEC) -lm
 m17VoiceTest: m17VoiceTest.c $(CORE)/m17/m17_voice.c $(wildcard $(CORE)/m17/*.h) $(CODEC2)
 	mkdir -p out/codec2 && cd out/codec2 && $(CC) -I$(abspath $(CORE)) -I$(abspath $(CORE))/codec2 $(C2FLAGS) -c $(abspath $(CODEC2))
 	@if nm -u out/codec2/codec2_fixed_3200.o | awk '{print $$NF}' | grep -E '^(acosf?|cosf?|sinf?|expf?|floorf?|log10f?|logf?|powf?|sqrtf?|atan2?f?|__.*(sf|df).*)$$'; then \
@@ -306,6 +309,7 @@ run: $(TESTS)
 	./ysfTest | tail -1
 	./ysfEngineTest | tail -1
 	./m17Test | tail -1
+	./m17TestNoPacket | tail -1
 	./m17VoiceTest | tail -1
 	./codec2FixedDecodeTest | tail -1
 	./p25TrunkTest
@@ -865,7 +869,7 @@ $(shell python3 $(ROOT)/tools/gen_about.py $(ROOT)/AUTHORS $(ROOT)/platform/stm3
 UIFLAGS := -std=gnu99 -Wall -Wextra -Wno-unused-parameter -Wshadow -g $(COVFLAGS) $(SANFLAGS) -I$(CORE) -I$(ROOT)/hal -I. -Iout/gen \
            '-DGFX_FB_BYTES=(320u*320u*2u)' -DGFX_MAX_ROWS=320 -DCONFIG_FONT_XL=1 -DFONT_BOTH -DGFX_INDEXED=1 -DGFX_FIT_TRACE
 UIDEPS  := $(UIAPP) $(ABOUT_H) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/ui/fonts/*.inc sim/ui_sim.h)
-uiFlowTest: UIFLAGS += -DCONFIG_M17=1
+uiFlowTest: UIFLAGS += -DCONFIG_M17=1 -DCONFIG_M17_PACKET=1
 TESTS   += uiFlowTest uiFlowTestNoColor uiFlowTestNxdnScrambler uiSim
 
 # Explicit target: built after the optional radio API patches are loaded, without RF hardware.

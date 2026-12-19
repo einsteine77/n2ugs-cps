@@ -269,6 +269,10 @@ void ui_svc_msg_read(uint16_t i);		// mark read
 bool ui_svc_msg_delete(uint16_t i);
 // Queue a text message; the result comes back as a ui_notify() event
 bool ui_svc_msg_send(uint32_t dst, bool group, const char *text);
+// N2UGS: an M17 text message on the M17 channel tuned now, to a callsign or "ALL" (CONFIG_M17_PACKET; docs/spec/m17.md
+// 9). It is filed in the APRS message store (aprs_msg_t.src APRS_MSG_SRC_M17) as sent or failed. Weak false without
+bool ui_svc_m17_send(const char *to, const char *text);
+#define UI_MSG_APRS_ARG	0x8000u		// SCR_MESSAGE's arg: a message of the APRS store (M17 ones included)
 bool ui_svc_radio_check(uint32_t id);
 bool ui_svc_request_position(uint32_t id);
 bool ui_svc_call_alert(uint32_t id);

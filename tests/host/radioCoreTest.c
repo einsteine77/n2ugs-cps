@@ -13213,7 +13213,7 @@ static bool m17_far_tx(uint8_t d[M17_STREAM_BYTES], void *ctx)
 	memcpy(d, quiet, sizeof(quiet));
 	return true;
 }
-static const m17_engine_hooks_t m17_far_hooks = { m17_far_start, m17_far_voice, m17_far_end, m17_far_tx };
+static const m17_engine_hooks_t m17_far_hooks = { m17_far_start, m17_far_voice, m17_far_end, m17_far_tx, NULL };
 
 static void test_m17(void)
 {

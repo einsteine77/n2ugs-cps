@@ -829,6 +829,43 @@ static void banner_open(void)
 		ui_open_actions(&t);
 }
 
+#if CONFIG_M17_PACKET
+// N2UGS: an M17 message heard (the newest of the store APRS shares): the message banner (CONTEXT opens it) with its
+// tone; one of ours that did not go out: a warning. The store's sequence says a message was added
+static void __attribute__((noinline)) m17_msg_tick(uint16_t seq)
+{
+	static uint16_t seen;
+	static bool primed;
+	if (primed && seq == seen)
+		return;
+	bool first = !primed;
+	primed = true;
+	seen = seq;
+	aprs_msg_t m;
+	if (first || !ui_svc_aprs_msg(0, &m, false) || m.src != APRS_MSG_SRC_M17)
+		return;
+	char title[UI_BANNER_TEXT];
+	sbuf_t b;
+	sb_init(&b, title, sizeof title);
+	if (m.flags & APRS_MSG_F_SENT) {
+		if (m.flags & APRS_MSG_F_FAILED) {
+			sb_str(&b, TR(M17_BANNER_NOT_SENT, "M17 message not sent"));
+			banner(UI_BANNER_RESULT, true, 0, title, TR(M17_BANNER_NOT_SENT_WHY, "Channel busy or TX not allowed"));
+		}
+		return;
+	}
+	if (m.read)
+		return;
+	sb_str(&b, TR(MSG_BANNER_FROM, "Message from "));
+	sb_str(&b, m.from);
+	banner(UI_BANNER_MESSAGE, false, 0, title, m.text);
+	ui_st.banner.msg = (uint16_t)(UI_MSG_APRS_ARG | 0u);
+	if (ui_st.message_tone)
+		ui_svc_beep(UI_BEEP_MESSAGE);
+	vibrate(UI_VIBE_MESSAGE);
+}
+#endif
+
 // --- VFO frequency entry (digits on Home in the VFO; task-flows.md 12) ---
 
 static void entry_range(const char *digits, int len, uint64_t *lo, uint64_t *hi)
@@ -3188,8 +3225,12 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 		entry_cancel();
 	uint16_t unread = ui_svc_msg_unread();
 	aprs_view_t aprs_view;
-	if (ui_svc_aprs_view(&aprs_view))
-		unread += aprs_view.unread;
+	if (ui_svc_aprs_view(&aprs_view)) {
+		unread += aprs_view.unread;	// M17 messages (N2UGS) are in this store too
+#if CONFIG_M17_PACKET
+		m17_msg_tick(aprs_view.store_seq);
+#endif
+	}
 	if (unread != ui_st.unread) {
 		ui_st.unread = unread;
 		dirty = true;

@@ -325,7 +325,25 @@ static bool h_tx(uint8_t d[M17_STREAM_BYTES], void *ctx)
 	pattern(x->taken++, d);
 	return true;
 }
-static const m17_engine_hooks_t hooks = { h_start, h_voice, h_end, h_tx };
+#if CONFIG_M17_PACKET
+static struct {
+	unsigned n;			// packets delivered
+	m17_call_t call;
+	uint8_t data[M17_PKT_MAX];
+	uint16_t len;
+} pk;
+static void h_packet(const m17_call_t *c, const uint8_t *d, uint16_t n, void *ctx)
+{
+	(void)ctx;
+	pk.n++;
+	pk.call = *c;
+	memcpy(pk.data, d, n);
+	pk.len = n;
+}
+static const m17_engine_hooks_t hooks = { h_start, h_voice, h_end, h_tx, h_packet };
+#else
+static const m17_engine_hooks_t hooks = { h_start, h_voice, h_end, h_tx, NULL };
+#endif
 
 static void begin(uint8_t i, uint8_t rx_can, uint8_t tx_can)
 {
@@ -455,6 +473,176 @@ static void engine(void)
 	m17_engine_end(&r[0].e);
 	m17_engine_end(&r[1].e);
 }
+
+
+#if CONFIG_M17_PACKET
+// A packet of n data bytes (a pattern), sealed: its total with the CRC
+static uint16_t make_packet(uint8_t *buf, uint16_t n, unsigned seed)
+{
+	for (uint16_t i = 0; i < n; i++)
+		buf[i] = (uint8_t)(i * 31u + seed);
+	return m17_pkt_seal(buf, n);
+}
+
+// Packet frames through their FEC with symbol errors, gathered back; sizes on the frame edges and the largest
+static void packet_frames(void)
+{
+	static const uint16_t sizes[] = { 1, 23, 24, 25, 48, 198, 300, M17_PKT_MAX - 2 };
+	static uint8_t buf[M17_PKT_MAX], rxbuf[M17_PKT_MAX];
+	uint8_t f[M17_PKT_FRAME_BYTES], g[M17_PKT_FRAME_BYTES], syms[M17_FRAME_BYTES];
+	int8_t soft[M17_FRAME_SYMS];
+	m17_work_t w;
+	m17_pkt_rx_t pr;
+
+	CHECK(m17_pkt_seal(buf, 0) == 0 && m17_pkt_seal(buf, M17_PKT_MAX - 1) == 0);
+	for (unsigned s = 0; s < sizeof sizes / sizeof sizes[0]; s++) {
+		uint16_t total = make_packet(buf, sizes[s], s);
+		uint8_t nf = m17_pkt_frames(total), k = 0, res = M17_PKT_MORE;
+
+		CHECK(total == sizes[s] + 2u && nf >= 1 && nf <= M17_PKT_FRAMES_MAX);
+		m17_pkt_rx_open(&pr, rxbuf);
+		bool more;
+		do {
+			more = m17_pkt_tx_frame(buf, total, k, f);
+			CHECK(more == (k + 1u < nf));
+			m17_packet_frame(f, syms);
+			CHECK(syms[0] == 0x75 && syms[1] == 0xFF);
+			to_soft(syms, soft);
+			hit(syms, soft, 5, 100u + k + s);
+			CHECK(m17_packet_decode(syms, (k & 1) ? NULL : soft, &w, g) >= 0);
+			CHECK(memcmp(f, g, M17_PKT_FRAME_BYTES) == 0);
+			res = m17_pkt_rx_frame(&pr, g);
+			k++;
+		} while (more && res == M17_PKT_MORE);
+		CHECK(res == M17_PKT_DONE && k == nf && pr.len == total && memcmp(rxbuf, buf, total) == 0);
+		// the last frame's count: the packet's bytes in it
+		uint8_t last = (uint8_t)(total - (nf - 1u) * M17_PKT_CHUNK);
+		m17_pkt_tx_frame(buf, total, (uint8_t)(nf - 1u), f);
+		CHECK(f[M17_PKT_CHUNK] == (uint8_t)(M17_PKT_EOF | (last << 2)));
+	}
+	// The CRC fails: dropped
+	uint16_t total = make_packet(buf, 40, 7);
+	m17_pkt_rx_open(&pr, rxbuf);
+	m17_pkt_tx_frame(buf, total, 0, f);
+	f[3] ^= 0x01;
+	CHECK(m17_pkt_rx_frame(&pr, f) == M17_PKT_MORE);
+	m17_pkt_tx_frame(buf, total, 1, f);
+	CHECK(m17_pkt_rx_frame(&pr, f) == M17_PKT_BAD && !pr.on);
+	CHECK(m17_pkt_rx_frame(&pr, f) == M17_PKT_IDLE);
+	// A frame out of order: dropped
+	total = make_packet(buf, 80, 9);
+	m17_pkt_rx_open(&pr, rxbuf);
+	m17_pkt_tx_frame(buf, total, 1, f);
+	CHECK(m17_pkt_rx_frame(&pr, f) == M17_PKT_BAD);
+	// A last frame that counts 0 or 26 bytes does not conform
+	m17_pkt_rx_open(&pr, rxbuf);
+	memset(f, 0, sizeof f);
+	f[M17_PKT_CHUNK] = M17_PKT_EOF;
+	CHECK(m17_pkt_rx_frame(&pr, f) == M17_PKT_BAD);
+	m17_pkt_rx_open(&pr, rxbuf);
+	f[M17_PKT_CHUNK] = (uint8_t)(M17_PKT_EOF | (26u << 2));
+	CHECK(m17_pkt_rx_frame(&pr, f) == M17_PKT_BAD);
+	// More numbered frames than a packet holds: dropped before the buffer is passed
+	total = make_packet(buf, M17_PKT_MAX - 2, 3);
+	m17_pkt_rx_open(&pr, rxbuf);
+	unsigned taken = 0;
+	for (uint8_t k = 0; k < 40; k++) {
+		memset(f, (int)k, sizeof f);
+		f[M17_PKT_CHUNK] = (uint8_t)((k & 31u) << 2);
+		if (m17_pkt_rx_frame(&pr, f) != M17_PKT_MORE)
+			break;
+		taken++;
+	}
+	CHECK(taken == M17_PKT_FRAMES_MAX - 1u && pr.len <= M17_PKT_MAX);
+	printf("m17 packets: %u sizes through the FEC, CRC/order/count checks\n", (unsigned)(sizeof sizes / sizeof sizes[0]));
+}
+
+static void sms(void)
+{
+	uint8_t d[64];
+	char t[32];
+	uint16_t n = m17_sms_encode("Hello M17\tworld\x01", 200, d, sizeof d);
+
+	CHECK(n == 18 && d[0] == M17_PROTO_SMS && d[n - 1] == 0 && d[10] == '\t' && d[16] == ' ');
+	CHECK(m17_sms_decode(d, n, t, sizeof t) && strcmp(t, "Hello M17 world ") == 0);
+	CHECK(m17_sms_encode("toolong", 200, d, 8) == 0 && m17_sms_encode("x", 0, d, 8) == 2);
+	// Cut to the output's room, always ended
+	CHECK(m17_sms_decode(d, m17_sms_encode("abcdefghij", 200, d, sizeof d), t, 5) && strcmp(t, "abcd") == 0);
+	// No NUL: the text ends with the data
+	const uint8_t nonul[] = { M17_PROTO_SMS, 'Q', 'S', 'L' };
+	CHECK(m17_sms_decode(nonul, sizeof nonul, t, sizeof t) && strcmp(t, "QSL") == 0);
+	// UTF-8: one '?' for each character outside ASCII
+	const uint8_t utf[] = { M17_PROTO_SMS, 'c', 'a', 'f', 0xC3, 0xA9, ' ', 0xE2, 0x9C, 0x93, '!', 0 };
+	CHECK(m17_sms_decode(utf, sizeof utf, t, sizeof t) && strcmp(t, "caf? ?!") == 0);
+	// Not an SMS
+	const uint8_t raw[] = { M17_PROTO_RAW, 1, 2, 3 };
+	CHECK(!m17_sms_decode(raw, sizeof raw, t, sizeof t) && t[0] == '\0');
+	CHECK(!m17_sms_decode(raw, 0, t, sizeof t));
+}
+
+// A packet from one engine to the other: the LSF's fields and the data; another CAN is not taken; voice afterwards
+static void engine_packets(void)
+{
+	static uint8_t data[M17_PKT_MAX];
+	m17_engine_view_t v;
+	char t[64];
+
+	begin(0, M17_CAN_ANY, 3);
+	begin(1, 3, 3);
+	steps(20);
+	memset(&pk, 0, sizeof pk);
+	uint16_t n = m17_sms_encode("CQ CQ de XE1POC via M17 packet mode, 73!", 200, data, sizeof data);
+	CHECK(m17_engine_tx_packet(&r[0].e, m17_addr_encode("N0CALL"), data, n) && m17_engine_tx_is_packet(&r[0].e));
+	CHECK(m17_engine_tx_prepare(&r[0].e) && m17_engine_tx_go(&r[0].e));
+	for (unsigned t2 = 0; t2 < 400 && m17_engine_tx_state(&r[0].e) != AIR_TX_DONE; t2++)
+		steps(1);
+	CHECK(m17_engine_tx_state(&r[0].e) == AIR_TX_DONE);
+	m17_engine_tx_clear(&r[0].e);
+	CHECK(!m17_engine_tx_is_packet(&r[0].e));
+	steps(8);
+	CHECK(pk.n == 1 && pk.len == n && memcmp(pk.data, data, n) == 0);
+	CHECK(strcmp(pk.call.src, "XE1POC") == 0 && strcmp(pk.call.dst, "N0CALL") == 0 &&
+	      !(pk.call.type & M17_TYPE_STREAM) && M17_TYPE_DT(pk.call.type) == M17_DT_DATA);
+	CHECK(m17_sms_decode(pk.data, pk.len, t, sizeof t) && strcmp(t, "CQ CQ de XE1POC via M17 packet mode, 73!") == 0);
+	m17_engine_view(&r[1].e, &v);
+	CHECK(v.pkt_ok == 1 && v.pkt_bad == 0 && r[1].starts == 0 && v.rx_rejects == 0);
+	// The largest packet
+	for (uint16_t i = 0; i < M17_PKT_MAX - 2; i++)
+		data[i] = (uint8_t)(i * 13u + 5u);
+	CHECK(m17_engine_tx_packet(&r[0].e, M17_ADDR_BROADCAST, data, M17_PKT_MAX - 2));
+	CHECK(!m17_engine_tx_packet(&r[0].e, M17_ADDR_BROADCAST, data, M17_PKT_MAX - 1));	// too long: refused
+	CHECK(m17_engine_tx_packet(&r[0].e, M17_ADDR_BROADCAST, data, M17_PKT_MAX - 2));
+	CHECK(m17_engine_tx_prepare(&r[0].e) && m17_engine_tx_go(&r[0].e));
+	for (unsigned t2 = 0; t2 < 1000 && m17_engine_tx_state(&r[0].e) != AIR_TX_DONE; t2++)
+		steps(1);
+	m17_engine_tx_clear(&r[0].e);
+	steps(8);
+	CHECK(pk.n == 2 && pk.len == M17_PKT_MAX - 2 && memcmp(pk.data, data, pk.len) == 0 &&
+	      strcmp(pk.call.dst, M17_DEST_ALL) == 0);
+	// Voice after a packet is voice again
+	r[1].starts = r[1].ends = r[1].nvoice = 0;
+	call(10, 0);
+	CHECK(r[1].starts == 1 && r[1].nvoice >= 10 && pk.n == 2);
+	// Another CAN: the packet is not taken
+	m17_engine_end(&r[1].e);
+	begin(1, 5, 5);
+	CHECK(m17_engine_tx_packet(&r[0].e, M17_ADDR_BROADCAST, data, 30));
+	CHECK(m17_engine_tx_prepare(&r[0].e) && m17_engine_tx_go(&r[0].e));
+	for (unsigned t2 = 0; t2 < 400 && m17_engine_tx_state(&r[0].e) != AIR_TX_DONE; t2++)
+		steps(1);
+	m17_engine_tx_clear(&r[0].e);
+	steps(8);
+	CHECK(pk.n == 2);
+	// A refused transmission drops its packet: the next PTT is voice
+	CHECK(m17_engine_tx_packet(&r[0].e, M17_ADDR_BROADCAST, data, 30));
+	m17_engine_tx_abort(&r[0].e);
+	CHECK(!m17_engine_tx_is_packet(&r[0].e));
+	m17_engine_tx_clear(&r[0].e);
+	m17_engine_end(&r[0].e);
+	m17_engine_end(&r[1].e);
+	printf("m17 engine packets: SMS and the largest packet heard whole, other CAN dropped\n");
+}
+#endif
 
 // Viterbi corrections in stream frames of noise: the head hook's limit must sit well below them
 static void noise_errs(void)
@@ -620,6 +808,66 @@ static void soft_modem(void)
 	}
 }
 
+
+#if CONFIG_M17_PACKET
+// A packet transmission (preamble, packet LSF, frames, EoT) through the soft modem, as the radio receives one
+static void soft_modem_packet(void)
+{
+	static const double sigmas[] = { 0, 300, 600, 900, 1200 };
+	static const double alphas[] = { 0.5, 0.2 };
+	static radio_t rx;
+	static uint8_t buf[M17_PKT_MAX];
+	uint8_t lsf[M17_LSF_BYTES], syms[M17_FRAME_BYTES], f[M17_PKT_FRAME_BYTES];
+	m17_lsf_t l = { .dst = M17_ADDR_BROADCAST, .src = m17_addr_encode("N2UGS"), .type = M17_TYPE_PACKET(0) };
+	const char *text = "M17 SMS through the soft modem: the quick brown fox jumps over the lazy dog 0123456789";
+	uint16_t n = m17_sms_encode(text, 200, buf, sizeof buf), total = m17_pkt_seal(buf, n);
+
+	m17_lsf_pack(&l, lsf);
+	air_n = 0;
+	for (unsigned i = 0; i < M17_FRAME_SYMS; i++)
+		air[air_n++] = (i & 1) ? 3 : 1;
+	m17_lsf_frame(lsf, syms);
+	for (uint16_t i = 0; i < M17_FRAME_SYMS; i++)
+		air[air_n++] = air_sym_get(syms, i);
+	bool more;
+	uint8_t k = 0;
+	do {
+		more = m17_pkt_tx_frame(buf, total, k++, f);
+		m17_packet_frame(f, syms);
+		for (uint16_t i = 0; i < M17_FRAME_SYMS; i++)
+			air[air_n++] = air_sym_get(syms, i);
+	} while (more);
+	m17_eot_frame(syms);
+	for (uint16_t i = 0; i < M17_FRAME_SYMS; i++)
+		air[air_n++] = air_sym_get(syms, i);
+	for (unsigned a = 0; a < 2; a++) {
+		modulate(alphas[a], 2400);
+		for (unsigned si = 0; si < sizeof(sigmas) / sizeof(sigmas[0]); si++) {
+			air_softmodem_t m;
+			air_framer_t fr;
+			char t[128];
+
+			sample_tap(3000, 2000, 300, sigmas[si]);
+			memset(&rx, 0, sizeof(rx));
+			memset(&pk, 0, sizeof pk);
+			rx.e.cfg.rx_can = M17_CAN_ANY;
+			rx.e.hooks = hooks;
+			rx.e.ctx = &rx;
+			air_framer_init(&fr, &m17_air_mode, &rx.e, rx.e.frame, rx.e.soft, M17_FRAME_SYMS);
+			CHECK(air_softmodem_rx_open(&m, &m17_air_mode.profile, 8000, 2000, out_chunk, &fr));
+			for (uint32_t from = 0; from < tap_n; from += 256)
+				air_softmodem_rx(&m, tap + from, (uint16_t)(tap_n - from < 256 ? tap_n - from : 256),
+						 0x10000000u + from * 125u);
+			bool ok = pk.n == 1 && m17_sms_decode(pk.data, pk.len, t, sizeof t) && strcmp(t, text) == 0;
+			printf("m17 soft modem packet: RRC %.1f, noise %4.0f counts: %s (%u frames, ok %u bad %u)\n", alphas[a],
+			       sigmas[si], ok ? "SMS whole" : "lost", k, rx.e.view.pkt_ok, rx.e.view.pkt_bad);
+			if (si < 2)
+				CHECK(ok && strcmp(pk.call.src, "N2UGS") == 0);
+		}
+	}
+}
+#endif
+
 int main(void)
 {
 	crc_vectors();
@@ -630,6 +878,12 @@ int main(void)
 	noise_errs();
 	engine();
 	soft_modem();
+#if CONFIG_M17_PACKET
+	packet_frames();
+	sms();
+	engine_packets();
+	soft_modem_packet();
+#endif
 	printf("m17Test: %s\n", fails ? "FAILED" : "all passed");
 	return fails != 0;
 }

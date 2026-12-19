@@ -210,6 +210,16 @@ msgid "Zone not imported"
 msgstr "区域未导入"
 
 #: core/ui/ui_app.c
+msgctxt "M17_BANNER_NOT_SENT"
+msgid "M17 message not sent"
+msgstr ""
+
+#: core/ui/ui_app.c
+msgctxt "M17_BANNER_NOT_SENT_WHY"
+msgid "Channel busy or TX not allowed"
+msgstr ""
+
+#: core/ui/ui_app.c
 msgctxt "FREQ_TOAST_BANDS"
 msgid "Bands: "
 msgstr "频段： "
@@ -1970,6 +1980,11 @@ msgid "Include position"
 msgstr "APRS 位置"
 
 #: core/ui/ui_menus.c
+msgctxt "M17_TOAST_NEEDS_M17"
+msgid "Use an M17 channel"
+msgstr ""
+
+#: core/ui/ui_menus.c
 msgctxt "MSG_TOAST_SEND_FAILED"
 msgid "Couldn't send: try again"
 msgstr "发送失败：请重试"
@@ -2030,6 +2045,11 @@ msgid "New APRS message"
 msgstr "新 APRS 消息"
 
 #: core/ui/ui_menus.c
+msgctxt "MSG_ROW_NEW_M17"
+msgid "New M17 message"
+msgstr ""
+
+#: core/ui/ui_menus.c
 msgctxt "MSG_HINT_LIST"
 msgid "OK open  # reply  Back"
 msgstr "OK 打开  # 回复  返回"
@@ -2075,14 +2095,19 @@ msgid "Couldn't delete: try again"
 msgstr "删除失败：请重试"
 
 #: core/ui/ui_menus.c
+msgctxt "MSG_BODY_TO"
+msgid "To "
+msgstr "至 "
+
+#: core/ui/ui_menus.c
 msgctxt "MSG_BODY_FROM"
 msgid "From "
 msgstr "来自 "
 
 #: core/ui/ui_menus.c
-msgctxt "MSG_BODY_TO"
-msgid "To "
-msgstr "至 "
+msgctxt "M17_BODY_NOT_SENT"
+msgid " (M17, not sent)"
+msgstr ""
 
 #: core/ui/ui_menus.c
 msgctxt "HINT_OK_CHOOSE_MORE_BACK"

@@ -1138,6 +1138,17 @@ static const flow_t flows[] = {
 	{ "A new APRS message needs our callsign", "aprs:nocall ok 2", "", "hides=New_APRS_message", 0, false },
 	{ "A received APRS message opens in Messages", "aprs:message ok 2", "ok", "screen=message shows=Hello_APRS", 1, false },
 	{ "A received APRS message replies over APRS", "aprs:message ok 2 ok", "ok", "sent=1 aprs_to=Q4WAB-9 text=OK", 1, false },
+#if CONFIG_M17_PACKET
+	// N2UGS: M17 messages share the store: marked M17, answered by M17 to the sender, a New M17 message row on M17
+	{ "M17 message marked in Messages", "aprs:m17message", "ok 2", "screen=messages shows=M17_N0CALL", 2, false },
+	{ "M17 message opens with its source", "aprs:m17message ok 2", "ok", "screen=message shows=Hello_M17 shows=(M17)", 1, false },
+	{ "M17 message replies over M17", "m17here aprs:m17message ok 2 ok", "ok",
+	  "sent=1 m17_sent=1 m17_to=N0CALL text=OK aprs_to=", 1, false },
+	{ "M17 reply off an M17 channel says so", "aprs:m17message ok 2 ok", "ok", "sent=0 toast=Use_an_M17_channel", 1, false },
+	{ "New M17 message on an M17 channel", "m17here ok 2", "", "shows=New_M17_message", 0, false },
+	{ "New M17 message only on M17", "ok 2", "", "hides=New_M17_message", 0, false },
+	{ "New M17 message composes to ALL", "m17here ok 2", "up ok", "screen=compose shows=To_callsign shows=ALL", 2, false },
+#endif
 	{ "A received APRS message opens a typed reply", "aprs:message ok 2 ok", "ctx",
 	  "screen=compose shows=Q4WAB-9", 1, false },
 	{ "A DMR message context uses its sender", "msg:9991234,Hi wait:9000 ok 2 ok", "ctx 3 ok",

@@ -208,6 +208,16 @@ msgid "Zone not imported"
 msgstr "Zona non importata"
 
 #: core/ui/ui_app.c
+msgctxt "M17_BANNER_NOT_SENT"
+msgid "M17 message not sent"
+msgstr ""
+
+#: core/ui/ui_app.c
+msgctxt "M17_BANNER_NOT_SENT_WHY"
+msgid "Channel busy or TX not allowed"
+msgstr ""
+
+#: core/ui/ui_app.c
 msgctxt "FREQ_TOAST_BANDS"
 msgid "Bands: "
 msgstr "Bande: "
@@ -1968,6 +1978,11 @@ msgid "Include position"
 msgstr "Includi posizione"
 
 #: core/ui/ui_menus.c
+msgctxt "M17_TOAST_NEEDS_M17"
+msgid "Use an M17 channel"
+msgstr ""
+
+#: core/ui/ui_menus.c
 msgctxt "MSG_TOAST_SEND_FAILED"
 msgid "Couldn't send: try again"
 msgstr "Invio non riuscito: riprova"
@@ -2028,6 +2043,11 @@ msgid "New APRS message"
 msgstr "Nuovo messaggio APRS"
 
 #: core/ui/ui_menus.c
+msgctxt "MSG_ROW_NEW_M17"
+msgid "New M17 message"
+msgstr ""
+
+#: core/ui/ui_menus.c
 msgctxt "MSG_HINT_LIST"
 msgid "OK open  # reply  Back"
 msgstr "OK apri  # rispondi  Indietro"
@@ -2073,14 +2093,19 @@ msgid "Couldn't delete: try again"
 msgstr "Eliminazione non riuscita: riprova"
 
 #: core/ui/ui_menus.c
+msgctxt "MSG_BODY_TO"
+msgid "To "
+msgstr "A "
+
+#: core/ui/ui_menus.c
 msgctxt "MSG_BODY_FROM"
 msgid "From "
 msgstr "Da "
 
 #: core/ui/ui_menus.c
-msgctxt "MSG_BODY_TO"
-msgid "To "
-msgstr "A "
+msgctxt "M17_BODY_NOT_SENT"
+msgid " (M17, not sent)"
+msgstr ""
 
 #: core/ui/ui_menus.c
 msgctxt "HINT_OK_CHOOSE_MORE_BACK"

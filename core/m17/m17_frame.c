@@ -39,6 +39,12 @@ static bool p2_keeps(uint16_t j)
 	return j % 12 != 11;
 }
 
+// P3 (packet frames): 1 1 1 1 1 1 1 0 over the 420 coded bits, 368 kept
+static bool p3_keeps(uint16_t j)
+{
+	return (j & 7u) != 7u;
+}
+
 uint16_t m17_crc(const uint8_t *p, size_t n)
 {
 	uint16_t crc = 0xFFFF;
@@ -199,6 +205,22 @@ void m17_stream_frame(const uint8_t lsf[M17_LSF_BYTES], uint8_t cnt, uint16_t fn
 	frame_out(M17_SYNC_STREAM, t3, syms);
 }
 
+void m17_packet_frame(const uint8_t in[M17_PKT_FRAME_BYTES], uint8_t syms[M17_FRAME_BYTES])
+{
+	uint8_t t1[M17_PKT_FRAME_BYTES + 1], coded[53], t3[M17_PAYLOAD_BITS / 8];
+	uint16_t n = 0;
+
+	// 206 Type 1 bits: 200 of data, the metadata's 6 (the top of byte 25), then the 4 flush bits at once: 210
+	memcpy(t1, in, M17_PKT_FRAME_BYTES);
+	t1[M17_PKT_CHUNK] &= 0xFCu;
+	t1[M17_PKT_FRAME_BYTES] = 0;
+	fec_conv_encode(&code, t1, 210, coded);
+	for (uint16_t j = 0; j < 420; j++)
+		if (p3_keeps(j))
+			air_bit_put(t3, n++, air_bit_get(coded, j));
+	frame_out(M17_SYNC_PACKET, t3, syms);
+}
+
 void m17_eot_frame(uint8_t syms[M17_FRAME_BYTES])
 {
 	for (unsigned k = 0; k < M17_FRAME_BYTES; k += 2) {
@@ -276,4 +298,16 @@ void m17_stream_decode(const uint8_t *hard, const int8_t *soft, m17_work_t *w, m
 	out->errs = fec_conv_decode(&code, w->soft, 148, w->dec, w->bits);
 	out->fn = (uint16_t)(w->bits[0] << 8 | w->bits[1]);
 	memcpy(out->data, w->bits + 2, M17_STREAM_BYTES);
+}
+
+int m17_packet_decode(const uint8_t *hard, const int8_t *soft, m17_work_t *w, uint8_t out[M17_PKT_FRAME_BYTES])
+{
+	uint16_t n = 0;
+
+	for (uint16_t j = 0; j < 420; j++)
+		w->soft[j] = p3_keeps(j) ? t3_soft(hard, soft, n++) : 0;
+	int errs = fec_conv_decode(&code, w->soft, 210, w->dec, w->bits);
+	memcpy(out, w->bits, M17_PKT_FRAME_BYTES);
+	out[M17_PKT_CHUNK] &= 0xFCu;	// the 2 bits past the metadata are the flush bits' start: zero
+	return errs;
 }

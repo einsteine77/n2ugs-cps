@@ -113,6 +113,7 @@ typedef struct {
 	uint32_t host_in, host_out, host_dropped;	// KISS frames from / to the host, host frames refused
 	uint32_t igated, is_to_rf, digi_sent;
 	uint8_t stations, messages, unread;
+	uint16_t store_seq;	// N2UGS: moves on with every message stored (heard, or one of ours)
 	bool rf_active;		// the radio is on the APRS frequency for us now
 	bool msg_pending;	// our message waiting for its ack / its next try
 	uint8_t msg_tries;
@@ -141,7 +142,16 @@ typedef struct {
 	char msgno[6];
 	uint32_t ms;
 	bool read;
+	// N2UGS: the Messages store also keeps M17 text messages (docs/spec/m17.md 9): their source, and for M17 the
+	// destination (a received one's, "" or "ALL" for everyone; a sent one's in from) and whether it was ours
+	uint8_t src;		// APRS_MSG_SRC_*
+	uint8_t flags;		// APRS_MSG_F_*
+	char to[AX25_CALL_LEN + 4];
 } aprs_msg_t;
+#define APRS_MSG_SRC_APRS	0
+#define APRS_MSG_SRC_M17	1
+#define APRS_MSG_F_SENT		0x01u	// one we sent: from holds where it went
+#define APRS_MSG_F_FAILED	0x02u	// ... and it did not go out
 
 // --- The radio task ---
 
@@ -240,6 +250,10 @@ uint8_t aprs_msg_count(void);
 bool aprs_msg(uint8_t i, aprs_msg_t *out);		// 0 = newest; marks it read
 bool aprs_msg_peek(uint8_t i, aprs_msg_t *out);	// leaves unread state alone
 bool aprs_msg_delete(uint8_t i);
+// N2UGS: a message of another source into the same store, newest first (any task): an M17 text message heard (from,
+// to) or sent (flags APRS_MSG_F_SENT, from = its destination). failed: the newest one we sent did not go out
+void aprs_msg_store(uint8_t src, const char *from, const char *to, const char *text, uint8_t flags, uint32_t now_ms);
+void aprs_msg_sent_failed(void);
 #endif
 
 // --- The host link (aprs_host.c) ---

@@ -486,6 +486,7 @@ void aprs_ax25_view(aprs_view_t *v)
 #if CONFIG_APRS_RX
 	v->stations = aprs_s.nst;
 	v->messages = aprs_s.nmsg;
+	v->store_seq = aprs_s.store_seq;
 	for (uint8_t i = 0; i < aprs_s.nmsg; i++) {
 		v->unread = (uint8_t)(v->unread + (aprs_s.msgs[i].read ? 0u : 1u));
 	}
@@ -747,6 +748,7 @@ static void message_in(const ax25_frame_t *f, const aprs_parsed_t *p)
 		memcpy(m->text, p->text, k);
 		memcpy(m->msgno, p->msgno, sizeof(m->msgno));
 		m->ms = aprs_s.now;
+		aprs_s.store_seq++;
 		aprs_changed();
 	}
 	if (p->msgno[0] != '\0' && aprs_s.block == APRS_OK) {
@@ -1350,6 +1352,37 @@ static bool message_get(uint8_t i, aprs_msg_t *out, bool read)
 
 bool aprs_msg(uint8_t i, aprs_msg_t *out) { return message_get(i, out, true); }
 bool aprs_msg_peek(uint8_t i, aprs_msg_t *out) { return message_get(i, out, false); }
+
+void aprs_msg_store(uint8_t src, const char *from, const char *to, const char *text, uint8_t flags, uint32_t now_ms)
+{
+	LOCK();
+	if (aprs_s.nmsg < APRS_MESSAGES)
+		aprs_s.nmsg++;
+	memmove(&aprs_s.msgs[1], &aprs_s.msgs[0], (size_t)(aprs_s.nmsg - 1u) * sizeof(aprs_msg_t));
+	aprs_msg_t *m = &aprs_s.msgs[0];
+	memset(m, 0, sizeof(*m));
+	strncpy(m->from, from, sizeof(m->from) - 1u);
+	strncpy(m->to, to, sizeof(m->to) - 1u);
+	strncpy(m->text, text, sizeof(m->text) - 1u);
+	m->src = src;
+	m->flags = flags;
+	m->read = (flags & APRS_MSG_F_SENT) != 0;	// ours: nothing to read
+	m->ms = now_ms;
+	aprs_s.store_seq++;
+	aprs_changed();
+	UNLOCK();
+}
+
+void aprs_msg_sent_failed(void)
+{
+	LOCK();
+	if (aprs_s.nmsg != 0 && (aprs_s.msgs[0].flags & APRS_MSG_F_SENT)) {
+		aprs_s.msgs[0].flags |= APRS_MSG_F_FAILED;
+		aprs_s.store_seq++;
+		aprs_changed();
+	}
+	UNLOCK();
+}
 
 bool aprs_msg_delete(uint8_t i)
 {

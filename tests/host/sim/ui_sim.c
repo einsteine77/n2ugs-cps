@@ -498,6 +498,7 @@ static struct {
 	bool off;		// "aprs:off": not in this build
 	bool no_call;		// "aprs:nocall": no callsign anywhere
 	bool message;		// "aprs:message": an unread APRS message
+	bool m17;		// "aprs:m17message" (N2UGS): the message in the store is an M17 one
 	bool message_read;
 	uint32_t message_ms;
 	bool evicted;
@@ -600,8 +601,12 @@ bool ui_svc_aprs_msg(uint8_t i, aprs_msg_t *out, bool read)
 	if (i != 0 || !aprs_sim.message)
 		return false;
 	memset(out, 0, sizeof *out);
-	strcpy(out->from, "Q4WAB-9");
-	strcpy(out->text, "Hello APRS");
+	strcpy(out->from, aprs_sim.m17 ? "N0CALL" : "Q4WAB-9");
+	strcpy(out->text, aprs_sim.m17 ? "Hello M17" : "Hello APRS");
+	if (aprs_sim.m17) {
+		out->src = APRS_MSG_SRC_M17;
+		strcpy(out->to, "ALL");
+	}
 	out->ms = aprs_sim.message_ms;
 	out->read = aprs_sim.message_read;
 	if (read)
@@ -2729,6 +2734,18 @@ bool ui_svc_msg_send(uint32_t dst, bool group, const char *text)
 	sim_rec.tx_id = dst;
 	return true;
 }
+#if CONFIG_M17_PACKET
+bool ui_svc_m17_send(const char *to, const char *text)
+{
+	if (view.ch.mode != RADIO_MODE_M17)
+		return false;
+	sim_rec.messages_sent++;
+	sim_rec.m17_sent++;
+	strncpy(sim_rec.last_m17_to, to, sizeof(sim_rec.last_m17_to) - 1);
+	strncpy(sim_rec.last_text, text, sizeof(sim_rec.last_text) - 1);
+	return true;
+}
+#endif
 bool ui_svc_aprs_send_message(const char *to, const char *text, uint8_t flags)
 {
 	if (to[0] == '\0')
@@ -3347,6 +3364,8 @@ static bool check(const char *kv, char *err, size_t len)
 	else if (strcmp(key, "sent") == 0) snprintf(got, sizeof got, "%u", (unsigned)sim_rec.messages_sent);
 	else if (strcmp(key, "text") == 0) snprintf(got, sizeof got, "%s", sim_rec.last_text);
 	else if (strcmp(key, "aprs_to") == 0) snprintf(got, sizeof got, "%s", sim_rec.last_aprs_to);
+	else if (strcmp(key, "m17_to") == 0) snprintf(got, sizeof got, "%s", sim_rec.last_m17_to[0] ? sim_rec.last_m17_to : "ALL");
+	else if (strcmp(key, "m17_sent") == 0) snprintf(got, sizeof got, "%u", (unsigned)sim_rec.m17_sent);
 	else if (strcmp(key, "aprs_flags") == 0) snprintf(got, sizeof got, "%u", sim_rec.last_aprs_flags);
 	else if (strcmp(key, "scanning") == 0) snprintf(got, sizeof got, "%u", view.scan != 0 && view.scan != 3);
 	// W2WFP: the scan list the strip names, and the priority stop's marker (w2wfp.md 18.6)
@@ -3928,6 +3947,12 @@ static bool run_token(char *t, char *err, size_t len)
 		advance(100);
 		return true;
 	}
+	if (strcmp(t, "m17here") == 0) {	// N2UGS: the channel tuned now runs M17
+		view.ch.mode = RADIO_MODE_M17;
+		changed();
+		advance(100);
+		return true;
+	}
 	if (strcmp(t, "dlmode") == 0 && arg != NULL) {	// set the channel or VFO's radio mode
 		ui_svc_mode(strcmp(arg, "p25") == 0 ? RADIO_MODE_P25 : strcmp(arg, "nxdn") == 0 ? RADIO_MODE_NXDN :
 			strcmp(arg, "ysf") == 0 ? RADIO_MODE_YSF :
@@ -4307,7 +4332,8 @@ static bool run_token(char *t, char *err, size_t len)
 	if (strcmp(t, "aprs") == 0 && arg != NULL) {	// aprs:off (not built), aprs:nocall, aprs:nopos, aprs:custom (a custom frequency set)
 		aprs_sim.off = strcmp(arg, "off") == 0;
 		aprs_sim.no_call = strcmp(arg, "nocall") == 0;
-		aprs_sim.message = strcmp(arg, "message") == 0;
+		aprs_sim.m17 = strcmp(arg, "m17message") == 0;
+		aprs_sim.message = strcmp(arg, "message") == 0 || aprs_sim.m17;
 		if (aprs_sim.message)
 			aprs_sim.message_ms = now_ms;
 		aprs_sim.no_pos = strcmp(arg, "nopos") == 0;

@@ -438,6 +438,9 @@
 #ifndef CONFIG_FIRE_TONES
 #define CONFIG_FIRE_TONES 0
 #endif
+#ifndef CONFIG_M17_PACKET
+#define CONFIG_M17_PACKET 0	// N2UGS: M17 packets and their SMS (docs/spec/m17.md 9)
+#endif
 #ifndef CONFIG_DTMF_RX
 #define CONFIG_DTMF_RX 0
 #endif
