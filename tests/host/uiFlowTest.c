@@ -2433,11 +2433,6 @@ static void scan_channel_number_checks(void)
 {
 	static const struct { const char *geom; unsigned style; bool pink; } cases[] = {
 		{ "128x64", UI_STYLE_RADIOFOUNDRY, false },
-#if CONFIG_UI_COLOR && CONFIG_UI_KAWAII
-		{ "240x320i10x5", UI_STYLE_PINK, true },
-		{ "240x320i10x5", UI_STYLE_RADIOFOUNDRY, false },
-		{ "240x320i10x5", UI_STYLE_CENTERED, false },
-#endif
 	};
 	static const char name[] = "NORTHERN LINK FM";
 	for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
@@ -2499,81 +2494,6 @@ static int check_name_is_id(void)
 	return bad;
 }
 
-#if CONFIG_UI_KAWAII && CONFIG_UI_COLOR
-static void home_name_layout_checks(void)
-{
-	static const char channel[] = "3 COUNTY DMR";
-	static const char frequency[] = "453.625";
-	char error[256], issues[1][160];
-	sim_reset(sim_geom_find("240x320i10x5"), SIM_MAP_K);
-	int name = sim_text_height(channel), freq = sim_text_height(frequency);
-	if (name == 0 || freq <= name ||
-	    !sim_run("ok 7 2 down down down down down down down down down expect:shows=Large_channel_name ok long:back wait:2000",
-		     error, sizeof error) || ui_svc_setting_get(UI_SET_HOME_NAME_FIRST) != 1) {
-		printf("FAIL Pink Home layout selection (name %d, frequency %d)\n", name, freq);
-		fails++;
-		return;
-	}
-	for (int i = 0; i < 2; i++) {
-		name = sim_text_height(channel);
-		freq = sim_text_height(frequency);
-		int count = sim_layout_issues(issues, 1);
-		if (freq == 0 || name <= freq || count != 0) {
-			printf("FAIL Pink Home channel emphasis (name %d, frequency %d): %s\n", name, freq,
-			       count ? issues[0] : "expected the name to be larger");
-			fails++;
-			return;
-		}
-		if (i == 0 && !sim_run("reboot", error, sizeof error)) {
-			printf("FAIL Pink Home layout reboot: %s\n", error);
-			fails++;
-			return;
-		}
-	}
-}
-static void centered_home_checks(void)
-{
-	static const char *const sizes[] = { "240x320", "240x320i10x5" };
-	for (unsigned i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
-		char err[240] = "", issues[1][160];
-		sim_reset(sim_geom_find(sizes[i]), SIM_MAP_K);
-		int old_height = ui_layout.strip_h;
-		if (!sim_run("ok 7 2 down down down down down down down down expect:shows=Visual_style ok ok "
-			     "expect:shows=Centered_Home long:back wait:2000 expect:shows=Local_repeaters "
-			     "expect:centered=COUNTY_DMR expect:centered=TG_3100_USA", err, sizeof err) ||
-		    ui_svc_setting_get(UI_SET_CLASSIC_STYLE) != UI_STYLE_CENTERED || ui_layout.strip_h <= old_height ||
-		    !sim_run("reboot expect:centered=COUNTY_DMR color:light_blue battery:100 expect:shows=100%", err, sizeof err)) {
-			printf("FAIL Centered Home selection [%s]: %s\n", sizes[i], err);
-			fails++;
-			continue;
-		}
-		if (sim_layout_issues(issues, 1) != 0) {
-			printf("FAIL Centered Home layout [%s]: %s\n", sizes[i], issues[0]);
-			fails++;
-		}
-		ui_apply_setting(UI_SET_HOME_ZONE, 0);
-		if (!sim_run("wait:200 expect:hides=Local_repeaters expect:centered=COUNTY_DMR", err, sizeof err)) {
-			printf("FAIL Centered Home hide zone [%s]: %s\n", sizes[i], err);
-			fails++;
-		}
-		ui_apply_setting(UI_SET_LARGE_TEXT, 1);
-		if (!sim_run("wait:200 expect:centered=COUNTY_DMR expect:centered=TG_3100", err, sizeof err)) {
-			printf("FAIL Centered Home large text [%s]: %s\n", sizes[i], err);
-			fails++;
-		}
-#if CONFIG_DUAL_WATCH
-		ui_apply_setting(UI_SET_HOME_COMPACT_DUAL, 1);
-		if (!sim_run("quick 7 ctx 3 5 ok wait:200 expect:dual=1 expect:centered=COUNTY_DMR "
-			     "expect:centered=TG_3100", err, sizeof err) ||
-		    (!sim_run("expect:shows=DUAL", err, sizeof err) && !sim_run("expect:shows=DW", err, sizeof err))) {
-			printf("FAIL Centered Home watch indicator [%s]: %s\n", sizes[i], err);
-			fails++;
-		}
-#endif
-	}
-}
-
-#endif
 
 int main(void)
 {
@@ -2581,25 +2501,6 @@ int main(void)
 		return 1;
 #if CONFIG_SCAN
 	scan_channel_number_checks();
-#endif
-#if CONFIG_UI_KAWAII && CONFIG_UI_COLOR
-	home_name_layout_checks();
-	centered_home_checks();
-	{
-		char err[256];
-		sim_reset(sim_geom_find("240x320i10x5"), SIM_MAP_K);
-		if (!sim_run("splash expect:hides=RadioFoundry expect:shows=Q0TEST expect:shows=Jamie_Thompson", err, sizeof err)) {
-			printf("FAIL kawaii startup preserves owner text and replaces branding: %s\n", err);
-			fails++;
-		}
-		uint8_t paper[2], photo[2];
-		gfx_read_rgb565(0, paper, sizeof paper);
-		gfx_read_rgb565((55u * 240u + 45u) * 2u, photo, sizeof photo);
-		if (memcmp(paper, photo, sizeof paper) == 0) {
-			printf("FAIL kawaii startup photograph was not drawn\n");
-			fails++;
-		}
-	}
 #endif
 	static const struct { sim_map_t map; const char *name, *geom; } runs[] = {
 		{ SIM_MAP_K, "K DM-1701", "160x120i5" },

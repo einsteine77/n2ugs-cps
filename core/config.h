@@ -216,9 +216,6 @@
 #ifndef CONFIG_UI_COLOR
 #define CONFIG_UI_COLOR			1
 #endif
-#ifndef CONFIG_UI_KAWAII
-#define CONFIG_UI_KAWAII			0
-#endif
 #ifndef CONFIG_UI_SETTINGS
 #define CONFIG_UI_SETTINGS		1
 #endif

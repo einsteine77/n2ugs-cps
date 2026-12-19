@@ -46,133 +46,7 @@ uint8_t ui_theme_get(void)
 static uint8_t ui_accent;	// UI_ACCENT_*
 static bool ui_strip_fill;
 
-#if CONFIG_UI_KAWAII
-#include "kawaii_photo.h"
-#define ROSE_PAPER RGB565(255, 240, 245)
-#define ROSE_CARD RGB565(255, 250, 252)
-#define ROSE_SOFT RGB565(255, 213, 229)
-#define ROSE_INK RGB565(82, 36, 62)
-#define ROSE_ACCENT RGB565(165, 41, 100)
-
-static uint8_t ui_style;
-static bool home_name_first;
-
-bool ui_style_available(void)
-{
-	return gfx_bpp() != 1 && gfx_width() >= 200 && gfx_height() >= 300;
-}
-
-void ui_visual_style_set(uint8_t style)
-{
-	if (style >= UI_STYLE_COUNT)
-		style = UI_STYLE_PINK;
-	if (ui_style != style) {
-		ui_style = style;
-		ui_layout_init();
-	}
-}
-
-void ui_home_name_first_set(bool on)
-{
-	home_name_first = on;
-}
-
-static bool kawaii(void)
-{
-	return ui_style == UI_STYLE_PINK && ui_style_available();
-}
-
-static bool centered_home(void)
-{
-	return ui_style == UI_STYLE_CENTERED && ui_style_available();
-}
-
-bool ui_home_name_first_available(void)
-{
-	return kawaii();
-}
-
-static void kawaii_card(int x, int y, int w, int h, color_t c)
-{
-	gfx_fill(x + 5, y, w - 10, h, c);
-	gfx_fill(x + 2, y + 2, w - 4, h - 4, c);
-	gfx_fill(x, y + 5, w, h - 10, c);
-}
-
-// Pixel ornaments stay outside text and never stand in for a state label.
-static void kawaii_heart(int x, int y, color_t c)
-{
-	static const uint8_t rows[] = { 0x36, 0x7F, 0x7F, 0x3E, 0x1C, 0x08 };
-	for (int r = 0; r < 6; r++)
-		for (int b = 0; b < 7; b++)
-			if (rows[r] & (1u << b))
-				gfx_pixel(x + b, y + r, c);
-}
-
-static void kawaii_star(int x, int y, color_t c)
-{
-	gfx_vline(x + 3, y, 7, c);
-	gfx_hline(x, y + 3, 7, c);
-	gfx_fill(x + 2, y + 2, 3, 3, c);
-}
-
-static void kawaii_bow(int x, int y, color_t c)
-{
-	for (int r = 0; r < 9; r++) {
-		int d = r < 5 ? r : 8 - r;
-		gfx_hline(x, y + r, 3 + d, c);
-		gfx_hline(x + 16 - d, y + r, 3 + d, c);
-	}
-	gfx_fill(x + 7, y + 3, 5, 3, c);
-}
-
-static void kawaii_center(const font_t *f, int y, const char *text, color_t c)
-{
-	char fit[48];
-	gfx_text_fit(f, text, gfx_width() - 16, fit, sizeof fit);
-	gfx_text(f, (gfx_width() - gfx_text_width(f, fit)) / 2, y, fit, c);
-}
-
-static void kawaii_boot(const char *board_name, const char *version, const char *line1, const char *line2)
-{
-	int w = gfx_width(), h = gfx_height();
-	int side = h >= 300 ? 192 : 144, x = (w - side) / 2, y = h >= 300 ? 35 : 20;
-	gfx_clear(ROSE_PAPER);
-	kawaii_card(x - 5, y - 5, side + 10, side + 10, ROSE_SOFT);
-	kawaii_bow(w / 2 - 9, y - 16, ROSE_ACCENT);
-	kawaii_star(6, y + 20, ROSE_ACCENT);
-	kawaii_star(w - 13, y + side - 25, ROSE_ACCENT);
-	for (int py = 0; py < side; py++)
-		for (int px = 0; px < side; px++) {
-			unsigned i = (unsigned)(py * 192 / side) * 192u + (unsigned)(px * 192 / side);
-			uint8_t b = kawaii_photo[i / 2u];
-			gfx_pixel(x + px, y + py, kawaii_photo_palette[(i & 1u) ? b & 15u : b >> 4]);
-		}
-	int ly = y + side + 12;
-	if (line1 != NULL && line1[0]) {
-		kawaii_center(ui_layout.small, ly, line1, ROSE_INK);
-		ly += ui_layout.small->h;
-	}
-	if (line2 != NULL && line2[0]) {
-		kawaii_center(ui_layout.small, ly, line2, ROSE_INK);
-		ly += ui_layout.small->h;
-	}
-	if (ly + 12 < h - ui_layout.tiny->h - 3) {
-		kawaii_heart(w / 2 - 15, ly + 2, ROSE_ACCENT);
-		kawaii_heart(w / 2 + 8, ly + 2, ROSE_ACCENT);
-	}
-	char foot[48];
-	sbuf_t b;
-	sb_init(&b, foot, sizeof foot);
-	sb_str(&b, board_name);
-	sb_chr(&b, ' ');
-	sb_str(&b, version);
-	kawaii_center(ui_layout.tiny, h - ui_layout.tiny->h - 2, foot, ROSE_INK);
-}
-#else
-#define kawaii() false
 #define centered_home() false
-#endif
 
 static const color_t acc[UI_ACCENT_COUNT] = {
 	[UI_ACCENT_DEFAULT] = RGB565(216, 216, 216),
@@ -227,14 +101,6 @@ static void accent_apply(void)
 		ui_col.focus_fg = RGB565(0, 0, 0);
 		ui_col.chnum = ui_theme == 1 ? ui_col.fg : c;	// light shades don't read as digits on white
 	}
-#if CONFIG_UI_KAWAII
-	if (kawaii() && ui_theme != 2 && (a == UI_ACCENT_DEFAULT || a == UI_ACCENT_PINK)) {
-		ui_col.focus = ui_col.strip_bg = ROSE_SOFT;
-		ui_col.focus_fg = ui_col.fg;
-		ui_col.chnum = ROSE_ACCENT;
-		ui_col.strip_warn = ROSE_INK;
-	}
-#endif
 }
 
 void ui_theme_set(uint8_t theme)
@@ -290,20 +156,6 @@ void ui_theme_set(uint8_t theme)
 	}
 	ui_col.pill_fg = RGB565(255, 255, 255);
 	ui_col.pill_dark_fg = RGB565(0, 0, 0);
-#if CONFIG_UI_KAWAII
-	if (kawaii() && ui_theme != 2) {
-		ui_col.bg = ROSE_PAPER;
-		ui_col.fg = ROSE_INK;
-		ui_col.dim = RGB565(120, 68, 94);
-		ui_col.line = RGB565(159, 82, 116);
-		ui_col.tx = RGB565(184, 24, 63);
-		ui_col.rx = RGB565(0, 112, 64);
-		ui_col.warn = RGB565(152, 80, 0);
-		ui_col.idle = ROSE_ACCENT;
-		ui_col.hint_bg = ROSE_SOFT;
-		ui_col.priv = ROSE_ACCENT;
-	}
-#endif
 	accent_apply();
 #if CONFIG_W2_STYLES
 	// W2WFP (w2wfp.md 33): a display style recolors every screen, not only Home (Bright mode and Dark mode only)
@@ -424,26 +276,6 @@ void ui_layout_init(void)
 	L->activity_y = y;
 	L->activity_h = L->hint_y - y;
 	L->row_h = L->small->h + (w >= 220 ? 6 : tall ? 3 : h >= 100 ? 1 : 0);
-#if CONFIG_UI_KAWAII
-	if (kawaii()) {
-		L->zone_y = L->strip_h + 9;
-		L->channel_y = L->strip_h + 40;
-		L->talk_y = L->channel_y + 92;
-		L->chips_y = L->talk_y + L->medium->h + 4;
-		L->sep_y = L->chips_y + L->small->h + 8;
-		L->activity_y = L->sep_y + 6;
-		L->activity_h = L->hint_y - L->activity_y;
-	} else if (centered_home()) {
-		L->strip_h += 4;
-		L->zone_y = L->strip_h + 10;
-		L->channel_y = L->zone_y + L->small->h + 8;
-		L->talk_y = L->channel_y + L->large->h + 8;
-		L->chips_y = L->talk_y + L->medium->h + 8;
-		L->sep_y = L->chips_y + L->small->h + 4;
-		L->activity_y = L->sep_y + 9;
-		L->activity_h = L->hint_y - L->activity_y;
-	}
-#endif
 #if CONFIG_W2_STYLES
 	L->row_h += ui_row_extra;	// W2WFP Modern's taller rows, kept over a new layout
 #endif
@@ -453,7 +285,7 @@ void ui_layout_init(void)
 
 static color_t colored_pill_fg(void)
 {
-	return kawaii() && ui_theme != 2 ? ui_col.pill_fg : ui_col.pill_dark_fg;
+	return ui_col.pill_dark_fg;
 }
 
 const char *ui_power_name(uint8_t p, uint32_t tx_hz)
@@ -680,12 +512,6 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 	if (filled && st == RS_IDLE) {
 		pbg = sfg;
 		pfg = sbg;
-#if CONFIG_UI_KAWAII
-		if (kawaii() && ui_theme != 2) {
-			pbg = ROSE_ACCENT;
-			pfg = ui_col.pill_fg;
-		}
-#endif
 	}
 	gfx_fill(0, 0, w, L->strip_h, sbg);
 	int x = 0;
@@ -877,13 +703,6 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 	// Tall display: the title on its own row, underlined
 	int y = L->strip_h;
 	gfx_fill(0, y, w, f->h + 2, ui_col.bg);
-	#if CONFIG_UI_KAWAII
-	if (kawaii()) {
-		kawaii_card(0, y, w, f->h + 2, ui_col.hint_bg);
-		ui_draw_title(f, 0, y + 1, w, prefix, name, ui_col.fg);
-		return y + f->h + 2;
-	}
-	#endif
 	ui_draw_title(f, 0, y + 1, w, prefix, name, ui_col.fg);
 	gfx_hline(0, y + f->h + 1, w, ui_col.line);
 	return y + f->h + 2;
@@ -1467,12 +1286,6 @@ void ui_draw_user_splash(const char *board_name, const char *version, const char
 
 void ui_draw_splash(const char *board_name, const char *version, const char *line1, const char *line2)
 {
-#if CONFIG_UI_KAWAII
-	if (kawaii()) {
-		kawaii_boot(board_name, version, line1, line2);
-		return;
-	}
-#endif
 	int w = gfx_width(), h = gfx_height();
 	const ui_layout_t *L = &ui_layout;
 	gfx_clear(ui_col.bg);
@@ -1615,10 +1428,6 @@ static int call_line_marked(const font_t *f, int y, const char *text, color_t c,
 		return y;
 	int room = gfx_width() - (lock ? voice_lock_width(f) : 0), x = 0;
 	gfx_text_fit(f, text, room, fit, sizeof fit);
-#if CONFIG_UI_KAWAII
-	if (kawaii())
-		x = (room - gfx_text_width(f, fit)) / 2;
-#endif
 	if (lock)
 		x = draw_voice_lock(f, x, y, ui_col.priv);
 	gfx_text(f, x, y, fit, c);
@@ -1643,59 +1452,6 @@ static void draw_place(const radio_view_t *v, const ui_state_t *s)
 	char buf[40], fit[40];
 	sbuf_t b;
 
-#if CONFIG_UI_KAWAII
-	if (kawaii()) {
-		const char *zone = v->vfo ? "VFO" : v->zone_name;
-		if (v->vfo && v->ch.mode == RADIO_MODE_DMR && !v->ch.rx_only && v->ch.tx_hz != v->ch.rx_hz) {
-			sb_init(&b, buf, sizeof buf);
-			sb_str(&b, "VFO  TX ");
-			sb_freq(&b, v->ch.tx_hz);
-			zone = buf;
-		}
-		if (v->vfo || !s->home_no_zone)
-			kawaii_center(L->small, L->zone_y, zone, ui_col.dim);
-		kawaii_card(0, L->channel_y - 8, w, L->sep_y - L->channel_y + 8,
-			ui_theme == 2 ? ui_col.bg : ROSE_CARD);
-		kawaii_bow(w / 2 - 9, L->channel_y - 13, ui_col.priv);
-		sb_init(&b, buf, sizeof buf);
-		if (!v->vfo) {
-			if (show_number) {
-				sb_u32(&b, v->channel_number, 1);
-				sb_chr(&b, ' ');
-			}
-			sb_str(&b, v->ch.name);
-			if (v->temporary)
-				sb_str(&b, GLYPH_DOT);
-		}
-		bool name_first = home_name_first && !v->vfo && !s->entry;
-		const font_t *name_font = L->small;
-		if (name_first) {
-			if (gfx_text_width(L->large, buf) <= w - 16)
-				name_font = L->large;
-			else if (gfx_text_width(L->medium, buf) <= w - 16)
-				name_font = L->medium;
-		}
-		kawaii_center(name_font, L->channel_y + 4, buf, ui_col.fg);
-		sb_init(&b, buf, sizeof buf);
-		bool tx = v->state == RS_TX;
-		if (s->entry)
-			home_entry_text(s, buf, sizeof buf);
-		else
-			sb_freq(&b, tx ? v->ch.tx_hz : v->ch.rx_hz);
-		const font_t *nf = gfx_text_width(L->large, buf) <= w - 16 ? L->large : L->medium;
-		int freq_y = L->channel_y + 33, mark_y = L->channel_y + 16;
-		if (name_first) {
-			nf = name_font == L->small ? L->tiny : L->small;
-			freq_y = L->channel_y + 4 + name_font->h + 6;
-			mark_y = freq_y;
-		}
-		kawaii_center(nf, freq_y, buf, s->entry ? ui_col.warn : tx ? ui_col.tx : ui_col.fg);
-		kawaii_center(L->tiny, freq_y + nf->h, "MHz", ui_col.dim);
-		kawaii_star(6, mark_y, ui_col.priv);
-		kawaii_heart(w - 13, mark_y, ui_col.priv);
-		return;
-	}
-#endif
 
 	if (L->zone_y >= 0 && (v->vfo || !s->home_no_zone)) {
 		// Zone (or VFO and its step) left, position in the zone right
@@ -1887,13 +1643,6 @@ static void draw_talk(const radio_view_t *v, bool label_first)
 	int icon_w = gfx_text_width(f, GLYPH_ARROW);
 	char fit[40];
 	gfx_text_fit(f, buf, gfx_width() - icon_w, fit, sizeof fit);
-#if CONFIG_UI_KAWAII
-	if (kawaii()) {
-		gfx_fill(0, L->talk_y, gfx_width(), f->h, ui_theme == 2 ? ui_col.bg : ROSE_CARD);
-		kawaii_center(f, L->talk_y, fit, c);
-		return;
-	}
-#endif
 	int start = centered_home() ? (gfx_width() - icon_w - gfx_text_width(f, fit)) / 2 : 0;
 	int x = gfx_text(f, start, L->talk_y, GLYPH_ARROW, ui_col.dim);
 	gfx_text(f, x, L->talk_y, fit, c);
@@ -2586,13 +2335,6 @@ static void draw_talk_dmr(const radio_view_t *v, bool label_first)
 	}
 	// Too wide: the shorter alternate (a talkgroup's label cut, then dropped; a contact its ID), never a smaller font
 	gfx_text_fit(f, buf, w - icon_w, fit, sizeof fit);
-#if CONFIG_UI_KAWAII
-	if (kawaii() && !d->reply_active) {
-		gfx_fill(0, L->talk_y, w, f->h, ui_theme == 2 ? ui_col.bg : ROSE_CARD);
-		kawaii_center(f, L->talk_y, fit, c);
-		return;
-	}
-#endif
 	int start = centered_home() ? (w - icon_w - gfx_text_width(f, fit)) / 2 : 0;
 	int x = d->reply_active ? gfx_text_bg(f, start, L->talk_y, icon, ui_col.bg, ui_col.warn)
 		: gfx_text(f, start, L->talk_y, icon, ui_col.dim);
@@ -2757,14 +2499,6 @@ static void draw_dmr_call(const radio_view_t *v, const ui_state_t *s)
 	sb_call_dst(&b, &d->call);
 	gfx_clear(ui_col.bg);
 	int y = ui_draw_top(v, s, NULL, title) + 1;
-#if CONFIG_UI_KAWAII
-	if (kawaii()) {
-		y += 12;
-		kawaii_card(0, y, w, L->hint_y - y - 6, ui_theme == 2 ? ui_col.bg : ROSE_CARD);
-		kawaii_bow(w / 2 - 9, y - 8, ui_col.priv);
-		y += 8;
-	}
-#endif
 
 	// Receiving: the caller large, then ID, alias, talkgroup, signal
 	sb_init(&b, buf, sizeof buf);
@@ -3866,16 +3600,6 @@ static void draw_home(const radio_view_t *v, const ui_state_t *s)
 			gfx_fill(6, ui_layout.sep_y, gfx_width() - 12, 3, ui_theme == 2 ? ui_col.line : ui_col.focus);
 		else if (ui_layout.sep_y >= 0)
 			gfx_hline(0, ui_layout.sep_y, gfx_width(), ui_col.line);
-#if CONFIG_UI_KAWAII
-		if (kawaii()) {
-			gfx_fill(0, ui_layout.sep_y - 2, gfx_width(), 6, ui_col.bg);
-			for (int x = 12; x < gfx_width() - 10; x += 24)
-				kawaii_heart(x, ui_layout.sep_y - 2, ui_col.priv);
-			if (ui_layout.activity_h > 14)
-				kawaii_card(0, ui_layout.activity_y, gfx_width(), ui_layout.activity_h - 4,
-					ui_theme == 2 ? ui_col.bg : ROSE_CARD);
-		}
-#endif
 		draw_activity(v, s);
 	}
 	ui_draw_banner(s);
@@ -4005,7 +3729,7 @@ static void draw_home_colored(const radio_view_t *v, const ui_state_t *s)
 	color_t fg = ui_col.fg, dim = ui_col.dim, chnum = ui_col.chnum;
 	color_t c = acc[a];
 	// Light and Pink are light backgrounds. A darker tint keeps the chosen hue legible on both.
-	if (ui_theme == 1 || (kawaii() && ui_theme != 2))
+	if (ui_theme == 1)
 		c = RGB565((c >> 11) * 8u * 5u / 12u,
 			   ((c >> 5) & 63u) * 4u * 5u / 12u, (c & 31u) * 8u * 5u / 12u);
 	ui_col.fg = ui_col.dim = ui_col.chnum = c;
@@ -4163,12 +3887,6 @@ static void dual_pane(const radio_view_t *v, const ui_state_t *s, int i, int y, 
 	color_t fg = quiet ? ui_col.dim : ui_col.fg;
 	char buf[48], fit[48];
 	sbuf_t b;
-#if CONFIG_UI_KAWAII
-	if (kawaii()) {
-		kawaii_card(0, y + 1, w, h - 2, ui_theme == 2 ? ui_col.bg : ROSE_CARD);
-		kawaii_heart(w - 10, y + h - 9, ui_col.priv);
-	}
-#endif
 
 	// The tag: the pane's letter in a box as tall as the pane's text. Filled for the selected pane (red while it
 	// transmits), green while a call comes in on it, an outline otherwise (green while it is busy: p->busy)
@@ -5004,76 +4722,10 @@ int ui_list_rows(const ui_list_t *l)
 	if (l->body != NULL)
 		y = wrap_text(ui_layout.small, l->body, y, y + (ui_layout.hint_y - y) / 2 + ui_layout.small->h, false, 0) + 2;
 	int row_h = ui_layout.row_h;
-#if CONFIG_UI_KAWAII
-	if (kawaii())
-		row_h += 6;
-#endif
 	int n = (ui_layout.hint_y - y) / row_h;
 	return n < 1 ? 1 : n;
 }
 
-#if CONFIG_UI_KAWAII
-static void kawaii_grid(const ui_list_t *l, int y, int bottom)
-{
-	const ui_layout_t *L = &ui_layout;
-	const font_t *f = L->small;
-	int w = gfx_width(), pitch = l->count <= 8 && bottom - y >= 248 ? (bottom - y) / 4 : 77;
-	int rows = (bottom - y) / pitch;
-	if (rows < 1)
-		rows = 1;
-	uint16_t capacity = (uint16_t)(2 * rows), top = l->top != NULL ? *l->top : 0;
-	top &= (uint16_t)~1u;
-	if (l->focus < top)
-		top = l->focus & (uint16_t)~1u;
-	if (l->focus >= top + capacity)
-		top = (uint16_t)((l->focus / 2u - rows + 1u) * 2u);
-	if (l->top != NULL)
-		*l->top = top;
-	for (uint16_t i = top; i < l->count && i < top + capacity; i++) {
-		ui_item_t it = {0};
-		l->item(i, &it);
-		int col = (i - top) % 2, row = (i - top) / 2;
-		int x = col * (w / 2) + 3, ty = y + row * pitch + 4, cw = w / 2 - 6;
-		bool focus = i == l->focus;
-		color_t bg = focus ? ui_col.focus : ui_theme == 2 ? ui_col.bg : ROSE_CARD;
-		color_t fg = focus ? ui_col.focus_fg : (it.flags & UI_ITEM_DIM) ? ui_col.dim : ui_col.fg;
-		kawaii_card(x, ty, cw, pitch - 8, bg);
-		if (focus) {
-			kawaii_heart(x + 6, ty + 6, fg);
-			kawaii_heart(x + cw - 13, ty + 6, fg);
-		}
-		// A tiny numbered badge keeps the hardware's direct key shortcuts visible.
-		char key[2] = { it.num, 0 };
-		gfx_text(L->tiny, x + cw - L->tiny->w - 5, ty + 3, key, fg);
-		switch (i % 4u) {
-		case 0: kawaii_bow(x + cw / 2 - 9, ty + 11, ui_col.priv); break;
-		case 1: kawaii_heart(x + cw / 2 - 3, ty + 13, ui_col.priv); break;
-		case 2: kawaii_star(x + cw / 2 - 3, ty + 12, ui_col.priv); break;
-		default:
-			gfx_round_fill(x + cw / 2 - 10, ty + 9, 20, 13, ui_col.priv);
-			gfx_hline(x + cw / 2 - 6, ty + 14, 12, bg);
-			break;
-		}
-		char fit[48];
-		const font_t *lf = gfx_text_width(f, it.label) <= cw - 10 ? f : L->tiny;
-		if (gfx_text_width(lf, it.label) > cw - 10)
-			lf = &font_aa_6x12;
-		const char *rest = wrap_line(lf, it.label, cw - 10, fit, sizeof fit);
-		gfx_text(lf, x + (cw - gfx_text_width(lf, fit)) / 2, ty + 27, fit, fg);
-		if (*rest) {
-			gfx_text_fit(lf, rest, cw - 10, fit, sizeof fit);
-			gfx_text(lf, x + (cw - gfx_text_width(lf, fit)) / 2, ty + 27 + lf->h, fit, fg);
-		} else if (it.value[0]) {
-			gfx_text_fit(L->tiny, it.value, cw - 10, fit, sizeof fit);
-			gfx_text(L->tiny, x + (cw - gfx_text_width(L->tiny, fit)) / 2, ty + 45, fit, ui_col.dim);
-		}
-	}
-	if (top > 0)
-		gfx_fill(w - 3, y, 3, 3, ui_col.priv);
-	if (top + capacity < l->count)
-		gfx_fill(w - 3, bottom - 4, 3, 3, ui_col.priv);
-}
-#endif
 
 #if CONFIG_W2_STYLES
 // N2UGS: WaveX's lists. The rows in a rounded card, the focused one a lighter rounded block, thin rules between the
@@ -5223,18 +4875,6 @@ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
 	int y = list_top(v, s, l, true);
 	int y_end = list_bottom(s);
 	int row_h = L->row_h;
-#if CONFIG_UI_KAWAII
-	if (kawaii())
-		row_h += 6;
-#endif
-#if CONFIG_UI_KAWAII
-	if (kawaii() && l->grid && l->body == NULL && l->count > 0) {
-		kawaii_grid(l, y, y_end);
-		ui_draw_banner(s);
-		ui_draw_bottom(s, l->hint);
-		return;
-	}
-#endif
 	if (l->body != NULL) {
 		y = wrap_text(f, l->body, y, list_body_end(l, y, y_end), true, ui_col.fg);
 		if (l->count) {
@@ -5281,21 +4921,6 @@ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
 			vfg = fg;
 		}
 		int x = 1;
-#if CONFIG_UI_KAWAII
-		if (kawaii()) {
-			kawaii_card(2, ry + 2, w - 4, row_h - 4,
-				focus ? (it.flags & UI_ITEM_EDIT) ? ui_col.warn : ui_col.focus :
-				ui_theme == 2 ? ui_col.bg : ROSE_CARD);
-			// Clear the original full-width focus fill to keep the gaps between cards.
-			gfx_fill(0, ry, w, 2, ui_col.bg);
-			gfx_fill(0, ry + row_h - 2, w, 2, ui_col.bg);
-			x = 9;
-			if (focus) {
-				kawaii_heart(7, ry + (row_h - 6) / 2, fg);
-				x = 19;
-			}
-		}
-#endif
 		if (gfx_bpp() == 1 && !focus)
 			x = gfx_text(f, 0, ry + pad, " ", fg);
 		bool num = it.num != 0;
@@ -5331,11 +4956,7 @@ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
 			str_copy(val, sizeof val, it.value);
 		}
 		const font_t *rf = f;
-#if CONFIG_UI_KAWAII
-		if (kawaii() && x + gfx_text_width(f, it.label) + gfx_text_width(f, val) + f->w / 2 + 1 > w - 8)
-			rf = L->tiny;
-#endif
-		int rw = w - (kawaii() ? 8 : 0);
+		int rw = w;
 #if CONFIG_W2_STYLES
 		if (ui_modern_lists)
 			rw = w - (it.value[0] ? 6 : 20);	// W2WFP Modern: the value inset as the label is; room for the chevron
@@ -5983,15 +5604,6 @@ static void __attribute__((noinline)) draw_quick_tiles(const radio_view_t *v, co
 			gfx_fill(x0 + 1, y0 + 1, x1 - x0 - 1, y1 - y0 - 1, bg);
 		}
 		gfx_rect(x0, y0, x1 - x0 + 1, y1 - y0 + 1, ui_col.line);
-#if CONFIG_UI_KAWAII
-		if (kawaii()) {
-			gfx_fill(x0, y0, x1 - x0 + 1, y1 - y0 + 1, ui_col.bg);
-			kawaii_card(x0 + 2, y0 + 3, x1 - x0 - 3, y1 - y0 - 5,
-				focus ? bg : ui_theme == 2 ? ui_col.bg : ROSE_CARD);
-			if (focus)
-				kawaii_heart(x0 + (x1 - x0) / 2 - 3, y1 - 11, fg);
-		}
-#endif
 		gfx_clip(x0 + 1, y0 + 1, x1 - x0 - 1, y1 - y0 - 1);
 		// The key's digit, half a character, then the name (it ends before the next tile's digit)
 		char key[2] = { label[0], 0 };

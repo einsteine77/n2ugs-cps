@@ -305,7 +305,6 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `YSF` | ● | ● | ● | ● | ● | ● | ● | ● |
 | `M17` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `AIR_RAW` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
-| `UI_KAWAII` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `MDC1200` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | Voltage reading (board, no switch) | Battery | Battery | Battery | None | Battery | Battery | Supply | Battery |
 | Clock kept through power-off (board, no switch) | Yes | ? | Yes | ? | ? | ? | ? | No (only while on) |

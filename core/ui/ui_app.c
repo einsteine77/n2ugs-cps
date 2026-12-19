@@ -2295,7 +2295,7 @@ static void list_draw(const ui_scr_def_t *d)
 	l.name = list_title_name(d);
 	l.count = d->count();
 	l.focus = f->focus;
-	l.grid = CONFIG_UI_KAWAII && (f->scr == SCR_HUB || f->scr == SCR_TOOLS || f->scr == SCR_SETTINGS);
+	l.grid = false;
 #if CONFIG_W2_STYLES
 	l.grid |= ui_wavex_menus && f->scr == SCR_HUB;	// N2UGS: WaveX's app grid
 #endif
@@ -2370,9 +2370,6 @@ void ui_app_init(void)
 #endif
 #if CONFIG_UI_COLOR
 					  UI_SET_HOME_TEXT_COLOR,
-#endif
-#if CONFIG_UI_KAWAII
-					  UI_SET_CLASSIC_STYLE, UI_SET_HOME_NAME_FIRST,
 #endif
 					  UI_SET_W2_HOME, UI_SET_W2_TG,
 #if CONFIG_W2_STYLES
@@ -2530,14 +2527,6 @@ void ui_apply_setting(uint8_t id, int32_t v)
 		ui_st.ptt_locked = v != 0;
 		ui_svc_ptt_block(ui_st.locked && !ui_st.ptt_locked);
 		break;
-#if CONFIG_UI_KAWAII
-	case UI_SET_CLASSIC_STYLE:
-		ui_visual_style_set((uint8_t)v);
-		break;
-	case UI_SET_HOME_NAME_FIRST:
-		ui_home_name_first_set(v != 0);
-		break;
-#endif
 	case UI_SET_THEME:
 		ui_theme_set((uint8_t)v);
 		break;

@@ -3090,10 +3090,6 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 	ui_svc_setting_set(UI_SET_VOLUME, RADIO_VOLUME_DEFAULT);
 	ui_svc_setting_set(UI_SET_HINTS, 1);
 	ui_svc_setting_set(UI_SET_LARGE_TEXT, 0);
-#if CONFIG_UI_KAWAII
-	ui_svc_setting_set(UI_SET_CLASSIC_STYLE, UI_STYLE_PINK);
-	ui_svc_setting_set(UI_SET_HOME_NAME_FIRST, 0);
-#endif
 	ui_svc_setting_set(UI_SET_HOME_ZONE, 1);
 	ui_svc_setting_set(UI_SET_SCAN_CHANNEL_NUMBER, 1);
 	ui_svc_setting_set(UI_SET_HOME_TEXT_COLOR, 0);

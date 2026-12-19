@@ -115,9 +115,6 @@ static void ui_task(void *arg)
 	input_event_t ev;
 
 	if (have_fb) {
-#if CONFIG_UI_KAWAII
-		ui_visual_style_set((uint8_t)ui_svc_setting_get(UI_SET_CLASSIC_STYLE));
-#endif
 #if CONFIG_UI_COLOR
 		ui_theme_set((uint8_t)ui_svc_setting_get(UI_SET_THEME));
 		ui_accent_set((uint8_t)ui_svc_setting_get(UI_SET_ACCENT));

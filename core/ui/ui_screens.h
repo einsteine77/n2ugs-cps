@@ -219,12 +219,6 @@ extern ui_colors_t ui_col;
 enum { UI_THEME_DARK, UI_THEME_LIGHT, UI_THEME_HIGH_CONTRAST, UI_THEME_NIGHT, UI_THEME_COUNT };
 void ui_theme_set(uint8_t theme);
 uint8_t ui_theme_get(void);
-#if CONFIG_UI_KAWAII
-bool ui_style_available(void);
-void ui_visual_style_set(uint8_t style);
-bool ui_home_name_first_available(void);
-void ui_home_name_first_set(bool on);
-#endif
 // Color displays (Settings > Display): the highlight color (UI_ACCENT_*, ui_svc.h) for list and tile focus and Home's
 // channel number, and whether the status strip is filled with it. Both re-apply the theme's colors
 void ui_accent_set(uint8_t accent);

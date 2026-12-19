@@ -486,8 +486,8 @@ typedef enum {
 	// Tools > Zone scan speed: empty-channel dwell, ms; independent of the VFO / dual-watch scan_dwell_ms
 	UI_SET_ZONE_SCAN_DWELL,
 	UI_SET_EMERGENCY_TONE,
-	UI_SET_CLASSIC_STYLE,	// UI_STYLE_* visual style (CONFIG_UI_KAWAII)
-	UI_SET_HOME_NAME_FIRST,	// primary text on Pink Home (CONFIG_UI_KAWAII)
+	UI_SET_CLASSIC_STYLE,	// N2UGS: unused (the pink theme's style; kept so later keys keep their numbers)
+	UI_SET_HOME_NAME_FIRST,	// N2UGS: unused (the pink theme's Home; kept so later keys keep their numbers)
 	UI_SET_RADIO_LED_MODE,	// radio_led_mode_t (Settings > Display)
 	UI_SET_VFO_SCAN_LOW, UI_SET_VFO_SCAN_HIGH,	// saved VFO bounds in Hz
 	UI_SET_PERMIT_STYLE, UI_SET_ROGER_BEEP,	// radio_settings_t (Settings > Sound)

@@ -311,14 +311,6 @@ int32_t ui_svc_setting_get(uint8_t id)
 	case UI_SET_VIBRATE:
 		settings_read(&st);
 		return (st.ui_flags & SETTINGS_UI_NO_VIBRATE) == 0;
-#if CONFIG_UI_KAWAII
-	case UI_SET_CLASSIC_STYLE:
-		settings_read(&st);
-		return st.classic_style < UI_STYLE_COUNT ? st.classic_style : UI_STYLE_PINK;
-	case UI_SET_HOME_NAME_FIRST:
-		settings_read(&st);
-		return st.home_name_first == 1;
-#endif
 	case UI_SET_HOME_ZONE:
 	case UI_SET_HOME_COMPACT_DUAL:
 		settings_read(&st);
@@ -613,18 +605,6 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 					 st->ui_flags | SETTINGS_UI_NO_VIBRATE);
 		settings_end(hal_millis());
 		return true;
-#if CONFIG_UI_KAWAII
-	case UI_SET_CLASSIC_STYLE:
-		st = settings_begin();
-		st->classic_style = value >= 0 && value < UI_STYLE_COUNT ? (uint8_t)value : UI_STYLE_PINK;
-		settings_end(hal_millis());
-		return true;
-	case UI_SET_HOME_NAME_FIRST:
-		st = settings_begin();
-		st->home_name_first = value != 0;
-		settings_end(hal_millis());
-		return true;
-#endif
 	case UI_SET_HOME_ZONE:
 	case UI_SET_HOME_COMPACT_DUAL: {
 		uint8_t flag = id == UI_SET_HOME_ZONE ? SETTINGS_HOME_NO_ZONE : SETTINGS_HOME_COMPACT_DUAL;

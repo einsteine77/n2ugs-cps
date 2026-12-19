@@ -8458,18 +8458,9 @@ static const tr_id_t n_backlight[] = { TRX(SET_VALUE_BACKLIGHT_5S_20S, "5s/20s")
 	TRN(SET_VALUE_BACKLIGHT_1M_DIM, "1m/dim"), TRN(SET_VALUE_BACKLIGHT_2M_DIM, "2m/dim"), TRN(VALUE_NEVER, "Never")
 };
 #if CONFIG_UI_COLOR
-#if CONFIG_UI_KAWAII
-static const int16_t v_style[] = { UI_STYLE_PINK, UI_STYLE_RADIOFOUNDRY, UI_STYLE_CENTERED };
-static const tr_id_t n_style[] = { TRN(SET_VALUE_ACCENT_PINK, "Pink"), TRX(SET_VALUE_STYLE_CLASSIC, "RadioFoundry"),
-	TRN(SET_VALUE_STYLE_CENTERED, "Centered Home") };
-#endif
 static const int16_t v_theme[] = { 0, 1, 2 };
 static const tr_id_t n_theme[] = {
-#if CONFIG_UI_KAWAII
-	TRN(SET_VALUE_ACCENT_PINK, "Pink"),
-#else
 	TRN(SET_VALUE_THEME_DARK, "Dark"),
-#endif
 	TRN(SET_VALUE_THEME_LIGHT, "Light"),
 	TRN(SET_VALUE_THEME_HIGH_CONTRAST, "High contrast") };
 #if CONFIG_W2_STYLES
@@ -8802,11 +8793,6 @@ static const set_item_t s_display[] = {
 	TOGGLE(TRN(SET_LABEL_TG_NAME_FIRST, "Talkgroup name first"), "talk line label TG number Home",
 		UI_SET_LABEL_FIRST),
 #endif
-#if CONFIG_UI_COLOR && CONFIG_UI_KAWAII
-	LIST(TRN(SET_LABEL_VISUAL_STYLE, "Visual style"), "classic theme pink centered home estilo", UI_SET_CLASSIC_STYLE,
-		v_style, n_style),
-	TOGGLE(TRN(SET_LABEL_LARGE_CHANNEL_NAME, "Large channel name"), "Home Pink frequency name", UI_SET_HOME_NAME_FIRST),
-#endif
 	LIST(TRN(SET_LABEL_STATUS_LEDS, "Status LEDs"), "light amber blink scan", UI_SET_RADIO_LED_MODE, v_led_mode, n_led_mode),
 	TOGGLE(TRN(SET_LABEL_HOME_ZONE, "Zone name on Home"), "display current zone name", UI_SET_HOME_ZONE),
 #if CONFIG_UI_COLOR
@@ -9091,12 +9077,6 @@ static bool set_hidden(const set_item_t *s)
 	if (s->type == ST_ACTION && s->id == SA_HARDWARE)
 		return hwopt_visible() == 0;	// none, or every one detected
 #endif
-#if CONFIG_UI_KAWAII
-	if (s->type == ST_LIST && s->id == UI_SET_CLASSIC_STYLE)
-		return !ui_style_available();
-	if (s->type == ST_TOGGLE && s->id == UI_SET_HOME_NAME_FIRST)
-		return !ui_home_name_first_available();
-#endif
 #if CONFIG_KEY_ASSIGN
 	if (s->type != ST_ACTION && s->id >= UI_SET_KEY_FIRST && s->id <= UI_SET_KEY_LAST) {
 		key_labels();
@@ -9233,12 +9213,6 @@ static void set_value_text(const set_item_t *s, int32_t v, char *out, size_t len
 		sb_str(&b, v ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
 		break;
 	case ST_LIST:
-#if CONFIG_UI_KAWAII
-		if (s->id == UI_SET_THEME && v == 0 && ui_svc_setting_get(UI_SET_CLASSIC_STYLE) != 0) {
-			sb_str(&b, TR(SET_VALUE_THEME_DARK, "Dark"));
-			break;
-		}
-#endif
 #if CONFIG_KEY_ASSIGN
 		{
 			const char *home = home_key_default(s->id, v);
