@@ -12,6 +12,7 @@
 #define RADIO_NXDN_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include "config.h"
 #include "codeplug/codeplug.h"
@@ -157,6 +158,14 @@ bool radio_nxdn_trunk_diag(radio_nxdn_trunk_diag_t *out);
 
 void radio_nxdn_stats(radio_nxdn_stats_t *out);
 void radio_nxdn_reset_stats(void);
+// N2UGS: where NXDN keeps its engine in memory of its own (not P25's), YSF runs in it while NXDN is idle (one air
+// mode at a time): the memory when NXDN isn't running, else NULL
+#if !(CONFIG_P25 && !defined(HAL_VOCODER_LEND_BYTES))
+#define RADIO_NXDN_LENDS	1
+void *radio_nxdn_idle_mem(size_t *len);
+#else
+#define RADIO_NXDN_LENDS	0
+#endif
 #endif
 
 #endif

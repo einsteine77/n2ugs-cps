@@ -25,7 +25,20 @@
 #define YSF_MEM_SHARED	1
 #else
 #define YSF_MEM_SHARED	0
+#if CONFIG_NXDN
+// N2UGS: NXDN's engine memory is idle while YSF runs (one air mode at a time): no copy of our own
+#include "radio/radio_nxdn.h"
+#define YSF_MEM_NXDN	RADIO_NXDN_LENDS
+#if YSF_MEM_NXDN
+#include "nxdn/nxdn_engine.h"
+_Static_assert(sizeof(ysf_engine_t) <= sizeof(nxdn_engine_t), "YSF does not fit NXDN's engine memory");
+#endif
+#else
+#define YSF_MEM_NXDN	0
+#endif
+#if !YSF_MEM_NXDN
 static ysf_engine_t own_mem;
+#endif
 #endif
 
 static const radio_ysf_settings_t defaults = {
@@ -528,6 +541,13 @@ static ysf_engine_t *mem_get(void)
 #if YSF_MEM_SHARED
 	size_t len = 0;
 	void *m = radio_p25_idle_mem(&len);
+
+	if (m == NULL || len < sizeof(ysf_engine_t) || ((uintptr_t)m & 7u) != 0)
+		return NULL;
+	return m;
+#elif YSF_MEM_NXDN
+	size_t len = 0;
+	void *m = radio_nxdn_idle_mem(&len);
 
 	if (m == NULL || len < sizeof(ysf_engine_t) || ((uintptr_t)m & 7u) != 0)
 		return NULL;

@@ -40,7 +40,10 @@ _Static_assert(NXDN_EHR_BYTES == DMR_AMBE_FRAME_BYTES, "one voice frame size");
 #define NXDN_MEM_SHARED	1
 #else
 #define NXDN_MEM_SHARED	0
-static nxdn_engine_t own_mem;
+static nxdn_engine_t own_mem __attribute__((aligned(8)));	// N2UGS: YSF's too while NXDN is idle (radio_nxdn_idle_mem)
+#endif
+#if CONFIG_YSF && RADIO_NXDN_LENDS
+#include "radio/radio_ysf.h"
 #endif
 
 static const radio_nxdn_settings_t defaults = {
@@ -457,9 +460,21 @@ static nxdn_engine_t *mem_get(void)
 		return NULL;
 	return m;
 #else
+#if CONFIG_YSF && RADIO_NXDN_LENDS
+	if (radio_ysf_running())
+		return NULL;	// YSF runs in it (never at once: one air mode at a time)
+#endif
 	return &own_mem;
 #endif
 }
+
+#if RADIO_NXDN_LENDS
+void *radio_nxdn_idle_mem(size_t *len)
+{
+	*len = sizeof(own_mem);
+	return eng == NULL ? &own_mem : NULL;
+}
+#endif
 
 // The engine's CAC hook (provider's task): into the queue; a full queue drops the message (the site repeats them)
 static void cac_in(const uint8_t *msg, void *ctx)
