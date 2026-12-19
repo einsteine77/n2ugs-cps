@@ -69,6 +69,7 @@
 #include "position/nmea.h"	// DMR APRS positions heard (data_position)
 #endif
 #include "radio/radio_keys.h"	// the codeplug settings area's keys: tones, data service
+RADIO_TONE_ROWS_DEF;	// N2UGS: the one copy of the tone rows (radio_keys.h)
 #if CONFIG_DMR_EMERGENCY
 #include "dmr/dmr_emergency.h"
 #endif

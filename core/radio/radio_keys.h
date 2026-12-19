@@ -31,13 +31,17 @@ typedef struct {
 	bool tx_deny;
 } radio_tones_t;
 
-static const codeplug_key_row_t radio_tone_rows[] = {
-	CODEPLUG_KEY_ROW(CODEPLUG_KEY_CALL_END_TONE, CODEPLUG_T_BOOL, CONFIG_BEEP && CONFIG_DMR, radio_tones_t, call_end, 0, 1),
-	CODEPLUG_KEY_ROW(CODEPLUG_KEY_TOT_WARN_TONE, CODEPLUG_T_BOOL, CONFIG_BEEP, radio_tones_t, tot_warn, 0, 1),
-	CODEPLUG_KEY_ROW(CODEPLUG_KEY_BATTERY_TONE, CODEPLUG_T_BOOL, CONFIG_BEEP, radio_tones_t, battery, 0, 1),
-	CODEPLUG_KEY_ROW(CODEPLUG_KEY_TX_DENY_TONE, CODEPLUG_T_BOOL, CONFIG_BEEP, radio_tones_t, tx_deny, 0, 1),
-};
-#define RADIO_TONE_ROWS_N	((uint8_t)(sizeof(radio_tone_rows) / sizeof(radio_tone_rows[0])))
+// N2UGS: one copy (radio_sm.c defines it; every file that included this header carried its own)
+extern const codeplug_key_row_t radio_tone_rows[];
+#define RADIO_TONE_ROWS_N	((uint8_t)4)
+#define RADIO_TONE_ROWS_DEF \
+const codeplug_key_row_t radio_tone_rows[] = { \
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_CALL_END_TONE, CODEPLUG_T_BOOL, CONFIG_BEEP && CONFIG_DMR, radio_tones_t, call_end, 0, 1), \
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_TOT_WARN_TONE, CODEPLUG_T_BOOL, CONFIG_BEEP, radio_tones_t, tot_warn, 0, 1), \
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_BATTERY_TONE, CODEPLUG_T_BOOL, CONFIG_BEEP, radio_tones_t, battery, 0, 1), \
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_TX_DENY_TONE, CODEPLUG_T_BOOL, CONFIG_BEEP, radio_tones_t, tx_deny, 0, 1), \
+}; \
+	_Static_assert(sizeof(radio_tone_rows) / sizeof(radio_tone_rows[0]) == RADIO_TONE_ROWS_N, "RADIO_TONE_ROWS_N")
 
 // W2WFP build settings the codeplug carries (docs/spec/w2wfp.md): read on every load, absent = 0
 typedef struct {
