@@ -426,19 +426,14 @@ static void test_color_splash(void)
 		color_image[44 + i] = (uint8_t)((2 * i << 4) | (2 * i + 1));
 	put_splash_crc(color_image + 4, storage_crc32(0, legacy_image, sizeof(legacy_image)));
 	put_splash_crc(color_image + 8, storage_crc32(0, color_image + 12, sizeof(color_image) - 12));
+	// The 16-color image (EEPROM image + 0xB000) is no longer drawn: that area holds the fire tones now
+	// (ui_screens.c draw_user_image). The four-shade record, empty here, gives the background alone
 	ui_draw_user_splash("", "", "", "");
 	for (unsigned i = 0; i < 16; i++) {
 		unsigned x = (i * 240 + 127) / 128;
-		CHECK(gfx_get_pixel(x, 40) == ((i * 17) << 8 | i * 13));
+		CHECK(gfx_get_pixel(x, 40) == ui_col.bg);
 	}
-	CHECK(gfx_get_pixel(239, 279) == 0x221A);
-	CHECK(gfx_get_pixel(0, 39) == 0);
-	CHECK(gfx_get_pixel(0, 280) == 0);
-
-	color_image[sizeof(color_image) - 1] ^= 1;
-	ui_draw_user_splash("", "", "", "");
 	CHECK(gfx_get_pixel(239, 279) == ui_col.bg);
-	color_image[sizeof(color_image) - 1] ^= 1;
 
 	legacy_image[0] = 0xC0;
 	ui_draw_user_splash("", "", "", "");
