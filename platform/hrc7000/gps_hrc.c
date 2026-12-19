@@ -23,7 +23,7 @@
 
 #define GPS_BAUD		9600u
 #define LISTEN_MS		5000u	// the module sends a sentence a second from about 1 s after power-up, fix or not
-#define GPS_TASK_STACK		384	// words: the position service's NMEA parser runs on it
+#define GPS_TASK_STACK		256	// words: the position service's NMEA parser runs on it (make stack-check: about 350 bytes deep)
 #define GPS_TASK_PRIORITY	1
 #define GPS_POLL_MS		20
 

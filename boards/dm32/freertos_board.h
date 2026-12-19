@@ -13,9 +13,10 @@
 // start (tasks.heap_min_free)
 #if CONFIG_P25 && CONFIG_NXDN && CONFIG_YSF
 // W2WFP's display styles draw their own status strip under Home's (dual watch's deepest: make stack-check): the UI
-// task gets 256 bytes more, and the heap with it
+// task gets 256 bytes more, and the heap with it. N2UGS: the UI task 512 bytes more again (its deepest path left it 64
+// free), from the GPS task's (platform GPS_TASK_STACK 384 -> 256 words, about 350 bytes deep): the heap is unchanged
 #define configTOTAL_HEAP_SIZE	(32 * 1024 + 512 + 256)
-#define UI_TASK_STACK_WORDS	616	// N2UGS: +192 B for LTO's inlining on the UI path (make stack-check)
+#define UI_TASK_STACK_WORDS	744	// N2UGS: +512 B (GPS task's 512 B) for headroom, +192 B for LTO's inlining (make stack-check)
 #else
 // Smaller digital-mode sets can use larger task frames after LTO.
 // Add space for those stacks while keeping the same heap headroom.
