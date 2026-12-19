@@ -771,6 +771,10 @@ static uint8_t net_burst(int8_t ts, uint8_t control, const uint8_t *frame, dmr_t
 	const uint8_t *lc = NULL;
 
 	memset(&b, 0, sizeof(b));
+	// The outputs are set on every path: an idle that carries the host's CACH (NET_SKIP) is still queued by the
+	// caller, which copies the burst and reads lc (read uninitialized before)
+	*burst = b;
+	*lc_out = NULL;
 	if (c & MMDVM_DMR_SYNC_DATA) {
 		uint8_t dt = c & 0x0F;
 
