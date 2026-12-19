@@ -728,6 +728,8 @@ static void testYsfCall(void)
 	memcpy(cfg.up, "UP        ", 10);
 	memcpy(cfg.rem1, "REM1      ", 10);
 	memcpy(cfg.rem2, "REM2      ", 10);
+	memcpy(cfg.rem3, "REM3      ", 10);
+	memcpy(cfg.rem4, "REM4      ", 10);
 	cfg.cycles = 1;
 	cfg.data = ysf_tx_data_cb;
 	cfg.voice = ysf_tx_voice_cb;
@@ -803,7 +805,7 @@ static void testYsfCall(void)
 				else if (cc == 1)
 					CHECK(!memcmp(f->dch, "DOWN      UP        ", 20), "%s: fn1 csd2", t[i].what);
 				else if (cc == 2)
-					CHECK(!memcmp(f->dch, "REM1      REM2      ", 20), "%s: fn2 csd3", t[i].what);
+					CHECK(!memcmp(f->dch, "REM1 REM2 REM3 REM4 ", 20), "%s: fn2 csd3", t[i].what);
 				else
 					CHECK(f->dch[0] == 0x40 + cc - 3, "%s: fn%u data", t[i].what, cc);
 				for (unsigned b = 0; b < YSF_BLOCKS; b++)
