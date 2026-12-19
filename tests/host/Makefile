@@ -165,15 +165,18 @@ M17     := $(CORE)/m17/m17_frame.c $(CORE)/m17/m17_engine.c
 CODEC2  := $(wildcard $(CORE)/codec2/*.c)
 C2FLAGS := -O2 -w $(SANFLAGS) -ffunction-sections -fdata-sections -D__EMBEDDED__ -DNDEBUG -DCODEC2_FIXED_3200=1 -DCODEC2_MODE_EN_DEFAULT=0 \
            -DCODEC2_MODE_3200_EN=1 -Dmalloc=codec2_malloc -Dcalloc=codec2_calloc -Dfree=codec2_free
-TESTS   += m17Test m17VoiceTest
+TESTS   += m17Test m17VoiceTest codec2FixedDecodeTest
 m17Test: m17Test.c $(M17) $(wildcard $(CORE)/m17/*.h) $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c $(FEC)
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_AIR=1 -DCONFIG_M17=1 -o $@ m17Test.c $(M17) $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c $(FEC) -lm
 m17VoiceTest: m17VoiceTest.c $(CORE)/m17/m17_voice.c $(wildcard $(CORE)/m17/*.h) $(CODEC2)
 	mkdir -p out/codec2 && cd out/codec2 && $(CC) -I$(abspath $(CORE)) -I$(abspath $(CORE))/codec2 $(C2FLAGS) -c $(abspath $(CODEC2))
-	@if nm -u out/codec2/codec2_fixed_3200.o | awk '{print $$NF}' | grep -E '^(acosf?|cosf?|sinf?|expf?|floorf?|log10f?|logf?|powf?|sqrtf?|__.*(sf|df).*)$$'; then \
-		echo 'fixed 3200 TX acquired a floating-point dependency' >&2; exit 1; \
+	@if nm -u out/codec2/codec2_fixed_3200.o | awk '{print $$NF}' | grep -E '^(acosf?|cosf?|sinf?|expf?|floorf?|log10f?|logf?|powf?|sqrtf?|atan2?f?|__.*(sf|df).*)$$'; then \
+		echo 'fixed 3200 TX/RX acquired a floating-point dependency' >&2; exit 1; \
 	fi
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_AIR=1 -DCONFIG_M17=1 -o $@ m17VoiceTest.c $(CORE)/m17/m17_voice.c out/codec2/*.o -Wl,--gc-sections -lm
+# The fixed-point 3200 decoder the radio runs against the floating-point reference, on m17VoiceTest's objects
+codec2FixedDecodeTest: codec2FixedDecodeTest.c m17VoiceTest
+	$(CC) $(CFLAGS) -I$(CORE) -o $@ codec2FixedDecodeTest.c out/codec2/*.o -Wl,--gc-sections -lm
 
 # The MBE synthesis core and the full-rate voice decoder on it (core/mbe), against golden vectors
 MBE     := $(wildcard $(CORE)/mbe/*.c)
@@ -301,6 +304,7 @@ run: $(TESTS)
 	./ysfEngineTest | tail -1
 	./m17Test | tail -1
 	./m17VoiceTest | tail -1
+	./codec2FixedDecodeTest | tail -1
 	./p25TrunkTest
 	./p25VoiceTest
 	./hrc6000AirTest

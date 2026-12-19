@@ -240,7 +240,11 @@ struct CODEC2 *codec2_create(int mode) {
 
   if (CODEC2_MODE_ACTIVE(CODEC2_MODE_3200, c2->mode)) {
     c2->encode = codec2_encode_3200;
+#ifdef CODEC2_FIXED_3200
+    c2->decode = codec2_fixed_3200_decode;
+#else
     c2->decode = codec2_decode_3200;
+#endif
   }
 
   if (CODEC2_MODE_ACTIVE(CODEC2_MODE_2400, c2->mode)) {

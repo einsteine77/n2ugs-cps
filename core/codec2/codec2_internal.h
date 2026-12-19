@@ -53,6 +53,14 @@ struct CODEC2 {
 #ifdef CODEC2_FIXED_3200
   int16_t fixed_sn[320];        /* 40 ms input history for the integer-only 3200 encoder */
   int16_t fixed_pitch;          /* previous voiced pitch, in samples */
+  /* integer-only 3200 decoder (codec2_fixed_3200_decode) */
+  int32_t fx_prev_wo;           /* previous frame's Wo, Q16 FFT bins */
+  int32_t fx_prev_e;            /* previous frame's energy, log2 Q10 */
+  int32_t fx_bg;                /* post filter background estimate, log2 power Q10 */
+  uint32_t fx_prev_lsp[10];     /* previous frame's LSPs, turns (2^32 = 2 pi) */
+  uint32_t fx_ex_phase;         /* excitation phase of the fundamental, turns */
+  uint32_t fx_rand;             /* the decoder's codec2_rand() state */
+  uint8_t fx_prev_voiced;       /* previous frame's voicing */
 #endif
 
   codec2_fftr_cfg fftr_inv_cfg; /* inverse FFT config                        */
