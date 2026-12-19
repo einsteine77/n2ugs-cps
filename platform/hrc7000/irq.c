@@ -171,8 +171,8 @@ void hal_crash_hang(uint8_t kind, uint32_t ms)
 void hrc_irq_stack_check(void)
 {
 	if (!irq_stack_canary_ok(__irq_stack_bottom)) {
-		// From the tick hook: the tick interrupt alone on this stack, or a task catching up on ticks. Either way
-		// the capture has the room the overflowing handler didn't
+		// From the tick interrupt (port.c): the tick alone on this stack, so the capture has the room the
+		// overflowing handler didn't
 		vApplicationStackOverflowHook(NULL, (char *)"irq");
 	}
 }

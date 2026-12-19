@@ -101,4 +101,5 @@ void vPortTickHandler(void)
 	if (xTaskIncrementTick() != pdFALSE) {
 		ulPortYieldRequired = 1;
 	}
+	hrc_irq_stack_check();	// every tick, on the interrupt stack (time.c vApplicationTickHook)
 }

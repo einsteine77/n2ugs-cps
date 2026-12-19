@@ -133,8 +133,10 @@ void hrc_timer_stop(uint8_t n)
 	hrc_timer_ack(n);
 }
 
+// The interrupt stack's canary is checked in the tick interrupt itself (port.c vPortTickHandler), not here: the
+// scheduler also calls this hook from a task for ticks it catches up on, which put the crash capture on every task's
+// deepest path (make stack-check)
 void vApplicationTickHook(void)
 {
 	fold();
-	hrc_irq_stack_check();
 }
