@@ -61,7 +61,29 @@ same codeplug read again, or written again with the same token, changes nothing.
 | Time-out, a 1750 Hz burst | The ID stops |
 | No ANI, a DMR or digital channel, RX-only, hotspot or host audio | Nothing is sent |
 
-## 5. Not verified
+## 5. Receive (`CONFIG_DTMF_RX`)
 
-Host tested only (`tests/host/radioFeaturesTest.c` `test_dtmf_pttid`, `dtmfSeqTest`). The decode rate of the ANI at
-another maker's decoder, and the levels on air, are not measured.
+`core/dtmf/dtmf_rx.c` decodes the FM receive audio that MDC-1200 and fire tones already sample (the board's
+`hal_afsk_t` receive path at 8000 samples/s, `mdc_rx_service`); a channel with `dtmf_decode` or `dtmf_selcall` starts
+that path as an MDC-1200 decoding channel does. It needs `CONFIG_MDC1200` (the audio) and `CONFIG_DTMF_PTTID` (the
+codes).
+
+| Item | Rule |
+|---|---|
+| Detector | Goertzel on the 8 tones over 205-sample windows, two sets half a window apart (a result every 12.8 ms). 32-bit integer per sample (input >> 7): no 64-bit multiply in the sample loop |
+| A window's digit | Strongest row and column tones each at least -36 dBFS and 8 dB above the rest of their group; column 8 dB below to 4 dB above the row (twist); the pair at least 70 % of the window's energy (talk-off) |
+| Digit | Two windows in a row agree (about 40 ms of tone); released after a window without it (about 40 ms of gap) |
+| String | Up to 16 digits, ended 600 ms after the last digit (or dropped when the audio path stops: our transmission, another channel) |
+| Shown | On a `dtmf_decode` channel: `radio_view_t.dtmf_rx` (text, the DTMF contact's name from EEPROM 0x2F88 (`codeplug_dtmf_contact_find`), the last 5 strings) |
+| Selective call | `dtmf_sel.c`: on a `dtmf_selcall` channel the speaker is off (`outputs`) until the selcall code; then the gate follows the carrier (and our TX) and closes 5 s after the last one, or at any key but PTT (`RREQ_DTMF_SEL`) |
+| Stun / kill / revive | Exact match on any decoding channel: `dtmf_cfg_set_inhibit(1 / 2 / 0)`. Stun lightens no kill. A kill also mutes the FM speaker and the digital voice gate. Settings > My radio clears it on the radio (`RADIO_DTMF_SEL_REVIVE`) |
+
+Tests: `tests/host/dtmfRxTest.c` (all 16 digits clean, noisy, weak, ±4 dB twist, 40 ms tones and gaps, string ends;
+talk-off with a voice-like signal, music-like chords, single tones, noise and full-scale square waves; the matching,
+inhibit and gate logic).
+
+## 6. Not verified
+
+Host tested only (`tests/host/radioFeaturesTest.c` `test_dtmf_pttid`, `dtmfSeqTest`, `dtmfRxTest`). The decode rate of
+the ANI at another maker's decoder, the levels on air, and receive talk-off and sensitivity on the radio's real FM
+audio (de-emphasis, its level at the tap) are not measured.

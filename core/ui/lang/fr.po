@@ -792,6 +792,31 @@ msgctxt "FIRE_BANNER_TITLE"
 msgid "Fire/EMS PAGE"
 msgstr ""
 
+#: core/ui/ui_app.c core/ui/ui_screens.c
+msgctxt "DTMF_TX_INHIBITED"
+msgid "TX INHIBITED"
+msgstr ""
+
+#: core/ui/ui_app.c
+msgctxt "DTMF_BANNER_STUN"
+msgid "Remote stun code"
+msgstr ""
+
+#: core/ui/ui_app.c core/ui/ui_screens.c
+msgctxt "DTMF_RADIO_DISABLED"
+msgid "RADIO DISABLED"
+msgstr ""
+
+#: core/ui/ui_app.c
+msgctxt "DTMF_BANNER_KILL"
+msgid "Remote kill code"
+msgstr ""
+
+#: core/ui/ui_app.c
+msgctxt "DTMF_BANNER_REVIVED"
+msgid "Radio revived"
+msgstr ""
+
 #: core/ui/ui_app.c
 msgctxt "ROAM_TOAST_MOVED_TO"
 msgid "Moved to "
@@ -5003,6 +5028,11 @@ msgid "Unlock or relock programming"
 msgstr "Verrouiller ou ouvrir le CPS"
 
 #: core/ui/ui_menus.c
+msgctxt "DTMF_REVIVE_MENU"
+msgid "Clear DTMF stun/kill"
+msgstr ""
+
+#: core/ui/ui_menus.c
 msgctxt "SET_ROW_FACTORY_RESET"
 msgid "Factory reset"
 msgstr "Réinit. usine"
@@ -5161,6 +5191,11 @@ msgstr "Pos. DMR non dispo."
 msgctxt "WHY_DIAGNOSTICS_NOT_IN_BUILD"
 msgid "Diagnostics: not in this build"
 msgstr "Diag. non supporté"
+
+#: core/ui/ui_menus.c
+msgctxt "DTMF_REVIVE_DONE"
+msgid "DTMF stun/kill cleared"
+msgstr ""
 
 #: core/ui/ui_menus.c
 msgctxt "SET_TOAST_SAVED_AS_YOU_CHANGE"
@@ -5693,6 +5728,11 @@ msgid "CPU too slow for voice"
 msgstr "CPU trop lent pour la voix"
 
 #: core/ui/ui_screens.c
+msgctxt "DENY_WHY_NOT_ALLOWED"
+msgid "Not allowed here"
+msgstr "Interdit ici"
+
+#: core/ui/ui_screens.c
 msgctxt "DENY_WHY_P25T_NO_CC"
 msgid "No control channel"
 msgstr "Pas de canal contrôle"
@@ -5716,11 +5756,6 @@ msgstr "Pas de réponse système"
 msgctxt "DENY_WHY_P25T_NO_CHAN"
 msgid "Voice channel unusable"
 msgstr "Canal voix inutilisable"
-
-#: core/ui/ui_screens.c
-msgctxt "DENY_WHY_NOT_ALLOWED"
-msgid "Not allowed here"
-msgstr "Interdit ici"
 
 #: core/ui/ui_screens.c
 msgctxt "DENY_FIX_TUNE_INTO_BAND"
@@ -5786,6 +5821,11 @@ msgstr "Choisir canal utilis."
 msgctxt "DENY_FIX_END_BENCH_ON_PC"
 msgid "End the bench on the PC"
 msgstr "Arrêter le banc sur PC"
+
+#: core/ui/ui_screens.c
+msgctxt "DTMF_FIX_REVIVE"
+msgid "Revive code, or Settings>My radio"
+msgstr ""
 
 #: core/ui/ui_screens.c
 msgctxt "TRUNK_WORD_PHONE_LINE"
@@ -5903,6 +5943,11 @@ msgid "MON: digital monitor"
 msgstr "MON: moniteur num."
 
 #: core/ui/ui_screens.c
+msgctxt "DTMF_SELCALL_WAIT"
+msgid "SELCALL: waiting for code"
+msgstr ""
+
+#: core/ui/ui_screens.c
 msgctxt "ACTIVITY_STATE_SQUELCH_OPEN"
 msgid "Squelch open"
 msgstr "Squelch ouvert"
@@ -5941,6 +5986,11 @@ msgstr "Émission impossible"
 msgctxt "ACTIVITY_BODY_TX_WAITS"
 msgid "Transmit waits for it"
 msgstr "Pas de TX avant"
+
+#: core/ui/ui_screens.c
+msgctxt "DTMF_LAST"
+msgid "Last "
+msgstr ""
 
 #: core/ui/ui_screens.c
 msgctxt "ACTIVITY_BODY_LAST_TONE"

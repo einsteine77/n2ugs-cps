@@ -2240,6 +2240,17 @@ static const char *deny_reason(const radio_view_t *v, char *buf, size_t len)
 	case TXDENY_BENCH: sb_str(&b, TR(DENY_WHY_AIR_BENCH, "Air bench: PTT off")); break;
 	case TXDENY_AIR_NO_TX: sb_str(&b, TR(DENY_WHY_AIR_NO_TX, "This mode: receive only")); break;
 	case TXDENY_CPU: sb_str(&b, TR(DENY_WHY_CPU, "CPU too slow for voice")); break;
+#if CONFIG_DTMF_RX
+	case TXDENY_INHIBIT:
+		// N2UGS: a remote DTMF stun or kill refuses PTT as the inhibit does; say which
+		if (v->dtmf_rx.inhibit != 0) {
+			sb_str(&b, v->dtmf_rx.inhibit == 2 ? TR(DTMF_RADIO_DISABLED, "RADIO DISABLED") :
+				TR(DTMF_TX_INHIBITED, "TX INHIBITED"));
+			break;
+		}
+		sb_str(&b, TR(DENY_WHY_NOT_ALLOWED, "Not allowed here"));
+		break;
+#endif
 #if CONFIG_P25_TRUNK
 	case TXDENY_TRUNK:
 		switch (v->p25.twhy) {
@@ -2282,6 +2293,12 @@ static const char *deny_action(const radio_view_t *v)
 	case TXDENY_REFUSED: return TR(DENY_FIX_RELEASE_AND_RETRY, "Release PTT, try again");
 	case TXDENY_BENCH: return TR(DENY_FIX_END_BENCH_ON_PC, "End the bench on the PC");
 	case TXDENY_TRUNK: return TR(DENY_FIX_RELEASE_AND_RETRY, "Release PTT, try again");
+#if CONFIG_DTMF_RX
+	case TXDENY_INHIBIT:
+		if (v->dtmf_rx.inhibit != 0)
+			return TR(DTMF_FIX_REVIVE, "Revive code, or Settings>My radio");
+		return TR(DENY_FIX_PICK_ANOTHER_CHANNEL, "Pick another channel");
+#endif
 	case TXDENY_CPU:
 #if CONFIG_M17
 		if (v->ch.mode == RADIO_MODE_M17)
@@ -2918,6 +2935,39 @@ static void sb_mdc_id(sbuf_t *b, uint32_t id)
 }
 #endif
 
+#if CONFIG_DTMF_RX
+// DTMF receive (N2UGS): a string heard on the channel shown
+#define DTMF_SHOW_MS	10000u	// how long a string heard stays the caller while the channel is busy
+static bool dtmf_here(const radio_view_t *v)
+{
+	return v->dtmf_rx.last_ms != 0 && v->dtmf_rx.text[0] != '\0' &&
+	       v->dtmf_rx.channel == (v->vfo ? 0 : v->channel_number);
+}
+
+// "DTMF 1234", and the DTMF contact's name when one has the code
+static void sb_dtmf(sbuf_t *b, const radio_view_t *v)
+{
+	sb_str(b, "DTMF ");
+	sb_str(b, v->dtmf_rx.text);
+	if (v->dtmf_rx.name[0] != '\0') {
+		sb_chr(b, ' ');
+		sb_str(b, v->dtmf_rx.name);
+	}
+}
+
+// A state worth the warn color: a remote stun or kill, or a selective call channel still waiting for its code
+static const char *dtmf_state(const radio_view_t *v)
+{
+	if (v->dtmf_rx.inhibit == 2)
+		return TR(DTMF_RADIO_DISABLED, "RADIO DISABLED");
+	if (v->dtmf_rx.inhibit == 1)
+		return TR(DTMF_TX_INHIBITED, "TX INHIBITED");
+	if (v->dtmf_rx.selcall && !v->dtmf_rx.selcall_open)
+		return TR(DTMF_SELCALL_WAIT, "SELCALL: waiting for code");
+	return NULL;
+}
+#endif
+
 #if CONFIG_YSF
 static bool ysf_caller_visible(const radio_view_t *v)
 {
@@ -2973,6 +3023,21 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
 #if CONFIG_AIR
 		if (air_rx) {
 			air_call_line(&ac, sm, y2);
+			break;
+		}
+#endif
+#if CONFIG_DTMF_RX
+		if (dtmf_state(v) != NULL || (dtmf_here(v) && s->now_ms - v->dtmf_rx.last_ms < DTMF_SHOW_MS)) {
+			// N2UGS: a selective call channel waiting for its code (the carrier is heard, the speaker is
+			// shut), or the touch tones the caller sent
+			sb_init(&b, buf, sizeof buf);
+			const char *st = dtmf_state(v);
+			if (st != NULL)
+				sb_str(&b, st);
+			else
+				sb_dtmf(&b, v);
+			gfx_text_fit(sm, buf, gfx_width(), fit, sizeof fit);
+			gfx_text(sm, 0, y2, fit, st != NULL ? ui_col.warn : ui_col.rx);
 			break;
 		}
 #endif
@@ -3055,6 +3120,24 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
 #if CONFIG_DMR
 		if (v->ch.mode == RADIO_MODE_DMR && v->dmr.active) {
 			draw_last_heard(v, s, y);	// hear all shows as "All" in the chips and in the hint
+			break;
+		}
+#endif
+#if CONFIG_DTMF_RX
+		// N2UGS: a remote stun or kill, then the last touch tones heard here: "Last DTMF 1234 JOE 2s ago"
+		if (v->dtmf_rx.inhibit != 0 || dtmf_here(v)) {
+			const char *st = v->dtmf_rx.inhibit != 0 ? dtmf_state(v) : NULL;
+			if (st != NULL) {
+				sb_str(&b, st);
+			} else {
+				sb_str(&b, TR(DTMF_LAST, "Last "));
+				sb_dtmf(&b, v);
+				sb_chr(&b, ' ');
+				sb_age(&b, s->now_ms - v->dtmf_rx.last_ms);
+			}
+			y += (L->activity_h - sm->h) / 2;
+			gfx_text_fit(sm, buf, gfx_width(), fit, sizeof fit);
+			gfx_text(sm, 0, y, fit, st != NULL ? ui_col.warn : ui_col.dim);
 			break;
 		}
 #endif
@@ -6299,6 +6382,37 @@ void ui_w2_facts(const radio_view_t *v, const ui_state_t *s, ui_w2_facts_t *f)
 		sb_str(&fb, "TONE ");
 		sb_str(&fb, v->fire.name);
 		f->last_mdc = true;	// shown in either W2 mode, as an MDC ID is
+	}
+#endif
+
+#if CONFIG_DTMF_RX
+	// DTMF receive (N2UGS): a stun, kill or a selective call channel still waiting in the warn color; touch tones just
+	// heard as the call ("DTMF" over the contact's name or the digits); the last string as the last caller
+	if (v->ch.mode == RADIO_MODE_FM && !f->tx) {
+		sbuf_t db;
+		const char *st = dtmf_state(v);
+		bool here = dtmf_here(v);
+		if (st != NULL && (v->dtmf_rx.inhibit != 0 || v->state == RS_RX)) {
+			sb_init(&db, f->note, sizeof f->note);
+			sb_str(&db, st);
+			f->note_warn = true;
+		} else if (here && v->state == RS_RX && s->now_ms - v->dtmf_rx.last_ms < DTMF_SHOW_MS) {
+			f->rx = true;
+			sb_init(&db, f->note, sizeof f->note);
+			sb_str(&db, v->dtmf_rx.event == RADIO_DTMF_EV_SELCALL ? "SELCALL" : "DTMF");
+			f->note_warn = false;
+			sb_init(&db, f->who, sizeof f->who);
+			sb_str(&db, v->dtmf_rx.name[0] ? v->dtmf_rx.name : v->dtmf_rx.text);
+			sb_init(&db, f->target, sizeof f->target);
+			if (v->dtmf_rx.name[0])
+				sb_str(&db, v->dtmf_rx.text);
+		}
+		if (here) {
+			sb_init(&db, f->last, sizeof f->last);
+			sb_str(&db, "DTMF ");
+			sb_str(&db, v->dtmf_rx.name[0] ? v->dtmf_rx.name : v->dtmf_rx.text);
+			f->last_mdc = true;	// shown idle in either W2 mode, as an MDC ID is
+		}
 	}
 #endif
 

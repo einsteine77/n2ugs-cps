@@ -438,6 +438,9 @@
 #ifndef CONFIG_FIRE_TONES
 #define CONFIG_FIRE_TONES 0
 #endif
+#ifndef CONFIG_DTMF_RX
+#define CONFIG_DTMF_RX 0
+#endif
 
 // Large state that only the CPU touches (never a DMA buffer) can go in RAM the board keeps for that, the STM32F4's
 // CCM: faster, and off the bus the DMA uses. RFOUNDRY_CPU_RAM is zeroed at start-up like .bss; RFOUNDRY_CPU_RAM_NOINIT isn't

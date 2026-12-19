@@ -4259,6 +4259,12 @@ void radio_req_scan_vfo(uint32_t lo, uint32_t hi) { (void)lo; (void)hi; }
 void radio_req_tone_burst(bool on, uint32_t max_ms) { (void)on; (void)max_ms; }
 void radio_req_dtmf(char digit, bool down) { req(RREQ_DTMF, (uint8_t)digit | (down ? 0x100 : 0)); }
 bool radio_dtmf_ready(void) { return sm.view.dtmf_ready; }
+void radio_req_dtmf_sel(uint8_t cmd) { req(RREQ_DTMF_SEL, cmd); }
+#if CONFIG_DTMF_RX
+bool radio_dtmf_sel_open(void) { return sm.view.dtmf_rx.selcall_open; }
+#else
+bool radio_dtmf_sel_open(void) { return false; }
+#endif
 radio_state_t radio_get_state(void) { return (radio_state_t)sm.view.state; }
 input_inject_t input_inject_ptt(bool down, uint32_t max_ms) { (void)down; (void)max_ms; return INPUT_INJ_OK; }
 void radio_req_scan(uint8_t cmd) { req(RREQ_SCAN, cmd); }

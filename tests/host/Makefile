@@ -272,6 +272,9 @@ aprsTest: aprsTest.c $(APRSLIB) $(NMEALIB) $(wildcard $(CORE)/aprs/*.h)
 TESTS   += mdc1200Test fireToneTest
 fireToneTest: fireToneTest.c $(CORE)/mdc/firetone.c $(CORE)/mdc/firetone.h
 	$(CC) $(CFLAGS) -o $@ fireToneTest.c $(CORE)/mdc/firetone.c -lm
+TESTS   += dtmfRxTest
+dtmfRxTest: dtmfRxTest.c $(CORE)/dtmf/dtmf_rx.c $(CORE)/dtmf/dtmf_sel.c $(wildcard $(CORE)/dtmf/*.h)
+	$(CC) $(CFLAGS) -o $@ dtmfRxTest.c $(CORE)/dtmf/dtmf_rx.c $(CORE)/dtmf/dtmf_sel.c -lm
 mdc1200Test: mdc1200Test.c $(CORE)/mdc/mdc1200.c $(CORE)/mdc/mdc1200.h $(APRSLIB) $(CORE)/aprs/afsk.h
 	$(CC) $(CFLAGS) -o $@ mdc1200Test.c $(CORE)/mdc/mdc1200.c $(APRSLIB) -lm
 
@@ -322,6 +325,7 @@ run: $(TESTS)
 	./aprsMapTest
 	./mdc1200Test
 	./fireToneTest
+	./dtmfRxTest
 ifneq ($(TSHARK),)
 	@# Independent check of the frames the gateway sent: no malformed packets or bad checksums
 	@for f in ipGatewayTest.pcap ipGatewayTest16.pcap ipGatewayTest31.pcap ipGatewayTestShared.pcap ipGatewayTestAir440.pcap; do "$(TSHARK)" -r $$f -o ip.check_checksum:TRUE -o udp.check_checksum:TRUE -z expert,note -q; done > ipGatewayTest.expert

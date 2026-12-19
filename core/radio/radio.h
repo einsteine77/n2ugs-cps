@@ -453,6 +453,26 @@ typedef struct {
 } radio_fire_view_t;
 #endif
 
+#if CONFIG_DTMF_RX
+// DTMF receive (N2UGS, core/dtmf): the strings heard on an FM channel that decodes touch tones, and what they did
+#define RADIO_DTMF_RX_LEN	16u
+#define RADIO_DTMF_RX_HIST	5u
+enum { RADIO_DTMF_EV_NONE, RADIO_DTMF_EV_STRING, RADIO_DTMF_EV_SELCALL, RADIO_DTMF_EV_STUN, RADIO_DTMF_EV_KILL,
+       RADIO_DTMF_EV_REVIVE };
+typedef struct {
+	uint16_t seq;			// counts strings heard: the UI raises a banner for an event when it changes
+	uint8_t event;			// RADIO_DTMF_EV_*: what the last string did
+	uint32_t last_ms;		// hal_millis() when it ended, 0 = none yet on this channel
+	uint16_t channel;		// the channel it was heard on (0 the VFO)
+	char text[RADIO_DTMF_RX_LEN + 1];	// the last string ("" none)
+	char name[CODEPLUG_NAME_LEN + 1];	// its DTMF contact's name, "" none
+	char hist[RADIO_DTMF_RX_HIST][RADIO_DTMF_RX_LEN + 1];	// the last strings, newest first
+	uint8_t inhibit;		// DTMF_INHIBIT_* (dtmf_cfg.h): stunned or killed by a remote code
+	bool selcall;			// the channel waits for its selective call code: the speaker stays shut
+	bool selcall_open;		// ... the code came: the speaker follows the squelch until the gate closes
+} radio_dtmf_rx_view_t;
+#endif
+
 #if CONFIG_MDC1200
 // MDC-1200 unit names (GPL fork, N2UGS), kept apart from the digital IDs (DMR, P25) and per zone, since an MDC ID is
 // only unique on its own system: a name is the private contact or DMR ID database entry at
@@ -654,6 +674,9 @@ typedef struct {
 #endif
 #if CONFIG_FIRE_TONES
 	radio_fire_view_t fire;
+#endif
+#if CONFIG_DTMF_RX
+	radio_dtmf_rx_view_t dtmf_rx;
 #endif
 #if CONFIG_DMR_TRUNK
 	radio_t3_brief_t t3;
@@ -882,6 +905,13 @@ void radio_req_tone_burst_key(bool down);
 // A DTMF key down / up (CONFIG_DTMF; radio-features.md 3.7): digit '0'-'9', '*', '#', 'A'-'D'. Ignored unless the
 // view's dtmf_ready; the tone lasts at least RADIO_DTMF_MIN_MS. The input task sends the keypad's edges (any task)
 void radio_req_dtmf(char digit, bool down);
+// DTMF receive (N2UGS): RADIO_DTMF_SEL_CLOSE shuts an open selective call channel again (a key pressed), and
+// RADIO_DTMF_SEL_REVIVE clears a remote stun or kill on the radio itself (Settings)
+#define RADIO_DTMF_SEL_CLOSE	0
+#define RADIO_DTMF_SEL_REVIVE	1
+void radio_req_dtmf_sel(uint8_t cmd);
+// The view's dtmf_rx.selcall_open as last published, cheap for the UI's key handling (false without CONFIG_DTMF_RX)
+bool radio_dtmf_sel_open(void);
 // The view's dtmf_ready as last published, cheap for the input task (false without CONFIG_DTMF)
 bool radio_dtmf_ready(void);
 // Speaker volume steps (radio-features.md 4.2): 0 (mute) .. RADIO_VOLUME_MAX, passed to hal_radio_t.volume() as a

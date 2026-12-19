@@ -2600,6 +2600,11 @@ void ui_app_key(const input_event_t *ev)
 		if (ev->action != ACT_PTT)
 			return;
 	}
+#if CONFIG_DTMF_RX
+	// N2UGS: an open selective call channel shuts again at any key but PTT (PTT answers, and the gate stays open)
+	if (ev->action != ACT_PTT && ev->gesture == GESTURE_PRESS && ui_svc_dtmf_sel_open())
+		ui_svc_dtmf_sel(RADIO_DTMF_SEL_CLOSE);
+#endif
 	last_use_ms = now;
 	off_warned = false;
 	if (ev->action == ACT_PTT && ev->gesture == GESTURE_DOWN && ui_st.locked && !ui_st.ptt_locked) {
@@ -3138,6 +3143,33 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 		if (v->fire.last_ms != 0 && v->fire.name[0] != '\0') {	// cleared, not paged: no banner
 			banner(UI_BANNER_FIRE, true, 0, TR(FIRE_BANNER_TITLE, "Fire/EMS PAGE"), v->fire.name);
 			vibrate(UI_VIBE_CALL);
+		}
+	}
+#endif
+#if CONFIG_DTMF_RX
+	// DTMF receive (N2UGS): the radio task beeped; a selective call, a remote stun / kill or a revive gets a banner
+	static uint16_t dtmf_seen;
+	if (v->dtmf_rx.seq != dtmf_seen) {
+		dtmf_seen = v->dtmf_rx.seq;
+		const char *who = v->dtmf_rx.name[0] ? v->dtmf_rx.name : v->dtmf_rx.text;
+		switch (v->dtmf_rx.event) {
+		case RADIO_DTMF_EV_SELCALL:
+			banner(UI_BANNER_INFO, false, 0, "SELCALL", who);
+			vibrate(UI_VIBE_CALL);
+			break;
+		case RADIO_DTMF_EV_STUN:
+			banner(UI_BANNER_INFO, true, 0, TR(DTMF_TX_INHIBITED, "TX INHIBITED"),
+			       TR(DTMF_BANNER_STUN, "Remote stun code"));
+			break;
+		case RADIO_DTMF_EV_KILL:
+			banner(UI_BANNER_INFO, true, 0, TR(DTMF_RADIO_DISABLED, "RADIO DISABLED"),
+			       TR(DTMF_BANNER_KILL, "Remote kill code"));
+			break;
+		case RADIO_DTMF_EV_REVIVE:
+			banner(UI_BANNER_INFO, false, 0, TR(DTMF_BANNER_REVIVED, "Radio revived"), NULL);
+			break;
+		default:
+			break;
 		}
 	}
 #endif

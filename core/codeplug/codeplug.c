@@ -1439,6 +1439,41 @@ void codeplug_boot_text(char line1[CODEPLUG_NAME_LEN + 1], char line2[CODEPLUG_N
 	storage_unlock();
 }
 
+#if CONFIG_DTMF_RX
+// DTMF contacts (open-firmware-cps.md 7.3.7): 63 records of a 16-byte name and 16 digit bytes (0-9, A-D, *, #), 0xFF
+// ending the code. One string a lookup: read on demand
+#define DTMF_CONTACTS	EE(0x2F88u)
+#define DTMF_CONTACT_N	63u
+
+bool codeplug_dtmf_contact_find(const char *digits, char out[CODEPLUG_NAME_LEN + 1])
+{
+	static const char map[16] = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', '*', '#' };
+	out[0] = '\0';
+	size_t want = strlen(digits);
+	if (want == 0 || want > 16) {
+		return false;
+	}
+	bool found = false;
+	storage_lock();
+	for (uint32_t n = 0; source == CODEPLUG_OPENFW && n < DTMF_CONTACT_N && !found; n++) {
+		uint8_t r[32];
+		if (!flash_read(DTMF_CONTACTS + n * 32u, r, sizeof(r)) || r[0] == 0x00 || r[0] == 0xFF) {
+			continue;
+		}
+		size_t k = 0;
+		while (k < 16 && r[16 + k] < 16 && k < want && map[r[16 + k]] == digits[k]) {
+			k++;
+		}
+		if (k == want && (k == 16 || r[16 + k] >= 16)) {
+			copy_name(out, r, CODEPLUG_NAME_LEN);
+			found = true;
+		}
+	}
+	storage_unlock();
+	return found;
+}
+#endif
+
 #if CONFIG_APRS_AFSK
 // APRS configuration records (the AX.25 half reads them) (open-firmware-cps.md 7.3.8)
 #define APRS_BASE	EE(0x1588u)

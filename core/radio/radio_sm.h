@@ -11,6 +11,10 @@
 #if CONFIG_FIRE_TONES
 #include "mdc/firetone.h"
 #endif
+#if CONFIG_DTMF_RX
+#include "dtmf/dtmf_rx.h"
+#include "dtmf/dtmf_sel.h"
+#endif
 #if CONFIG_MONITOR_SCAN
 #include "radio/monitor_session.h"
 #if CONFIG_CW
@@ -41,6 +45,7 @@
 #define RADIO_SM_CW		(CONFIG_HOTSPOT || CONFIG_SFR_CWID)	// the CW keyer (radio_sm.c)
 // MDC-1200 IDs decoded from an FM channel's receive audio (radio-features.md 3.8): the board's AFSK receive path
 #define RADIO_MDC_RX		(CONFIG_MDC1200 && CONFIG_APRS_RX)
+#define RADIO_DTMF_RX		(CONFIG_DTMF_RX && RADIO_MDC_RX)	// DTMF receive listens through MDC-1200's audio
 #define RADIO_MDC_RX_LEAD_MS	1000u	// an ID heard this long before the squelch opened belongs to that reception
 #define RADIO_POLL_MS		25	// status poll and squelch period
 #define RADIO_RETUNE_SETTLE_MS	400	// RREQ_RETUNE: tune once the reference trim has held this long
@@ -200,6 +205,7 @@ typedef enum {
 	RREQ_VOLUME_OVERRIDE,	// arg: the step over the knob, -1 = back to the knob
 	RREQ_VFO_COPY,		// the channel's settings into the VFO, and open it (CONFIG_VFO); no-op in the VFO
 	RREQ_DTMF,		// arg: the digit (ASCII) in bits 7:0, bit 8 = key down (0 = up)
+	RREQ_DTMF_SEL,		// arg: RADIO_DTMF_SEL_* (CONFIG_DTMF_RX)
 	RREQ_DUAL,		// dual watch (CONFIG_DUAL_WATCH): arg channel A, arg2 channel B, radio_dual_arg()
 	RREQ_RETUNE,		// tune the current frequency again (the reference trim changed: radio/ref_trim.h)
 	RREQ_VFO_TX,		// arg: the VFO's TX Hz, 0 = simplex (its RX frequency)
@@ -529,6 +535,11 @@ typedef struct {
 	firetone_t fire;		// fire tones (N2UGS): this channel's departments and the decoder
 	uint16_t fire_ch;		// the channel fire was loaded for, 0xFFFF: not loaded
 	bool fire_on;			// the channel watches departments
+#endif
+#if CONFIG_DTMF_RX
+	dtmf_rx_t dtmfr;		// DTMF receive (N2UGS): the decoder on the channel's receive audio
+	dtmf_gate_t dtmf_gate;		// the selective call gate
+	uint32_t dtmf_key;		// the channel the strings were heard on: its number, or the VFO's RX Hz
 #endif
 #if CONFIG_DTMF
 	bool dtmf_held;			// the key of the digit sounding (view.dtmf) is still down

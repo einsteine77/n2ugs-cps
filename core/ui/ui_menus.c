@@ -8311,7 +8311,8 @@ static const ui_scr_def_t tone_scan_screen = {
 
 typedef enum { ST_TOGGLE, ST_LIST, ST_NUMBER, ST_ACTION } set_type_t;
 enum { SA_DIAG, SA_FIRMWARE, SA_CODEPLUG, SA_RESET, SA_MY_RADIO, SA_CRASH, SA_LANGUAGE, SA_HARDWARE, SA_FIXED_POS, SA_DATA_SERVICES,
-       SA_BL_TEST, SA_PIN_CHANGE, SA_PIN_REMOVE, SA_PIN_CPS_SETUP, SA_PIN_CPS_ACCESS, SA_READ_PIN_SET, SA_READ_PIN_REMOVE };
+       SA_BL_TEST, SA_PIN_CHANGE, SA_PIN_REMOVE, SA_PIN_CPS_SETUP, SA_PIN_CPS_ACCESS, SA_READ_PIN_SET, SA_READ_PIN_REMOVE,
+       SA_DTMF_REVIVE };
 
 typedef struct {
 	tr_id_t name;			// TRN; TR_NONE for a key's row (set_name)
@@ -8899,6 +8900,10 @@ static const set_item_t s_my_radio[] = {
 	ACTION(TRN(PIN_MENU_CPS_ACCESS, "Unlock or relock programming"), "codeplug cps password", SA_PIN_CPS_ACCESS),
 #endif
 #endif
+#if CONFIG_DTMF_RX
+	// N2UGS: a remote DTMF stun or kill cleared on the radio itself (the startup PIN, when set, already guards it)
+	ACTION(TRN(DTMF_REVIVE_MENU, "Clear DTMF stun/kill"), "dtmf stun kill revive inhibit disabled", SA_DTMF_REVIVE),
+#endif
 	// Also in Advanced, where users didn't look for it
 	ACTION(TRN(TITLE_ABOUT, "About"), "firmware version release build date", SA_FIRMWARE),
 };
@@ -9366,6 +9371,12 @@ static void group_select(uint16_t i, bool hold)
 		case SA_FIRMWARE: ui_push(SCR_ABOUT, 0); break;
 		case SA_CODEPLUG: ui_push(SCR_INFO, INFO_CODEPLUG); break;
 		case SA_MY_RADIO: ui_push(SCR_DMR_ID, 0); break;
+#if CONFIG_DTMF_RX
+		case SA_DTMF_REVIVE:
+			ui_svc_dtmf_sel(RADIO_DTMF_SEL_REVIVE);
+			ui_toast(TR(DTMF_REVIVE_DONE, "DTMF stun/kill cleared"));
+			break;
+#endif
 #if CONFIG_STARTUP_PIN
 		case SA_READ_PIN_SET: ui_pin_menu(UI_PIN_READ_SET); break;
 		case SA_READ_PIN_REMOVE: ui_pin_menu(UI_PIN_READ_REMOVE); break;

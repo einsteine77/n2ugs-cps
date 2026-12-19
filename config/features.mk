@@ -406,6 +406,17 @@ $(error FIRE_TONES needs MDC1200=y (its receive audio path))
 endif
 endif
 
+# DTMF receive (N2UGS): touch tones decoded on FM channels that ask for it, the caller's ANI on Home, selective call
+# and remote stun / kill / revive codes (core/dtmf). It listens through MDC-1200's receive path and takes its codes
+# from DTMF_PTTID's signaling record, so it needs both
+CONFIG_DTMF_RX ?= $(if $(and $(filter y,$(CONFIG_MDC1200)),$(filter y,$(CONFIG_DTMF_PTTID))),y,n)
+ifeq ($(CONFIG_DTMF_RX),y)
+ifneq ($(CONFIG_MDC1200)$(CONFIG_DTMF_PTTID),yy)
+$(error DTMF_RX needs MDC1200=y (its receive audio path) and DTMF_PTTID=y (its codes))
+endif
+endif
+FEATURES += DTMF_RX
+
 # APRS Map (N2UGS): an offline street map from the data flash (written by the CPS's APRS Map page) with the heard
 # stations on it, or a radar view (core/ui/ui_aprs_map.c). On with the display styles: the N2UGS build's
 CONFIG_APRS_MAP ?= $(CONFIG_W2_STYLES)

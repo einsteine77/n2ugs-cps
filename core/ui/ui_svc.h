@@ -243,6 +243,10 @@ void ui_svc_vibrate(uint8_t vibe);
 void ui_svc_ptt_block(bool blocked);
 // Keys locked: DTMF keys send nothing during FM TX (radio-features.md 3.7). Weak no-op without the input layer
 void ui_svc_dtmf_block(bool blocked);
+// DTMF receive (N2UGS): RADIO_DTMF_SEL_CLOSE shuts an open selective call channel, RADIO_DTMF_SEL_REVIVE clears a
+// remote stun or kill; and whether a selective call channel is open now. Weak no-ops without the radio core
+void ui_svc_dtmf_sel(uint8_t cmd);
+bool ui_svc_dtmf_sel_open(void);
 // Keys locked with Settings > Key lock > Knob when locked Off: the radio holds its level and ignores the volume knob; false
 // follows the knob again. Weak no-op without the radio core
 void ui_svc_volume_hold(bool hold);

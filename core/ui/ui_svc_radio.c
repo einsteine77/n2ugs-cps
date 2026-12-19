@@ -663,6 +663,16 @@ void ui_svc_dtmf_block(bool blocked)
 	input_set_dtmf_block(blocked);
 }
 
+void ui_svc_dtmf_sel(uint8_t cmd)
+{
+	radio_req_dtmf_sel(cmd);
+}
+
+bool ui_svc_dtmf_sel_open(void)
+{
+	return radio_dtmf_sel_open();
+}
+
 void ui_svc_volume_hold(bool hold)
 {
 	radio_req_volume_hold(hold);

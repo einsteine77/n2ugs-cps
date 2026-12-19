@@ -996,6 +996,11 @@ static int16_t rx_sens_level(const radio_sm_t *sm)
 	return sm->view.rssi_dbm;
 }
 
+#if RADIO_DTMF_RX
+#define RX_VOICE_OPEN(o)	((o) && dtmf_cfg()->inhibit != DTMF_INHIBIT_KILL)	// a remote kill mutes voice (N2UGS)
+#else
+#define RX_VOICE_OPEN(o)	(o)
+#endif
 static void rx_sens_gate(radio_sm_t *sm, uint32_t now_ms)
 {
 	bool call = digital_call_plays(sm);
@@ -1007,7 +1012,7 @@ static void rx_sens_gate(radio_sm_t *sm, uint32_t now_ms)
 	} else if (!call && sm->rxs_call) {
 		sm->rxs_call = false;
 		sm->rxs_open = true;
-		voice_audio_gate(true);
+		voice_audio_gate(RX_VOICE_OPEN(true));
 		return;
 	}
 	if (!call || sm->rxs_decided) {
@@ -1029,8 +1034,27 @@ static void rx_sens_gate(radio_sm_t *sm, uint32_t now_ms)
 	}
 	sm->rxs_decided = true;
 	sm->rxs_open = floor_dbm == INT16_MIN || level >= floor_dbm;
-	voice_audio_gate(sm->rxs_open);
+	voice_audio_gate(RX_VOICE_OPEN(sm->rxs_open));
 }
+
+#if RADIO_DTMF_RX
+// DTMF receive (N2UGS): the channel decodes touch tones (to show them, or for its selective call)
+static bool dtmf_watching(const radio_sm_t *sm)
+{
+	return sm->view.ch.mode == RADIO_MODE_FM && (sm->view.ch.dtmf_decode || sm->view.ch.dtmf_selcall);
+}
+
+static bool dtmf_killed(void)
+{
+	return dtmf_cfg()->inhibit == DTMF_INHIBIT_KILL;
+}
+
+// The speaker stays shut: a remote kill, or a selective call channel whose code hasn't come
+static bool dtmf_shut(const radio_sm_t *sm)
+{
+	return dtmf_killed() || (dtmf_watching(sm) && sm->view.ch.dtmf_selcall && !sm->dtmf_gate.open);
+}
+#endif
 
 // Speaker and LEDs follow the state; only changes go to the board
 // FM: the board's speaker path follows the squelch (or the monitor). DMR voice goes out as PCM from the vocoder
@@ -1048,6 +1072,14 @@ static void outputs(radio_sm_t *sm)
 #if RADIO_MDC_RX
 	if (sm->mdc_mute) {
 		open = false;	// an MDC-1200 burst's data: the speaker off, the call still shown (GPL fork, N2UGS)
+	}
+#endif
+#if RADIO_DTMF_RX
+	if (dtmf_shut(sm)) {
+		open = false;	// N2UGS: the carrier is still shown (green), the speaker waits for the code
+	}
+	if (dtmf_killed()) {
+		voice_audio_gate(false);	// a kill mutes digital voice too (a revive opens it again: dtmf_act)
 	}
 #endif
 #if CONFIG_P25
@@ -7615,11 +7647,126 @@ static void fire_paged(radio_sm_t *sm, uint8_t entry, uint32_t now_ms)
 }
 #endif
 
+#if RADIO_DTMF_RX
+// DTMF receive (N2UGS, core/dtmf): a string heard. Shown when the channel decodes touch tones; the selective call code
+// opens a selective call channel's gate; a remote stun / kill / revive code changes the radio's inhibit state
+static void dtmf_act_beep(radio_sm_t *sm, uint8_t act)
+{
+#if CONFIG_BEEP
+	static const beep_seg_t sel[] = { { 1000, 150 }, { 0, 60 }, { 1000, 150 } };
+	static const beep_seg_t inh[] = { { 440, 500 } };
+	static const beep_seg_t rev[] = { { 660, 120 }, { 0, 40 }, { 880, 120 } };
+	const beep_seg_t *s = act == DTMF_ACT_SELCALL ? sel : act == DTMF_ACT_REVIVE ? rev : inh;
+	uint8_t n = act == DTMF_ACT_SELCALL || act == DTMF_ACT_REVIVE ? 3u : 1u;
+	beep_play_custom(s, n, beep_level_now(sm), beep_shared_now());
+#else
+	(void)sm, (void)act;
+#endif
+}
+
+static void dtmf_act(radio_sm_t *sm, uint8_t act)
+{
+	radio_dtmf_rx_view_t *v = &sm->view.dtmf_rx;
+	if (act == DTMF_ACT_SELCALL) {
+		dtmf_gate_open(&sm->dtmf_gate);
+		v->event = RADIO_DTMF_EV_SELCALL;
+	} else if (act != DTMF_ACT_NONE) {
+		uint8_t was = dtmf_cfg()->inhibit, now = dtmf_sel_inhibit(was, act);
+		if (now != was) {
+			dtmf_cfg_set_inhibit(now);
+		}
+		if (now == DTMF_INHIBIT_NONE) {
+			voice_audio_gate(sm->rxs_open);	// a kill had shut it
+		}
+		v->inhibit = now;
+		v->event = act == DTMF_ACT_STUN ? RADIO_DTMF_EV_STUN : act == DTMF_ACT_KILL ? RADIO_DTMF_EV_KILL :
+			   RADIO_DTMF_EV_REVIVE;
+	}
+	if (act != DTMF_ACT_NONE) {
+		dtmf_act_beep(sm, act);
+	}
+	outputs(sm);
+}
+
+static void dtmf_heard(radio_sm_t *sm, uint32_t now_ms)
+{
+	radio_dtmf_rx_view_t *v = &sm->view.dtmf_rx;
+	const char *s = sm->dtmfr.done;
+	uint8_t act = dtmf_sel_match(dtmf_cfg(), s, sm->view.ch.dtmf_selcall);
+	if (!sm->view.ch.dtmf_decode && act == DTMF_ACT_NONE) {
+		return;		// a selective call channel only: other strings aren't shown
+	}
+	memcpy(v->text, s, sizeof v->text);
+	v->text[RADIO_DTMF_RX_LEN] = '\0';
+	(void)codeplug_dtmf_contact_find(v->text, v->name);
+	memmove(v->hist[1], v->hist[0], sizeof v->hist[0] * (RADIO_DTMF_RX_HIST - 1u));
+	memcpy(v->hist[0], v->text, sizeof v->hist[0]);
+	v->last_ms = now_ms != 0 ? now_ms : 1;
+	v->channel = sm->view.vfo ? 0 : sm->view.channel_number;
+	v->event = RADIO_DTMF_EV_STRING;
+	dtmf_act(sm, act);
+	v->seq++;
+	changed(sm);
+}
+
+// Every poll: a new channel starts afresh, the selective call gate follows the squelch, the view follows the settings
+static void dtmfr_poll(radio_sm_t *sm, uint32_t now_ms)
+{
+	radio_dtmf_rx_view_t *v = &sm->view.dtmf_rx;
+	uint32_t key = sm->view.vfo ? sm->view.ch.rx_hz : sm->view.channel_number;
+	bool touched = false;
+	if (key != sm->dtmf_key) {
+		sm->dtmf_key = key;
+		dtmf_rx_init(&sm->dtmfr);
+		dtmf_gate_close(&sm->dtmf_gate);
+		v->text[0] = v->name[0] = '\0';
+		v->last_ms = 0;
+		touched = true;
+	}
+	bool was = sm->dtmf_gate.open;
+	if (dtmf_gate_update(&sm->dtmf_gate, sm->view.state == RS_RX || sm->view.state == RS_TX, now_ms) != was) {
+		touched = true;		// our own reply keeps it open; 5 s after the last carrier it shuts
+	}
+	bool sel = dtmf_watching(sm) && sm->view.ch.dtmf_selcall;
+	uint8_t inh = dtmf_cfg()->inhibit;
+	if (v->selcall != sel || v->selcall_open != sm->dtmf_gate.open || v->inhibit != inh) {
+		v->selcall = sel;
+		v->selcall_open = sm->dtmf_gate.open;
+		v->inhibit = inh;
+		touched = true;
+	}
+	if (touched) {
+		outputs(sm);
+		changed(sm);
+	}
+}
+
+// RREQ_DTMF_SEL: a key shut an open selective call channel, or Settings cleared a remote stun or kill
+static void dtmf_sel_req(radio_sm_t *sm, int32_t cmd)
+{
+	if (cmd == RADIO_DTMF_SEL_REVIVE) {
+		if (dtmf_cfg()->inhibit != DTMF_INHIBIT_NONE) {
+			dtmf_act(sm, DTMF_ACT_REVIVE);
+			sm->view.dtmf_rx.seq++;
+			changed(sm);
+		}
+	} else if (sm->dtmf_gate.open) {
+		dtmf_gate_close(&sm->dtmf_gate);
+		sm->view.dtmf_rx.selcall_open = false;
+		outputs(sm);
+		changed(sm);
+	}
+}
+#define DTMFR_ON(sm)	dtmf_watching(sm)
+#else
+#define DTMFR_ON(sm)	false
+#endif
+
 static bool mdc_rx_wanted(const radio_sm_t *sm)
 {
 	const channel_t *ch = &sm->view.ch;
 	const hal_afsk_t *h = board.afsk;
-	if (ch->mode != RADIO_MODE_FM || (!mdc_decodes(sm) && !fire_watching(sm)) ||
+	if (ch->mode != RADIO_MODE_FM || (!mdc_decodes(sm) && !fire_watching(sm) && !DTMFR_ON(sm)) ||
 	    sm->view.state == RS_TX || sm->view.state == RS_TX_DENIED || sm->ptt || sm->hotspot || sm->view.am ||
 	    sm->view.bcast || sm->aprs_phase != APRS_RF_OFF || h == NULL || h->rx_start == NULL || h->rx_read == NULL ||
 	    h->rx_rate_hz != MDC1200_DEC_RATE) {
@@ -7635,6 +7782,9 @@ static void mdc_rx_stop(radio_sm_t *sm)
 {
 #if CONFIG_FIRE_TONES
 	firetone_reset(&sm->fire);
+#endif
+#if RADIO_DTMF_RX
+	dtmf_rx_init(&sm->dtmfr);	// a string cut off by our own transmission, or the channel's change, is dropped
 #endif
 	if (sm->mdc_rx) {
 		if (board.afsk->rx_stop != NULL) {
@@ -7700,6 +7850,9 @@ static void mdc_rx_service(radio_sm_t *sm, uint32_t now_ms)
 		fire_refresh(sm);	// not at every stop of a moving scan: each would read flash
 	}
 #endif
+#if RADIO_DTMF_RX
+	dtmfr_poll(sm, now_ms);
+#endif
 	if (!mdc_rx_wanted(sm)) {
 		mdc_rx_stop(sm);
 		return;
@@ -7716,7 +7869,15 @@ static void mdc_rx_service(radio_sm_t *sm, uint32_t now_ms)
 	uint16_t max, n;
 	int16_t *buf = aprs_rx_samples(&max);
 	bool mdc_on = mdc_decodes(sm);
+	bool dtmf_on = DTMFR_ON(sm);
 	while ((n = board.afsk->rx_read(buf, max)) != 0) {
+#if RADIO_DTMF_RX
+		if (dtmf_on && (dtmf_rx_feed(&sm->dtmfr, buf, n) & DTMF_RX_DONE) != 0) {
+			dtmf_heard(sm, now_ms);
+		}
+#else
+		(void)dtmf_on;
+#endif
 #if CONFIG_FIRE_TONES
 		if (sm->fire_on) {
 			uint8_t page = firetone_feed(&sm->fire, buf, n);
@@ -12430,6 +12591,11 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 		break;
 	case RREQ_TONE_BURST:
 		tone_burst(sm, req->arg != 0, req->arg2, now_ms);
+		break;
+#endif
+#if RADIO_DTMF_RX
+	case RREQ_DTMF_SEL:
+		dtmf_sel_req(sm, req->arg);
 		break;
 #endif
 #if CONFIG_DTMF
