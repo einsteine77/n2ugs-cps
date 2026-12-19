@@ -1061,13 +1061,11 @@ static void draw_mark(int cx, int cy, int r)
 	}
 }
 
-// The wordmark: "Radio" in the accent color, "Foundry" in the text color, centered; returns its height
-static int draw_wordmark(const font_t *f, int y)
+// The wordmark (W2_PRODUCT_SHORT, the name the start screen was sized for) in the accent color, centered; returns its
+// height
+static int draw_wordmark(const font_t *f, const char *word, int y)
 {
-	int w1 = gfx_text_width(f, "Radio") + 1, w = w1 + gfx_text_width(f, "Foundry");
-	int x = (gfx_width() - w) / 2;
-	gfx_text(f, x, y, "Radio", gfx_bpp() == 1 ? ui_col.fg : AMBER);
-	gfx_text(f, x + w1, y, "Foundry", ui_col.fg);
+	gfx_text(f, (gfx_width() - gfx_text_width(f, word)) / 2, y, word, gfx_bpp() == 1 ? ui_col.fg : AMBER);
 	return f->h;
 }
 
@@ -1233,8 +1231,10 @@ static bool draw_n2ugs_splash(const char *board_name, const char *version, const
 	if (gfx_bpp() < 4 || w < E + 8 || h < E + 64)
 		return false;
 	const char *lines[2] = { l1 != NULL ? l1 : "", l2 != NULL ? l2 : "" };
-	const font_t *f1 = gfx_text_width(L->large, lines[0]) <= w - 4 ? L->large : L->medium;
-	const font_t *f2 = L->medium;
+	// The owner's lines as large as they fit whole (the stub entry's "PC Loader Connected" takes the small font)
+	const font_t *f1 = gfx_text_width(L->large, lines[0]) <= w - 4 ? L->large :
+		gfx_text_width(L->medium, lines[0]) <= w - 4 ? L->medium : L->small;
+	const font_t *f2 = gfx_text_width(L->medium, lines[1]) <= w - 4 ? L->medium : L->small;
 	int gap = h >= 280 ? 14 : 6;
 	int total = E + (lines[0][0] ? gap + f1->h : 0) + (lines[1][0] ? f2->h : 0);
 	int y = (h - L->tiny->h - total) / 2;
@@ -1372,11 +1372,10 @@ void ui_draw_splash(const char *board_name, const char *version, const char *lin
 		int sw = side_w, ww = gfx_text_width(wf, word);
 		int x0 = (w - sw - ww) / 2, row_h = 2 * side_r > wf->h ? 2 * side_r : wf->h;
 		draw_mark(x0 + (sw - 4) / 2, y + row_h / 2, side_r);
-		gfx_text(wf, x0 + sw, y + (row_h - wf->h) / 2, "Radio", gfx_bpp() == 1 ? ui_col.fg : AMBER);
-		gfx_text(wf, x0 + sw + gfx_text_width(wf, "Radio") + 1, y + (row_h - wf->h) / 2, "Foundry", ui_col.fg);
+		gfx_text(wf, x0 + sw, y + (row_h - wf->h) / 2, word, gfx_bpp() == 1 ? ui_col.fg : AMBER);
 		y += row_h;
 	} else
-		y += draw_wordmark(wf, y);
+		y += draw_wordmark(wf, word, y);
 	gfx_hline(w / 2 - w / 6, y + gap / 2, w / 3, gfx_bpp() == 1 ? ui_col.fg : ORANGE);
 	y += gap;
 	if (n_lines > 0) {
