@@ -459,7 +459,6 @@ void codec2_fixed_3200_encode(struct CODEC2 *c2, unsigned char *bits, short spee
 #define DEC_BG_MARGIN (2041)		// 6 dB
 #define DEC_LPC_CORR (10170)		// log2(1/0.032^2) Q10
 #define DEC_WO_150HZ_Q16 629146		// pi*150/4000 rad: 9.6 bins, Q16
-#define DEC_CULL (20406)		// 60 dB, log2 power Q10: harmonics further under the strongest aren't synthesised
 
 // Generated tables for the fixed-point 3200 decoder (dec-tools/gentab.py)
 // cos(2*pi*i/1024), Q15: the twiddles of the spectral envelope and the harmonic oscillators
@@ -681,24 +680,41 @@ static const uint32_t dec_log2_tab[257] = {
 
 _Static_assert(sizeof(float) == sizeof(int32_t), "the overlap-add history borrows the float Sn_ buffer");
 
+// a * b for 16-bit a and b: on C-SKY the 16x16 multiply (mulsh), which the compiler loses once it keeps the operands
+// in 32-bit registers
+static inline __attribute__((always_inline)) int32_t dec_mul16(int32_t a, int32_t b)
+{
+#if defined(__csky__)
+	int32_t r;
+	__asm__("mulsh %0, %1, %2" : "=r"(r) : "r"(a), "r"(b));
+	return r;
+#else
+	return (int32_t)(int16_t)a * (int16_t)b;
+#endif
+}
+
 static int dec_msb(uint32_t x)
 {
 	return 31 - __builtin_clz(x);
 }
 
 // log2(x), Q10, x > 0
-RFOUNDRY_FAST_CODE static int32_t dec_log2(uint32_t x)
+static inline __attribute__((always_inline)) int32_t dec_log2_in(uint32_t x)
 {
 	int msb = dec_msb(x);
 	uint32_t m = msb >= 31 ? x : x << (31 - msb);
-	unsigned i = (m >> 23) & 255, f = (m >> 15) & 255;
-	uint32_t v = dec_log2_tab[i] + (((dec_log2_tab[i + 1] - dec_log2_tab[i]) * f) >> 8);
+	unsigned i = (((m >> 22) & 511) + 1) >> 1;	// the nearest entry: within 0.003 of an octave, 0.01 dB
 
-	return msb * DEC_LQ + (int32_t)(v >> 6);
+	return msb * DEC_LQ + (int32_t)(dec_log2_tab[i] >> 6);
 }
 
-// log2(re^2 + im^2), Q10, with an extra scale 2^(2*shift) taken out by the caller
-RFOUNDRY_FAST_CODE static int32_t dec_log2_pow(int32_t re, int32_t im)
+RFOUNDRY_FAST_CODE static int32_t dec_log2(uint32_t x)
+{
+	return dec_log2_in(x);
+}
+
+// log2(re^2 + im^2), Q10
+static inline __attribute__((always_inline)) int32_t dec_log2_pow(int32_t re, int32_t im)
 {
 	uint32_t ar = re < 0 ? 0u - (uint32_t)re : (uint32_t)re, ai = im < 0 ? 0u - (uint32_t)im : (uint32_t)im;
 	uint32_t mx = ar > ai ? ar : ai;
@@ -713,7 +729,9 @@ RFOUNDRY_FAST_CODE static int32_t dec_log2_pow(int32_t re, int32_t im)
 		ar <<= -s;
 		ai <<= -s;
 	}
-	return dec_log2(ar * ar + ai * ai) + 2 * s * DEC_LQ;
+	int32_t r = (int32_t)ar, i = (int32_t)ai;	// under 2^15: 16x16 squares
+
+	return dec_log2_in((uint32_t)(dec_mul16(r, r) + dec_mul16(i, i))) + 2 * s * DEC_LQ;
 }
 
 // 2^(l/1024) for l <= 0, Q16 (0 below 2^-16)
@@ -734,12 +752,11 @@ RFOUNDRY_FAST_CODE static uint32_t dec_exp2_q23(int32_t l)
 {
 	if (l < -23 * DEC_LQ)
 		return 0;
+	l += 2;				// the nearest entry (within 0.006 dB)
 	int32_t ip = l >> 10;		// floor
-	uint32_t f = (uint32_t)(l - ip * DEC_LQ);	// 0..1023
-	unsigned i = f >> 2, r = f & 3;
-	uint32_t v = dec_exp2_tab[i] + (((dec_exp2_tab[i + 1] - dec_exp2_tab[i]) * r) >> 2);	// Q15
+	unsigned i = (unsigned)(l - ip * DEC_LQ) >> 2;
 
-	return (v << 8) >> -ip;
+	return (dec_exp2_tab[i] << 8) >> -ip;
 }
 
 // 2^(l/1024) as an integer, saturated at limit
@@ -880,138 +897,282 @@ typedef struct {
 } dec_frame_t;
 
 // The hot loops run from SRAM; the rest of the frame from flash
-// A at the even bins and both log spectra, the odd bins interpolated
-RFOUNDRY_FAST_CODE static void dec_bins(const int16_t *ah, const int16_t *al, const int16_t *wh, const int16_t *wl, int sa,
-	int32_t *are, int32_t *aim, int32_t *lp, int32_t *lw)
+// sum_n h_n e^(-j 2 pi b n / 512) (h: 11 taps) at the bins b = k, 128+k, 128-k, 256-k (x[0..3]), every product 16x16
+// bits. The taps are summed by n mod 4 (parts S_r, r = 0..3; each part 3 taps, shifted down sh): with
+// t = 2 pi k n / 512, bin 128+k is sum (-j)^r S_r, bin 128-k sum (-j)^r conj(S_r) and bin 256-k sum (-1)^r conj(S_r),
+// so one pass over the taps gives four bins (a quarter of the products of evaluating each bin)
+static inline __attribute__((always_inline)) void dec_dft4(const int16_t *h, int k, int sh, int32_t *xr, int32_t *xi)
 {
-	for (int k = 0; k <= 64; k += 2) {	// the even bins
-		int32_t sr[4], si[4], tr[4], ti[4];
-		// n = 0: cos 1, sin 0
-		sr[0] = ah[0] * 32767 + ((al[0] * 32767) >> 15);
-		tr[0] = wh[0] * 32767 + ((wl[0] * 32767) >> 15);
-		si[0] = ti[0] = 0;
-		sr[1] = si[1] = tr[1] = ti[1] = sr[2] = si[2] = tr[2] = ti[2] = sr[3] = si[3] = tr[3] = ti[3] = 0;
-#define DEC_TAP(n)								\
-		do {								\
-			unsigned x_ = 2u * (unsigned)k * (n);				\
-			int16_t c_ = dec_cos1024[x_ & 1023], s_ = dec_cos1024[(x_ + 768) & 1023];	\
-			sr[(n) & 3] += ah[n] * c_ + ((al[n] * c_) >> 15);	\
-			si[(n) & 3] -= ah[n] * s_ + ((al[n] * s_) >> 15);	\
-			tr[(n) & 3] += wh[n] * c_;				\
-			ti[(n) & 3] -= wh[n] * s_;				\
-		} while (0)
-		DEC_TAP(1); DEC_TAP(2); DEC_TAP(3); DEC_TAP(4); DEC_TAP(5);
-		DEC_TAP(6); DEC_TAP(7); DEC_TAP(8); DEC_TAP(9); DEC_TAP(10);
+	int32_t sr[4], si[4];
+	unsigned k2 = 2u * (unsigned)k;
+#define DEC_TAP(n)	do {							\
+		unsigned x_ = k2 * (n);						\
+		ar_ += dec_mul16(h[n], dec_cos1024[x_ & 1023]);			\
+		ai_ -= dec_mul16(h[n], dec_cos1024[(x_ + 768) & 1023]);		\
+	} while (0)
+#define DEC_PART(r, ...)	do {						\
+		int32_t ar_ = 0, ai_ = 0;					\
+		__VA_ARGS__;							\
+		sr[r] = ar_ >> sh;						\
+		si[r] = ai_ >> sh;						\
+	} while (0)
+	DEC_PART(0, ar_ = dec_mul16(h[0], 32767); DEC_TAP(4); DEC_TAP(8));
+	DEC_PART(1, DEC_TAP(1); DEC_TAP(5); DEC_TAP(9));
+	DEC_PART(2, DEC_TAP(2); DEC_TAP(6); DEC_TAP(10));
+	DEC_PART(3, DEC_TAP(3); DEC_TAP(7));
+#undef DEC_PART
 #undef DEC_TAP
-		// (-j)^r: 1, -j, -1, j. Bins: k (sum S), 128+k (sum (-j)^r S), 128-k (sum (-j)^r conj S),
-		// 256-k (sum (-1)^r conj S)
+	// (-j)^r: 1, -j, -1, j
+	xr[0] = sr[0] + sr[1] + sr[2] + sr[3];
+	xi[0] = si[0] + si[1] + si[2] + si[3];
+	xr[1] = sr[0] + si[1] - sr[2] - si[3];
+	xi[1] = si[0] - sr[1] - si[2] + sr[3];
+	xr[2] = sr[0] - si[1] - sr[2] + si[3];
+	xi[2] = -si[0] - sr[1] + si[2] + sr[3];
+	xr[3] = sr[0] - sr[1] + sr[2] - sr[3];
+	xi[3] = -si[0] + si[1] - si[2] + si[3];
+}
+
+// A at the even bins; the log spectrum Pw there (lp) and post filtered (lq) at every bin, the odd ones interpolated.
+// ah: A's taps, 14 bits (2^2 larger than W's: shifted out per part, 3 taps to a part keeping it under 2^31); wh: W's
+RFOUNDRY_FAST_CODE static void dec_bins(const int16_t *ah, const int16_t *wh, int sa,
+	int32_t *are, int32_t *aim, int32_t *lp, int32_t *lq, int32_t *mx)
+{
+	int32_t mp = DEC_LOG_NONE, mb = DEC_LOG_NONE;	// the largest of lp and of lq
+	int32_t xr[4], xi[4];
+	// W = A(z/0.5) is smooth (its features some 50 bins wide): its log power at every eighth bin, linear between
+	int32_t lwg[34];
+	for (int k = 0; k <= 64; k += 8) {
+		dec_dft4(wh, k, 0, xr, xi);
 		int bins[4] = { k, 128 + k, 128 - k, 256 - k };
-		int32_t xr[4], xi[4], yr[4], yi[4];
-		xr[0] = sr[0] + sr[1] + sr[2] + sr[3];
-		xi[0] = si[0] + si[1] + si[2] + si[3];
-		xr[1] = sr[0] + si[1] - sr[2] - si[3];
-		xi[1] = si[0] - sr[1] - si[2] + sr[3];
-		xr[2] = sr[0] - si[1] - sr[2] + si[3];
-		xi[2] = -si[0] - sr[1] + si[2] + sr[3];
-		xr[3] = sr[0] - sr[1] + sr[2] - sr[3];
-		xi[3] = -si[0] + si[1] - si[2] + si[3];
-		yr[0] = tr[0] + tr[1] + tr[2] + tr[3];
-		yi[0] = ti[0] + ti[1] + ti[2] + ti[3];
-		yr[1] = tr[0] + ti[1] - tr[2] - ti[3];
-		yi[1] = ti[0] - tr[1] - ti[2] + tr[3];
-		yr[2] = tr[0] - ti[1] - tr[2] + ti[3];
-		yi[2] = -ti[0] - tr[1] + ti[2] + tr[3];
-		yr[3] = tr[0] - tr[1] + tr[2] - tr[3];
-		yi[3] = -ti[0] + ti[1] - ti[2] + ti[3];
+		for (int q = 0; q < 4; q++)
+			lwg[bins[q] >> 3] = dec_log2_pow(xr[q], xi[q]) - 2 * sa * DEC_LQ;	// |W|^2
+	}
+	lwg[33] = lwg[32];
+	for (int k = 0; k <= 64; k += 2) {	// the even bins
+		dec_dft4(ah, k, 2, xr, xi);
+		int bins[4] = { k, 128 + k, 128 - k, 256 - k };
 		for (int q = 0; q < 4; q++) {
-			int b = bins[q];
+			int b = bins[q], g = b >> 3;
 			are[b] = xr[q];
 			aim[b] = xi[q];
 			int32_t pa = dec_log2_pow(xr[q], xi[q]) - 2 * sa * DEC_LQ;	// log2 |A|^2
-			lp[b] = -pa > DEC_PW_MAX ? DEC_PW_MAX : -pa;	// Pw = 1/|A|^2
-			lw[b] = dec_log2_pow(yr[q], yi[q]) - 2 * sa * DEC_LQ;
+			int32_t pw = -pa > DEC_PW_MAX ? DEC_PW_MAX : -pa;	// Pw = 1/|A|^2
+			int32_t ww = lwg[g] + (((lwg[g + 1] - lwg[g]) * (b & 7)) >> 3);
+			// Post filter: Pw *= (Ww*Pw)^beta, beta 0.2 (the energy is restored by dec_post)
+			int32_t r = ww <= DEC_LOG_NONE / 2 ? pw : ww + pw;
+			if (r > 150000)
+				r = 150000;
+			if (r < -150000)
+				r = -150000;
+			lp[b] = pw;
+			lq[b] = pw + ((r * 13107) >> 16);	// 32 bits: |r * 13107| < 2^31
+			if (pw > mp)
+				mp = pw;
+			if (lq[b] > mb)
+				mb = lq[b];
 		}
 	}
 
-	// The odd bins between: log powers the mean of their neighbours (A itself is evaluated where a harmonic's phase
-	// needs it)
-	// (4-point cubic: (9 (b-1) + 9 (b+1) - (b-3) - (b+3)) / 16, the spectrum mirrored at bins 0 and 256)
-	// Mirror bins -2 and 258 (as 2 and 254) for the ends
-	{
-		int32_t p0 = lp[2], w0 = lw[2], pe = lp[254], we = lw[254];
-		lp[1] = (9 * (lp[0] + lp[2]) - p0 - lp[4]) >> 4;
-		lw[1] = (9 * (lw[0] + lw[2]) - w0 - lw[4]) >> 4;
-		lp[255] = (9 * (lp[254] + lp[256]) - lp[252] - pe) >> 4;
-		lw[255] = (9 * (lw[254] + lw[256]) - lw[252] - we) >> 4;
-	}
+	// The odd bins between, of the filtered log spectrum only (the post filter is linear in the logs, so that is
+	// filtering the interpolated spectrum): 4-point cubic, (9 (b-1) + 9 (b+1) - (b-3) - (b+3)) / 16, the spectrum
+	// mirrored at bins 0 and 256 (bins -2 and 258 as 2 and 254). A itself is evaluated where a harmonic's phase needs it
+	lq[1] = (9 * (lq[0] + lq[2]) - lq[2] - lq[4]) >> 4;
+	lq[255] = (9 * (lq[254] + lq[256]) - lq[252] - lq[254]) >> 4;
+	if (lq[1] > mb)
+		mb = lq[1];
+	if (lq[255] > mb)
+		mb = lq[255];
 	for (int b = 3; b < 255; b += 2) {
-		int32_t sp = lp[b - 1] + lp[b + 1], sw_ = lw[b - 1] + lw[b + 1];
-		lp[b] = ((sp << 3) + sp - lp[b - 3] - lp[b + 3]) >> 4;
-		lw[b] = ((sw_ << 3) + sw_ - lw[b - 3] - lw[b + 3]) >> 4;
+		int32_t sq = lq[b - 1] + lq[b + 1];
+		lq[b] = ((sq << 3) + sq - lq[b - 3] - lq[b + 3]) >> 4;
+		if (lq[b] > mb)
+			mb = lq[b];
 	}
-	for (int b = 1; b < 256; b += 2)
-		if (lp[b] > DEC_PW_MAX)
-			lp[b] = DEC_PW_MAX;
+	mx[0] = mp;
+	mx[1] = mb;
 }
 
-// The post filter (lw becomes the filtered log spectrum) and the energies in linear form (pq, which may be lw: each
-// bin is read before it is written); returns the total and the largest bin (*mbp)
-RFOUNDRY_FAST_CODE static uint32_t dec_post(const int32_t *lp, int32_t *lw, uint32_t *pq, int32_t *mbp)
+// The filtered spectrum's energies in linear form, as their running sum cw (cw[k]: bins under k, the bass bins 1.96x,
+// all halved to stay in 32 bits; 257 values, which may be lq: each bin is read before it is written); returns the log2
+// gain (Q10) that gives the filtered spectrum the unfiltered one's energy (the unfiltered from its even bins), and the
+// largest bins (mx: of lp, of lq, from dec_bins)
+RFOUNDRY_FAST_CODE static int32_t dec_post(const int32_t *lp, const int32_t *lq, uint32_t *cw, const int32_t *mx)
 {
-	// Post filter: Pw *= (Ww*Pw)^beta, beta 0.2; energy kept, times E; +3 dB under 1 kHz
-	int32_t mb = DEC_LOG_NONE;
-	for (int k = 0; k < 256; k++) {
-		int32_t r = lw[k] <= DEC_LOG_NONE / 2 ? lp[k] : lw[k] + lp[k];
-		if (r > 150000)
-			r = 150000;
-		if (r < -150000)
-			r = -150000;
-		lw[k] = lp[k] + ((r * 13107) >> 16);	// 32 bits: |r * 13107| < 2^31
-		if (lw[k] > mb)
-			mb = lw[k];
+	int32_t mp = mx[0], mb = mx[1];
+	// Q23 relative to the largest bin (2^-23, -69 dB, the floor; 256 bins sum under 2^31)
+	uint32_t sa = 0, sb = 0, c = 0;	// after and before the filter (before: the even bins)
+	for (int k = 0; k < 64; k++) {
+		if (!(k & 1))
+			sb += dec_exp2_q23(lp[k] - mp);
+		uint32_t pq = dec_exp2_q23(lq[k] - mb);
+		sa += pq;
+		cw[k] = c;
+		c += pq - (pq >> 6) - (pq >> 8) - (pq >> 11);	// (1.96 lo + hi) / 2: 0.98 lo
 	}
-	// The energies in linear form, once per bin: Q23 relative to the largest bin (2^-23, -69 dB, the floor; 256 bins
-	// sum under 2^31). The harmonic bands sum these, the bass bins taken 1.96x (DEC_BASS) as one factor per band part
-	uint32_t s_lo = 0, s_hi = 0;
-	for (int k = 0; k < 256; k++) {
-		pq[k] = dec_exp2_q23(lw[k] - mb);
-		if (k < 64)
-			s_lo += pq[k];
+	for (int k = 64; k < 256; k++) {
+		if (!(k & 1))
+			sb += dec_exp2_q23(lp[k] - mp);
+		uint32_t pq = dec_exp2_q23(lq[k] - mb);
+		sa += pq;
+		cw[k] = c;
+		c += pq >> 1;			// hi / 2
+	}
+	cw[256] = c;
+	// sa and sb are at least 2^23 (their largest bins); sb counts half the bins
+	return (mp + DEC_LQ + dec_log2(sb)) - (mb + dec_log2(sa));
+}
+
+// The overlap-add's samples: where x[n], n = 433 + i (mod 512), is in the inverse FFT's result
+// (z[k] = x[2k] + j x[2k+1], digit-reversed), and the trapezoidal window there, Q15 (i/80 rising, (160-i)/80 falling)
+static const uint16_t dec_ola_tab[160][2] = {
+	{79, 0}, {206, 409}, {207, 819}, {334, 1228}, {335, 1638}, {462, 2048}, {463, 2457}, {110, 2867},
+	{111, 3276}, {238, 3686}, {239, 4096}, {366, 4505}, {367, 4915}, {494, 5324}, {495, 5734}, {22, 6144},
+	{23, 6553}, {150, 6963}, {151, 7372}, {278, 7782}, {279, 8192}, {406, 8601}, {407, 9011}, {54, 9420},
+	{55, 9830}, {182, 10240}, {183, 10649}, {310, 11059}, {311, 11468}, {438, 11878}, {439, 12288}, {86, 12697},
+	{87, 13107}, {214, 13516}, {215, 13926}, {342, 14336}, {343, 14745}, {470, 15155}, {471, 15564}, {118, 15974},
+	{119, 16384}, {246, 16793}, {247, 17203}, {374, 17612}, {375, 18022}, {502, 18432}, {503, 18841}, {30, 19251},
+	{31, 19660}, {158, 20070}, {159, 20480}, {286, 20889}, {287, 21299}, {414, 21708}, {415, 22118}, {62, 22528},
+	{63, 22937}, {190, 23347}, {191, 23756}, {318, 24166}, {319, 24576}, {446, 24985}, {447, 25395}, {94, 25804},
+	{95, 26214}, {222, 26624}, {223, 27033}, {350, 27443}, {351, 27852}, {478, 28262}, {479, 28672}, {126, 29081},
+	{127, 29491}, {254, 29900}, {255, 30310}, {382, 30720}, {383, 31129}, {510, 31539}, {511, 31948}, {0, 32358},
+	{1, 32768}, {128, 32358}, {129, 31948}, {256, 31539}, {257, 31129}, {384, 30720}, {385, 30310}, {32, 29900},
+	{33, 29491}, {160, 29081}, {161, 28672}, {288, 28262}, {289, 27852}, {416, 27443}, {417, 27033}, {64, 26624},
+	{65, 26214}, {192, 25804}, {193, 25395}, {320, 24985}, {321, 24576}, {448, 24166}, {449, 23756}, {96, 23347},
+	{97, 22937}, {224, 22528}, {225, 22118}, {352, 21708}, {353, 21299}, {480, 20889}, {481, 20480}, {8, 20070},
+	{9, 19660}, {136, 19251}, {137, 18841}, {264, 18432}, {265, 18022}, {392, 17612}, {393, 17203}, {40, 16793},
+	{41, 16384}, {168, 15974}, {169, 15564}, {296, 15155}, {297, 14745}, {424, 14336}, {425, 13926}, {72, 13516},
+	{73, 13107}, {200, 12697}, {201, 12288}, {328, 11878}, {329, 11468}, {456, 11059}, {457, 10649}, {104, 10240},
+	{105, 9830}, {232, 9420}, {233, 9011}, {360, 8601}, {361, 8192}, {488, 7782}, {489, 7372}, {16, 6963},
+	{17, 6553}, {144, 6144}, {145, 5734}, {272, 5324}, {273, 4915}, {400, 4505}, {401, 4096}, {48, 3686},
+	{49, 3276}, {176, 2867}, {177, 2457}, {304, 2048}, {305, 1638}, {432, 1228}, {433, 819}, {80, 409},
+};
+
+// The 256-point inverse FFT's twiddles e^(j 2 pi j k / 256), k = 1..3: cos, sin pairs, Q15
+static const int16_t dec_tw256[64][6] = {
+	{32767, 0, 32767, 0, 32767, 0}, {32757, 804, 32728, 1608, 32678, 2410},
+	{32728, 1608, 32609, 3212, 32412, 4808}, {32678, 2410, 32412, 4808, 31971, 7179},
+	{32609, 3212, 32137, 6393, 31356, 9512}, {32521, 4011, 31785, 7962, 30571, 11793},
+	{32412, 4808, 31356, 9512, 29621, 14010}, {32285, 5602, 30852, 11039, 28510, 16151},
+	{32137, 6393, 30273, 12539, 27245, 18204}, {31971, 7179, 29621, 14010, 25832, 20159},
+	{31785, 7962, 28898, 15446, 24279, 22005}, {31580, 8739, 28105, 16846, 22594, 23731},
+	{31356, 9512, 27245, 18204, 20787, 25329}, {31113, 10278, 26319, 19519, 18868, 26790},
+	{30852, 11039, 25329, 20787, 16846, 28105}, {30571, 11793, 24279, 22005, 14732, 29268},
+	{30273, 12539, 23170, 23170, 12539, 30273}, {29956, 13279, 22005, 24279, 10278, 31113},
+	{29621, 14010, 20787, 25329, 7962, 31785}, {29268, 14732, 19519, 26319, 5602, 32285},
+	{28898, 15446, 18204, 27245, 3212, 32609}, {28510, 16151, 16846, 28105, 804, 32757},
+	{28105, 16846, 15446, 28898, -1608, 32728}, {27683, 17530, 14010, 29621, -4011, 32521},
+	{27245, 18204, 12539, 30273, -6393, 32137}, {26790, 18868, 11039, 30852, -8739, 31580},
+	{26319, 19519, 9512, 31356, -11039, 30852}, {25832, 20159, 7962, 31785, -13279, 29956},
+	{25329, 20787, 6393, 32137, -15446, 28898}, {24811, 21403, 4808, 32412, -17530, 27683},
+	{24279, 22005, 3212, 32609, -19519, 26319}, {23731, 22594, 1608, 32728, -21403, 24811},
+	{23170, 23170, 0, 32767, -23170, 23170}, {22594, 23731, -1608, 32728, -24811, 21403},
+	{22005, 24279, -3212, 32609, -26319, 19519}, {21403, 24811, -4808, 32412, -27683, 17530},
+	{20787, 25329, -6393, 32137, -28898, 15446}, {20159, 25832, -7962, 31785, -29956, 13279},
+	{19519, 26319, -9512, 31356, -30852, 11039}, {18868, 26790, -11039, 30852, -31580, 8739},
+	{18204, 27245, -12539, 30273, -32137, 6393}, {17530, 27683, -14010, 29621, -32521, 4011},
+	{16846, 28105, -15446, 28898, -32728, 1608}, {16151, 28510, -16846, 28105, -32757, -804},
+	{15446, 28898, -18204, 27245, -32609, -3212}, {14732, 29268, -19519, 26319, -32285, -5602},
+	{14010, 29621, -20787, 25329, -31785, -7962}, {13279, 29956, -22005, 24279, -31113, -10278},
+	{12539, 30273, -23170, 23170, -30273, -12539}, {11793, 30571, -24279, 22005, -29268, -14732},
+	{11039, 30852, -25329, 20787, -28105, -16846}, {10278, 31113, -26319, 19519, -26790, -18868},
+	{9512, 31356, -27245, 18204, -25329, -20787}, {8739, 31580, -28105, 16846, -23731, -22594},
+	{7962, 31785, -28898, 15446, -22005, -24279}, {7179, 31971, -29621, 14010, -20159, -25832},
+	{6393, 32137, -30273, 12539, -18204, -27245}, {5602, 32285, -30852, 11039, -16151, -28510},
+	{4808, 32412, -31356, 9512, -14010, -29621}, {4011, 32521, -31785, 7962, -11793, -30571},
+	{3212, 32609, -32137, 6393, -9512, -31356}, {2410, 32678, -32412, 4808, -7179, -31971},
+	{1608, 32728, -32609, 3212, -4808, -32412}, {804, 32757, -32728, 1608, -2410, -32678},
+};
+
+// z[k] = sum_b Z_b e^(+j 2 pi b k / 256), k = 0..255, z interleaved (re, im), in place by radix-4 decimation in
+// frequency: the result in base-4 digit-reversed order (dec_ola_tab). Without scaling: every value is bounded by
+// sum |Z_b|, which the caller keeps under 2^16, so the Q15 twiddle products stay in 32 bits
+#define DEC_CMUL(xr, xi, c, s, yr, yi)	do {		\
+		yr = ((xr) * (c) - (xi) * (s)) >> 15;	\
+		yi = ((xr) * (s) + (xi) * (c)) >> 15;	\
+	} while (0)
+// One butterfly on z[0], z[q], z[2q], z[3q] (complex), w the twiddles (NULL: all 1)
+static inline __attribute__((always_inline)) void dec_bfly4(int32_t *z, int q, const int16_t *w)
+{
+	int32_t *a = z, *b = z + 2 * q, *c = z + 4 * q, *d = z + 6 * q;
+	int32_t t0r = a[0] + c[0], t0i = a[1] + c[1], t1r = a[0] - c[0], t1i = a[1] - c[1];
+	int32_t t2r = b[0] + d[0], t2i = b[1] + d[1], t3r = d[1] - b[1], t3i = b[0] - d[0];	// t3 = j (b - d)
+	a[0] = t0r + t2r;
+	a[1] = t0i + t2i;
+	int32_t ur = t1r + t3r, ui = t1i + t3i, vr = t0r - t2r, vi = t0i - t2i, xr = t1r - t3r, xi = t1i - t3i;
+	if (w) {
+		DEC_CMUL(ur, ui, w[0], w[1], b[0], b[1]);
+		DEC_CMUL(vr, vi, w[2], w[3], c[0], c[1]);
+		DEC_CMUL(xr, xi, w[4], w[5], d[0], d[1]);
+	} else {
+		b[0] = ur;
+		b[1] = ui;
+		c[0] = vr;
+		c[1] = vi;
+		d[0] = xr;
+		d[1] = xi;
+	}
+}
+RFOUNDRY_FAST_CODE static void dec_ifft256(int32_t *z)
+{
+	for (int q = 64, ts = 1; q >= 4; q >>= 2, ts <<= 2) {	// stages of 4q points; twiddle j: dec_tw256[j * ts]
+		for (int g = 0; g < 256; g += 4 * q)
+			dec_bfly4(z + 2 * g, q, 0);
+		for (int j = 1; j < q; j++) {
+			const int16_t *w = dec_tw256[j * ts];
+			for (int g = j; g < 256; g += 4 * q)
+				dec_bfly4(z + 2 * g, q, w);
+		}
+	}
+	// The last stage gives k's top base-4 digit: only 0 and 3 are wanted (k = -40..40 mod 256)
+	for (int g = 0; g < 256; g += 4) {
+		int32_t *a = z + 2 * g;
+		int32_t t0r = a[0] + a[4], t0i = a[1] + a[5], t1r = a[0] - a[4], t1i = a[1] - a[5];
+		int32_t t2r = a[2] + a[6], t2i = a[3] + a[7], t3r = a[7] - a[3], t3i = a[2] - a[6];
+		a[0] = t0r + t2r;
+		a[1] = t0i + t2i;
+		a[6] = t1r - t3r;
+		a[7] = t1i - t3i;
+	}
+}
+
+// Overlap-add of the inverse FFT's samples (z, scaled 2^zs) with the trapezoidal window (a triangle of 160 for 8 kHz),
+// ear protection, and the 80 samples out
+RFOUNDRY_FAST_CODE static void dec_ola(struct CODEC2 *c2, const int32_t *z, int zs, short speech[])
+{
+	// The overlap-add history: 160 samples in the floating-point decoder's own buffer (Sn_, zeroed at creation; the
+	// two decoders never share an instance)
+	int32_t *sn = (int32_t *)(void *)c2->Sn_;
+	memmove(sn, sn + DEC_NSAMP, (DEC_NSAMP - 1) * sizeof(int32_t));
+	sn[DEC_NSAMP - 1] = 0;
+	int ls = zs > 0 ? zs : 0, rs = zs < 0 ? -zs : 0;
+	int32_t rnd = rs ? 1 << (rs - 1) : 0;
+	for (int i = 0; i < 160; i++) {
+		int32_t v = ((z[dec_ola_tab[i][0]] + rnd) >> rs) << ls;	// x[n]
+		if (v > 65535)
+			v = 65535;
+		if (v < -65535)
+			v = -65535;
+		int32_t x = (v * (int32_t)dec_ola_tab[i][1]) >> 15;	// 65535 * 32768 fits
+		if (i < DEC_NSAMP - 1)
+			sn[i] += x;
 		else
-			s_hi += pq[k];
+			sn[i] = x;
 	}
-	*mbp = mb;
-	return s_lo + s_hi;
-}
-
-// The active harmonics' table oscillators summed into sw (160 samples)
-RFOUNDRY_FAST_CODE static void dec_harm(int32_t *sw, const int16_t *hamp, const uint32_t *hang, const uint32_t *hstep, int nh)
-{
-	// Four harmonics a pass: one read and write of each sample for four; each pair of 16x16 products sums under 2^31
-	memset(sw, 0, 160 * sizeof(int32_t));
-	int h = 0;
-	for (; h + 4 <= nh; h += 4) {
-		int32_t a0 = hamp[h], a1 = hamp[h + 1], a2 = hamp[h + 2], a3 = hamp[h + 3];
-		uint32_t g0 = hang[h], g1 = hang[h + 1], g2 = hang[h + 2], g3 = hang[h + 3];
-		uint32_t d0 = hstep[h], d1 = hstep[h + 1], d2 = hstep[h + 2], d3 = hstep[h + 3];
-		for (int i = 0; i < 160; i++) {
-			int32_t p = a0 * dec_cos1024[g0 >> 22] + a1 * dec_cos1024[g1 >> 22];
-			int32_t q = a2 * dec_cos1024[g2 >> 22] + a3 * dec_cos1024[g3 >> 22];
-			sw[i] += (p >> 14) + (q >> 14);
-			g0 += d0;
-			g1 += d1;
-			g2 += d2;
-			g3 += d3;
-		}
+	// Ear protection: x dB over 30000 comes down 2x dB
+	int32_t mx = 0;
+	for (int i = 0; i < DEC_NSAMP; i++)
+		if (sn[i] > mx)
+			mx = sn[i];
+	if (mx > 30000) {
+		// 32 bits: |sn| <= 65535 (the windows sum to 1), the gains under 2^15
+		int32_t g15 = (int32_t)((30000u << 15) / (uint32_t)mx);
+		int32_t gain = (g15 * g15) >> 15;
+		for (int i = 0; i < DEC_NSAMP; i++)
+			sn[i] = (sn[i] * gain) >> 15;
 	}
-	for (; h < nh; h++) {
-		int32_t a0 = hamp[h];
-		uint32_t g0 = hang[h], d0 = hstep[h];
-		for (int i = 0; i < 160; i++) {
-			sw[i] += (a0 * dec_cos1024[g0 >> 22]) >> 14;
-			g0 += d0;
-		}
-	}
+	for (int i = 0; i < DEC_NSAMP; i++)
+		speech[i] = (short)(sn[i] > 32767 ? 32767 : sn[i] < -32767 ? -32767 : sn[i]);
 }
 
 // The LPC power spectrum through the post filter into harmonic amplitudes (aks_to_M2, lpc_post_filter,
@@ -1049,26 +1210,19 @@ static void dec_synth_frame(struct CODEC2 *c2, const dec_frame_t *fr, short spee
 		w[i] = a[i] >> i;	// gamma = 0.5: A(z/gamma)
 	}
 
-	// A and W at the 257 bins of the reference's 512-point FFT. a*cos is split as (hi*cos) + (lo*cos >> 15), every
-	// product 16x16 bits. The taps are summed by n mod 4 (S_r, r = 0..3) for k = 0..64 only: with t = 2 pi k n / 512,
-	// bin 128+k is sum (-j)^r S_r, bin 128-k is sum (-j)^r conj(S_r) and bin 256-k sum (-1)^r conj(S_r), so one pass
-	// over the taps gives four bins (a quarter of the products of evaluating each bin)
-	int16_t ah[LPC + 1], al[LPC + 1], wh[LPC + 1], wl[LPC + 1];
+	// A and W at the bins of the reference's 512-point FFT (dec_bins)
+	int16_t ah[LPC + 1], wh[LPC + 1];	// A's taps 14 bits (a >> 13), W's 12 (w >> 15): each product 16x16 bits
 	int32_t lw[257];
 	for (int n = 0; n <= LPC; n++) {
-		ah[n] = (int16_t)(a[n] >> 15);
-		al[n] = (int16_t)(a[n] & 0x7FFF);
+		ah[n] = (int16_t)(a[n] >> 13);
 		wh[n] = (int16_t)(w[n] >> 15);
-		wl[n] = (int16_t)(w[n] & 0x7FFF);
 	}
-	dec_bins(ah, al, wh, wl, sa, are, aim, lp, lw);
+	int32_t lmx[2];
+	dec_bins(ah, wh, sa, are, aim, lp, lw, lmx);
 
-	uint32_t *pq = (uint32_t *)lw;	// each bin's energy over its filtered log power, in place
-	int32_t mb;
-	uint32_t stot = dec_post(lp, lw, pq, &mb);
-	int32_t before = dec_log2_sum(lp, 256);
-	int32_t after = stot ? mb + dec_log2(stot) - 23 * DEC_LQ : DEC_LOG_NONE;
-	int32_t g = before - after + fr->e;	// the filtered log spectrum + g: the post filtered energy is the unfiltered one, times E
+	uint32_t *cw = (uint32_t *)lw;	// the running energy over the filtered log power, in place
+	int32_t mb = lmx[1];
+	int32_t g = dec_post(lp, lw, cw, lmx) + fr->e;	// lw (the filtered log spectrum) + g: the unfiltered energy, times E
 
 	// Harmonic amplitudes: the power in each band
 	for (int m = 1; m <= L; m++) {
@@ -1082,15 +1236,7 @@ static void dec_synth_frame(struct CODEC2 *c2, const dec_frame_t *fr, short spee
 			la2[m] = DEC_LOG_NONE;
 			continue;
 		}
-		// the band in its two parts, the bass part 1.96x, halved to stay in 32 bits (Q23 x 256 bins)
-		uint32_t lo = 0, hi = 0;
-		for (int k = am; k < bm; k++) {
-			if (k < 64)
-				lo += pq[k];
-			else
-				hi += pq[k];
-		}
-		uint32_t sum = lo - (lo >> 6) - (lo >> 8) - (lo >> 11) + (hi >> 1);	// (1.96 lo + hi) / 2: 0.98 lo + hi / 2
+		uint32_t sum = cw[bm] - cw[am];	// the band, the bass part 1.96x, halved (Q23 x 256 bins)
 		la2[m] = sum ? mb + g + dec_log2(sum) - 22 * DEC_LQ : DEC_LOG_NONE;
 	}
 	if (fr->wo < DEC_WO_150HZ_Q16 && L >= 1 && la2[1] > DEC_LOG_NONE)
@@ -1099,6 +1245,10 @@ static void dec_synth_frame(struct CODEC2 *c2, const dec_frame_t *fr, short spee
 	// Phases: the excitation through the LPC synthesis filter's phase at each harmonic
 	c2->fx_ex_phase += (uint32_t)fr->wo * 10240u;	// Wo * 80 samples, in turns
 	for (int m = 1; m <= L; m++) {
+		if (!fr->voiced) {	// a random phase: adding the filter's to it would change nothing
+			phi[m] = (uint32_t)dec_rand(c2) * 131076u;
+			continue;
+		}
 		int b = (int)((m * fr->wo + 32768) >> 16);
 		if (b > 256)
 			b = 256;
@@ -1108,13 +1258,12 @@ static void dec_synth_frame(struct CODEC2 *c2, const dec_frame_t *fr, short spee
 			for (int n = 0; n <= LPC; n++) {
 				unsigned x = 2u * (unsigned)b * (unsigned)n;
 				int32_t c = dec_cos1024[x & 1023], sn = dec_cos1024[(x + 768) & 1023];
-				xr += ah[n] * c + ((al[n] * c) >> 15);
-				xi -= ah[n] * sn + ((al[n] * sn) >> 15);
+				xr += dec_mul16(ah[n], c) >> 2;
+				xi -= dec_mul16(ah[n], sn) >> 2;
 			}
 		}
 		uint32_t h = 0u - dec_atan2(xr, xi);	// H = conj(A[b])
-		uint32_t ex = fr->voiced ? c2->fx_ex_phase * (uint32_t)m : (uint32_t)dec_rand(c2) * 131076u;
-		phi[m] = h + ex;
+		phi[m] = h + c2->fx_ex_phase * (uint32_t)m;
 	}
 
 	// Background post filter: harmonics under the background estimate are made unvoiced
@@ -1133,20 +1282,14 @@ static void dec_synth_frame(struct CODEC2 *c2, const dec_frame_t *fr, short spee
 	}
 
 	// Synthesis: 2*A*cos(2 pi b n / 512 + phi) at n = 433..592 (mod 512), the samples the overlap-add takes from the
-	// reference's inverse FFT. A harmonic sharing a bin with the next is replaced by it, as there
-	int32_t sw[160];
-	int16_t hamp[MAX_AMP];
-	uint32_t hang[MAX_AMP], hstep[MAX_AMP];
-	int nh = 0;
-	// harmonics 60 dB or more under the frame's strongest are left out: inaudible, and a third of the work
-	int32_t lmax = DEC_LOG_NONE;
-	for (int m = 1; m <= L; m++)
-		if (la2[m] > lmax)
-			lmax = la2[m];
-	int32_t lmin = lmax - DEC_CULL;
+	// reference's inverse FFT. A harmonic sharing a bin with the next is replaced by it, as there. The 512-point real
+	// inverse DFT of C_b = 2 A e^(j phi) as a 256-point complex one: z[k] = x[2k] + j x[2k+1] has
+	// Z_b = (C_b + conj C_(256-b)) / 2 + j w^b (C_b - conj C_(256-b)) / 2, w = e^(j 2 pi / 512)
+	int32_t z[512];	// Z_b, then z[k]: (re, im)
+	int32_t camp[MAX_AMP + 1];
+	uint32_t asum = 0;
 	for (int m = 1; m <= L; m++) {
-		if (la2[m] < lmin)
-			continue;
+		camp[m] = 0;
 		int b = (int)((m * fr->wo + 32768) >> 16);
 		if (b > 255)
 			b = 255;
@@ -1158,46 +1301,50 @@ static void dec_synth_frame(struct CODEC2 *c2, const dec_frame_t *fr, short spee
 				continue;
 		}
 		int32_t amp = (int32_t)dec_exp2_int(la2[m] / 2 + DEC_LQ, 65535);	// 2*A (Q1)
-		if (amp < 2)
+		camp[m] = amp >> 1;	// A (Q0)
+		asum += (uint32_t)(amp >> 1);
+	}
+	// The scale: every FFT value is under sum |Z_b| <= 2 sum |C_b| <= 6 sum A; that under 2^16 - 2^12
+	int zs = 0;	// Z = C 2^-zs
+	if (asum) {
+		uint32_t bound = asum * 6u;	// under 2^24
+		zs = dec_msb(bound) - 15;	// bound 2^-zs in [2^15, 2^16)
+		if ((zs >= 0 ? bound >> zs : bound << -zs) >= 61440u)
+			zs++;
+		if (zs < -14)
+			zs = -14;
+	}
+	memset(z, 0, sizeof z);
+	for (int m = 1; m <= L; m++) {
+		if (camp[m] == 0)
 			continue;
-		hamp[nh] = (int16_t)(amp >> 1);		// A (Q0): 16 bits, so the products are 16x16
-		hstep[nh] = (uint32_t)b << 23;
-		hang[nh] = phi[m] + hstep[nh] * 433u + (1u << 21);
-		nh++;
+		int b = (int)((m * fr->wo + 32768) >> 16);
+		if (b > 255)
+			b = 255;
+		if (b < 1)
+			continue;
+		unsigned pi_ = (phi[m] + (1u << 21)) >> 22;
+		int32_t c = dec_cos1024[pi_], sn_ = -dec_cos1024[(pi_ + 256) & 1023];	// cos, sin phi
+		int sh = 15 + zs;	// H = C 2^-zs / 2 = A e^(j phi) 2^-zs: A cos (cos Q15) >> (15 + zs), sh >= 1
+		int32_t hr = (camp[m] * c + (1 << (sh - 1))) >> sh, hi = (camp[m] * sn_ + (1 << (sh - 1))) >> sh;
+		// Z_b += H (1 + j w^b); Z_(256-b) += conj H (1 - j w^(256-b)), H = C / 2
+		unsigned wb = 2u * (unsigned)b;
+		int32_t wc = dec_cos1024[wb & 1023], ws = -dec_cos1024[(wb + 256) & 1023];
+		int32_t pr, pim;
+		DEC_CMUL(hr, hi, wc, ws, pr, pim);	// H w^b
+		z[2 * b] += hr - pim;			// H + j H w^b
+		z[2 * b + 1] += hi + pr;
+		int b3 = 256 - b;
+		if (b3 < 256) {
+			unsigned w3 = 2u * (unsigned)b3;
+			int32_t w3c = dec_cos1024[w3 & 1023], w3s = -dec_cos1024[(w3 + 256) & 1023];
+			DEC_CMUL(hr, -hi, w3c, w3s, pr, pim);	// conj H w^(256-b)
+			z[2 * b3] += hr + pim;			// conj H - j conj H w^(256-b)
+			z[2 * b3 + 1] += -hi - pr;
+		}
 	}
-	dec_harm(sw, hamp, hang, hstep, nh);
-	// Overlap-add with the trapezoidal window (a triangle of 160 for 8 kHz): Pn[i] = i/80 rising, (160-i)/80 falling
-	// The overlap-add history: 160 samples in the floating-point decoder's own buffer (Sn_, zeroed at creation; the
-	// two decoders never share an instance)
-	int32_t *sn = (int32_t *)(void *)c2->Sn_;
-	memmove(sn, sn + DEC_NSAMP, (DEC_NSAMP - 1) * sizeof(int32_t));
-	sn[DEC_NSAMP - 1] = 0;
-	for (int i = 0; i < 160; i++) {
-		int32_t v = sw[i];
-		if (v > 65535)
-			v = 65535;
-		if (v < -65535)
-			v = -65535;
-		int32_t pn = (i < 80 ? i : 160 - i) * 2048 / 5;	// Q15, at most 32768: 65535 * 32768 fits
-		int32_t x = (v * pn) >> 15;
-		if (i < DEC_NSAMP - 1)
-			sn[i] += x;
-		else
-			sn[i] = x;
-	}
-	// Ear protection: x dB over 30000 comes down 2x dB
-	int32_t mx = 0;
-	for (int i = 0; i < DEC_NSAMP; i++)
-		if (sn[i] > mx)
-			mx = sn[i];
-	if (mx > 30000) {
-		int64_t g15 = ((int64_t)30000 << 15) / mx;
-		int64_t gain = (g15 * g15) >> 15;
-		for (int i = 0; i < DEC_NSAMP; i++)
-			sn[i] = (int32_t)((sn[i] * gain) >> 15);
-	}
-	for (int i = 0; i < DEC_NSAMP; i++)
-		speech[i] = (short)(sn[i] > 32767 ? 32767 : sn[i] < -32767 ? -32767 : sn[i]);
+	dec_ifft256(z);
+	dec_ola(c2, z, zs, speech);
 }
 
 RFOUNDRY_FAST_CODE void codec2_fixed_3200_decode(struct CODEC2 *c2, short speech[], const unsigned char *bits)
