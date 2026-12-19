@@ -163,7 +163,7 @@ ysfEngineTest: ysfEngineTest.c $(CORE)/ysf/ysf_engine.c $(YSF) $(wildcard $(CORE
 # since its other modes' code is referenced but not built; core/codec2/README.md)
 M17     := $(CORE)/m17/m17_frame.c $(CORE)/m17/m17_engine.c $(CORE)/m17/m17_packet.c $(CORE)/m17/m17_meta.c
 CODEC2  := $(wildcard $(CORE)/codec2/*.c)
-C2FLAGS := -O2 -w $(SANFLAGS) -ffunction-sections -fdata-sections -D__EMBEDDED__ -DNDEBUG -DCODEC2_FIXED_3200=1 -DCODEC2_MODE_EN_DEFAULT=0 \
+C2FLAGS := -O2 -w $(SANFLAGS) -ffunction-sections -fdata-sections -D__EMBEDDED__ -DNDEBUG -DCODEC2_FIXED_3200=1 -DCODEC2_FLOAT_REFERENCE=1 -DCODEC2_MODE_EN_DEFAULT=0 \
            -DCODEC2_MODE_3200_EN=1 -Dmalloc=codec2_malloc -Dcalloc=codec2_calloc -Dfree=codec2_free
 TESTS   += m17Test m17TestNoPacket m17VoiceTest codec2FixedDecodeTest
 m17Test: m17Test.c $(M17) $(wildcard $(CORE)/m17/*.h) $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c $(FEC)

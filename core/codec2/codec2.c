@@ -107,6 +107,35 @@ static void ear_protection(float in_out[], int n);
 
 \*---------------------------------------------------------------------------*/
 
+#if defined(CODEC2_FIXED_3200) && !defined(CODEC2_FLOAT_REFERENCE)
+/* N2UGS: the firmware runs only the fixed-point 3200 codec, which keeps its
+   own state and borrows Sn_ (160 samples) for the decoder's overlap-add. The
+   float codec (FFT, windows, pitch estimator, the other modes) is built only
+   for a host test that compares against it (CODEC2_FLOAT_REFERENCE) */
+struct CODEC2 *codec2_create(int mode) {
+  struct CODEC2 *c2;
+
+  if (!CODEC2_MODE_ACTIVE(CODEC2_MODE_3200, mode)) return NULL;
+  c2 = (struct CODEC2 *)MALLOC(sizeof(struct CODEC2));
+  if (c2 == NULL) return NULL;
+  memset(c2, 0, sizeof(*c2));
+  c2->mode = mode;
+  codec2_fixed_3200_init(c2);
+  c2->Fs = 8000;
+  c2->n_samp = 80;
+  c2->Sn_ = (float *)MALLOC(2 * 80 * sizeof(float));
+  if (c2->Sn_ == NULL) return NULL;
+  memset(c2->Sn_, 0, 2 * 80 * sizeof(float));
+  c2->encode = codec2_encode_3200;
+  c2->decode = codec2_fixed_3200_decode;
+  return c2;
+}
+
+void codec2_destroy(struct CODEC2 *c2) {
+  FREE(c2->Sn_);
+  FREE(c2);
+}
+#else
 #ifdef CODEC2_FIXED_3200
 /* N2UGS: set by a host test that also runs the float reference decoder on a 3200 codec: the float set-up is then built */
 int codec2_float_setup;
@@ -343,6 +372,7 @@ void codec2_destroy(struct CODEC2 *c2) {
   FREE(c2->Sn_);
   FREE(c2);
 }
+#endif /* fixed-only firmware build */
 
 /*---------------------------------------------------------------------------*\
 
