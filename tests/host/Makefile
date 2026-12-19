@@ -291,27 +291,27 @@ run: $(TESTS)
 	./dmrPrivacyTest
 	./lrrpTest
 	./airQueueTest
-	./fecTest | tail -1
+	./fecTest > fecTest.out; status=$$?; grep "^FAIL" fecTest.out; tail -1 fecTest.out; exit $$status
 	./airFramerTest
 	./p25Test
 	./fxpTest
-	./mbeTest | tail -1
-	./imbeEncTest | tail -1
-	./airSoftmodemTest | tail -1
+	./mbeTest > mbeTest.out; status=$$?; grep "^FAIL" mbeTest.out; tail -1 mbeTest.out; exit $$status
+	./imbeEncTest > imbeEncTest.out; status=$$?; grep "^FAIL" imbeEncTest.out; tail -1 imbeEncTest.out; exit $$status
+	./airSoftmodemTest > airSoftmodemTest.out; status=$$?; grep "^FAIL" airSoftmodemTest.out; tail -1 airSoftmodemTest.out; exit $$status
 	./p25EngineTest
 	./p25EngineTestAes
-	./nxdnTest | tail -1
-	./nxdnTrunkTest | tail -1
-	./nxdnEngineTest | tail -1
-	./nxdnEngineTestAes | tail -1
+	./nxdnTest > nxdnTest.out; status=$$?; grep "^FAIL" nxdnTest.out; tail -1 nxdnTest.out; exit $$status
+	./nxdnTrunkTest > nxdnTrunkTest.out; status=$$?; grep "^FAIL" nxdnTrunkTest.out; tail -1 nxdnTrunkTest.out; exit $$status
+	./nxdnEngineTest > nxdnEngineTest.out; status=$$?; grep "^FAIL" nxdnEngineTest.out; tail -1 nxdnEngineTest.out; exit $$status
+	./nxdnEngineTestAes > nxdnEngineTestAes.out; status=$$?; grep "^FAIL" nxdnEngineTestAes.out; tail -1 nxdnEngineTestAes.out; exit $$status
 	./nxdnScrambleTest
 	./nxdnEngineTestScramble
-	./ysfTest | tail -1
-	./ysfEngineTest | tail -1
-	./m17Test | tail -1
-	./m17TestNoPacket | tail -1
-	./m17VoiceTest | tail -1
-	./codec2FixedDecodeTest | tail -1
+	./ysfTest > ysfTest.out; status=$$?; grep "^FAIL" ysfTest.out; tail -1 ysfTest.out; exit $$status
+	./ysfEngineTest > ysfEngineTest.out; status=$$?; grep "^FAIL" ysfEngineTest.out; tail -1 ysfEngineTest.out; exit $$status
+	./m17Test > m17Test.out; status=$$?; grep "^FAIL" m17Test.out; tail -1 m17Test.out; exit $$status
+	./m17TestNoPacket > m17TestNoPacket.out; status=$$?; grep "^FAIL" m17TestNoPacket.out; tail -1 m17TestNoPacket.out; exit $$status
+	./m17VoiceTest > m17VoiceTest.out; status=$$?; grep "^FAIL" m17VoiceTest.out; tail -1 m17VoiceTest.out; exit $$status
+	./codec2FixedDecodeTest > codec2FixedDecodeTest.out; status=$$?; grep "^FAIL" codec2FixedDecodeTest.out; tail -1 codec2FixedDecodeTest.out; exit $$status
 	./p25TrunkTest
 	./p25VoiceTest
 	./hrc6000AirTest
