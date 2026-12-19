@@ -52,6 +52,8 @@
 // Packet Mode: the packet/stream bit clear, data type 01 (data), no encryption
 #define M17_TYPE_PACKET(can)	((uint16_t)((M17_DT_DATA << 1) | (((can) & 15u) << 7)))
 #define M17_CAN_MAX		15u
+// N2UGS: a version 3 TYPE (top nibble the payload, nonzero) in the layout above; an older TYPE unchanged
+uint16_t m17_type_from_v3(uint16_t t);
 
 // Packet Mode (docs/spec/m17.md 9): a packet (its data, then a CRC-16 over it, big-endian) goes out in 25-byte chunks,
 // one per frame, each followed by a metadata byte: bit 7 EOF, bits 6-2 a counter, bits 1-0 zero. EOF clear: the counter

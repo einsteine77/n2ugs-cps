@@ -140,9 +140,36 @@ bool m17_lsf_unpack(const uint8_t in[M17_LSF_BYTES], m17_lsf_t *l)
 		return false;
 	l->dst = get48(in);
 	l->src = get48(in + 6);
-	l->type = (uint16_t)(in[12] << 8 | in[13]);
+	l->type = m17_type_from_v3((uint16_t)(in[12] << 8 | in[13]));
 	memcpy(l->meta, in + 14, sizeof(l->meta));
 	return true;
+}
+
+// N2UGS: a TYPE in the version 3 layout (payload in bits 15-12, never 0: encryption 11-9, signed 8, META type 7-4,
+// CAN 3-0) as this firmware's older layout, so the rest of the engine reads one form. Payload 0xF (packet data) is a
+// packet, 0x2 (3200 bit/s voice) a voice stream, 0x1 and 0x3 streams of those data types. Encryption becomes a
+// nonzero encryption type (heard, never played); META GNSS and extended callsign become their old subtypes, text and
+// none subtype 0. A TYPE whose top nibble is 0 is already the older layout and is returned as it is
+uint16_t m17_type_from_v3(uint16_t t)
+{
+	uint16_t pay = (uint16_t)(t >> 12), enc = (uint16_t)((t >> 9) & 7u), meta = (uint16_t)((t >> 4) & 15u);
+	uint16_t can = (uint16_t)(t & 15u), out;
+
+	if (pay == 0)
+		return t;
+	if (pay == 0xF)
+		out = M17_TYPE_PACKET(can);
+	else
+		out = (uint16_t)(M17_TYPE_STREAM | ((pay & 3u) << 1) | (can << 7));
+	if (enc != 0)
+		out |= (uint16_t)((enc >= 4 ? 2u : 1u) << 3);
+	else if (meta == 1 || meta == 2)
+		out |= (uint16_t)(meta << 5);
+	else if (meta != 0 && meta != 3)
+		out |= (uint16_t)(3u << 5);	// a META type this firmware doesn't read: never taken as text
+	if (t & 0x0100u)
+		out |= 0x0800u;			// signed
+	return out;
 }
 
 // ── Transmit ──
