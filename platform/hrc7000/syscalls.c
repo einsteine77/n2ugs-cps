@@ -9,6 +9,9 @@
 #include <sys/stat.h>
 
 int _close(int fd) { (void)fd; return -1; }
+// No file system: open always fails. Defined so newlib's fopen (pulled in by unused Codec 2 helpers before the link
+// drops them) doesn't warn that _open is missing
+int _open(const char *path, int flags, int mode) { (void)path; (void)flags; (void)mode; errno = ENOSYS; return -1; }
 int _lseek(int fd, int off, int whence) { (void)fd; (void)off; (void)whence; return 0; }
 int _read(int fd, char *buf, int len) { (void)fd; (void)buf; (void)len; return 0; }
 int _write(int fd, const char *buf, int len) { (void)fd; (void)buf; return len; }
@@ -19,6 +22,7 @@ int _kill(int pid, int sig) { (void)pid; (void)sig; errno = EINVAL; return -1; }
 int _getpid(void) { return 1; }
 
 int close(int fd);
+int open(const char *path, int flags, int mode);
 int lseek(int fd, int off, int whence);
 int read(int fd, char *buf, int len);
 int write(int fd, const char *buf, int len);
@@ -30,6 +34,7 @@ int getpid(void);
 void _exit(int status);
 
 int close(int fd) { return _close(fd); }
+int open(const char *path, int flags, int mode) { return _open(path, flags, mode); }
 int lseek(int fd, int off, int whence) { return _lseek(fd, off, whence); }
 int read(int fd, char *buf, int len) { return _read(fd, buf, len); }
 int write(int fd, const char *buf, int len) { return _write(fd, buf, len); }
