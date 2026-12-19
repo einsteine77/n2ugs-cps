@@ -63,7 +63,12 @@ typedef struct {
 	// FM signaling ID (open-firmware-cps.md 7.3.3.2): what the channel identifies itself with on air
 	uint8_t ani_type;	// CODEPLUG_ANI_*: none, or MDC-1200
 	uint8_t ani_opts;	// CODEPLUG_ANI_PRE / _POST / _DECODE bits
-	uint16_t ani_id;	// our ID for ani_type (MDC-1200: the unit ID, 0x0001-0xFFFF; 0 = none, nothing is sent)
+	uint16_t ani_id;	// our ID for ani_type (MDC-1200: the unit ID, 0x0001-0xFFFF; 0 = none, nothing is sent; DTMF:
+				// CODEPLUG_DTMF_* flags, the digits are the radio's, dtmf/dtmf_cfg.h)
+	// N2UGS DTMF signaling (dtmf/dtmf_cfg.h), read from the ani_* fields when ani_type is DTMF; 0/false otherwise
+	uint8_t dtmf_pttid;	// 0 off, 1 at the start (BOT), 2 at the end (EOT), 3 both
+	bool dtmf_decode;	// decode the DTMF heard on the channel and show the caller's ANI
+	bool dtmf_selcall;	// selective call: the speaker stays shut until our code is heard
 } channel_t;
 
 enum { CP_DMR_PRIV_DEFAULT, CP_DMR_PRIV_AES, CP_DMR_PRIV_BASIC, CP_DMR_PRIV_ENHANCED, CP_DMR_PRIV_OFF,
@@ -72,11 +77,26 @@ enum { CP_DMR_PRIV_DEFAULT, CP_DMR_PRIV_AES, CP_DMR_PRIV_BASIC, CP_DMR_PRIV_ENHA
 // channel_t.ani_type: the FM signaling a channel identifies itself with
 #define CODEPLUG_ANI_NONE	0u
 #define CODEPLUG_ANI_MDC1200	1u
-#define CODEPLUG_ANI_TYPES	2u
+#define CODEPLUG_ANI_DTMF	2u	// N2UGS: the radio's DTMF ANI (dtmf/dtmf_cfg.h); ani_id holds CODEPLUG_DTMF_* flags
+#define CODEPLUG_ANI_TYPES	3u
+// channel_t.ani_id with ani_type CODEPLUG_ANI_DTMF
+#define CODEPLUG_DTMF_SELCALL	0x0001u	// selective call on the channel
+
 // channel_t.ani_opts
 #define CODEPLUG_ANI_PRE	0x01u	// send the ID when the transmission starts
 #define CODEPLUG_ANI_POST	0x02u	// send it when PTT is released
 #define CODEPLUG_ANI_DECODE	0x04u	// decode the IDs received on the channel and show the caller's
+
+// The DTMF fields from the signaling ID (N2UGS): a channel's PTT ID, decode and selective call flags, set whenever
+// the ani_* fields are read or changed
+static inline void codeplug_dtmf_sync(channel_t *c)
+{
+	bool d = c->mode == RADIO_MODE_FM && c->ani_type == CODEPLUG_ANI_DTMF;
+	c->dtmf_pttid = d ? (uint8_t)(((c->ani_opts & CODEPLUG_ANI_PRE) ? 1u : 0u) |
+				      ((c->ani_opts & CODEPLUG_ANI_POST) ? 2u : 0u)) : 0u;
+	c->dtmf_decode = d && (c->ani_opts & CODEPLUG_ANI_DECODE) != 0;
+	c->dtmf_selcall = d && (c->ani_id & CODEPLUG_DTMF_SELCALL) != 0;
+}
 
 #define VFO_DIG_NXDN_MASK	0x03u	// 0 default, 1 NXDN48, 2 NXDN96
 #define VFO_DIG_YSF_MASK		0x0Cu	// 0 default, 1 YSF Wide, 2 YSF Narrow (shifted by 2)

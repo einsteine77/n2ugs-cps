@@ -3189,9 +3189,10 @@ static void ced_build(void)
 					 r == CE_TOT))))
 			continue;
 		if (r >= CE_ANI && r <= CE_ANI_DECODE &&
-		    (!CONFIG_MDC1200 || ced_ch.mode != RADIO_MODE_FM || ced_ch.kind != CODEPLUG_KIND_NONE ||
-		     (r != CE_ANI && ced_ch.ani_type == CODEPLUG_ANI_NONE)))
-			continue;
+		    (!(CONFIG_MDC1200 || CONFIG_DTMF_PTTID) || ced_ch.mode != RADIO_MODE_FM ||
+		     ced_ch.kind != CODEPLUG_KIND_NONE || (r != CE_ANI && ced_ch.ani_type == CODEPLUG_ANI_NONE) ||
+		     (r == CE_ANI_ID && ced_ch.ani_type == CODEPLUG_ANI_DTMF)))
+			continue;	// N2UGS: a DTMF PTT ID sends the radio's ANI (Settings), no ID of its own
 		if (r == CE_MODE && !ced_mode_row())
 			continue;
 		// The radio core skips the burst on a board with no TX tone, so no row for it there (a host board
@@ -3643,7 +3644,8 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
 		sb_onoff(&b, ch->tone_burst);
 		break;
 	case CE_ANI:
-		sb_str(&b, ch->ani_type == CODEPLUG_ANI_MDC1200 ? "MDC-1200" : TR(VALUE_OFF, "Off"));
+		sb_str(&b, ch->ani_type == CODEPLUG_ANI_MDC1200 ? "MDC-1200" :
+			   ch->ani_type == CODEPLUG_ANI_DTMF ? "DTMF" : TR(VALUE_OFF, "Off"));
 		break;
 	case CE_ANI_SEND: {
 		static const tr_id_t when[4] = { TRN(VALUE_OFF, "Off"), TRN(VALUE_AT_START, "At start"), TRN(VALUE_AT_END, "At end"),
@@ -4354,14 +4356,23 @@ static void chinfo_select(uint16_t i, bool hold)
 		break;
 	case CE_VOX: c->vox = !c->vox; break;
 	case CE_BURST: c->tone_burst = !c->tone_burst; break;
-	case CE_ANI:		// none, or MDC-1200: the rows for when and which ID come and go with it
-		c->ani_type = c->ani_type == CODEPLUG_ANI_NONE ? CODEPLUG_ANI_MDC1200 : CODEPLUG_ANI_NONE;
+	case CE_ANI: {		// none, MDC-1200, DTMF (N2UGS): the rows for when and which ID come and go with it
+		uint8_t t = c->ani_type;
+		do {
+			t = (uint8_t)((t + 1u) % CODEPLUG_ANI_TYPES);
+		} while ((t == CODEPLUG_ANI_MDC1200 && !CONFIG_MDC1200) || (t == CODEPLUG_ANI_DTMF && !CONFIG_DTMF_PTTID));
+		if (t == CODEPLUG_ANI_DTMF || c->ani_type == CODEPLUG_ANI_DTMF)
+			c->ani_id = 0;	// a DTMF channel's ID bytes are its flags, an MDC unit ID isn't one
+		c->ani_type = t;
+		codeplug_dtmf_sync(c);
 		ced_build();
 		break;
-	case CE_ANI_DECODE: c->ani_opts ^= CODEPLUG_ANI_DECODE; break;
+	}
+	case CE_ANI_DECODE: c->ani_opts ^= CODEPLUG_ANI_DECODE; codeplug_dtmf_sync(c); break;
 	case CE_ANI_SEND: {	// off, at the start, at the end, both; the decode option stays
 		uint8_t when = (uint8_t)((c->ani_opts + 1u) & (CODEPLUG_ANI_PRE | CODEPLUG_ANI_POST));
 		c->ani_opts = (uint8_t)((c->ani_opts & ~(CODEPLUG_ANI_PRE | CODEPLUG_ANI_POST)) | when);
+		codeplug_dtmf_sync(c);
 		break;
 	}
 	case CE_CC:
@@ -5583,7 +5594,11 @@ enum {
 #if CONFIG_DMR
 	MY_ID,
 #endif
-	MY_NAME, MY_BOOT1, MY_BOOT2, MY_PREVIEW, MY_COUNT };
+	MY_NAME, MY_BOOT1, MY_BOOT2, MY_PREVIEW,
+#if CONFIG_DTMF_PTTID
+	MY_ANI,		// N2UGS: the DTMF ANI the CPS set (read only here)
+#endif
+	MY_COUNT };
 static const uint8_t my_names[] = { [MY_NAME] = UI_NAME_RADIO, [MY_BOOT1] = UI_NAME_BOOT1, [MY_BOOT2] = UI_NAME_BOOT2 };
 static char my_text[CODEPLUG_NAME_LEN + 1];	// the name being typed, then shown until the codeplug's serial moves on
 static uint8_t my_text_row = MY_COUNT;		// the row my_text belongs to (MY_COUNT: none)
@@ -5641,6 +5656,15 @@ static void dmr_id_item(uint16_t i, ui_item_t *it)
 		str_copy(it->label, sizeof it->label, TR(MYID_LABEL_SPLASH_PREVIEW, "Preview splash"));
 		return;
 	}
+#if CONFIG_DTMF_PTTID
+	if (i == MY_ANI) {
+		str_copy(it->label, sizeof it->label, TR(MYID_LABEL_DTMF_ANI, "DTMF ANI"));
+		char ani[17];
+		ui_svc_dtmf_ani(ani);
+		sb_str(&b, ani[0] != '\0' ? ani : TR(VALUE_NONE, "None"));
+		return;
+	}
+#endif
 	static const tr_id_t labels[] = { [MY_NAME] = TRN(MYID_LABEL_RADIO_NAME, "Radio name"),
 		[MY_BOOT1] = TRN(MYID_LABEL_BOOT_1, "Boot 1"), [MY_BOOT2] = TRN(MYID_LABEL_BOOT_2, "Boot 2") };
 	str_copy(it->label, sizeof it->label, tr(labels[i]));
@@ -5742,6 +5766,12 @@ static void dmr_id_select(uint16_t i, bool hold)
 		ui_push(SCR_SPLASH_PREVIEW, 0);
 		return;
 	}
+#if CONFIG_DTMF_PTTID
+	if (i == MY_ANI) {
+		ui_toast(TR(MYID_TOAST_ANI_IN_CPS, "Set the ANI in the CPS"));
+		return;
+	}
+#endif
 	if (i >= MY_COUNT)
 		return;
 #if CONFIG_CHANNEL_EDIT

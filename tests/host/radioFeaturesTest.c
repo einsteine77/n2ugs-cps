@@ -16,6 +16,12 @@
 #include "radio/scan.h"
 #include "radio/beep.h"
 #include "radio/vibe.h"
+#include "dtmf/dtmf_cfg.h"
+#include "codeplug/codeplug_kv.h"
+
+// N2UGS DTMF settings (core/dtmf/dtmf_cfg.c) stamp the settings record with it; nothing here waits on that
+uint32_t hal_millis(void);
+uint32_t hal_millis(void) { return 0; }
 #include "usbaudio/audio_mux.h"
 #include "radio/battery.h"
 #include "dmr/call/dmr_call.h"
@@ -340,7 +346,8 @@ static bool used[NCH + 1];
 static zone_t zone;
 
 codeplug_source_t codeplug_source(void) { return CODEPLUG_OPENFW; }
-uint32_t codeplug_serial(void) { return 1; }
+static uint32_t cp_serial = 1;	// bumped when a test changes the codeplug under the radio
+uint32_t codeplug_serial(void) { return cp_serial; }
 // The settings store runs from RAM here (no flash map); its locks are no-ops
 void storage_lock(void) {}
 void storage_unlock(void) {}
@@ -391,9 +398,18 @@ static const uint8_t *kv_bytes(uint16_t key, int *len)
 	return NULL;
 }
 
+// N2UGS DTMF signaling record (CODEPLUG_KEY_FORK_DTMF), absent when kv_dtmf_len < 0
+static uint8_t kv_dtmf[85];
+static int kv_dtmf_len = -1;
+
 int codeplug_kv_get(uint16_t key, void *buf, uint16_t max)
 {
 	int len;
+	if (key == CODEPLUG_KEY_FORK_DTMF) {
+		if (kv_dtmf_len >= 0 && max > 0)
+			memcpy(buf, kv_dtmf, (size_t)kv_dtmf_len < max ? (size_t)kv_dtmf_len : max);
+		return kv_dtmf_len;
+	}
 	const uint8_t *v = kv_bytes(key, &len);	// W2WFP's scan lists (w2wfp.md 18)
 	if (v != NULL) {
 		if (max > 0) {
@@ -5381,6 +5397,170 @@ static void test_dtmf(void)
 	board.radio = &fake_radio;
 }
 
+// N2UGS DTMF PTT ID (dtmf/dtmf_cfg.h): the radio's ANI as DTMF at the start (after the transmitter settles), at the end
+// (the carrier held until the last digit), or both; nothing without an ANI, on a channel not set for it, or with the
+// radio stunned, which refuses PTT
+static void dtmf_rec(const char *ani, uint8_t tone, uint8_t gap, uint16_t token)
+{
+	memset(kv_dtmf, 0, sizeof(kv_dtmf));
+	kv_dtmf[0] = 1;
+	memcpy(kv_dtmf + 1, ani, strlen(ani));
+	kv_dtmf[81] = tone;
+	kv_dtmf[82] = gap;
+	kv_dtmf[83] = (uint8_t)token;
+	kv_dtmf[84] = (uint8_t)(token >> 8);
+	kv_dtmf_len = 85;
+	cp_serial++;
+}
+
+static void pttid_chan(uint8_t when)
+{
+	chans[1].ani_type = when != 0 ? CODEPLUG_ANI_DTMF : CODEPLUG_ANI_NONE;
+	chans[1].ani_opts = (uint8_t)(((when & 1u) ? CODEPLUG_ANI_PRE : 0u) | ((when & 2u) ? CODEPLUG_ANI_POST : 0u));
+	chans[1].ani_id = 0;
+	codeplug_dtmf_sync(&chans[1]);
+	cp_serial++;
+}
+
+static void test_dtmf_pttid(void)
+{
+	start();
+	dtmf_rec("12A#", 80, 80, 0);
+	pttid_chan(1u);
+	req(RREQ_ZONE_POS, 0);
+	run(100);
+	CHECK(sm.view.ch.mode == RADIO_MODE_FM && sm.view.ch.dtmf_pttid == 1);
+	CHECK(strcmp(dtmf_cfg()->ani, "12A#") == 0 && dtmf_cfg()->tone_ms == 80 && dtmf_cfg()->inhibit == 0);
+
+	// At the start: four digits, 80 ms each, 80 ms apart, after the transmitter settles; manual keys wait
+	uint32_t t0 = now;
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.state == RS_TX && hw.dtmf_n == 0);
+	dtmf('9', true);
+	dtmf('9', false);
+	run(1000);
+	CHECK(hw.dtmf_n == 4 && memcmp(hw.dtmf_log, "12A#", 4) == 0 && hw.dtmf == 0);
+	CHECK(hw.dtmf_on[0] - t0 >= 150 && hw.dtmf_on[0] - t0 < 150 + 2 * RADIO_POLL_MS);
+	for (int i = 0; i < 4; i++) {
+		uint32_t on = hw.dtmf_off[i] - hw.dtmf_on[i];
+		CHECK(on >= 80 && on < 80 + 2 * RADIO_POLL_MS);
+		if (i > 0)
+			CHECK(hw.dtmf_on[i] - hw.dtmf_off[i - 1] >= 80);
+	}
+	CHECK(sm.view.dtmf_ready);	// the keypad's again once the ID is out
+	req(RREQ_PTT, 0);
+	run(300);
+	CHECK(sm.view.state == RS_IDLE && hw.dtmf_n == 4);
+
+	// Let go during the start ID: it finishes, then the transmission ends
+	memset(&hw.dtmf_log, 0, sizeof(hw.dtmf_log));
+	hw.dtmf_n = 0;
+	req(RREQ_PTT, 1);
+	run(250);
+	req(RREQ_PTT, 0);
+	CHECK(sm.view.state == RS_TX);
+	run(1000);
+	CHECK(hw.dtmf_n == 4 && sm.view.state == RS_IDLE && hw.dtmf == 0);
+
+	// At the end: nothing at key-up; after release the carrier stays until the last digit
+	pttid_chan(2u);
+	run(100);
+	hw.dtmf_n = 0;
+	req(RREQ_PTT, 1);
+	run(1000);
+	CHECK(hw.dtmf_n == 0);
+	req(RREQ_PTT, 0);
+	run(100);
+	CHECK(sm.view.state == RS_TX && hw.dtmf_n >= 1);
+	run(1000);
+	CHECK(hw.dtmf_n == 4 && memcmp(hw.dtmf_log, "12A#", 4) == 0 && sm.view.state == RS_IDLE);
+
+	// PTT again during the end ID: it stops, the transmission goes on
+	hw.dtmf_n = 0;
+	req(RREQ_PTT, 1);
+	run(300);
+	req(RREQ_PTT, 0);
+	run(100);
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.state == RS_TX && hw.dtmf == 0);
+	int n = hw.dtmf_n;
+	run(500);
+	CHECK(hw.dtmf_n == n);
+	req(RREQ_PTT, 0);
+	run(1000);
+	CHECK(sm.view.state == RS_IDLE);
+
+	// Both
+	pttid_chan(3u);
+	run(100);
+	hw.dtmf_n = 0;
+	req(RREQ_PTT, 1);
+	run(1000);
+	CHECK(hw.dtmf_n == 4);
+	req(RREQ_PTT, 0);
+	run(1000);
+	CHECK(hw.dtmf_n == 8 && memcmp(hw.dtmf_log + 4, "12A#", 4) == 0 && sm.view.state == RS_IDLE);
+
+	// No ANI: nothing, the transmission as ever
+	dtmf_rec("", 80, 80, 0);
+	run(100);
+	hw.dtmf_n = 0;
+	req(RREQ_PTT, 1);
+	run(1000);
+	req(RREQ_PTT, 0);
+	run(300);
+	CHECK(hw.dtmf_n == 0 && sm.view.state == RS_IDLE);
+
+	// Longer tones from the record
+	dtmf_rec("7", 200, 100, 0);
+	run(100);
+	hw.dtmf_n = 0;
+	req(RREQ_PTT, 1);
+	run(1000);
+	CHECK(hw.dtmf_n == 1 && hw.dtmf_off[0] - hw.dtmf_on[0] >= 200 && hw.dtmf_off[0] - hw.dtmf_on[0] < 200 + 2 * RADIO_POLL_MS);
+	req(RREQ_PTT, 0);
+	run(1000);
+
+	// Stunned: PTT refused on every channel, until a new clear token
+	dtmf_cfg_set_inhibit(1);
+	hw.dtmf_n = 0;
+	req(RREQ_PTT, 1);
+	run(500);
+	CHECK(sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_INHIBIT && hw.dtmf_n == 0);
+	req(RREQ_PTT, 0);
+	run(300);
+	dtmf_rec("7", 0, 0, 0);		// a codeplug write without a token: still stunned
+	run(100);
+	CHECK(dtmf_cfg()->inhibit == 1 && dtmf_cfg()->tone_ms == 80);
+	dtmf_rec("7", 0, 0, 0x1234);	// the CPS's clear
+	run(100);
+	CHECK(dtmf_cfg()->inhibit == 0);
+	dtmf_cfg_set_inhibit(2);	// the same token again doesn't clear a later kill
+	cp_serial++;
+	run(100);
+	CHECK(dtmf_cfg()->inhibit == 2);
+	dtmf_rec("7", 0, 0, 0x1235);
+	run(100);
+	CHECK(dtmf_cfg()->inhibit == 0);
+	req(RREQ_PTT, 1);
+	run(500);
+	CHECK(sm.view.state == RS_TX);
+	req(RREQ_PTT, 0);
+	run(1000);
+
+	// A DMR channel never sends it
+	chans[6].ani_type = CODEPLUG_ANI_DTMF;
+	chans[6].ani_opts = CODEPLUG_ANI_PRE;
+	codeplug_dtmf_sync(&chans[6]);
+	CHECK(chans[6].dtmf_pttid == 0);
+	chans[6].ani_type = CODEPLUG_ANI_NONE;
+	chans[6].ani_opts = 0;
+
+	pttid_chan(0);
+	kv_dtmf_len = -1;
+	cp_serial++;
+}
+
 // DTMF and the DCS turn-off tail: the board's tone generator plays either, never both. A digit held through PTT release
 // stops before the tail starts; keys during the tail send nothing; PTT again during the tail brings DTMF back
 static void test_dtmf_tail(void)
@@ -5605,6 +5785,7 @@ int main(void)
 	test_burst_power_off();
 	test_burst_stray_up();
 	test_dtmf();
+	test_dtmf_pttid();
 	test_subtone_tail();
 	test_dtmf_tail();
 	test_tot_tones_and_clamps();

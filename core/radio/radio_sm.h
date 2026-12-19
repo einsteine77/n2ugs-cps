@@ -36,6 +36,7 @@
 #if CONFIG_DMR_TRUNK
 #include "radio/radio_trunk.h"	// not under roaming: trunking builds without it
 #endif
+#include "dtmf/dtmf_seq.h"	// N2UGS DTMF PTT ID
 
 #define RADIO_SM_CW		(CONFIG_HOTSPOT || CONFIG_SFR_CWID)	// the CW keyer (radio_sm.c)
 // MDC-1200 IDs decoded from an FM channel's receive audio (radio-features.md 3.8): the board's AFSK receive path
@@ -535,6 +536,12 @@ typedef struct {
 	bool dtmf_next_held;		// ... its key is still down
 	uint32_t dtmf_on_ms;		// the digit sounding started
 	uint32_t dtmf_off_ms;		// the last digit ended
+#endif
+#if CONFIG_DTMF_PTTID
+	dtmf_seq_t pid;			// N2UGS: the ANI going out as DTMF PTT ID (radio_sm.c PID_*)
+	uint8_t pid_phase;
+	bool pid_release;		// PTT let go during the start ID: acted on once it has finished
+	bool pid_release_roger;
 #endif
 #if CONFIG_SUBTONE
 	uint32_t tail_ms;		// sub-audio tail start (hal_radio_t.tx_tail), 0 = none

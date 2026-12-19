@@ -275,7 +275,10 @@ typedef struct {
 	uint8_t rs_mdc_tx_off;	// N2UGS: one stops MDC-1200 transmit (PTT IDs, the MDC roger); was reserved_fm_roger, so
 				// an older record keeps it on
 	uint8_t rs_mdc_level;	// N2UGS: MDC-1200 burst level, 1-20 (RADIO_MDC_LEVEL_DEFAULT for 0, an older record)
-	uint8_t reserved_mdc[3];
+	// N2UGS DTMF (dtmf/dtmf_cfg.h; was reserved_mdc, so an older record reads not inhibited): a remote stun (1) or kill
+	// (2) kept across restarts and codeplug writes, and the CPS's last clear request taken (u16 little endian, 0 none)
+	uint8_t dtmf_inhibit;
+	uint8_t dtmf_clear_token[2];
 } settings_t;
 
 // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size

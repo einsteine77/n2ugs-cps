@@ -737,6 +737,7 @@ bool codeplug_openfw_decode(const uint8_t *r, channel_t *out)
 			out->ani_id = (uint16_t)((r[CH_DMR_ID + 1] << 8) | r[CH_DMR_ID + 2]);
 		}
 	}
+	codeplug_dtmf_sync(out);
 	return true;
 }
 
@@ -881,6 +882,7 @@ bool codeplug_channel(uint16_t number, channel_t *out)
 						       (out->ani_type & ANI_TYPE_MASK)) << 16) | out->ani_id;
 					out->ani_type = out->ani_opts = CODEPLUG_ANI_NONE;
 					out->ani_id = 0;
+					codeplug_dtmf_sync(out);
 				}
 				out->dmr_privacy = CP_DMR_PRIV_DEFAULT;
 				out->dmr_privacy_key = 0;

@@ -18,6 +18,10 @@
 #include "codeplug/codeplug_kv.h"	// the settings area fakes
 #include "codeplug/codeplug_modes.h"
 
+// N2UGS DTMF settings (core/dtmf/dtmf_cfg.c) stamp the settings record with it; nothing here waits on that
+uint32_t hal_millis(void);
+uint32_t hal_millis(void) { return 0; }
+
 static int failures;
 static int checks;
 #define CHECK(c) do { checks++; if (!(c)) { failures++; printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)

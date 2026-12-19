@@ -496,7 +496,7 @@ are the ID the channel identifies itself with on air (`radio-features.md` 3.8):
 | 0x27 | 6 | Decode the IDs received on the channel and show the caller's |
 | 0x27 | 5 | Send the ID when PTT is released |
 | 0x27 | 4 | Send the ID when the transmission starts |
-| 0x27 | 3-0 | ID type: 0 none, 1 MDC-1200. A type the firmware doesn't know reads as none |
+| 0x27 | 3-0 | ID type: 0 none, 1 MDC-1200, 2 DTMF (the radio's ANI; the two bytes below are flags, `dtmf-signaling.md` 2). A type the firmware doesn't know reads as none |
 | 0x28 | | The ID, high byte (MDC-1200: the unit ID, 0x0001-0xFFFF; 0 = none, nothing is sent) |
 | 0x29 | | The ID, low byte |
 

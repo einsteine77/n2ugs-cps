@@ -3333,6 +3333,11 @@ msgid "Preview splash"
 msgstr "Anteprima avvio"
 
 #: core/ui/ui_menus.c
+msgctxt "MYID_LABEL_DTMF_ANI"
+msgid "DTMF ANI"
+msgstr ""
+
+#: core/ui/ui_menus.c
 msgctxt "MYID_LABEL_RADIO_NAME"
 msgid "Radio name"
 msgstr "Nome radio"
@@ -3371,6 +3376,11 @@ msgstr "Gli ID partono da 1"
 msgctxt "MYID_TOAST_SAVED"
 msgid "DMR ID saved"
 msgstr "ID DMR salvato"
+
+#: core/ui/ui_menus.c
+msgctxt "MYID_TOAST_ANI_IN_CPS"
+msgid "Set the ANI in the CPS"
+msgstr ""
 
 #: core/ui/ui_menus.c
 msgctxt "WHY_TYPING_NOT_IN_BUILD"

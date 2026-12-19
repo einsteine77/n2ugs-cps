@@ -3335,6 +3335,11 @@ msgid "Preview splash"
 msgstr "预览开机画面"
 
 #: core/ui/ui_menus.c
+msgctxt "MYID_LABEL_DTMF_ANI"
+msgid "DTMF ANI"
+msgstr ""
+
+#: core/ui/ui_menus.c
 msgctxt "MYID_LABEL_RADIO_NAME"
 msgid "Radio name"
 msgstr "电台名称"
@@ -3373,6 +3378,11 @@ msgstr "ID 从 1 开始"
 msgctxt "MYID_TOAST_SAVED"
 msgid "DMR ID saved"
 msgstr "DMR ID 已保存"
+
+#: core/ui/ui_menus.c
+msgctxt "MYID_TOAST_ANI_IN_CPS"
+msgid "Set the ANI in the CPS"
+msgstr ""
 
 #: core/ui/ui_menus.c
 msgctxt "WHY_TYPING_NOT_IN_BUILD"

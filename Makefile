@@ -114,6 +114,9 @@ endif
 ifeq ($(CONFIG_NXDN),y)
 CORE_DIRS += core/nxdn
 endif
+ifeq ($(CONFIG_DTMF_PTTID),y)
+CORE_DIRS += core/dtmf
+endif
 ifeq ($(CONFIG_MDC1200),y)
 CORE_DIRS += core/mdc
 endif

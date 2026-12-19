@@ -1,0 +1,67 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (c) 2026 N2UGS -->
+
+# DTMF signaling (`CONFIG_DTMF_PTTID`)
+
+The N2UGS fork's DTMF signaling: the radio's ANI sent as DTMF PTT ID on FM channels, and the settings the DTMF
+receive features use (decode and ANI display, selective call, remote stun, kill and revive). Transmit is in
+`core/dtmf/dtmf_seq.c` and `core/radio/radio_sm.c` (`pid_*`); the settings in `core/dtmf/dtmf_cfg.c`
+(`dtmf_cfg.h`). Manual touch tones from the keys are unchanged ([radio-features.md](radio-features.md) 3.7).
+
+## 1. Radio-wide record (codeplug settings key `0x7E06`)
+
+`CODEPLUG_KEY_FORK_DTMF`, a record in the codeplug settings area ([codeplug-settings.md](codeplug-settings.md)),
+written by the N2UGS editor. Absent: no ANI, no codes, default timing.
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 1 | Version, 1. Another value reads as absent |
+| 1 | 16 | ANI: the digits this radio sends as its PTT ID, then NUL bytes |
+| 17 | 16 | Selective call code: the code that opens a selective call channel |
+| 33 | 16 | Stun code |
+| 49 | 16 | Kill code |
+| 65 | 16 | Revive code |
+| 81 | 1 | Tone length, ms (40-255; less reads as 80) |
+| 82 | 1 | Gap between digits, ms (40-255; less reads as 80) |
+| 83 | 2 | Clear token, little endian (0 none): see 3 |
+
+Digits are `0-9`, `A-D`, `*` and `#`; lower case `a-d` read as upper case and anything else is skipped. An empty
+string disables what it stands for. The record may end after byte 80 (the defaults) or after byte 82 (no token).
+
+## 2. Per channel: the FM signaling ID, type 2
+
+An FM channel's signaling ID ([open-firmware-cps.md](open-firmware-cps.md) 7.3.3.2) with type 2 is DTMF:
+
+| Field | Meaning with type 2 |
+|---|---|
+| 0x27 bit 4 | PTT ID at the start of a transmission (BOT) |
+| 0x27 bit 5 | PTT ID when PTT is released (EOT) |
+| 0x27 bit 6 | Decode the DTMF heard on the channel and show the caller's ANI |
+| 0x28-0x29 | Flags, big endian: bit 0 selective call. The digits sent are the radio's ANI (1), not these bytes |
+
+The radio core reads these into `channel_t.dtmf_pttid` (0 off, 1 BOT, 2 EOT, 3 both), `dtmf_decode` and
+`dtmf_selcall` (`codeplug_dtmf_sync`). A channel has one signaling ID type: MDC-1200 or DTMF, not both.
+
+## 3. Stun and kill
+
+A remote stun (1) or kill (2) is kept in the radio's settings (`settings_t.dtmf_inhibit`), not in the codeplug, so a
+codeplug write alone never undoes it. While set, PTT is refused on every channel (`TXDENY_INHIBIT`). The revive code
+clears it over the air. The editor can also clear it: it writes a new nonzero clear token, and the radio clears the
+inhibit the first time it reads a token different from the last one it took (`settings_t.dtmf_clear_token`). The
+same codeplug read again, or written again with the same token, changes nothing.
+
+## 4. PTT ID
+
+| Case | What happens |
+|---|---|
+| BOT | After key-up the radio waits 150 ms (300 ms with a sub-audio tone, so receivers' squelch opens) and sends the ANI: each digit for the tone length, then the gap. Manual DTMF keys do nothing meanwhile. The microphone is muted during each digit; it is live in the gaps |
+| PTT released during the BOT ID | The ID finishes, then the transmission ends (PTT pressed again meanwhile: the transmission goes on) |
+| EOT | On release the carrier stays up for the ANI, then the roger beep and the tail follow as usual. A BOT ID still going is dropped |
+| PTT pressed during the EOT ID | The ID stops; the transmission goes on |
+| Time-out, a 1750 Hz burst | The ID stops |
+| No ANI, a DMR or digital channel, RX-only, hotspot or host audio | Nothing is sent |
+
+## 5. Not verified
+
+Host tested only (`tests/host/radioFeaturesTest.c` `test_dtmf_pttid`, `dtmfSeqTest`). The decode rate of the ANI at
+another maker's decoder, and the levels on air, are not measured.

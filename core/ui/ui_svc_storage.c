@@ -22,6 +22,7 @@
 #include "settings/settings.h"
 #include "radio/ref_trim.h"
 #include "radio/digital_rx_trim.h"
+#include "dtmf/dtmf_cfg.h"
 #include "storage/storage.h"
 #include "codeplug/codeplug.h"
 #include "codeplug/codeplug_kv.h"
@@ -1855,6 +1856,16 @@ static void factory_reset_job(void *ctx)
 bool ui_svc_factory_reset(void)
 {
 	return storage_job_post(factory_reset_job, NULL);
+}
+
+void ui_svc_dtmf_ani(char out[17])
+{
+#if CONFIG_DTMF_PTTID
+	memcpy(out, dtmf_cfg()->ani, 17);
+	out[16] = '\0';
+#else
+	out[0] = '\0';
+#endif
 }
 
 void ui_svc_boot_text(char line1[17], char line2[17])

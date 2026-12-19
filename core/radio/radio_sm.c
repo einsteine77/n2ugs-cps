@@ -14,6 +14,7 @@
 #include "settings/settings.h"
 #include "config.h"
 #include "hal_dtmf.h"
+#include "dtmf/dtmf_cfg.h"
 #include "codeplug/codeplug_modes.h"	// channel kinds (docs/spec/channel-modes.md): parked channels, in every build
 #include "codeplug/codeplug_tag.h"	// CODEPLUG_SYSTEM_NONE
 #include "codeplug/id_ranges.h"	// N2UGS: ID ranges
@@ -1896,6 +1897,11 @@ static uint8_t tx_check(const radio_sm_t *sm)
 	if (sm->set.tx_inhibit || (!trunk && !tx_limit_allows(ch->tx_hz))) {
 		return TXDENY_INHIBIT;		// the test TX limit denies PTT as the inhibit does
 	}
+#if CONFIG_DTMF_PTTID
+	if (dtmf_cfg()->inhibit != 0) {
+		return TXDENY_INHIBIT;		// N2UGS: stunned or killed by a remote DTMF code
+	}
+#endif
 #if CONFIG_AM_RX
 	if (sm->view.am || radio_am_tx_refused(ch->tx_hz)) {
 		return TXDENY_AM;	// the air band is receive only, whatever the codeplug says
@@ -7181,6 +7187,11 @@ static bool dtmf_allowed(const radio_sm_t *sm)
 			sm->hotspot || sm->host_audio) {
 		return false;
 	}
+#if CONFIG_DTMF_PTTID
+	if (sm->pid_phase != 0) {
+		return false;	// the PTT ID owns the pairs while it goes out
+	}
+#endif
 #if CONFIG_FM_TX_TONES
 	if (sm->roger_ms != 0 || sm->view.tone_burst || sm->burst_keyed) {
 		return false;
@@ -7288,6 +7299,97 @@ static void dtmf_key(radio_sm_t *sm, char digit, bool down, uint32_t now_ms)
 }
 #else
 static inline void dtmf_cancel(radio_sm_t *sm, uint32_t now_ms) { (void)sm; (void)now_ms; }
+#endif
+
+#if CONFIG_DTMF_PTTID
+// --- DTMF PTT ID (N2UGS, dtmf/dtmf_cfg.h): the radio's ANI as DTMF at the start of an FM transmission (after the
+// transmitter settles), at its end (the carrier held until the last digit), or both, as the channel says ---
+
+enum { PID_OFF = 0, PID_PRE_WAIT, PID_PRE, PID_POST };	// radio_sm_t.pid_phase
+#define RADIO_PID_SETTLE_MS		150u	// key-up to the first digit
+#define RADIO_PID_SETTLE_TONE_MS	300u	// ... with a sub-audio tone: the receivers' squelch opens first
+
+static void ptt_release(radio_sm_t *sm, bool roger, uint32_t now_ms);
+static void fm_released(radio_sm_t *sm, bool roger, bool keyed, uint32_t now_ms);
+
+// The channel sends the ANI at this point (1 the start, 2 the end)
+static bool pid_wants(const radio_sm_t *sm, uint8_t when)
+{
+	const channel_t *ch = &sm->view.ch;
+	if (ch->mode != RADIO_MODE_FM || (ch->dtmf_pttid & when) == 0 || board.radio->tx_dtmf == NULL || sm->hotspot ||
+	    sm->host_audio)
+		return false;
+	return dtmf_cfg()->ani[0] != '\0';
+}
+
+static void pid_tone(radio_sm_t *sm, char digit)
+{
+	board.radio->tx_dtmf(digit);
+	sm->view.dtmf = digit;
+	if (digit != 0) {
+		size_t n = strlen(sm->view.dtmf_digits);
+		if (n >= RADIO_DTMF_SHOWN) {
+			memmove(sm->view.dtmf_digits, sm->view.dtmf_digits + 1, RADIO_DTMF_SHOWN - 1);
+			n = RADIO_DTMF_SHOWN - 1;
+		}
+		sm->view.dtmf_digits[n] = digit;
+		sm->view.dtmf_digits[n + 1] = 0;
+		sm->view.dtmf_sent++;
+	}
+	changed(sm);
+}
+
+static bool pid_send(radio_sm_t *sm, uint8_t phase, uint32_t now_ms)
+{
+	const dtmf_cfg_t *c = dtmf_cfg();
+	if (!dtmf_seq_start(&sm->pid, c->ani, c->tone_ms, c->gap_ms, now_ms)) {
+		sm->pid_phase = PID_OFF;
+		return false;
+	}
+	sm->pid_phase = phase;
+	return true;
+}
+
+// Whatever is on its way ends here: the microphone has the transmitter again
+static void pid_cancel(radio_sm_t *sm)
+{
+	if (sm->pid.on) {
+		pid_tone(sm, 0);
+	}
+	dtmf_seq_stop(&sm->pid);
+	sm->pid_phase = PID_OFF;
+	sm->pid_release = false;
+}
+
+// Every poll while transmitting with an ID on its way
+static void pid_poll(radio_sm_t *sm, uint32_t now_ms)
+{
+	if (sm->pid_phase == PID_PRE_WAIT) {
+		uint32_t wait = sm->view.ch.tx_tone.type != TONE_NONE ? RADIO_PID_SETTLE_TONE_MS : RADIO_PID_SETTLE_MS;
+		if (now_ms - sm->tx_start_ms >= wait && !pid_send(sm, PID_PRE, now_ms)) {
+			return;
+		}
+		if (sm->pid_phase == PID_PRE_WAIT) {
+			return;
+		}
+	}
+	char d = 0;
+	switch (dtmf_seq_poll(&sm->pid, now_ms, &d)) {
+	case DTMF_SEQ_ON: pid_tone(sm, d); return;
+	case DTMF_SEQ_OFF: pid_tone(sm, 0); return;
+	case DTMF_SEQ_DONE: break;
+	default: return;
+	}
+	bool post = sm->pid_phase == PID_POST;
+	bool release = sm->pid_release, roger = sm->pid_release_roger;
+	pid_cancel(sm);
+	if (post) {
+		fm_released(sm, true, false, now_ms);	// the roger beep and the tail, as if PTT were let go now
+	} else if (release && !sm->ptt) {
+		sm->ptt = true;		// the release that waited for the start ID, now
+		ptt_release(sm, roger, now_ms);
+	}
+}
 #endif
 
 // --- FM transmit tones and the end of an FM transmission ---
@@ -7649,6 +7751,9 @@ static void fm_tx_end(radio_sm_t *sm, bool keyed, uint32_t now_ms)
 {
 #if CONFIG_MDC1200
 	mdc_cancel(sm);
+#endif
+#if CONFIG_DTMF_PTTID
+	pid_cancel(sm);
 #endif
 #if CONFIG_FM_TX_TONES
 	sm->burst_timed = sm->burst_held = sm->burst_key_owned = false;
@@ -8852,6 +8957,11 @@ static void fm_key(radio_sm_t *sm, uint32_t now_ms)
 #if CONFIG_MDC1200
 	sm->mdc_phase = mdc_tx_id(sm, CODEPLUG_ANI_PRE) != 0 ? MDC_PRE_WAIT : MDC_OFF;	// mdc_poll sends it
 #endif
+#if CONFIG_DTMF_PTTID
+	dtmf_seq_stop(&sm->pid);
+	sm->pid_release = false;
+	sm->pid_phase = pid_wants(sm, 1u) ? PID_PRE_WAIT : PID_OFF;	// pid_poll sends it
+#endif
 	bool side = false;
 #if CONFIG_FM_TX_TONES && CONFIG_SIG_TONES
 	fm_lead_start(sm, now_ms);
@@ -8946,6 +9056,18 @@ static void ptt_down(radio_sm_t *sm, uint32_t now_ms)
 		return;
 	}
 #endif
+#if CONFIG_DTMF_PTTID
+	if (sm->pid_release && sm->view.state == RS_TX) {
+		sm->pid_release = false;	// pressed again before the start ID finished: nothing was let go
+		sm->ptt = true;
+		return;
+	}
+	if (sm->pid_phase == PID_POST && sm->view.state == RS_TX) {
+		pid_cancel(sm);		// pressed again during the ID at the end: the transmission goes on
+		sm->ptt = true;
+		return;
+	}
+#endif
 #if CONFIG_SUBTONE
 	if (sm->tail_ms != 0 && sm->view.state == RS_TX) {
 		tail_cancel(sm);	// pressed again during the tail: the transmission goes on
@@ -9000,7 +9122,11 @@ static void ptt_down(radio_sm_t *sm, uint32_t now_ms)
 
 	uint8_t reason = tx_check(sm);
 	if (reason != TXDENY_NONE) {
-		if (reason == TXDENY_INHIBIT && !sm->set.tx_inhibit) {
+		if (reason == TXDENY_INHIBIT && !sm->set.tx_inhibit
+#if CONFIG_DTMF_PTTID
+		    && dtmf_cfg()->inhibit == 0
+#endif
+		   ) {
 			tx_limit_refused(sm->view.ch.tx_hz);	// counted here: tx_check is also a plain test elsewhere
 		}
 		sm->deny_rx = reason == TXDENY_BUSY && was_rx && sm->view.ch.mode == RADIO_MODE_FM;
@@ -9156,6 +9282,14 @@ static void ptt_release(radio_sm_t *sm, bool roger, uint32_t now_ms)
 		return;
 	}
 #endif
+#if CONFIG_DTMF_PTTID
+	// Let go while the start ID is on the air: it finishes first (pid_poll)
+	if (sm->pid_phase == PID_PRE && !keyed && sm->view.state == RS_TX) {
+		sm->pid_release = true;
+		sm->pid_release_roger = roger;
+		return;
+	}
+#endif
 	dtmf_cancel(sm, now_ms);	// before the roger beep: the board never mixes the two
 #if CONFIG_FM_TX_TONES
 	roger_cancel(sm);	// let go during the start tone on air: it ends here (the end tone is next)
@@ -9176,6 +9310,14 @@ static void ptt_release(radio_sm_t *sm, bool roger, uint32_t now_ms)
 	mdc_cancel(sm);
 	if (roger && !keyed && sm->view.state == RS_TX && mdc_send(sm, CODEPLUG_ANI_POST, MDC_POST, now_ms)) {
 		return;		// mdc_poll goes on from here
+	}
+#endif
+#if CONFIG_DTMF_PTTID
+	// The user let go: the ANI at the end goes out before the roger beep, the carrier held for it. A start ID that
+	// hadn't finished is dropped
+	pid_cancel(sm);
+	if (roger && !keyed && sm->view.state == RS_TX && pid_wants(sm, 2u) && pid_send(sm, PID_POST, now_ms)) {
+		return;		// pid_poll goes on from here
 	}
 #endif
 	fm_released(sm, roger, keyed, now_ms);
@@ -10536,6 +10678,9 @@ static void tone_burst(radio_sm_t *sm, bool on, uint32_t max_ms, uint32_t now_ms
 		dtmf_cancel(sm, now_ms);
 #if CONFIG_MDC1200
 		mdc_cancel(sm);		// the burst has the transmitter: no ID before or over it
+#endif
+#if CONFIG_DTMF_PTTID
+		pid_cancel(sm);
 #endif
 		if (tx_tone(RADIO_BURST_HZ)) {
 			sm->view.tone_burst = true;
@@ -12980,8 +13125,19 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 			}
 		}
 #endif
+#if CONFIG_DTMF_PTTID
+		if (sm->pid_phase != PID_OFF) {
+			pid_poll(sm, now_ms);
+			if (sm->view.state != RS_TX) {
+				return;
+			}
+		}
+#endif
 #if CONFIG_DTMF
-		dtmf_poll(sm, now_ms);	// PTT is up during the tail: no digit sounds over it
+#if CONFIG_DTMF_PTTID
+		if (sm->pid_phase == PID_OFF)	// the PTT ID owns the pairs while it goes out
+#endif
+			dtmf_poll(sm, now_ms);	// PTT is up during the tail: no digit sounds over it
 #endif
 		tx_timer(sm, now_ms);
 		if (sm->view.tot_s != 0 && sm->view.tx_elapsed_ms >= (uint32_t)sm->view.tot_s * 1000) {
@@ -13003,6 +13159,9 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 #endif
 #if CONFIG_MDC1200
 			mdc_cancel(sm);
+#endif
+#if CONFIG_DTMF_PTTID
+			pid_cancel(sm);
 #endif
 			board.radio->tx_off();
 			deny(sm, TXDENY_TIMEOUT);	// until PTT is released
