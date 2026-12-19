@@ -8,7 +8,7 @@
 # The 240x320 panel at full resolution in 16 colors (display_dm32.c, board.mk). The 16x32 font is the large class's
 # channel name; text is anti-aliased, and lists and labels are one size up (9x18)
 CONFIG_DSTAR ?= y
-CONFIG_FONT_XL ?= y
+CONFIG_FONT_XL ?= n	# N2UGS: the 16x32 font off (15 KB); views that used it take the largest left
 CONFIG_DMR_REPLAY ?= $(CONFIG_DMR)
 # The default image omits the single-frequency repeater to save main RAM.
 CONFIG_SFR ?= n
@@ -63,3 +63,21 @@ LTO ?= 1
 LTO_EXCLUDE ?= drivers/modem/hrc7000/hrc7000_dmr.c drivers/modem/hrc7000/hrc7000_bs.c platform/hrc7000/dmr_glue.c \
 	core/codec2/codec2_fixed_3200.c $(wildcard platform/hrc7000/*.c)
 OPT ?= -Os --param=large-stack-frame=96 --param=large-stack-frame-growth=50 $(if $(filter 1,$(LTO)),-fipa-pta) -fno-jump-tables
+
+# N2UGS (Dec 2026): features this build leaves out, as the owner chose. The CPS and the flasher need none of them
+# (they speak the debug link and CPS_FAST over the cable; codeplug.bin for TFTP is only a file the CPS can save).
+# The IP stack over the cable (PPP, TCP, mDNS, TFTP, KISS, the DMR IP gateway and control station, UDP compression)
+CONFIG_NET_PPP ?= n
+CONFIG_DMR_IP_GATEWAY ?= n
+CONFIG_DMR_CONTROL_STATION ?= n
+CONFIG_DMR_UDP_COMPRESS ?= n
+# Developer extras: task stack statistics, fault trace, sending crash reports. The on-radio Crash Log stays
+CONFIG_TASK_STACKS ?= n
+CONFIG_FAULT_TRACE ?= n
+CONFIG_CRASH_REPORT ?= n
+# APRS-IS iGate, Spanish menus (English stays), zone sharing, the GPS sky view and UTM grid (position stays)
+CONFIG_APRS_IGATE ?= n
+CONFIG_LANG_ES ?= n
+CONFIG_ZONE_SHARE ?= n
+CONFIG_GPS_SKY ?= n
+CONFIG_GPS_UTM ?= n
