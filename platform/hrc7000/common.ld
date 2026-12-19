@@ -18,6 +18,7 @@ ENTRY(Reset_Handler)
 __stack_top = ORIGIN(RAM) + LENGTH(RAM) - 8;	/* just below the codec window */
 _Min_Stack_Size = 0x800;	/* start-up only: tasks have their own stacks, interrupts the interrupt stack */
 _Irq_Stack_Size = 0x800;
+_Fault_Stack_Size = 0x400;	/* inside the start-up stack's reserve (.stack) */
 
 SECTIONS
 {
@@ -92,11 +93,16 @@ SECTIONS
 		. = ALIGN(8);
 		PROVIDE(end = .);
 		PROVIDE(_end = .);
+		/* N2UGS: the fault path's stack (irq.c hrc_fault_sp) is this reserve's lower _Fault_Stack_Size: main grows down
+		   from __stack_top and is gone once the scheduler runs, the only time a fault may use it */
+		__fault_stack_bottom = .;
 		. = . + _Min_Stack_Size;
 	} >RAM
+	__fault_stack_top = __fault_stack_bottom + _Fault_Stack_Size;
 
 	ASSERT(Reset_Handler == ORIGIN(FLASH), "crt0 must be the first byte of the application (the loader jumps there)")
 	ASSERT(ADDR(.vectors) == ORIGIN(RAM) && (ORIGIN(RAM) & 0x3FF) == 0, "the vector table must start RAM (1 KB aligned for VBR)")
 	ASSERT(. <= __stack_top, "RAM overflows into the start-up stack and the codec window")
+	ASSERT(_Fault_Stack_Size <= _Min_Stack_Size / 2, "the fault stack takes no more than half the start-up stack's reserve")
 	ASSERT(__data_load + SIZEOF(.data) <= __codec_slot, "the image runs into the codec slot")
 }

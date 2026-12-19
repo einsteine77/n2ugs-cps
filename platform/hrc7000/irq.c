@@ -30,9 +30,10 @@ volatile uint32_t hrc_fault_info[3];	// vector, EPC, EPSR of the last CPU except
 
 // The fault path's own stack (portasm.S hrc_fault_entry): the faulting one may be the problem, and the interrupt
 // stack holds the frame when the fault was in a handler. The crash capture needs the room for its record
-#define FAULT_STACK_WORDS	(CONFIG_CRASH_LOG ? 256u : CONFIG_FAULT_TRACE ? 64u : 32u)
-static uint32_t fault_stack[FAULT_STACK_WORDS] __attribute__((aligned(8)));
-uint32_t *hrc_fault_sp = &fault_stack[FAULT_STACK_WORDS];	// in RAM (.data): the entry reads it without the flash
+// N2UGS: it is the lower part of the start-up stack's reserve (common.ld __fault_stack_top, 1 KB: the crash capture's
+// 256 words), idle once the scheduler runs, instead of a buffer of its own
+extern uint32_t __fault_stack_top[];
+uint32_t *hrc_fault_sp = __fault_stack_top;	// in RAM (.data): the entry reads it without the flash
 
 void hrc_irq_enable(uint8_t source, bool on)
 {
