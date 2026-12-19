@@ -107,6 +107,11 @@ static void ear_protection(float in_out[], int n);
 
 \*---------------------------------------------------------------------------*/
 
+#ifdef CODEC2_FIXED_3200
+/* N2UGS: set by a host test that also runs the float reference decoder on a 3200 codec: the float set-up is then built */
+int codec2_float_setup;
+#endif
+
 struct CODEC2 *codec2_create(int mode) {
   struct CODEC2 *c2;
   int i, l;
@@ -149,6 +154,30 @@ struct CODEC2 *codec2_create(int mode) {
     FREE(c2->Pn);
     return NULL;
   }
+#ifdef CODEC2_FIXED_3200
+  /* N2UGS: the fixed-point 3200 encoder and decoder keep their own state and
+     use only Sn_ (the decoder's overlap-add history). The float set-up below
+     (FFT tables, analysis/synthesis windows, the pitch estimator, filters)
+     costs seconds of soft-float maths on a core without an FPU and would only
+     be built to go unused, so a 3200 codec skips it */
+  if (CODEC2_MODE_ACTIVE(CODEC2_MODE_3200, mode) && !codec2_float_setup) {
+    for (i = 0; i < 2 * n_samp; i++) c2->Sn_[i] = 0;
+    FREE(c2->Pn);
+    c2->Pn = NULL;
+    c2->w = c2->Sn = c2->bpf_buf = NULL;
+    c2->nlp = NULL;
+    c2->fft_fwd_cfg = NULL;
+    c2->fftr_fwd_cfg = c2->fftr_inv_cfg = NULL;
+    c2->softdec = NULL;
+    c2->user_rate_K_vec_no_mean_ = NULL;
+    c2->fmlfeat = NULL;
+    c2->fmlmodel = NULL;
+    c2->decode_ber = NULL;
+    c2->encode = codec2_encode_3200;
+    c2->decode = codec2_fixed_3200_decode;
+    return c2;
+  }
+#endif
   c2->w = (float *)MALLOC(m_pitch * sizeof(float));
   if (c2->w == NULL) {
     FREE(c2->Pn);
@@ -292,6 +321,13 @@ struct CODEC2 *codec2_create(int mode) {
 
 void codec2_destroy(struct CODEC2 *c2) {
   assert(c2 != NULL);
+#ifdef CODEC2_FIXED_3200
+  if (c2->nlp == NULL) { /* the fixed 3200 codec: only Sn_ was made */
+    FREE(c2->Sn_);
+    FREE(c2);
+    return;
+  }
+#endif
   FREE(c2->bpf_buf);
   nlp_destroy(c2->nlp);
   codec2_fft_free(c2->fft_fwd_cfg);

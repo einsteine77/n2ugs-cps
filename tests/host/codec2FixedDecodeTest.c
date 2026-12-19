@@ -12,6 +12,7 @@
 #include "codec2/codec2.h"
 
 void codec2_decode_3200(struct CODEC2 *c2, short speech[], const unsigned char *bits);	// the reference (codec2.c)
+extern int codec2_float_setup;	// codec2.c: build the float set-up the reference needs
 
 static int fails;
 #define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
@@ -25,6 +26,7 @@ void codec2_free(void *p) { (void)p; }
 static struct CODEC2 *make(size_t slot)
 {
 	which = slot;
+	codec2_float_setup = 1;
 	return codec2_create(CODEC2_MODE_3200);
 }
 
