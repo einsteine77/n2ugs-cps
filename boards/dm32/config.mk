@@ -57,8 +57,9 @@ CONFIG_W2_AUDIO ?= y
 # N2UGS: link time optimization (about 32 KB of code and 2 KB of RAM). The files the linker script places in SRAM by
 # name (.ramfunc: the slot engine, the BS outbound, the DMR glue), the platform's (file-scope assembly, RAM code) and
 # Codec 2's fixed decoder (RFOUNDRY_FAST_CODE) stay out of it so their placement is exactly as without LTO. Inlining
-# is held to small stack frame growth: unbounded, it took the start, dmr and UI tasks past make stack-check's margin
+# is held to small stack frame growth: unbounded, it took the start, dmr and UI tasks past make stack-check's margin.
+# -fipa-pta and -fno-jump-tables: about 4 KB more (switches as compare chains, no tables in flash)
 LTO ?= 1
 LTO_EXCLUDE ?= drivers/modem/hrc7000/hrc7000_dmr.c drivers/modem/hrc7000/hrc7000_bs.c platform/hrc7000/dmr_glue.c \
 	core/codec2/codec2_fixed_3200.c $(wildcard platform/hrc7000/*.c)
-OPT ?= -Os --param=large-stack-frame=96 --param=large-stack-frame-growth=50
+OPT ?= -Os --param=large-stack-frame=96 --param=large-stack-frame-growth=50 -fipa-pta -fno-jump-tables
