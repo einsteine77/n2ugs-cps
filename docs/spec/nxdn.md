@@ -102,6 +102,9 @@ The framer looks for two patterns:
 | FSW | 10 | 2 bits | every frame (5.3.1.2, N5) |
 | Preamble tail and FSW | 19 | 3 bits | a transmission's start only (N6 = 1) |
 
+The FSW carries `AIR_SYNC_PERIODIC`: while the soft modem holds a lock it takes the FSW only a frame (or two) after
+the last one, as it did not before a VCH that fitted the FSW retimed it mid-frame ([air-interface.md](air-interface.md) 6).
+
 A 10-symbol pattern turns up in noise and in payload, so the head hook decides whether a frame is there:
 
 | Case | Result |

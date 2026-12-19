@@ -154,7 +154,8 @@ static void rx_lost(void *ctx)
 	.idle = 0x5F,			/* +3 +3 -3 -3: the reference deviation pattern (3.6) */ \
 	.nsyncs = 2, \
 	.sync = { \
-		{ .id = 0, .nsyms = 10, .max_errs = 2, .frame_at = 0, .syms = { 0xCD, 0xF5, 0x90 } }, \
+		{ .id = 0, .nsyms = 10, .max_errs = 2, .flags = AIR_SYNC_PERIODIC, .frame_at = 0, \
+		  .syms = { 0xCD, 0xF5, 0x90 } }, \
 		{ .id = 1, .nsyms = 19, .max_errs = 3, .flags = AIR_SYNC_START_ONLY, .frame_at = 9, \
 		  .syms = { 0xDD, 0x7F, 0x73, 0x7D, 0x64 } }, \
 	}
