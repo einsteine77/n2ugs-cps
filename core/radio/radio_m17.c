@@ -3,6 +3,7 @@
 // M17 on a channel, the radio core's side (radio_m17.h)
 #include "config.h"
 #if CONFIG_M17	// the whole file
+#include <stddef.h>
 #include <string.h>
 #include "board.h"
 #include "radio/radio.h"
@@ -177,6 +178,12 @@ void radio_m17_apply(const channel_t *ch, uint16_t number)
 	m17_engine_set(eng, &cfg);
 }
 
+// N2UGS: a counter for the Diagnostics screen, saturated
+static uint16_t sat16(uint32_t n)
+{
+	return (uint16_t)(n > 0xFFFFu ? 0xFFFFu : n);
+}
+
 // Microseconds as tenths of a millisecond, saturated
 static uint16_t t10(uint32_t us)
 {
@@ -191,6 +198,7 @@ bool radio_m17_poll(radio_m17_view_t *v)
 	if (eng == NULL) {
 		n = *v;		// the last call heard stays
 		n.flags = 0;
+		n.why = RADIO_M17_WHY_NONE;
 		n.tx = AIR_TX_IDLE;
 		strcpy(n.talk, set.dest);
 		n.tx_can = set.can;
@@ -211,6 +219,18 @@ bool radio_m17_poll(radio_m17_view_t *v)
 		strcpy(n.src, ev.rx.src);
 		strcpy(n.dst, ev.rx.dst);
 		m17_addr_decode(eng->cfg.dst, n.talk);
+		if (ev.rx_active && !ev.rx_played) {
+			uint16_t t = ev.rx.type;
+			n.why = !ev.rx.have_lsf ? RADIO_M17_WHY_NO_LSF :
+				!(t & M17_TYPE_STREAM) || M17_TYPE_DT(t) != M17_DT_VOICE ? RADIO_M17_WHY_DATA :
+				M17_TYPE_ENC(t) != 0 ? RADIO_M17_WHY_ENC : RADIO_M17_WHY_CAN;
+		}
+		n.diag.calls = sat16(ev.rx_calls);
+		n.diag.frames = sat16(ev.rx_frames);
+		n.diag.rejects = sat16(ev.rx_rejects);
+		n.diag.lsf_ok = sat16(ev.lsf_ok);
+		n.diag.lsf_late = sat16(ev.lsf_late);
+		n.diag.lsf_bad = sat16(ev.lsf_bad);
 	}
 	n.fit = (uint16_t)radio_m17_fit();
 	m17_voice_stats_t vs;
@@ -219,7 +239,15 @@ bool radio_m17_poll(radio_m17_view_t *v)
 	n.dec_t10 = t10(vs.dec_us_max);
 	if (m17VoiceSlow())
 		n.flags |= RADIO_M17_SLOW;
-	bool changed = memcmp(&n, v, sizeof(n)) != 0;
+	if (eng == NULL) {
+		n.diag = v->diag;	// the last channel's counts stay
+	} else {
+		n.diag.played = sat16(vs.rx_calls);
+		n.diag.underruns = sat16(vs.rx_underruns);
+		n.diag.overflows = sat16(vs.rx_overflows);
+		n.diag.dec_t10 = t10(vs.dec_us);
+	}
+	bool changed = memcmp(&n, v, offsetof(radio_m17_view_t, diag)) != 0;
 	*v = n;
 	return changed;
 }

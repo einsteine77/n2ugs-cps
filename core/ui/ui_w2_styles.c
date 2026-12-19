@@ -1094,6 +1094,13 @@ static void wx_home(const radio_view_t *v, const ui_state_t *s, const wx_pal_t *
 			sub = sb2;
 		}
 #endif
+	} else if (f.note[0]) {
+		// N2UGS: an M17 call kept silent, the codec too slow, or a signal without M17 sync: the word in the warn
+		// color, the caller (when one is known) and where it calls
+		label = f.note;
+		lc = f.note_warn ? WX_ORANGE : WX_GREEN;
+		line = f.who[0] ? f.who : f.proto;
+		sub = f.target;
 	} else if (f.rx && f.who[0]) {
 		// A digital call: the mode, who calls and the talk group (or private call) it is to
 		sbuf_t u;

@@ -129,11 +129,14 @@ static void call_lsf(m17_engine_t *e, const uint8_t lsf[M17_LSF_BYTES], bool lat
 	e->call.type = l.type;
 	m17_addr_decode(l.src, e->call.src);
 	m17_addr_decode(l.dst, e->call.dst);
-	if (!wanted(e)) {
-		view_begin(e);
+	view_begin(e);
+	if (late)
+		e->view.lsf_late++;
+	else
+		e->view.lsf_ok++;
+	if (!wanted(e))
 		e->view.rx_rejects++;
-		view_end(e);
-	}
+	view_end(e);
 	judge(e);
 }
 
@@ -146,8 +149,12 @@ static uint16_t rx_head(const air_frame_t *f, void *ctx)
 	if (id == SYNC_EOT || ((f->flags & AIR_FRAME_NO_SYNC) && !e->locked))
 		return 0;
 	if (id == SYNC_LSF) {
-		if (m17_lsf_decode(f->hard, f->soft, &e->work, e->acc) < 0)
+		if (m17_lsf_decode(f->hard, f->soft, &e->work, e->acc) < 0) {
+			view_begin(e);
+			e->view.lsf_bad++;
+			view_end(e);
 			return 0;
+		}
 		e->kind = SYNC_LSF + 1;
 	} else {
 		m17_stream_decode(f->hard, f->soft, &e->work, &e->st);

@@ -50,6 +50,8 @@ typedef struct {
 	uint32_t rx_calls, tx_calls;
 	uint32_t rx_frames;		// stream frames decoded
 	uint32_t rx_rejects;		// calls the CAN, data type or encryption kept silent
+	uint32_t lsf_ok, lsf_late;	// N2UGS: LSFs taken from their frame, and rebuilt from LICH chunks (late entry)
+	uint32_t lsf_bad;		// N2UGS: LSF sync bursts heard whose frame failed its FEC or CRC
 	uint32_t tx_filler;		// silent frames sent because the encoder had none ready
 } m17_engine_view_t;
 

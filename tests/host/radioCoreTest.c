@@ -13253,6 +13253,10 @@ static void test_m17(void)
 	run(600);
 	CHECK((sm.view.m17.flags & (RADIO_M17_RX | RADIO_M17_PLAYED)) == (RADIO_M17_RX | RADIO_M17_PLAYED));
 	CHECK(strcmp(sm.view.m17.src, "N0CALL") == 0 && sm.view.m17.can == 5 && sm.view.state == RS_RX);
+	// N2UGS: played, so no reason word; the Diagnostics counters move (LSF read from its frame, frames framed)
+	CHECK(sm.view.m17.why == RADIO_M17_WHY_NONE);
+	CHECK(sm.view.m17.diag.calls >= 1 && sm.view.m17.diag.lsf_ok >= 1 && sm.view.m17.diag.frames >= 5 &&
+	      sm.view.m17.diag.rejects == 0);
 	m17_engine_tx_stop(&m17_far_eng);
 	run(400);
 	CHECK(m17_engine_tx_state(&m17_far_eng) == AIR_TX_DONE);
@@ -13267,6 +13271,8 @@ static void test_m17(void)
 	CHECK(m17_engine_tx_prepare(&m17_far_eng) && m17_engine_tx_go(&m17_far_eng));
 	run(600);
 	CHECK((sm.view.m17.flags & RADIO_M17_RX) != 0 && (sm.view.m17.flags & RADIO_M17_PLAYED) == 0);
+	// N2UGS: the reason Home shows, and the call counted as kept silent
+	CHECK(sm.view.m17.why == RADIO_M17_WHY_CAN && sm.view.m17.can == 9 && sm.view.m17.diag.rejects >= 1);
 	m17_engine_tx_stop(&m17_far_eng);
 	run(400);
 	m17_engine_tx_clear(&m17_far_eng);

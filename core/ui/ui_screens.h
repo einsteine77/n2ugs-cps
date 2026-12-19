@@ -340,7 +340,7 @@ int ui_wx_top_h(const char *prefix, const char *name);
 #endif
 // What a style's Home shows, gathered from the view the way the standard screens read it (ui_screens.c)
 typedef struct {
-	const char *proto;		// "FM", "DMR", "P25", "NXDN"
+	const char *proto;		// "FM", "DMR", "P25", "NXDN", "M17", "YSF", "D-STAR"
 	char info_l[16], info_r[16];	// idle: "NAC 293" / "TG 101", "RAN 1" / "GRP 101", "CC 1  TS 1" / "TG 91", "PL 100.0"
 	char power[4];			// the power: "D" for the channel's default level, else "L", "M", "H"
 	uint8_t bars;			// 0..4 from the RSSI
@@ -355,6 +355,8 @@ typedef struct {
 	bool clock;			// hh, mm valid (GPS time and the offset)
 	uint8_t hh, mm;
 	bool gps_fix;
+	char note[32];			// N2UGS: an M17 receive state worth a word ("NO VOICE: other CAN"), empty when none
+	bool note_warn;			// ... a problem (warn color), not a call playing
 } ui_w2_facts_t;
 // A style's power word: D while the channel takes the radio's own power (its record asks for the default level and no
 // temporary power change is in force), else L, M or H for the part of the range the level sits in, the lowest L and the

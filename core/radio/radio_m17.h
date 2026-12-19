@@ -30,6 +30,24 @@ typedef struct {
 #define RADIO_M17_LATE		0x08u	// ... was entered without its LSF
 #define RADIO_M17_SLOW		0x10u	// Codec 2 can't keep up on this core: voice off, PTT refused (m17VoiceSlow)
 
+// N2UGS: why a call heard is not played (radio_m17_view_t.why)
+enum {
+	RADIO_M17_WHY_NONE,		// played, or no call
+	RADIO_M17_WHY_NO_LSF,		// its LSF is not known yet (late entry still collecting the LICH)
+	RADIO_M17_WHY_CAN,		// another CAN
+	RADIO_M17_WHY_DATA,		// a packet, or not 3200 bit/s voice
+	RADIO_M17_WHY_ENC,		// encrypted
+};
+
+// N2UGS: the M17 receive counters the Diagnostics screen shows, since the channel's engine started (saturated). Not
+// part of the view's change test: they move every frame and must not redraw Home that often
+typedef struct {
+	uint16_t calls, frames, rejects;	// the engine: calls heard, stream frames decoded, calls kept silent
+	uint16_t lsf_ok, lsf_late, lsf_bad;	// LSFs read, rebuilt (late entry), failed
+	uint16_t played, underruns, overflows;	// the voice path: calls played, blocks with nothing queued, frames dropped
+	uint16_t dec_t10;			// Codec 2's latest 20 ms decode, tenths of a millisecond
+} radio_m17_diag_t;
+
 // The radio view's part (radio_view_t.m17): the call heard now, or the last one
 typedef struct {
 	uint8_t flags;		// RADIO_M17_*
@@ -42,6 +60,8 @@ typedef struct {
 	char src[M17_CALLSIGN_LEN + 1];		// the call heard's source
 	char dst[M17_CALLSIGN_LEN + 1];		// its destination
 	char talk[M17_CALLSIGN_LEN + 1];	// what PTT calls
+	uint8_t why;		// N2UGS: RADIO_M17_WHY_* for the call heard now
+	radio_m17_diag_t diag;	// N2UGS: last, outside the change test (radio_m17_poll)
 } radio_m17_view_t;
 
 #if CONFIG_M17

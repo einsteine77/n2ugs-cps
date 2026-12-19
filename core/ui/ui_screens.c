@@ -5981,6 +5981,58 @@ void ui_draw_diag(const radio_view_t *v, uint32_t keys, int32_t enc_total, uint8
 	gfx_text(f, 0, y, buf, ui_col.fg);
 	y += f->h;
 
+#if CONFIG_M17
+	// N2UGS: on an M17 channel, what its receiver did since the channel was selected: calls and stream frames framed,
+	// LSFs read / rebuilt / failed, calls kept silent; the voice path's calls played, underruns, overflows and Codec
+	// 2's decode time (latest and longest, ms), SLOW when it was muted for falling behind
+	if (v->ch.mode == RADIO_MODE_M17) {
+		const radio_m17_view_t *m = &v->m17;
+		const radio_m17_diag_t *d = &m->diag;
+		sb_init(&b, buf, sizeof buf);
+		sb_str(&b, "M17 call ");
+		sb_u32(&b, d->calls, 1);
+		sb_str(&b, " frm ");
+		sb_u32(&b, d->frames, 1);
+		sb_str(&b, " rej ");
+		sb_u32(&b, d->rejects, 1);
+		gfx_text(f, 0, y, buf, ui_col.fg);
+		y += f->h;
+		sb_init(&b, buf, sizeof buf);
+		sb_str(&b, "LSF ok ");
+		sb_u32(&b, d->lsf_ok, 1);
+		sb_str(&b, " late ");
+		sb_u32(&b, d->lsf_late, 1);
+		sb_str(&b, " bad ");
+		sb_u32(&b, d->lsf_bad, 1);
+		gfx_text(f, 0, y, buf, ui_col.fg);
+		y += f->h;
+		sb_init(&b, buf, sizeof buf);
+		sb_str(&b, "play ");
+		sb_u32(&b, d->played, 1);
+		sb_str(&b, " und ");
+		sb_u32(&b, d->underruns, 1);
+		sb_str(&b, " ovf ");
+		sb_u32(&b, d->overflows, 1);
+		gfx_text(f, 0, y, buf, ui_col.fg);
+		y += f->h;
+		sb_init(&b, buf, sizeof buf);
+		sb_str(&b, "dec ");
+		sb_u32(&b, d->dec_t10 / 10u, 1);
+		sb_chr(&b, '.');
+		sb_u32(&b, d->dec_t10 % 10u, 1);
+		sb_str(&b, "/");
+		sb_u32(&b, m->dec_t10 / 10u, 1);
+		sb_chr(&b, '.');
+		sb_u32(&b, m->dec_t10 % 10u, 1);
+		sb_str(&b, " ms");
+		bool slow = (m->flags & RADIO_M17_SLOW) != 0;
+		if (slow)
+			sb_str(&b, " SLOW");
+		gfx_text(f, 0, y, buf, slow ? ui_col.warn : ui_col.fg);
+		y += f->h;
+	}
+#endif
+
 	diag_lines_per_page = 0;
 	for (uint8_t i = first_line; board.diag_line != NULL && y + f->h <= gfx_height() - f->h; i++) {
 		diag_lines_per_page++;
@@ -6025,12 +6077,84 @@ static void mdc_who(char *out, size_t len, const char *name, uint16_t id)
 }
 #endif
 
+#if CONFIG_M17
+// N2UGS: an M17 channel for the styles' Home: the CAN and what PTT calls idle; a call heard, its source and
+// destination; and a word when something keeps its voice silent (a call not played and why, the codec too slow, or a
+// signal the receiver can't frame), the first thing to look at when the RX light comes on and nothing is heard
+static void w2_m17(const radio_view_t *v, ui_w2_facts_t *f)
+{
+	const radio_m17_view_t *m = &v->m17;
+	sbuf_t b;
+
+	sb_init(&b, f->info_l, sizeof f->info_l);
+	sb_str(&b, "CAN ");
+	sb_u32(&b, m->tx_can, 1);
+	sb_init(&b, f->info_r, sizeof f->info_r);
+	sb_str(&b, m->talk);
+	if (m->src[0] && !f->last[0]) {
+		sb_init(&b, f->last, sizeof f->last);
+		sb_str(&b, m->src);
+	}
+	sb_init(&b, f->note, sizeof f->note);
+	if (f->tx) {
+		f->who[0] = '\0';
+		sb_init(&b, f->target, sizeof f->target);
+		sb_str(&b, m->talk);
+		return;
+	}
+	bool call = (m->flags & RADIO_M17_RX) != 0;
+	if (call) {
+		f->rx = true;
+		sb_init(&b, f->who, sizeof f->who);
+		sb_str(&b, m->src[0] ? m->src : "?");
+		sb_init(&b, f->target, sizeof f->target);
+		sb_str(&b, m->dst);
+	}
+	sb_init(&b, f->note, sizeof f->note);
+	if ((m->flags & RADIO_M17_SLOW) != 0 && (call || v->state == RS_RX)) {
+		// Codec 2 fell behind and the voice was muted: the decode time is the number to report
+		sb_str(&b, TR(WX_M17_CPU_SLOW, "CPU SLOW"));
+		if (m->dec_t10 != 0) {
+			sb_str(&b, " dec ");
+			sb_u32(&b, m->dec_t10 / 10u, 1);
+			sb_chr(&b, '.');
+			sb_u32(&b, m->dec_t10 % 10u, 1);
+			sb_str(&b, " ms");
+		}
+		f->note_warn = true;
+	} else if (call && (m->flags & RADIO_M17_PLAYED) == 0) {
+		sb_str(&b, TR(WX_M17_NO_VOICE, "NO VOICE"));
+		sb_str(&b, ": ");
+		switch (m->why) {
+		case RADIO_M17_WHY_NO_LSF: sb_str(&b, TR(WX_M17_WHY_NO_LSF, "no LSF yet")); break;
+		case RADIO_M17_WHY_DATA: sb_str(&b, TR(WX_M17_WHY_DATA, "data")); break;
+		case RADIO_M17_WHY_ENC: sb_str(&b, TR(WX_M17_WHY_ENC, "encrypted")); break;
+		default:
+			sb_str(&b, "CAN ");
+			sb_u32(&b, m->can, 1);
+			break;
+		}
+		f->note_warn = true;
+	} else if (!call && v->state == RS_RX && (m->flags & RADIO_M17_ON) != 0) {
+		// The squelch is open but the engine frames nothing: no M17 sync (another mode, or the signal too weak or
+		// off frequency)
+		f->rx = true;
+		sb_str(&b, TR(WX_M17_NO_SYNC, "SIGNAL, NO M17 SYNC"));
+		f->note_warn = true;
+	}
+}
+#endif
+
 void ui_w2_facts(const radio_view_t *v, const ui_state_t *s, ui_w2_facts_t *f)
 {
 	sbuf_t b;
 	memset(f, 0, sizeof *f);
 	f->proto = v->ch.mode == RADIO_MODE_P25 ? "P25" : v->ch.mode == RADIO_MODE_NXDN ? "NXDN" :
 		v->ch.mode == RADIO_MODE_DMR ? "DMR" : "FM";
+#if CONFIG_M17
+	if (v->ch.mode == RADIO_MODE_M17)
+		f->proto = "M17";	// N2UGS: was shown as FM
+#endif
 	sb_init(&b, f->power, sizeof f->power);
 	sb_str(&b, ui_w2_power_word(v->power, board.power_count, v->ch.power, v->temp));
 	f->bars = rssi_bars(v->rssi_dbm);
@@ -6147,6 +6271,11 @@ void ui_w2_facts(const radio_view_t *v, const ui_state_t *s, ui_w2_facts_t *f)
 		if (talk != 0 && (!talk_group || !hide_tg))
 			w2_target(f->target, sizeof f->target, talk, talk_name, talk_group, s->w2_tg);
 	}
+
+#if CONFIG_M17
+	if (v->ch.mode == RADIO_MODE_M17)
+		w2_m17(v, f);
+#endif
 
 #if CONFIG_MDC1200
 	// An FM channel that decodes MDC-1200 (N2UGS): the ID heard in this reception is the caller, the last one the last

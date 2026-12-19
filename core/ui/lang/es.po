@@ -6332,6 +6332,36 @@ msgctxt "DIAG_HINT"
 msgid "* more  Back"
 msgstr "* más  Atrás"
 
+#: core/ui/ui_screens.c
+msgctxt "WX_M17_CPU_SLOW"
+msgid "CPU SLOW"
+msgstr ""
+
+#: core/ui/ui_screens.c
+msgctxt "WX_M17_NO_VOICE"
+msgid "NO VOICE"
+msgstr ""
+
+#: core/ui/ui_screens.c
+msgctxt "WX_M17_WHY_NO_LSF"
+msgid "no LSF yet"
+msgstr ""
+
+#: core/ui/ui_screens.c
+msgctxt "WX_M17_WHY_DATA"
+msgid "data"
+msgstr ""
+
+#: core/ui/ui_screens.c
+msgctxt "WX_M17_WHY_ENC"
+msgid "encrypted"
+msgstr ""
+
+#: core/ui/ui_screens.c
+msgctxt "WX_M17_NO_SYNC"
+msgid "SIGNAL, NO M17 SYNC"
+msgstr ""
+
 #: core/ui/ui_svc_storage.c
 msgctxt "STORE_ERR_CODEPLUG_WRITE"
 msgid "Couldn't write the codeplug: not saved"
