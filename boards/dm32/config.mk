@@ -62,4 +62,4 @@ CONFIG_W2_AUDIO ?= y
 LTO ?= 1
 LTO_EXCLUDE ?= drivers/modem/hrc7000/hrc7000_dmr.c drivers/modem/hrc7000/hrc7000_bs.c platform/hrc7000/dmr_glue.c \
 	core/codec2/codec2_fixed_3200.c $(wildcard platform/hrc7000/*.c)
-OPT ?= -Os --param=large-stack-frame=96 --param=large-stack-frame-growth=50 -fipa-pta -fno-jump-tables
+OPT ?= -Os --param=large-stack-frame=96 --param=large-stack-frame-growth=50 $(if $(filter 1,$(LTO)),-fipa-pta) -fno-jump-tables
