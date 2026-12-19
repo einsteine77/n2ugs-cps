@@ -135,3 +135,7 @@ The site (this branch) is under the [MIT License](LICENSE). The firmware is GPL-
 [`NOTICE`](NOTICE) and [`firmware/LICENSES/`](firmware/LICENSES/).
 
 73 de N2UGS · Buffalo, NY
+
+---
+
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/jmedinacs)
