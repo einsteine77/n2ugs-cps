@@ -251,6 +251,20 @@
 #ifndef W2_SUPPORT_URL
 #define W2_SUPPORT_URL		""
 #endif
+// N2UGS: the fork's maintainer, web site and license as About shows them first, and its own version name (make
+// N2UGS_VERSION=...; empty: no line)
+#ifndef N2UGS_MAINTAINER
+#define N2UGS_MAINTAINER	"N2UGS"
+#endif
+#ifndef N2UGS_WEB
+#define N2UGS_WEB		"www.flashmydm32.com"
+#endif
+#ifndef N2UGS_LICENSE
+#define N2UGS_LICENSE		"GPL-3.0-or-later"
+#endif
+#ifndef N2UGS_VERSION
+#define N2UGS_VERSION		""
+#endif
 // W2WFP display styles Tactical and Modern (docs/spec/w2wfp.md 30): off unless a board's config.mk turns it on
 #ifndef CONFIG_W2_STYLES
 #define CONFIG_W2_STYLES		0

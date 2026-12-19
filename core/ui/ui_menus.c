@@ -6336,36 +6336,27 @@ static uint16_t about_max;	// the largest first line (from the last draw)
 
 // The text's bytes: the two lists make generated, this build's font lines, and 296 for the rest (the version lines,
 // the labels, and 35 for a translation's longer ones). A fixed size cut the last lines off where the lists are long
-#define ABOUT_TEXT_MAX (296u + RFOUNDRY_ABOUT_LIST_BYTES + (CONFIG_FONT_AA ? 32u : 0u) + (CONFIG_LANG_ZH ? 48u : 0u))
+#define ABOUT_TEXT_MAX (400u + RFOUNDRY_ABOUT_LIST_BYTES + (CONFIG_FONT_AA ? 32u : 0u) + (CONFIG_LANG_ZH ? 48u : 0u))
 
 static const char *about_text(void)
 {
 	static char t[ABOUT_TEXT_MAX];
 	sbuf_t b;
 	sb_init(&b, t, sizeof t);
-	// every line "Label: value" (ui_draw_text_page shows labels dim), each on its own line: "RadioFoundry v26.11" was
-	// wider than the display and the release wrapped without its label. A release: its name, then the commit it was
-	// built from; any other build: the commit alone
+	// N2UGS: the fork first (its name, version, build, radio, maintainer, site and license), then the credits its
+	// licenses require: RadioFoundry's MIT notice and maintainers, the forks it carries, the third-party code and fonts
 	sb_str(&b, TR(ABOUT_BODY_FIRMWARE, "Firmware: "));
-	sb_str(&b, W2_PRODUCT "\n");	// W2WFP (w2wfp.md 34): the product's name; RadioFoundry, which it is built on, below
-	sb_str(&b, TR(ABOUT_BODY_BASED_ON, "Based on: "));
-	sb_str(&b, "RadioFoundry\n");
-	// The parts this firmware carries from others' forks: lyra XE1POC's Open25 (P25, NXDN) and W2WFP's RadioWorks
-	sb_str(&b, TR(ABOUT_BODY_INCLUDES, "Includes: "));
-	sb_str(&b, "Open25 (XE1POC), RadioWorks (W2WFP)\n");
-	if (W2_SUPPORT_URL[0] != '\0') {
-		sb_str(&b, TR(ABOUT_BODY_SUPPORT, "Support the project: "));
-		sb_str(&b, W2_SUPPORT_URL "\n");
-	}
-	if (RFOUNDRY_RELEASE[0] != '\0') {
+	sb_str(&b, W2_PRODUCT "\n");
+	if (N2UGS_VERSION[0] != '\0') {
+		sb_str(&b, TR(ABOUT_BODY_RELEASE, "Release: "));
+		sb_str(&b, N2UGS_VERSION "\n");
+	} else if (RFOUNDRY_RELEASE[0] != '\0') {
 		sb_str(&b, TR(ABOUT_BODY_RELEASE, "Release: "));
 		sb_str(&b, RFOUNDRY_RELEASE);
 		sb_chr(&b, '\n');
 	}
 	sb_str(&b, TR(ABOUT_BODY_BUILD, "Build: "));
 	sb_str(&b, RFOUNDRY_GIT);
-	// the commit's date (UTC; a dirty build's: the build's), which the web editor's update notice compares with a
-	// release's
 	if (RFOUNDRY_GIT_DATE[0] != '\0') {
 		sb_chr(&b, '\n');
 		sb_str(&b, TR(ABOUT_BODY_DATE, "Date: "));
@@ -6375,11 +6366,18 @@ static const char *about_text(void)
 	sb_str(&b, TR(BODY_RADIO, "Radio: "));
 	sb_str(&b, board.name);
 	sb_chr(&b, '\n');
+	sb_str(&b, TR(ABOUT_BODY_MAINTAINER, "Maintainer:"));
+	sb_str(&b, " " N2UGS_MAINTAINER "\n");
+	sb_str(&b, N2UGS_WEB "\n");
+	if (W2_SUPPORT_URL[0] != '\0') {
+		sb_str(&b, TR(ABOUT_BODY_SUPPORT, "Support the project: "));
+		sb_str(&b, W2_SUPPORT_URL "\n");
+	}
 	sb_str(&b, TR(ABOUT_BODY_LICENSE, "License: "));
-	sb_str(&b, "MIT, (c) 2026 The RadioFoundry Authors\n");
-	// The authors (the copyright line above) are everyone who has contributed: too many to list here, so the page
-	// names the maintainers (AUTHORS) and says where the contributors are listed. One maintainer per line, in AUTHORS
-	// order: a comma-joined list wraps mid-name on every display
+	sb_str(&b, N2UGS_LICENSE "\n\n");
+	// The credits. RadioFoundry's MIT notice stays, as MIT asks; one maintainer per line, in AUTHORS order
+	sb_str(&b, TR(ABOUT_BODY_BASED_ON, "Based on: "));
+	sb_str(&b, "RadioFoundry\nMIT, (c) 2026 The RadioFoundry Authors\n");
 	sb_str(&b, RFOUNDRY_ABOUT_AUTHOR_COUNT > 1 ? TR(ABOUT_BODY_MAINTAINERS, "Maintainers:") :
 		TR(ABOUT_BODY_MAINTAINER, "Maintainer:"));
 	for (unsigned i = 0; i < RFOUNDRY_ABOUT_AUTHOR_COUNT; i++) {
@@ -6388,7 +6386,10 @@ static const char *about_text(void)
 	}
 	sb_chr(&b, '\n');
 	sb_str(&b, TR(ABOUT_BODY_CONTRIBUTORS, "Contributors:"));
-	sb_str(&b, "\ngithub.com/radiofoundry");	// on its own line, as a maintainer is: it never wraps after the label
+	sb_str(&b, "\ngithub.com/radiofoundry\n");
+	// The parts this firmware carries from others' forks: lyra XE1POC's Open25 (P25, NXDN) and W2WFP's RadioWorks
+	sb_str(&b, TR(ABOUT_BODY_INCLUDES, "Includes: "));
+	sb_str(&b, "Open25 (XE1POC), RadioWorks (W2WFP)");
 	for (unsigned i = 0; i < RFOUNDRY_ABOUT_THIRD_PARTY_COUNT; i++) {
 		sb_chr(&b, '\n');
 		sb_str(&b, about_third[i][0]);
