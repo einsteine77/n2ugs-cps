@@ -321,8 +321,15 @@ static void tx_fill(void *ctx)
 
 			switch (e->tx_phase) {
 			case TX_PRE:
+				// N2UGS: a longer preamble (M17_TX_PRE_FRAMES) gives a receiver still settling after its squelch
+				// opened time to lock before the LSF: a packet, having no LICH, is lost with its LSF
 				memset(e->tx_syms, M17_PREAMBLE_BYTE, M17_FRAME_BYTES);
-				e->tx_phase = TX_LSF;
+				if (e->tx_rep > 1u) {
+					e->tx_rep--;
+				} else {
+					e->tx_rep = 0;
+					e->tx_phase = TX_LSF;
+				}
 				break;
 			case TX_LSF:
 				m17_lsf_frame(e->tx_lsf, e->tx_syms);
@@ -368,8 +375,13 @@ static void tx_fill(void *ctx)
 					e->tx_phase = TX_EOT;
 				break;
 			case TX_EOT:
+				// N2UGS: the EoT repeated (M17_TX_EOT_FRAMES): the transmitter drops as the queue drains, so the
+				// last frame and the EoT are on the air whole before it does (a one-frame packet was cut)
 				m17_eot_frame(e->tx_syms);
-				e->tx_phase = TX_END;
+				if (e->tx_rep == 0u)
+					e->tx_rep = M17_TX_EOT_FRAMES;
+				if (--e->tx_rep == 0u)
+					e->tx_phase = TX_END;
 				break;
 			default:
 				air_session_tx_finish(&e->session);
@@ -445,6 +457,7 @@ bool m17_engine_tx_prepare(m17_engine_t *e)
 		m17_lsf_pack(&l, e->tx_lsf);
 		e->tx_stop = false;
 		e->tx_phase = TX_PRE;
+		e->tx_rep = M17_TX_PRE_FRAMES;
 		e->tx_pos = M17_FRAME_SYMS;
 		e->tx_fn = 0;
 	}

@@ -91,6 +91,7 @@ typedef struct {
 	uint8_t tx_syms[M17_FRAME_BYTES];	// the frame being queued
 	uint16_t tx_pos;		// its next symbol; M17_FRAME_SYMS: a new one is due
 	uint8_t tx_phase;		// preamble, LSF, stream, EoT, done
+	uint8_t tx_rep;			// N2UGS: preamble / EoT frames still to send in this phase
 	uint16_t tx_fn;
 	volatile bool tx_stop;		// the radio core let go: the next frame is the last
 	volatile uint8_t seq;		// odd while the provider's task writes view

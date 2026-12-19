@@ -57,6 +57,14 @@
 // Packet Mode: the packet/stream bit clear, data type 01 (data), no encryption
 #define M17_TYPE_PACKET(can)	((uint16_t)((M17_DT_DATA << 1) | (((can) & 15u) << 7)))
 #define M17_CAN_MAX		15u
+// N2UGS: frames of preamble before the LSF, and of EoT at the end, that this firmware transmits (the specification's
+// minimum is one of each)
+#ifndef M17_TX_PRE_FRAMES
+#define M17_TX_PRE_FRAMES	3u
+#endif
+#ifndef M17_TX_EOT_FRAMES
+#define M17_TX_EOT_FRAMES	3u
+#endif
 // N2UGS: a version 3 TYPE (top nibble the payload, nonzero) in the layout above; an older TYPE unchanged
 uint16_t m17_type_from_v3(uint16_t t);
 
