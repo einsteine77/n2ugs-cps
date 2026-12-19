@@ -1162,8 +1162,9 @@ static void test_block_list(void)
 	req(RREQ_PTT, 0);
 	run(1000);
 	CHECK(RV->searches == 0);
-	// Free: the latched weak trigger runs
-	until_search(ROAM_QUIET_MS + 3000);
+	// Free: the latched weak trigger runs once the reply window our transmission opened has ended (dmr-roaming.md
+	// 4.3: no search during the reply window)
+	until_search((uint32_t)sm.win_group_s * 1000u + ROAM_QUIET_MS + 3000);
 	CHECK(RV->searches == 1);
 	until_watch(15000);
 	CHECK(on_ch() == 2);
@@ -1187,8 +1188,10 @@ static void test_ptt_aborts_search(void)
 	run(ROAM_QUIET_MS + 2000);
 	CHECK(RV->searches == 1 && on_ch() == 1);	// roam now is not kept
 
-	// A channel change during a search: the user's channel wins
+	// A channel change during a search: the user's channel wins. Roam now inside the reply window our transmission
+	// opened waits as a latched trigger (dmr-roaming.md 4.7) and starts when the window ends
 	req(RREQ_ROAM, RROAM_NOW);
+	until_search((uint32_t)sm.win_group_s * 1000u + ROAM_QUIET_MS);
 	run(ROAM_SETTLE_MS + 200);
 	CHECK(sm.roam.state == ROAM_SEARCH);
 	req(RREQ_ZONE_POS, C);
