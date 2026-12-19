@@ -138,9 +138,13 @@ static void graph_draw(void)
 		gfx_hline(left, mid, right - left + 1, ui_col.line);
 		gfx_hline(left, bottom, right - left + 1, ui_col.line);
 		gfx_vline(left, top, bottom - top + 1, ui_col.line);
+		// The scale's labels where they don't run into each other: on a short graph (128x64) the top one, the bottom
+		// one if there is room under it, the middle one if there is room on both sides
 		draw_value(tick, 0, top, hi, ui_col.dim);
-		draw_value(tick, 0, mid - tick->h / 2, (lo + hi) / 2, ui_col.dim);
-		draw_value(tick, 0, bottom - tick->h, lo, ui_col.dim);
+		if (mid - tick->h / 2 >= top + tick->h && mid - tick->h / 2 + tick->h <= bottom - tick->h)
+			draw_value(tick, 0, mid - tick->h / 2, (lo + hi) / 2, ui_col.dim);
+		if (bottom - tick->h >= top + tick->h)
+			draw_value(tick, 0, bottom - tick->h, lo, ui_col.dim);
 
 		int last_x = -1, last_y = 0;
 		for (unsigned age = visible; age-- > 0;) {
