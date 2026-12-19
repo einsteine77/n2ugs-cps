@@ -29,6 +29,11 @@
 #define M17_SYNC_BERT		0xDF55u
 #define M17_SYNC_STREAM		0xFF5Du
 #define M17_SYNC_PACKET		0x75FFu
+// N2UGS: the sync burst our packet frames go out with. The specification names both 0x75FF (its sync table) and 0xFF5D
+// (its packet section); receive takes either after a packet LSF. make M17_PKT_TX_SYNC=0xFF5Du picks the other
+#ifndef M17_PKT_TX_SYNC
+#define M17_PKT_TX_SYNC		M17_SYNC_PACKET
+#endif
 #define M17_SYNC_EOT		0x555Du
 #define M17_PREAMBLE_BYTE	0x77u	// +3 -3 +3 -3: ahead of an LSF, ending opposite its first symbol
 

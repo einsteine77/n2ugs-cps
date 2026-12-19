@@ -187,8 +187,9 @@ static uint16_t rx_head(const air_frame_t *f, void *ctx)
 	uint8_t id = (f->flags & AIR_FRAME_NO_SYNC) ? SYNC_STREAM : f->sync_id;
 
 #if CONFIG_M17_PACKET
-	if ((f->flags & AIR_FRAME_NO_SYNC) && e->prx.on)
-		id = SYNC_PACKET;	// inside a packet a frame whose sync burst was missed is a packet frame
+	if (e->prx.on && ((f->flags & AIR_FRAME_NO_SYNC) || id == SYNC_STREAM))
+		id = SYNC_PACKET;	// inside a packet a frame whose sync burst was missed, or the stream sync burst (the
+					// specification's packet section names 0xFF5D for packet frames), is a packet frame
 #endif
 	e->kind = 0;
 	if (id == SYNC_EOT || ((f->flags & AIR_FRAME_NO_SYNC) && !e->locked))

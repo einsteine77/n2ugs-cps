@@ -245,7 +245,7 @@ void m17_packet_frame(const uint8_t in[M17_PKT_FRAME_BYTES], uint8_t syms[M17_FR
 	for (uint16_t j = 0; j < 420; j++)
 		if (p3_keeps(j))
 			air_bit_put(t3, n++, air_bit_get(coded, j));
-	frame_out(M17_SYNC_PACKET, t3, syms);
+	frame_out(M17_PKT_TX_SYNC, t3, syms);
 }
 
 void m17_eot_frame(uint8_t syms[M17_FRAME_BYTES])
