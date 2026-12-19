@@ -277,9 +277,9 @@ static uint16_t over(uint16_t n_key, uint16_t stall_from, uint16_t stall_to)
 
 // The frames heard against the frames made: the made ones in order (silence between them is filler), from the
 // first heard. Returns the number out of order or wrong
-static uint16_t check_order(const radio_t *rx, const radio_t *tx, uint16_t *first)
+static uint16_t check_order_from(const radio_t *rx, const radio_t *tx, uint16_t i, uint16_t *first)
 {
-	uint16_t bad = 0, k = 0, i = 0;
+	uint16_t bad = 0, k = 0;
 
 	while (i < rx->nvoice && !memcmp(rx->voice[i], silence, NXDN_EHR_BYTES))
 		i++;
@@ -294,6 +294,23 @@ static uint16_t check_order(const radio_t *rx, const radio_t *tx, uint16_t *firs
 	}
 	return bad;
 }
+
+static uint16_t check_order(const radio_t *rx, const radio_t *tx, uint16_t *first)
+{
+	return check_order_from(rx, tx, 0, first);
+}
+
+#if CONFIG_AIR_AES
+// The first frame heard that is one the sender made (a fast late entry plays what it hears before it can decrypt)
+static uint16_t first_match(const radio_t *rx, const radio_t *tx)
+{
+	for (uint16_t i = 0; i < rx->nvoice; i++)
+		for (uint16_t k = 0; k < tx->enc_made; k++)
+			if (!memcmp(rx->voice[i], tx->enc[k], NXDN_EHR_BYTES))
+				return i;
+	return rx->nvoice;
+}
+#endif
 
 static nxdn_engine_cfg_t base_cfg(bool rate9600)
 {
@@ -861,31 +878,38 @@ static void testAes(bool rate9600)
 	CHECK(!nxdn_engine_tx_prepare(&r[0].e), "%s: aes_tx without a key: no transmission", name);
 	tx.aes_key = keyA;
 	// 4. Late entry: radio 1 starts 33 periods in, with no header. It waits for a VCALL_IV in a SACCH, then decrypts
-	// from the session that IV starts, every frame right
+	// from the session that IV starts, every frame right. With a group squelch (77) the voice waits for the VCALL; with
+	// none, the fast late entry (w2wfp.md 22) plays what comes before it as clear voice, and on the VCALL stops until
+	// the IV: from the first frame decrypted on, every frame is right
 	rx.aes_key = keyA;
-	begin(0, &tx, &hooks_aes);
-	begin(1, &rx, &hooks);
-	CHECK(nxdn_engine_tx_prepare(&r[0].e), "late: prime");
-	prov[0].keyed = true;
-	CHECK(nxdn_engine_tx_go(&r[0].e), "late: go");
-	for (uint16_t n = 0; n < 300; n++) {
-		if (n == 33)
-			begin(1, &rx, &hooks);
-		if (n == 100)
-			nxdn_engine_tx_stop(&r[0].e);
-		if (n < 100)
-			encode(&r[0], (uint8_t)(1 + (n & 1)));
-		steps(1);
-		if (nxdn_engine_tx_state(&r[0].e) == AIR_TX_DONE) {
-			prov[0].keyed = false;
-			nxdn_engine_tx_clear(&r[0].e);
-			break;
+	for (uint8_t fast = 0; fast < 2; fast++) {
+		rx.rx_gid = fast ? 0 : 77;
+		begin(0, &tx, &hooks_aes);
+		begin(1, &rx, &hooks);
+		CHECK(nxdn_engine_tx_prepare(&r[0].e), "late: prime");
+		prov[0].keyed = true;
+		CHECK(nxdn_engine_tx_go(&r[0].e), "late: go");
+		for (uint16_t n = 0; n < 300; n++) {
+			if (n == 33)
+				begin(1, &rx, &hooks);
+			if (n == 100)
+				nxdn_engine_tx_stop(&r[0].e);
+			if (n < 100)
+				encode(&r[0], (uint8_t)(1 + (n & 1)));
+			steps(1);
+			if (nxdn_engine_tx_state(&r[0].e) == AIR_TX_DONE) {
+				prov[0].keyed = false;
+				nxdn_engine_tx_clear(&r[0].e);
+				break;
+			}
 		}
+		steps(20);
+		bad = check_order_from(&r[1], &r[0], fast ? first_match(&r[1], &r[0]) : 0, &first);
+		CHECK(r[1].call.decrypt && r[1].nvoice >= 20 && bad == 0 && first > 0,
+		      "%s: late entry%s: decrypt %d, %u frames heard from frame %u, %u wrong", name, fast ? " (fast)" : "",
+		      r[1].call.decrypt, r[1].nvoice, first, bad);
 	}
-	steps(20);
-	bad = check_order(&r[1], &r[0], &first);
-	CHECK(r[1].call.decrypt && r[1].nvoice >= 20 && bad == 0 && first > 0,
-	      "%s: late entry: decrypt %d, %u frames heard from frame %u, %u wrong", name, r[1].call.decrypt, r[1].nvoice, first, bad);
+	rx.rx_gid = 0;
 }
 #endif
 
