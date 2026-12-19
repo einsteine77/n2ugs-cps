@@ -7,6 +7,7 @@
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC optimize("O2")
 #endif
+#include "config.h"
 #include "codec2_fixed_3200.h"
 
 #include <string.h>
@@ -685,7 +686,7 @@ static int dec_msb(uint32_t x)
 }
 
 // log2(x), Q10, x > 0
-static int32_t dec_log2(uint32_t x)
+RFOUNDRY_FAST_CODE static int32_t dec_log2(uint32_t x)
 {
 	int msb = dec_msb(x);
 	uint32_t m = msb >= 31 ? x : x << (31 - msb);
@@ -696,7 +697,7 @@ static int32_t dec_log2(uint32_t x)
 }
 
 // log2(re^2 + im^2), Q10, with an extra scale 2^(2*shift) taken out by the caller
-static int32_t dec_log2_pow(int32_t re, int32_t im)
+RFOUNDRY_FAST_CODE static int32_t dec_log2_pow(int32_t re, int32_t im)
 {
 	uint32_t ar = re < 0 ? 0u - (uint32_t)re : (uint32_t)re, ai = im < 0 ? 0u - (uint32_t)im : (uint32_t)im;
 	uint32_t mx = ar > ai ? ar : ai;
@@ -744,7 +745,7 @@ static uint32_t dec_exp2_int(int32_t l, uint32_t limit)
 }
 
 // log2 of the sum of 2^(l[i]/1024), Q10
-static int32_t dec_log2_sum(const int32_t *l, int n)
+RFOUNDRY_FAST_CODE static int32_t dec_log2_sum(const int32_t *l, int n)
 {
 	int32_t mx = DEC_LOG_NONE;
 	uint32_t s = 0;
@@ -867,7 +868,7 @@ typedef struct {
 // The LPC power spectrum through the post filter into harmonic amplitudes (aks_to_M2, lpc_post_filter,
 // apply_lpc_correction), the harmonics' phases (sample_phase, phase_synth_zero_order, postfilter), then overlap-add
 // synthesis (synthesise, ear_protection) of 80 samples
-static void dec_synth_frame(struct CODEC2 *c2, const dec_frame_t *fr, short speech[])
+RFOUNDRY_FAST_CODE static void dec_synth_frame(struct CODEC2 *c2, const dec_frame_t *fr, short speech[])
 {
 	int64_t ak64[LPC + 1];
 	int32_t a[LPC + 1], w[LPC + 1];
@@ -1039,7 +1040,7 @@ static void dec_synth_frame(struct CODEC2 *c2, const dec_frame_t *fr, short spee
 		speech[i] = (short)(sn[i] > 32767 ? 32767 : sn[i] < -32767 ? -32767 : sn[i]);
 }
 
-void codec2_fixed_3200_decode(struct CODEC2 *c2, short speech[], const unsigned char *bits)
+RFOUNDRY_FAST_CODE void codec2_fixed_3200_decode(struct CODEC2 *c2, short speech[], const unsigned char *bits)
 {
 	dec_frame_t fr[2];
 	unsigned nbit = 0;

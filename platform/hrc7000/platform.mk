@@ -27,6 +27,9 @@ $(if $(APP_BASE),,$(error boards/$(BOARD)/board.mk: APP_BASE, the image address,
 # board whose linker script has no such section sets CPU_RAM_SECTION empty
 CPU_RAM_SECTION ?= .ram_lo
 MCU_DEFS += $(if $(CPU_RAM_SECTION),-DRFOUNDRY_CPU_RAM_SECTION='"$(CPU_RAM_SECTION)"')
+# N2UGS: hot code the core marks RFOUNDRY_FAST_CODE (Codec 2's fixed decoder) runs from SRAM (.ramfunc, copied by crt0):
+# from the program flash it took 20-22 ms of each 20 ms M17 voice frame
+MCU_DEFS += -DRFOUNDRY_RAMFUNC_SECTION='".ramfunc.fast"'
 LDSCRIPT ?= boards/$(BOARD)/memory.ld
 # The DMR vocoder lends its one codec state block (vocoder.c) to P25 voice while no DMR voice runs (hal_vocoder.h lend)
 MCU_DEFS += $(if $(filter y,$(CONFIG_DMR)),-DHAL_VOCODER_LEND_BYTES=0x1C00)

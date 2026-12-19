@@ -462,6 +462,14 @@
 #define CONFIG_DTMF_RX 0
 #endif
 
+// N2UGS: hot code a board runs faster from RAM (a platform whose program flash is slower to execute from names its
+// RAM code section in RFOUNDRY_RAMFUNC_SECTION; elsewhere nothing changes)
+#ifdef RFOUNDRY_RAMFUNC_SECTION
+#define RFOUNDRY_FAST_CODE		__attribute__((section(RFOUNDRY_RAMFUNC_SECTION), noinline))
+#else
+#define RFOUNDRY_FAST_CODE
+#endif
+
 // Large state that only the CPU touches (never a DMA buffer) can go in RAM the board keeps for that, the STM32F4's
 // CCM: faster, and off the bus the DMA uses. RFOUNDRY_CPU_RAM is zeroed at start-up like .bss; RFOUNDRY_CPU_RAM_NOINIT isn't
 // (for state written before it's read). Without the board's sections both are ordinary RAM
