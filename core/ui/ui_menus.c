@@ -8749,7 +8749,7 @@ static const set_item_t s_sound[] = {
 #if CONFIG_VIBRATE
 	TOGGLE(TRN(SET_LABEL_VIBRATE, "Vibrate"), "vibration motor silent", UI_SET_VIBRATE),
 #endif
-	LIST(TRN(SET_LABEL_TALK_PERMIT_SOUND, "Talk permit sound"), "FM analog chirp", UI_SET_PERMIT_STYLE, v_permit, n_permit),
+	LIST(TRN(SET_LABEL_TALK_PERMIT_SOUND, "Permit sound"), "FM analog chirp", UI_SET_PERMIT_STYLE, v_permit, n_permit),
 #if CONFIG_MDC1200
 	LIST(TRN(SET_LABEL_ROGER_BEEP, "FM roger beep"), "transmit end tone MDC Motorola",
 	     UI_SET_ROGER_BEEP, v_fm_roger, n_fm_roger),
@@ -8799,7 +8799,7 @@ static const set_item_t s_display[] = {
 	LIST(TRN(SET_LABEL_HOME_TEXT_COLOR, "Home text color"), "home foreground", UI_SET_HOME_TEXT_COLOR, v_accent, n_accent),
 #endif
 #if CONFIG_DUAL_WATCH
-	TOGGLE(TRN(SET_LABEL_HOME_COMPACT_DUAL, "Hide second watch pane"), "compact display dual watch", UI_SET_HOME_COMPACT_DUAL),
+	TOGGLE(TRN(SET_LABEL_HOME_COMPACT_DUAL, "Hide second pane"), "compact display dual watch", UI_SET_HOME_COMPACT_DUAL),
 #endif
 #if CONFIG_SCAN
 	TOGGLE(TRN(SET_LABEL_SCAN_CHANNEL_NUMBER, "Scan channel number"), "hide prefix zone scan name",

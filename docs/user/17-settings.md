@@ -40,7 +40,7 @@ Some settings are on the menu before the feature behind them exists, or don't ap
 | Digital RX level | 0, −6, −12, −18 dB | 0 dB | Lowers received digital voice before the speaker knob. The knob and the tone level work as usual | Works where offered |
 | Tone volume | 0 to 10 | 5 | The loudest the radio's beeps get. Beeps follow the speaker volume up to this level, so turning the volume down makes them quieter too | Works |
 | Talk permit tone | On, Off | On | The tone when a DMR transmission starts (MOTOTRBO-style chirp), and before a P25 or NXDN one (three 910 Hz beeps) ([DMR](09-dmr.md#the-talk-permit-tone)) | Works |
-| Talk permit sound | Default, Chirp, Triple beep | Default | Pick a local sound for all supported modes. Chirp or Triple beep also enables a tone before the radio keys on FM. | Works |
+| Permit sound | Default, Chirp, Triple beep | Default | Pick a local sound for all supported modes. Chirp or Triple beep also enables a tone before the radio keys on FM. | Works |
 | DMR Motorola roger | On, Off | Off | Plays a local three-note chirp after your DMR voice transmission ends | Works |
 | FM roger beep | Off, Classic, XTS 3000 | Off | Classic sends two tones when PTT is released on FM. XTS 3000 sends an MDC-1200 end ID. | XTS 3000 requires MDC-1200 support |
 | MDC roger ID | 0 to 65535 (decimal) | 0 | Fallback unit ID for the XTS 3000 roger. A channel MDC ID takes precedence. With neither ID set, the radio sends no MDC roger. | Requires MDC-1200 support |
@@ -69,7 +69,7 @@ Some settings are on the menu before the feature behind them exists, or don't ap
 | Zone name on Home | On, Off | On | Shows the active zone when there is room. The VFO still shows its frequency information. | Works |
 | Scan channel number | On, Off | On | Shows the number before the name on Home during a zone scan. Turn it off to give the name more space. | Scan builds |
 | Home text color | Default, Red, Orange, Yellow, Teal, Light blue, Purple, Pink | Default | Changes the Home foreground without replacing transmit, receive or warning colors. The display adjusts the tint for the chosen background. | Color screens |
-| Hide second watch pane | On, Off | Off | Home shows the selected channel and the DUAL or DW indicator. Both channels remain in the watch. | Dual watch builds |
+| Hide second pane | On, Off | Off | Home shows the selected channel and the DUAL or DW indicator. Both channels remain in the watch. | Dual watch builds |
 | Status LEDs | Default, Scan amber, Off | Default | Gives an amber blink while a zone or VFO scan is searching, or turns the indicators off | Works |
 | Hint row | On, Off | On | The bottom line with key hints | Works |
 | Talkgroup name first | On, Off | Off | Home's talk line reads "World TG 91" instead of "TG 91 World": on a small screen the name is what fits. A side key set to **TG name / number** switches it too. On radios with DMR | Works |

@@ -4616,7 +4616,7 @@ msgstr "振动"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_TALK_PERMIT_SOUND"
-msgid "Talk permit sound"
+msgid "Permit sound"
 msgstr "发射许可提示音"
 
 #: core/ui/ui_menus.c
@@ -4716,7 +4716,7 @@ msgstr "主页文字颜色"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_HOME_COMPACT_DUAL"
-msgid "Hide second watch pane"
+msgid "Hide second pane"
 msgstr "只显示当前信道"
 
 #: core/ui/ui_menus.c

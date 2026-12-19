@@ -4614,7 +4614,7 @@ msgstr "Vibrar"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_TALK_PERMIT_SOUND"
-msgid "Talk permit sound"
+msgid "Permit sound"
 msgstr "Sonido de permiso"
 
 #: core/ui/ui_menus.c
@@ -4714,7 +4714,7 @@ msgstr "Color del texto de Inicio"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_HOME_COMPACT_DUAL"
-msgid "Hide second watch pane"
+msgid "Hide second pane"
 msgstr "Ocultar segundo canal"
 
 #: core/ui/ui_menus.c
