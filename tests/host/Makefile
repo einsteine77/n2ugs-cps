@@ -300,6 +300,7 @@ run: $(TESTS)
 	./airSoftmodemTest > airSoftmodemTest.out; status=$$?; grep "^FAIL" airSoftmodemTest.out; tail -1 airSoftmodemTest.out; exit $$status
 	./p25EngineTest
 	./p25EngineTestAes
+	./p25EngineTestDes
 	./nxdnTest > nxdnTest.out; status=$$?; grep "^FAIL" nxdnTest.out; tail -1 nxdnTest.out; exit $$status
 	./nxdnTrunkTest > nxdnTrunkTest.out; status=$$?; grep "^FAIL" nxdnTrunkTest.out; tail -1 nxdnTrunkTest.out; exit $$status
 	./nxdnEngineTest > nxdnEngineTest.out; status=$$?; grep "^FAIL" nxdnEngineTest.out; tail -1 nxdnEngineTest.out; exit $$status
@@ -330,6 +331,7 @@ run: $(TESTS)
 	./mdc1200Test
 	./fireToneTest
 	./dtmfRxTest
+	./dtmfSeqTest
 ifneq ($(TSHARK),)
 	@# Independent check of the frames the gateway sent: no malformed packets or bad checksums
 	@for f in ipGatewayTest.pcap ipGatewayTest16.pcap ipGatewayTest31.pcap ipGatewayTestShared.pcap ipGatewayTestAir440.pcap; do "$(TSHARK)" -r $$f -o ip.check_checksum:TRUE -o udp.check_checksum:TRUE -z expert,note -q; done > ipGatewayTest.expert
@@ -648,7 +650,9 @@ boardBandTest: boardBandTest.c $(ROOT)/hal/board.h
 
 run: run-core
 run-core: radioCoreTest radioCoreTestNoVfoDmr radioCoreTestP25 radioCoreTestP25T radioCoreTestNxdn radioCoreTestNxdnScrambler radioCoreTestP25Nxdn radioCoreTestYsf radioCoreTestM17 radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest aprsRadioMdcTest quadratureTest serialmicTest miclevelTest resampleTest \
-          rx2LinkTest keyassignTest powerSwitchTest powerKeyTest boardBandTest batteryTest aesTest voiceCipherTest
+          rx2LinkTest keyassignTest powerSwitchTest powerKeyTest boardBandTest batteryTest aesTest voiceCipherTest \
+          radioCoreTestMonitor radioCoreTestW2 radioCoreTestCw radioCoreTestMonitorCw radioCoreTestDstar \
+          radioCoreTestAirInterop radioFeaturesReplayTest aprsRadioFireTest
 	./aprsRadioTest
 	./aprsRadioMdcTest
 	./radioCoreTest
@@ -680,6 +684,14 @@ run-core: radioCoreTest radioCoreTestNoVfoDmr radioCoreTestP25 radioCoreTestP25T
 	./batteryTest
 	./aesTest
 	./voiceCipherTest
+	./radioCoreTestMonitor
+	./radioCoreTestW2
+	./radioCoreTestCw
+	./radioCoreTestMonitorCw
+	./radioCoreTestDstar
+	./radioCoreTestAirInterop
+	./radioFeaturesReplayTest
+	./aprsRadioFireTest
 .PHONY: run-core
 
 # The read-only codeplug (open-firmware layout and built-in channels), on fake flash images
@@ -951,9 +963,11 @@ ui-sheets: uiSim
 	UI_GALLERY_COLORS="$(UI_GALLERY_COLORS)" ./uiSim --sheets out/sheets $(GEOM)
 
 run: run-ui
-run-ui: gfxTest gfxTestZh i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestMdc uiFlowTestNxdnScrambler uiSim beepReel w2PowerTest
+run-ui: gfxTest gfxTestZh i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestMdc uiFlowTestNxdnScrambler uiSim beepReel w2PowerTest \
+        gfxSplashTest uiFlowTestReplay uiFlowTestDstar
 	./gfxTest
 	./gfxTestZh
+	./gfxSplashTest
 	./w2PowerTest
 	./i18nTest
 	./i18nTestNoLang
@@ -962,6 +976,8 @@ run-ui: gfxTest gfxTestZh i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiF
 	./uiFlowTestNoColor
 	./uiFlowTestMdc
 	./uiFlowTestNxdnScrambler
+	./uiFlowTestReplay
+	./uiFlowTestDstar
 	./uiSim --layout
 	./beepReel --out out/beep-reel --no-frames > /dev/null	# checks every beep has a scene and the scenes still run
 .PHONY: run-ui ui-gallery ui-sheets
@@ -1069,11 +1085,12 @@ paKeyrunTest: paKeyrunTest.c $(CORE)/radio/pa_keyrun.c $(CORE)/radio/pa_keyrun.h
 	$(CC) $(CFLAGS) -Wshadow -o $@ paKeyrunTest.c $(CORE)/radio/pa_keyrun.c
 
 run: run-ambe
-run-ambe: voiceAudioTest ambeFecTest ambeVoiceTest ambeVoiceCaptureTest ambeVoiceRxTrimTest sigToneTest micGainTest refTrimTest paKeyupTest paSweepTest paKeyrunTest
+run-ambe: voiceAudioTest ambeFecTest ambeVoiceTest ambeVoiceCaptureTest ambeVoiceRxTrimTest ambeVoiceReplayTest sigToneTest micGainTest refTrimTest paKeyupTest paSweepTest paKeyrunTest
 	./ambeFecTest
 	./ambeVoiceTest
 	./ambeVoiceCaptureTest
 	./ambeVoiceRxTrimTest
+	./ambeVoiceReplayTest
 	./sigToneTest
 	./micGainTest
 	./voiceAudioTest
@@ -1664,8 +1681,9 @@ codeplugEditTestDstar: codeplugEditTest.c $(CPEDIT) $(CORE)/dstar/dstar_codeplug
 endif
 
 run: run-cpedit
-run-cpedit: codeplugEditTest
+run-cpedit: codeplugEditTest codeplugEditTestDstar
 	./codeplugEditTest
+	./codeplugEditTestDstar
 .PHONY: run-cpedit
 
 # The codeplug settings area: keyed values, unknown keys kept, invalid and newer areas, power cuts during a write
@@ -1845,8 +1863,9 @@ TESTS   += t3CodeplugTest
 t3CodeplugTest: $(T3CP) $(wildcard $(CORE)/codeplug/*.h $(CORE)/radio/radio_trunk.h $(CORE)/debuglink/*.h sim/sim_flash.h)
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -o $@ $(T3CP)
 run: run-t3cp
-run-t3cp: t3CodeplugTest
+run-t3cp: t3CodeplugTest t3CpTest
 	./t3CodeplugTest
+	./t3CpTest
 .PHONY: run-t3cp
 
 t3CpTest: t3CpTest.c $(T3PDU) $(CORE)/dmr/trunk/t3_ms.c $(wildcard $(CORE)/dmr/trunk/*.h)
