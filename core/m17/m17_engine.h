@@ -17,6 +17,9 @@
 #if CONFIG_M17_PACKET
 #include "m17_packet.h"
 #endif
+#if CONFIG_M17_META_TEXT
+#include "m17_meta.h"
+#endif
 
 #define M17_CAN_ANY		0xFFu	// rx_can: every channel access number
 
@@ -34,6 +37,8 @@ typedef struct {
 	uint8_t rx_can;			// M17_CAN_ANY, or 0-15: calls with another CAN stay silent
 	uint8_t tx_can;
 	uint64_t src, dst;		// the addresses sent (m17_addr_encode, m17_dest_encode)
+	const char *meta_text;		// N2UGS (CONFIG_M17_META_TEXT): the text sent in the META of voice, NULL or "" none;
+					// the caller's, unchanged while the engine runs with it
 } m17_engine_cfg_t;
 
 typedef struct {
@@ -47,6 +52,8 @@ typedef struct {
 	// N2UGS (CONFIG_M17_PACKET), from the provider's task: a packet received whole with its CRC holding, of our CAN
 	// (or any): its data without the CRC, protocol byte first. c: its LSF's fields
 	void (*rx_packet)(const m17_call_t *c, const uint8_t *data, uint16_t n, void *ctx);
+	// N2UGS (CONFIG_M17_META_TEXT), from the provider's task: a call's META text received whole (m17_meta.h)
+	void (*rx_text)(const m17_call_t *c, const char *text, void *ctx);
 } m17_engine_hooks_t;
 
 typedef struct {
@@ -88,6 +95,12 @@ typedef struct {
 	volatile bool tx_stop;		// the radio core let go: the next frame is the last
 	volatile uint8_t seq;		// odd while the provider's task writes view
 	m17_engine_view_t view;
+#if CONFIG_M17_META_TEXT
+	// N2UGS: META text. Receive: the call's blocks; transmit: the LSF's fields, and the blocks of the text sent
+	m17_meta_rx_t meta;
+	m17_lsf_t tx_l;
+	uint8_t tx_meta_n;
+#endif
 #if CONFIG_M17_PACKET
 	// N2UGS: Packet Mode. Receive: the packet being gathered (opened by a packet LSF); transmit: one staged by
 	// m17_engine_tx_packet, sent instead of voice by the next transmission

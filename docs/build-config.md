@@ -96,6 +96,7 @@ below are for an STM32F4 radio.
 | `CONFIG_DTMF` | = FM (n where the tone path isn't written) | DTMF digits sent from the keys while PTT is held on FM (`docs/spec/radio-features.md` 3.7) |
 | `CONFIG_DTMF_PTTID` | = DTMF | N2UGS: the radio's ANI as DTMF PTT ID on FM channels, the DTMF signaling record and the stun / kill PTT refusal (`docs/spec/dtmf-signaling.md`) |
 | `CONFIG_M17_PACKET` | = M17 and APRS_RX | N2UGS: M17 packet mode and its text messages (SMS), kept and answered in Messages with the APRS ones (`docs/spec/m17.md` 9). Needs `M17` and `APRS_RX` (the store it shares) |
+| `CONFIG_M17_META_TEXT` | = M17 | N2UGS: M17 META text: a status text (Settings > My radio, codeplug key 0x7E07) sent with M17 voice, and the caller's shown on Home (`docs/spec/m17.md` 10) |
 | `CONFIG_DTMF_RX` | = MDC1200 and DTMF_PTTID | N2UGS: DTMF decoded on FM receive, the ANI shown on Home, selective call and the remote stun / kill / revive codes (`docs/spec/dtmf-signaling.md` 5) |
 | `CONFIG_VOX` | = FM (n where the mic level hook isn't written) | voice-operated transmit on FM, from the microphone level (`hal_power_t.mic_level`; `docs/spec/radio-features.md` 3.4) |
 | `CONFIG_BATTERY_SAVE` | = FM | receiver duty cycling on an idle FM channel (`docs/spec/radio-features.md` 5.4) |

@@ -325,6 +325,23 @@ static bool h_tx(uint8_t d[M17_STREAM_BYTES], void *ctx)
 	pattern(x->taken++, d);
 	return true;
 }
+#if CONFIG_M17_META_TEXT
+static struct {
+	unsigned n;			// texts delivered
+	char call[M17_CALLSIGN_LEN + 1];
+	char text[M17_META_TEXT_MAX + 1];
+} mt;
+static void h_text(const m17_call_t *c, const char *t, void *ctx)
+{
+	(void)ctx;
+	mt.n++;
+	strcpy(mt.call, c->src);
+	strcpy(mt.text, t);
+}
+#define H_TEXT h_text
+#else
+#define H_TEXT NULL
+#endif
 #if CONFIG_M17_PACKET
 static struct {
 	unsigned n;			// packets delivered
@@ -340,9 +357,9 @@ static void h_packet(const m17_call_t *c, const uint8_t *d, uint16_t n, void *ct
 	memcpy(pk.data, d, n);
 	pk.len = n;
 }
-static const m17_engine_hooks_t hooks = { h_start, h_voice, h_end, h_tx, h_packet };
+static const m17_engine_hooks_t hooks = { h_start, h_voice, h_end, h_tx, h_packet, H_TEXT };
 #else
-static const m17_engine_hooks_t hooks = { h_start, h_voice, h_end, h_tx, NULL };
+static const m17_engine_hooks_t hooks = { h_start, h_voice, h_end, h_tx, NULL, H_TEXT };
 #endif
 
 static void begin(uint8_t i, uint8_t rx_can, uint8_t tx_can)
@@ -644,6 +661,101 @@ static void engine_packets(void)
 }
 #endif
 
+
+#if CONFIG_M17_META_TEXT
+// META text blocks: the control byte (mask and bit), the text cut in 13s with NUL padding, gathered back in any order,
+// another message's blocks starting over, the 3.0 draft's counted form read, an invalid byte ignored
+static void meta_blocks(void)
+{
+	uint8_t m[M17_META_BYTES];
+	m17_meta_rx_t mr;
+	const char *t52 = "N2UGS Buffalo NY - DM-32UV N2UGS firmware - 73 de N2";	// 52
+
+	CHECK(strlen(t52) == 52 && m17_meta_text_blocks(t52) == 4 && m17_meta_text_blocks("") == 0 &&
+	      m17_meta_text_blocks(NULL) == 0 && m17_meta_text_blocks("hi") == 1 && m17_meta_text_blocks("1234567890123") == 1 &&
+	      m17_meta_text_blocks("12345678901234") == 2);
+	m17_meta_text_block("hi", 1, 0, m);
+	CHECK(m[0] == 0x11 && m[1] == 'h' && m[2] == 'i' && m[3] == 0 && m[13] == 0);
+	m17_meta_text_block(t52, 4, 2, m);
+	CHECK(m[0] == 0xF4 && memcmp(m + 1, t52 + 26, 13) == 0);
+	// gathered in the order the superframes bring them, starting anywhere (late entry)
+	m17_meta_rx_reset(&mr);
+	static const uint8_t order[] = { 2, 3, 0 };
+	for (unsigned i = 0; i < sizeof order; i++) {
+		m17_meta_text_block(t52, 4, order[i], m);
+		CHECK(!m17_meta_rx(&mr, m));
+	}
+	m17_meta_text_block(t52, 4, 1, m);
+	CHECK(m17_meta_rx(&mr, m) && strcmp(mr.text, t52) == 0);
+	CHECK(!m17_meta_rx(&mr, m) && strcmp(mr.text, t52) == 0);	// the same again: nothing new
+	// a 2-block message after it: starts over
+	m17_meta_text_block("Hello M17 world!!", 2, 0, m);
+	CHECK(!m17_meta_rx(&mr, m));
+	m17_meta_text_block("Hello M17 world!!", 2, 1, m);
+	CHECK(m17_meta_rx(&mr, m) && strcmp(mr.text, "Hello M17 world!!") == 0);
+	// the 3.0 draft's counts: 2 blocks numbered from 1 (0x21, 0x22)
+	m17_meta_rx_reset(&mr);
+	memset(m, 0, sizeof m);
+	m[0] = 0x22;
+	memcpy(m + 1, "world", 5);
+	CHECK(!m17_meta_rx(&mr, m));
+	memset(m, 0, sizeof m);
+	m[0] = 0x21;
+	memcpy(m + 1, "Hello there, ", 13);
+	CHECK(m17_meta_rx(&mr, m) && strcmp(mr.text, "Hello there, world") == 0);
+	// invalid control bytes and META of no message: ignored
+	m17_meta_rx_reset(&mr);
+	memset(m, 0, sizeof m);
+	CHECK(!m17_meta_rx(&mr, m) && mr.need == 0);
+	m[0] = 0x13;		// a bit outside the mask, and no valid count
+	CHECK(!m17_meta_rx(&mr, m) && mr.need == 0);
+	// non-ASCII as '?', a UTF-8 character as one '?'
+	m17_meta_rx_reset(&mr);
+	memset(m, 0, sizeof m);
+	m[0] = 0x11;
+	memcpy(m + 1, "caf\xC3\xA9\x01", 6);
+	CHECK(m17_meta_rx(&mr, m) && strncmp(mr.text, "caf? ?", 6) == 0);
+}
+
+// A text sent with voice from one engine to the other: whole from the LSF and the superframes after it; heard from
+// the start, and joined late (LICH only); a wrong LSF (its CRC) loses its block only
+static void engine_meta(void)
+{
+	const char *t = "QTH Williamsville NY, DM-32UV on M17 - 73!";	// 4 blocks
+
+	begin(0, M17_CAN_ANY, 3);
+	begin(1, 3, 3);
+	r[0].e.cfg.meta_text = t;
+	memset(&mt, 0, sizeof mt);
+	call(40, 0);
+	CHECK(mt.n == 1 && strcmp(mt.text, t) == 0 && strcmp(mt.call, "XE1POC") == 0);
+	// joined late: the LICH superframes bring every block
+	memset(&mt, 0, sizeof mt);
+	call(60, 12);
+	CHECK(mt.n == 1 && strcmp(mt.text, t) == 0);
+	// one block: in the LSF frame alone
+	r[0].e.cfg.meta_text = "N2UGS";
+	memset(&mt, 0, sizeof mt);
+	call(10, 0);
+	CHECK(mt.n == 1 && strcmp(mt.text, "N2UGS") == 0);
+	// no text: none
+	r[0].e.cfg.meta_text = NULL;
+	memset(&mt, 0, sizeof mt);
+	call(10, 0);
+	CHECK(mt.n == 0);
+	m17_engine_end(&r[0].e);
+	m17_engine_end(&r[1].e);
+	// An LSF whose CRC fails is not taken (its META neither): m17_lsf_unpack refuses it
+	uint8_t lsf[M17_LSF_BYTES];
+	m17_lsf_t l = { .dst = M17_ADDR_BROADCAST, .src = m17_addr_encode("N2UGS"), .type = M17_TYPE_VOICE(0) };
+	m17_meta_text_block("hello", 1, 0, l.meta);
+	m17_lsf_pack(&l, lsf);
+	lsf[20] ^= 0x40;
+	CHECK(!m17_lsf_unpack(lsf, &l));
+	printf("m17 META text: blocks, late entry through the LICH, one block, none\n");
+}
+#endif
+
 // Viterbi corrections in stream frames of noise: the head hook's limit must sit well below them
 static void noise_errs(void)
 {
@@ -878,6 +990,10 @@ int main(void)
 	noise_errs();
 	engine();
 	soft_modem();
+#if CONFIG_M17_META_TEXT
+	meta_blocks();
+	engine_meta();
+#endif
 #if CONFIG_M17_PACKET
 	packet_frames();
 	sms();

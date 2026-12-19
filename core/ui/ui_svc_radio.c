@@ -663,6 +663,9 @@ void ui_svc_dtmf_block(bool blocked)
 	input_set_dtmf_block(blocked);
 }
 
+#if CONFIG_M17_META_TEXT
+bool ui_svc_m17_text(uint8_t i, char call[10], char text[53]) { return radio_m17_text(i, call, text); }
+#endif
 #if CONFIG_M17_PACKET
 bool ui_svc_m17_send(const char *to, const char *text)
 {

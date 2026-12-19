@@ -13,6 +13,9 @@
 #include "m17/m17_codeplug.h"
 #include "m17/m17_voice.h"
 #include "codeplug/codeplug_modes.h"
+#if CONFIG_M17_META_TEXT
+#include "codeplug/codeplug_kv.h"
+#endif
 #if CONFIG_M17_PACKET
 #include "hal_time.h"
 #include "m17/m17_packet.h"
@@ -57,6 +60,70 @@ static void mem_put(void)
 }
 static radio_m17_settings_t set;
 static bool monitor;
+
+#if CONFIG_M17_META_TEXT
+// N2UGS: the status text sent in the META of our voice (the codeplug's CODEPLUG_KEY_FORK_M17_TEXT, read at each begin
+// and apply; the engine reads it only while transmitting, and apply waits for that to end)
+static char meta_tx[M17_META_TEXT_MAX + 1];
+
+static void meta_tx_load(void)
+{
+	int n = codeplug_kv_get(CODEPLUG_KEY_FORK_M17_TEXT, meta_tx, M17_META_TEXT_MAX);
+
+	meta_tx[n > 0 ? n : 0] = '\0';
+	for (char *p = meta_tx; *p; p++)
+		if ((uint8_t)*p < 0x20u || (uint8_t)*p > 0x7Eu)
+			*p = '?';
+}
+
+// The META texts heard, newest first, one per caller (a caller's newer text replaces theirs). Written by the
+// provider's task, copied by any task under the sequence (odd while it is written)
+static struct {
+	char call[M17_CALLSIGN_LEN + 1];
+	char text[M17_META_TEXT_MAX + 1];
+} texts[RADIO_M17_TEXTS];
+static uint8_t ntexts;
+static volatile uint8_t text_seq;
+
+static void on_text(const m17_call_t *c, const char *text, void *ctx)
+{
+	(void)ctx;
+	text_seq++;
+	__asm__ volatile("" ::: "memory");
+	uint8_t i = 0;
+	while (i < ntexts && strcmp(texts[i].call, c->src) != 0)
+		i++;
+	if (i == ntexts && ntexts < RADIO_M17_TEXTS)
+		ntexts++;
+	if (i >= ntexts)
+		i = (uint8_t)(ntexts - 1u);	// a new caller: the oldest goes
+	memmove(&texts[1], &texts[0], (size_t)i * sizeof texts[0]);
+	strncpy(texts[0].call, c->src, M17_CALLSIGN_LEN);
+	texts[0].call[M17_CALLSIGN_LEN] = '\0';
+	strncpy(texts[0].text, text, M17_META_TEXT_MAX);
+	texts[0].text[M17_META_TEXT_MAX] = '\0';
+	__asm__ volatile("" ::: "memory");
+	text_seq++;
+}
+
+bool radio_m17_text(uint8_t i, char call[M17_CALLSIGN_LEN + 1], char text[M17_META_TEXT_MAX + 1])
+{
+	uint8_t seq;
+	bool ok;
+
+	do {
+		seq = text_seq;
+		__asm__ volatile("" ::: "memory");
+		ok = i < ntexts;
+		if (ok) {
+			memcpy(call, texts[i].call, M17_CALLSIGN_LEN + 1u);
+			memcpy(text, texts[i].text, M17_META_TEXT_MAX + 1u);
+		}
+		__asm__ volatile("" ::: "memory");
+	} while ((seq & 1u) || seq != text_seq);
+	return ok;
+}
+#endif
 
 #if CONFIG_M17_PACKET
 // N2UGS: a packet heard whole (the provider's task): an SMS into Messages (the store APRS messages share, its text
@@ -168,6 +235,10 @@ static void params(const channel_t *ch, uint16_t number, m17_engine_cfg_t *c)
 	c->rx_can = monitor ? M17_CAN_ANY : cv.can;
 	c->src = m17_addr_encode(src);
 	c->dst = m17_dest_encode(cv.dest);
+#if CONFIG_M17_META_TEXT
+	meta_tx_load();
+	c->meta_text = meta_tx;
+#endif
 }
 
 bool radio_m17_begin(const channel_t *ch, uint16_t number)
@@ -196,6 +267,9 @@ bool radio_m17_begin(const channel_t *ch, uint16_t number)
 	m17_engine_hooks_t hooks = *m17VoiceHooks();
 #if CONFIG_M17_PACKET
 	hooks.rx_packet = on_packet;
+#endif
+#if CONFIG_M17_META_TEXT
+	hooks.rx_text = on_text;
 #endif
 	if (!m17_engine_begin(eng, board.air, &cfg, &hooks, NULL)) {
 		m17VoiceEnd();
@@ -292,6 +366,9 @@ bool radio_m17_poll(radio_m17_view_t *v)
 		n.diag.lsf_bad = sat16(ev.lsf_bad);
 	}
 	n.fit = (uint16_t)radio_m17_fit();
+#if CONFIG_M17_META_TEXT
+	n.text_seq = (uint8_t)(text_seq >> 1);	// a text heard: Home shows it
+#endif
 	m17_voice_stats_t vs;
 	m17VoiceGetStats(&vs);
 	n.enc_t10 = t10(vs.enc_us_max);

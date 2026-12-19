@@ -128,7 +128,7 @@ static bool tx_voice(uint8_t data[M17_STREAM_BYTES], void *ctx)
 	return true;
 }
 
-static const m17_engine_hooks_t hooks = { rx_start, rx_voice, rx_end, tx_voice, NULL };
+static const m17_engine_hooks_t hooks = { rx_start, rx_voice, rx_end, tx_voice, NULL, NULL };
 
 // Charge late blocks against one PCM period of slack and let faster blocks repay it. Limit a persistently slow
 // codec so the higher-priority audio task cannot starve the radio and UI.

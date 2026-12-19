@@ -427,6 +427,16 @@ endif
 endif
 FEATURES += M17_PACKET
 
+# M17 META text (N2UGS): a status text sent in the LSF's META with M17 voice, and the caller's shown on Home
+# (core/m17/m17_meta.c, docs/spec/m17.md 10). On with M17
+CONFIG_M17_META_TEXT ?= $(CONFIG_M17)
+ifeq ($(CONFIG_M17_META_TEXT),y)
+ifneq ($(CONFIG_M17),y)
+$(error M17_META_TEXT needs M17=y)
+endif
+endif
+FEATURES += M17_META_TEXT
+
 # APRS Map (N2UGS): an offline street map from the data flash (written by the CPS's APRS Map page) with the heard
 # stations on it, or a radar view (core/ui/ui_aprs_map.c). On with the display styles: the N2UGS build's
 CONFIG_APRS_MAP ?= $(CONFIG_W2_STYLES)

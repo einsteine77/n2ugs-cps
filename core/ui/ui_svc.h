@@ -272,6 +272,12 @@ bool ui_svc_msg_send(uint32_t dst, bool group, const char *text);
 // N2UGS: an M17 text message on the M17 channel tuned now, to a callsign or "ALL" (CONFIG_M17_PACKET; docs/spec/m17.md
 // 9). It is filed in the APRS message store (aprs_msg_t.src APRS_MSG_SRC_M17) as sent or failed. Weak false without
 bool ui_svc_m17_send(const char *to, const char *text);
+// N2UGS: M17 META text (CONFIG_M17_META_TEXT, docs/spec/m17.md 10). text: the texts heard with voice, newest first, one
+// per caller (false past the last). status: ours, sent with our M17 voice (the codeplug's, up to 52 characters); set
+// queues the write (false: busy). Weak "none" stand-ins without
+bool ui_svc_m17_text(uint8_t i, char call[10], char text[53]);
+void ui_svc_m17_status_get(char out[53]);
+bool ui_svc_m17_status_set(const char *text);
 #define UI_MSG_APRS_ARG	0x8000u		// SCR_MESSAGE's arg: a message of the APRS store (M17 ones included)
 bool ui_svc_radio_check(uint32_t id);
 bool ui_svc_request_position(uint32_t id);

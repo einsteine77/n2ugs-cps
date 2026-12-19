@@ -103,9 +103,26 @@ static void judge(m17_engine_t *e)
 	view_call(e);
 }
 
+// N2UGS: an LSF of the call (its frame, or rebuilt from a superframe's LICH): its META text, for a stream in the clear
+// whose META is text (encryption subtype 00)
+static void meta_take(m17_engine_t *e, const m17_lsf_t *l)
+{
+#if CONFIG_M17_META_TEXT
+	if ((l->type & M17_TYPE_STREAM) && M17_TYPE_ENC(l->type) == 0 && ((l->type >> 5) & 3u) == 0 &&
+	    m17_meta_rx(&e->meta, l->meta) && e->hooks.rx_text)
+		e->hooks.rx_text(&e->call, e->meta.text, e->ctx);
+#else
+	(void)e;
+	(void)l;
+#endif
+}
+
 static void call_begin(m17_engine_t *e)
 {
 	memset(&e->call, 0, sizeof(e->call));
+#if CONFIG_M17_META_TEXT
+	m17_meta_rx_reset(&e->meta);
+#endif
 	e->in_call = true;
 	e->played = false;
 	e->acc_mask = 0;
@@ -132,6 +149,10 @@ static void call_lsf(m17_engine_t *e, const uint8_t lsf[M17_LSF_BYTES], bool lat
 	if (!m17_lsf_unpack(lsf, &l))
 		return;
 	memcpy(e->lsf, lsf, M17_LSF_BYTES);
+	if (e->call.have_lsf) {
+		meta_take(e, &l);	// a later superframe's LSF: its META (the next text block)
+		return;
+	}
 	e->call.have_lsf = true;
 	e->call.late = late;
 	e->call.type = l.type;
@@ -157,6 +178,7 @@ static void call_lsf(m17_engine_t *e, const uint8_t lsf[M17_LSF_BYTES], bool lat
 		e->view.rx_rejects++;
 	view_end(e);
 	judge(e);
+	meta_take(e, &l);
 }
 
 static uint16_t rx_head(const air_frame_t *f, void *ctx)
@@ -236,17 +258,23 @@ static void rx_frame(const air_frame_t *f, void *ctx)
 	view_begin(e);
 	e->view.rx_frames++;
 	view_end(e);
-	if (e->st.lich_ok && e->acc_mask != 0x3F) {
-		// Late entry: the LSF rebuilt from the six LICH chunks
+	if (e->st.lich_ok && (CONFIG_M17_META_TEXT || e->acc_mask != 0x3F)) {
+		// Late entry: the LSF rebuilt from the six LICH chunks. N2UGS: with META text each superframe's LSF is
+		// rebuilt (its META may be the next text block): its chunks only, from LICH_CNT 0
 		uint8_t cnt = (uint8_t)(e->st.lich[5] >> 5);
 
+		if (CONFIG_M17_META_TEXT && cnt == 0)
+			e->acc_mask = 0;
 		memcpy(e->acc + 5 * cnt, e->st.lich, 5);
 		e->acc_mask |= (uint8_t)(1u << cnt);
 		if (e->acc_mask == 0x3F) {
-			if (m17_crc(e->acc, M17_LSF_BYTES) == 0)
+			bool ok = m17_crc(e->acc, M17_LSF_BYTES) == 0;
+
+			if (ok)
 				call_lsf(e, e->acc, true);
-			else
-				e->acc_mask = 0;	// a chunk was wrong: collect them again
+			// taken: nothing more to rebuild (META text: wait for the next superframe); a chunk was wrong:
+			// collect them again
+			e->acc_mask = CONFIG_M17_META_TEXT ? 0x40 : ok ? 0x3F : 0;
 		}
 	}
 	if (e->recheck) {
@@ -308,6 +336,14 @@ static void tx_fill(void *ctx)
 						e->tx_phase = TX_EOT;	// that was the last
 					m17_packet_frame(f, e->tx_syms);
 					break;
+				}
+#endif
+#if CONFIG_M17_META_TEXT
+				// N2UGS: each superframe's LICH carries the LSF with the text's next block
+				if (e->tx_meta_n > 1 && e->tx_fn % 6u == 0 && e->tx_fn != 0) {
+					m17_meta_text_block(e->cfg.meta_text, e->tx_meta_n,
+							    (uint8_t)((e->tx_fn / 6u) % e->tx_meta_n), e->tx_l.meta);
+					m17_lsf_pack(&e->tx_l, e->tx_lsf);
 				}
 #endif
 				last = e->tx_stop;
@@ -392,6 +428,17 @@ bool m17_engine_tx_prepare(m17_engine_t *e)
 			l.type = M17_TYPE_PACKET(e->cfg.tx_can);
 			e->tx_pkt_k = 0;
 		}
+#endif
+#if CONFIG_M17_META_TEXT
+		// N2UGS: the text's block 0 in the LSF frame (and the first superframe); the later ones in turn (tx_fill)
+		e->tx_meta_n = 0;
+#if CONFIG_M17_PACKET
+		if (!e->tx_pkt)
+#endif
+			e->tx_meta_n = m17_meta_text_blocks(e->cfg.meta_text);
+		if (e->tx_meta_n)
+			m17_meta_text_block(e->cfg.meta_text, e->tx_meta_n, 0, l.meta);
+		e->tx_l = l;
 #endif
 
 		m17_lsf_pack(&l, e->tx_lsf);

@@ -441,6 +441,9 @@
 #ifndef CONFIG_M17_PACKET
 #define CONFIG_M17_PACKET 0	// N2UGS: M17 packets and their SMS (docs/spec/m17.md 9)
 #endif
+#ifndef CONFIG_M17_META_TEXT
+#define CONFIG_M17_META_TEXT 0	// N2UGS: M17 META text with voice (docs/spec/m17.md 10)
+#endif
 #ifndef CONFIG_DTMF_RX
 #define CONFIG_DTMF_RX 0
 #endif

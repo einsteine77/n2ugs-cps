@@ -89,6 +89,8 @@
 #define CODEPLUG_KEY_FORK_WX_ROOMS 0x7E05u	// GPL fork: record, WIRES-X favorite rooms: u8 1, u8 n, n x (u24 room, u8 len, name) (ui_wiresx.c)
 #define CODEPLUG_KEY_FORK_DTMF 0x7E06u	// GPL fork: record, DTMF signaling: u8 1, ANI, selcall, stun, kill, revive (16 bytes each,
 					// NUL padded), u8 tone ms, u8 gap ms, u16 clear token (dtmf/dtmf_cfg.c)
+#define CODEPLUG_KEY_FORK_M17_TEXT 0x7E07u	// GPL fork: string, the M17 status text sent in the META of M17 voice,
+					// ASCII, up to 52 bytes, no terminator (radio/radio_m17.c, docs/spec/m17.md 10)
 
 // How a key's value is encoded (docs/spec/codeplug-settings.md 3.1): the encoding, never a width. A type is never
 // redefined, only grown by appending bytes

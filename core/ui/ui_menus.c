@@ -5671,6 +5671,9 @@ enum {
 #if CONFIG_DTMF_PTTID
 	MY_ANI,		// N2UGS: the DTMF ANI the CPS set (read only here)
 #endif
+#if CONFIG_M17_META_TEXT && (CONFIG_DMR_SMS || CONFIG_APRS_AFSK)
+	MY_M17_TEXT,	// N2UGS: the status text sent with M17 voice
+#endif
 	MY_COUNT };
 static const uint8_t my_names[] = { [MY_NAME] = UI_NAME_RADIO, [MY_BOOT1] = UI_NAME_BOOT1, [MY_BOOT2] = UI_NAME_BOOT2 };
 static char my_text[CODEPLUG_NAME_LEN + 1];	// the name being typed, then shown until the codeplug's serial moves on
@@ -5729,6 +5732,15 @@ static void dmr_id_item(uint16_t i, ui_item_t *it)
 		str_copy(it->label, sizeof it->label, TR(MYID_LABEL_SPLASH_PREVIEW, "Preview splash"));
 		return;
 	}
+#if CONFIG_M17_META_TEXT && (CONFIG_DMR_SMS || CONFIG_APRS_AFSK)
+	if (i == MY_M17_TEXT) {
+		str_copy(it->label, sizeof it->label, TR(MYID_LABEL_M17_TEXT, "M17 text"));
+		char t[53];
+		ui_svc_m17_status_get(t);
+		sb_str(&b, t[0] != '\0' ? t : TR(VALUE_NONE, "None"));
+		return;
+	}
+#endif
 #if CONFIG_DTMF_PTTID
 	if (i == MY_ANI) {
 		str_copy(it->label, sizeof it->label, TR(MYID_LABEL_DTMF_ANI, "DTMF ANI"));
@@ -5762,6 +5774,19 @@ static const char *dmr_id_body(void)
 	sb_str(&b, board.name);		// as the info page it replaces
 	return id_body;
 }
+
+#if CONFIG_M17_META_TEXT && (CONFIG_DMR_SMS || CONFIG_APRS_AFSK)
+static void m17_text_kept(void)
+{
+	for (char *p = message_buffer; *p != '\0'; p++) {
+		if ((uint8_t)*p >= 0x80u)
+			*p = font_fold(*p);
+		if ((uint8_t)*p < 0x20u || (uint8_t)*p > 0x7eu)
+			*p = '?';
+	}
+	ui_toast(ui_svc_m17_status_set(message_buffer) ? TR(TOAST_SAVED, "Saved") : TR(TOAST_SAVE_FAILED, "Couldn't save: try again"));
+}
+#endif
 
 #if CONFIG_CHANNEL_EDIT
 static void my_text_kept(void)
@@ -5842,6 +5867,15 @@ static void dmr_id_select(uint16_t i, bool hold)
 #if CONFIG_DTMF_PTTID
 	if (i == MY_ANI) {
 		ui_toast(TR(MYID_TOAST_ANI_IN_CPS, "Set the ANI in the CPS"));
+		return;
+	}
+#endif
+#if CONFIG_M17_META_TEXT && (CONFIG_DMR_SMS || CONFIG_APRS_AFSK)
+	if (i == MY_M17_TEXT) {
+		// N2UGS: typed in the message entry (52 characters), saved to the codeplug as typed; empty sends none
+		ui_svc_m17_status_get(message_buffer);
+		text_open(message_buffer, 52, SCR_MESSAGE_TEXT);	// M17_META_TEXT_MAX
+		text_done = m17_text_kept;
 		return;
 	}
 #endif

@@ -94,6 +94,9 @@ WEAK void ui_svc_vibrate(uint8_t vibe) { (void)vibe; }
 WEAK void ui_svc_ptt_block(bool blocked) { (void)blocked; }
 WEAK void ui_svc_dtmf_block(bool blocked) { (void)blocked; }
 WEAK bool ui_svc_m17_send(const char *to, const char *text) { (void)to; (void)text; return false; }
+WEAK bool ui_svc_m17_text(uint8_t i, char call[10], char text[53]) { (void)i; call[0] = text[0] = '\0'; return false; }
+WEAK void ui_svc_m17_status_get(char out[53]) { out[0] = '\0'; }
+WEAK bool ui_svc_m17_status_set(const char *text) { (void)text; return false; }
 WEAK void ui_svc_dtmf_sel(uint8_t cmd) { (void)cmd; }
 WEAK bool ui_svc_dtmf_sel_open(void) { return false; }
 WEAK void ui_svc_volume_hold(bool hold) { (void)hold; }

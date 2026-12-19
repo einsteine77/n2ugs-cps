@@ -16,6 +16,7 @@
 #include "config.h"
 #include "codeplug/codeplug.h"
 #include "m17/m17_frame.h"
+#include "m17/m17_meta.h"
 
 // The settings (RAM only, reset at start-up): the VFO's
 typedef struct {
@@ -61,6 +62,7 @@ typedef struct {
 	char dst[M17_CALLSIGN_LEN + 1];		// its destination
 	char talk[M17_CALLSIGN_LEN + 1];	// what PTT calls
 	uint8_t why;		// N2UGS: RADIO_M17_WHY_* for the call heard now
+	uint8_t text_seq;	// N2UGS: moves on with each META text heard (radio_m17_text)
 	radio_m17_diag_t diag;	// N2UGS: last, outside the change test (radio_m17_poll)
 } radio_m17_view_t;
 
@@ -91,6 +93,12 @@ void radio_m17_apply(const channel_t *ch, uint16_t number);
 void radio_m17_monitor(bool on);
 // Every tick: the view. True when it changed
 bool radio_m17_poll(radio_m17_view_t *v);
+#if CONFIG_M17_META_TEXT
+// N2UGS: the META texts heard with M17 voice (docs/spec/m17.md 10), newest first, one per caller: i 0.. (any task).
+// False past the last
+#define RADIO_M17_TEXTS		4
+bool radio_m17_text(uint8_t i, char call[M17_CALLSIGN_LEN + 1], char text[M17_META_TEXT_MAX + 1]);
+#endif
 #if CONFIG_M17_PACKET
 // N2UGS: the longest M17 text message kept and sent: what the Messages store it shares with APRS holds (M17 carries
 // up to 821; a longer one heard is cut)

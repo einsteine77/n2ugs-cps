@@ -966,6 +966,9 @@ static struct {
 		contact_t contact;	// the contact editor's, at index channel (one job at a time: RAM is short)
 #endif
 		char name[CODEPLUG_NAME_LEN + 1];	// a name field's new text, UI_NAME_* in channel
+#if CONFIG_M17_META_TEXT
+		char m17_text[53];	// N2UGS: the M17 status text's
+#endif
 #if CONFIG_DMR
 		contact_t target;	// save_target_job's search: the stored contact found
 #endif
@@ -1902,6 +1905,33 @@ static void name_job(void *ctx)
 	if (!ok)
 		save_failed(TRN(STORE_ERR_CODEPLUG_WRITE, "Couldn't write the codeplug: not saved"));
 }
+
+#if CONFIG_M17_META_TEXT
+// N2UGS: the M17 status text (CODEPLUG_KEY_FORK_M17_TEXT): read here, written by a storage job (empty: removed)
+void ui_svc_m17_status_get(char out[53])
+{
+	int n = codeplug_kv_get(CODEPLUG_KEY_FORK_M17_TEXT, out, 52);
+	out[n > 0 ? n : 0] = '\0';
+}
+
+static void m17_text_job(void *ctx)
+{
+	(void)ctx;
+	uint16_t n = (uint16_t)strlen(job.m17_text);
+	codeplug_kv_op_t op = { .key = CODEPLUG_KEY_FORK_M17_TEXT, .len = n ? n : CODEPLUG_KV_REMOVE, .value = job.m17_text };
+	if (!codeplug_kv_write(&op, 1))
+		save_failed(TRN(STORE_ERR_CODEPLUG_WRITE, "Couldn't write the codeplug: not saved"));
+}
+
+bool ui_svc_m17_status_set(const char *text)
+{
+	if (job_busy())
+		return false;
+	strncpy(job.m17_text, text, 52);
+	job.m17_text[52] = '\0';
+	return cp_post(m17_text_job);
+}
+#endif
 
 bool ui_svc_name_set(uint8_t which, const char *text)
 {

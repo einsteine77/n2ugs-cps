@@ -454,6 +454,21 @@ the radio's YSF call sign, the frequencies and the deviation. For a hotspot, use
 destination ALL and DG-ID 00 to start. Set the channel's deviation to match the hotspot's MMDVMHost `LowDeviation`
 (0: Wide, 1: Narrow). WIRES-X hasn't been checked on the air yet.
 
+### M17 text with voice
+
+On M17 channels the radio sends a short status text with every voice transmission, and shows the text other stations
+send with theirs (M17 "META" text).
+
+- **Your text.** Set it in **Settings > My radio > M17 text**: up to 52 characters, typed as a message (ABC/123/abc).
+  It is saved in the codeplug and goes out with your M17 voice from the next channel change on. Leave it empty to
+  send none. Accented letters are sent without their accents.
+- **Their text.** While a station calls, Home shows its text under the caller: in place of the destination on the
+  WaveX Home, in place of "CAN n" on the classic Home. Afterwards the WaveX status card shows the last caller with
+  their text ("N0CALL: Buffalo NY"). A long text arrives over a second or so (one 13-character block every 240 ms);
+  a station that joins late still gets all of it. The radio keeps the texts of the last four stations heard until it
+  turns off.
+- Other M17 META contents (a position, an extended callsign) are ignored.
+
 ### Leaving the VFO
 
 Press **OK**, **4**, then **OK** on the VFO row again ("Back to channels"). Or pick a zone or channel. A **VFO/MR** key

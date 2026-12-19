@@ -3383,6 +3383,11 @@ msgid "Preview splash"
 msgstr "Vista previa del inicio"
 
 #: core/ui/ui_menus.c
+msgctxt "MYID_LABEL_M17_TEXT"
+msgid "M17 text"
+msgstr "Texto M17"
+
+#: core/ui/ui_menus.c
 msgctxt "MYID_LABEL_DTMF_ANI"
 msgid "DTMF ANI"
 msgstr "ANI DTMF"

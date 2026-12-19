@@ -2003,6 +2003,25 @@ static bool monitor_air_fields(sbuf_t *b, const radio_view_t *v)
 	return true;
 }
 
+#if CONFIG_M17_META_TEXT
+// N2UGS: the META text of who calls (call: true) into out, or of the last caller as "CALL: text"; false when none.
+// Its own frame: the copies stay off Home's deepest chain
+static bool __attribute__((noinline)) m17_text_of(const radio_view_t *v, bool call, char *out, size_t len)
+{
+	char who[10], text[53];
+	if (!ui_svc_m17_text(0, who, text) || text[0] == '\0' || (call && strcmp(who, v->m17.src) != 0))
+		return false;
+	sbuf_t b;
+	sb_init(&b, out, len);
+	if (!call) {
+		sb_str(&b, who);
+		sb_str(&b, ": ");
+	}
+	sb_str(&b, text);
+	return true;
+}
+#endif
+
 static void draw_chips(const radio_view_t *v, const ui_state_t *s)
 {
 	const ui_layout_t *L = &ui_layout;
@@ -2118,6 +2137,15 @@ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
 				gfx_text(f, x, y, buf, ui_col.warn);
 			return;
 		}
+#if CONFIG_M17_META_TEXT
+		// N2UGS: while a caller's META text is known, the text in place of the CAN
+		if ((v->m17.flags & RADIO_M17_RX) && m17_text_of(v, true, buf, sizeof buf)) {
+			char fit[48];
+			gfx_text_fit(f, buf, w - x, fit, sizeof fit);
+			gfx_text(f, x, y, fit, ui_col.rx);
+			return;
+		}
+#endif
 		sb_str(&b, "CAN ");
 		sb_u32(&b, v->m17.tx_can, 1);
 		if (x + gfx_text_width(f, buf) <= w)
@@ -6164,6 +6192,7 @@ static void mdc_who(char *out, size_t len, const char *name, uint16_t id)
 // N2UGS: an M17 channel for the styles' Home: the CAN and what PTT calls idle; a call heard, its source and
 // destination; and a word when something keeps its voice silent (a call not played and why, the codec too slow, or a
 // signal the receiver can't frame), the first thing to look at when the RX light comes on and nothing is heard
+
 static void w2_m17(const radio_view_t *v, ui_w2_facts_t *f)
 {
 	const radio_m17_view_t *m = &v->m17;
@@ -6177,6 +6206,9 @@ static void w2_m17(const radio_view_t *v, ui_w2_facts_t *f)
 	if (m->src[0] && !f->last[0]) {
 		sb_init(&b, f->last, sizeof f->last);
 		sb_str(&b, m->src);
+#if CONFIG_M17_META_TEXT
+		(void)m17_text_of(v, false, f->last, sizeof f->last);	// N2UGS: "N0CALL: their text"
+#endif
 	}
 	sb_init(&b, f->note, sizeof f->note);
 	if (f->tx) {
@@ -6192,6 +6224,9 @@ static void w2_m17(const radio_view_t *v, ui_w2_facts_t *f)
 		sb_str(&b, m->src[0] ? m->src : "?");
 		sb_init(&b, f->target, sizeof f->target);
 		sb_str(&b, m->dst);
+#if CONFIG_M17_META_TEXT
+		(void)m17_text_of(v, true, f->target, sizeof f->target);	// N2UGS: their text, in place of the destination
+#endif
 	}
 	sb_init(&b, f->note, sizeof f->note);
 	if ((m->flags & RADIO_M17_SLOW) != 0 && (call || v->state == RS_RX)) {
