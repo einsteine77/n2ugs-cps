@@ -46,7 +46,8 @@ def test_patterns_from_source():
     p = A.beep_patterns()
     assert {"key", "error", "tx_permit", "tx_deny", "call_end"} <= set(p)
     assert all(ms > 0 for segs in p.values() for _, ms in segs)
-    assert p["tx_permit"][1][0] == 0       # a silence between the two parts
+    # the DMR permit chirp: several notes and no silence (docs/spec/radio-features.md, "TX permit": no gaps)
+    assert len(p["tx_permit"]) > 1 and all(hz > 0 for hz, _ in p["tx_permit"])
 
 
 def test_every_beep_clean():
