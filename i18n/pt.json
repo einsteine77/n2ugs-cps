@@ -2912,6 +2912,11 @@
   "editor.problem.wx_room_dup": "Outro favorito tem este ID de sala.",
   "editor.problem.wx_rooms_too_many": "Mais de {max} salas favoritas: o rádio mantém as primeiras {max}.",
   "editor.w2.fn.wiresx": "WIRES-X",
-  "editor.ysf.dev_help": "Para um hotspot Pi-Star ou WPSD, use o mesmo valor da configuração LowDeviation do MMDVMHost. A maioria dos hotspots usa 0: Largo."
+  "editor.ysf.dev_help": "Para um hotspot Pi-Star ou WPSD, use o mesmo valor da configuração LowDeviation do MMDVMHost. A maioria dos hotspots usa 0: Largo.",
+  "editor.band.ext": "Fora das bandas do rádio: só recepção, em qualquer modo. No rádio, ative Tools > RX past bands para ouvi-la (240–270 MHz recebe sem isso). A recepção pode ser fraca.",
+  "editor.problem.listen_tx_ext": "O rádio não pode transmitir nesta frequência: ela está fora das bandas dele. Ative Só RX.",
+  "editor.problem.rx_ext_on.one": "{n} canal está fora das bandas do rádio. O rádio só o recebe com Tools > RX past bands ativado.",
+  "editor.problem.rx_ext_on.other": "{n} canais estão fora das bandas do rádio. O rádio só os recebe com Tools > RX past bands ativado.",
+  "editor.problem.rx_ext_on.many": "{n} canais estão fora das bandas do rádio. O rádio só os recebe com Tools > RX past bands ativado."
  }
 }

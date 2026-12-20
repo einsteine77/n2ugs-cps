@@ -2912,6 +2912,11 @@
   "editor.problem.wx_room_dup": "Un altro preferito ha questo ID room.",
   "editor.problem.wx_rooms_too_many": "Più di {max} room preferite: la radio mantiene le prime {max}.",
   "editor.w2.fn.wiresx": "WIRES-X",
-  "editor.ysf.dev_help": "Per un hotspot Pi-Star o WPSD, fai corrispondere l'impostazione LowDeviation di MMDVMHost. La maggior parte degli hotspot usa 0: Larga."
+  "editor.ysf.dev_help": "Per un hotspot Pi-Star o WPSD, fai corrispondere l'impostazione LowDeviation di MMDVMHost. La maggior parte degli hotspot usa 0: Larga.",
+  "editor.band.ext": "Fuori dalle bande della radio: solo ricezione, in ogni modo. Sulla radio, attiva Tools > RX past bands per ascoltarla (240–270 MHz si riceve anche senza). La ricezione può essere debole.",
+  "editor.problem.listen_tx_ext": "La radio non può trasmettere su questa frequenza: è fuori dalle sue bande. Attiva Solo RX.",
+  "editor.problem.rx_ext_on.one": "{n} canale è fuori dalle bande della radio. La radio lo riceve solo con Tools > RX past bands attivo.",
+  "editor.problem.rx_ext_on.other": "{n} canali sono fuori dalle bande della radio. La radio li riceve solo con Tools > RX past bands attivo.",
+  "editor.problem.rx_ext_on.many": "{n} canali sono fuori dalle bande della radio. La radio li riceve solo con Tools > RX past bands attivo."
  }
 }

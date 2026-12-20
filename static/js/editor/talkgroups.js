@@ -5,8 +5,8 @@
 // folder of talkgroups, or of radios) and single entries. Talkgroups are the group and all call contacts, Contacts
 // the private ones (radios). A group gives its members its mode, its trunked system and, for talkgroups, a timeslot.
 // ctx: { model, t, h, button, change, refresh }
-import { LIMITS } from "../codeplug/records.js?v=54fc8aee5d";
-import { newContact, remove } from "../codeplug/model.js?v=b78bef8095";
+import { LIMITS } from "../codeplug/records.js?v=db53846d01";
+import { newContact, remove } from "../codeplug/model.js?v=6f33ddce0e";
 import { ID_RANGES, MODES } from "../codeplug/contactmodes.js?v=68f91c2663";
 import { TRUNK } from "../codeplug/kpg.js?v=e7528c7fc2";
 import { isTalkgroup, newFolder, removeFolder, FOLDERS_MAX, FOLDER_NAME_MAX } from "../codeplug/contactfolders.js?v=d191f8a229";

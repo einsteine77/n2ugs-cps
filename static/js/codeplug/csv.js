@@ -6,16 +6,16 @@
 // their references cleared. A file may hold only some columns: the others keep their values. Problems come back as
 // {row, column, code, params}, and the page words them.
 
-import { unitHex } from "./mdcunits.js?v=86163bd9d2";
+import { unitHex } from "./mdcunits.js?v=d5595761ae";
 import { mdcHex, parseMdcId } from "./mdctx.js?v=ff86c20cf0";
-import { parseFreq, parseTone, mhz } from "./fields.js?v=33f6aa5be1";
-import { LIMITS, POWER_NAMES, CALL_TYPES, validDtmf, FM_SQUELCH_OPEN } from "./records.js?v=54fc8aee5d";
-import { newChannel, newContact, remove, assignNumbers, applyLowFm } from "./model.js?v=b78bef8095";
-import { setKind } from "./channelmodes.js?v=f08aeca081";
-import { dstarCallValid } from "./mode_dstar.js?v=be167b4ff5";
-import { kindName } from "./modes.js?v=5a8ea5f11a";
-import { callOk } from "./mode_m17.js?v=26a460e50d";
-import { SCRAMBLER_KIND } from "./mode_nxdn.js?v=7492ae3cf5";
+import { parseFreq, parseTone, mhz, CHANNEL_MAX_HZ } from "./fields.js?v=2d61ba04a4";
+import { LIMITS, POWER_NAMES, CALL_TYPES, validDtmf, FM_SQUELCH_OPEN } from "./records.js?v=db53846d01";
+import { newChannel, newContact, remove, assignNumbers, applyLowFm } from "./model.js?v=6f33ddce0e";
+import { setKind } from "./channelmodes.js?v=cd095621ec";
+import { dstarCallValid } from "./mode_dstar.js?v=f0216504ef";
+import { kindName } from "./modes.js?v=7001f20df9";
+import { callOk } from "./mode_m17.js?v=659500a487";
+import { SCRAMBLER_KIND } from "./mode_nxdn.js?v=82d3d990d3";
 
 // --- RFC 4180 ---
 
@@ -120,9 +120,9 @@ const asName = (max, required = true) => (s) => {
 	return s;
 };
 
-const asFreq = (blank) => (s) => {
+const asFreq = (blank, max) => (s) => {
 	if (blank !== undefined && !s.trim()) return blank;
-	const hz = parseFreq(s.trim().replace(",", "."));
+	const hz = parseFreq(s.trim().replace(",", "."), max);
 	if (hz === null) throw new Bad("bad_freq");
 	return hz;
 };
@@ -495,8 +495,8 @@ export const TABLES = {
 			NUMBER(LIMITS.channels),
 			c("Name", "name", asName(LIMITS.name), undefined, ["Channel Name", "Channel"]),
 			modeCol,
-			c("RX Frequency (MHz)", "rxHz", asFreq(), (r) => mhz(r.rxHz), ["RX Frequency", "RX Freq", "Receive Frequency", "RX", "RX Frequency[MHz]"]),
-			c("TX Frequency (MHz)", "txHz", asFreq(), (r) => mhz(r.txHz), ["TX Frequency", "TX Freq", "Transmit Frequency", "TX", "TX Frequency[MHz]"]),
+			c("RX Frequency (MHz)", "rxHz", asFreq(undefined, CHANNEL_MAX_HZ), (r) => mhz(r.rxHz), ["RX Frequency", "RX Freq", "Receive Frequency", "RX", "RX Frequency[MHz]"]),
+			c("TX Frequency (MHz)", "txHz", asFreq(undefined, CHANNEL_MAX_HZ), (r) => mhz(r.txHz), ["TX Frequency", "TX Freq", "Transmit Frequency", "TX", "TX Frequency[MHz]"]),
 			c("Power", "power", asWord(POWER, 0, 0, 10, { middle: 6 }), (r) => powerText(r.power), ["TX Power"]),
 			c("Timeout (s)", "tot", asInt(0, 3825, 0), undefined, ["Timeout", "TOT"]),
 			c("Bandwidth (kHz)", "bw", (s) => {

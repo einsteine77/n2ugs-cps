@@ -4,19 +4,19 @@
 // membership editor for zones and RX group lists. Setters parse what was typed and return an error text, or
 // nothing when the value was taken.
 
-import { unitHex } from "../codeplug/mdcunits.js?v=86163bd9d2";
+import { unitHex } from "../codeplug/mdcunits.js?v=d5595761ae";
 import { mdcHex, parseMdcId } from "../codeplug/mdctx.js?v=ff86c20cf0";
 import { FIRE_NAME, FIRE_HZ_MIN, FIRE_HZ_MAX, FIRE_S_MAX, FIRE_PER_CHANNEL } from "../codeplug/firetones.js?v=73789276e1";
 import { ID_RANGE_NAME, ID_MAX, idRangeSize } from "../codeplug/idranges.js?v=5f671cb9c8";
 import { WX_ROOM_NAME, WX_ID_MAX } from "../codeplug/wxrooms.js?v=04d1fd2a58";
 import { h, button } from "../flasher/dom.js?v=e2c534bcab";
-import { parseFreq, parseTone, mhz } from "../codeplug/fields.js?v=33f6aa5be1";
-import { LIMITS, POWER_NAMES, DMR_PRIV, FM_SQUELCH_OPEN } from "../codeplug/records.js?v=54fc8aee5d";
-import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=b78bef8095";
+import { parseFreq, parseTone, mhz, CHANNEL_MAX_HZ } from "../codeplug/fields.js?v=2d61ba04a4";
+import { LIMITS, POWER_NAMES, DMR_PRIV, FM_SQUELCH_OPEN } from "../codeplug/records.js?v=db53846d01";
+import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=6f33ddce0e";
 import { keyValid } from "../codeplug/kv.js?v=a246801c71";
-import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js?v=5a8ea5f11a";
-import { KEY_ALGS, validKeyHex, setKind } from "../codeplug/channelmodes.js?v=f08aeca081";
-import { specField } from "./modefields.js?v=de323eb434";
+import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js?v=7001f20df9";
+import { KEY_ALGS, validKeyHex, setKind } from "../codeplug/channelmodes.js?v=cd095621ec";
+import { specField } from "./modefields.js?v=43704414d0";
 
 // --- Parsers shared by the columns and the forms ---
 
@@ -46,8 +46,8 @@ const tot = (t) => (r, k, v) => {
 	r[k] = Math.ceil(n / 15) * 15;
 };
 
-const freq = (t) => (r, k, v) => {
-	const hz = parseFreq(v);
+const freq = (t, max) => (r, k, v) => {
+	const hz = parseFreq(v, max);
 	if (hz === null) return t("editor.err.bad_freq");
 	r[k] = hz;
 };
@@ -55,7 +55,7 @@ const freq = (t) => (r, k, v) => {
 // An RX frequency in a receive-only band (model.js listenBand) makes the channel RX only, with TX on RX (no stray TX
 // frequency left from before)
 const rxFreq = (m, t) => (r, k, v) => {
-	const err = freq(t)(r, k, v);
+	const err = freq(t, CHANNEL_MAX_HZ)(r, k, v);
 	if (!err && ownFreqs(r) && listenBand(r.rxHz)) {
 		r.rxOnly = true;
 		r.txHz = r.rxHz;
@@ -63,10 +63,10 @@ const rxFreq = (m, t) => (r, k, v) => {
 	}
 	return err;
 };
-const listening = (value) => !!listenBand(parseFreq(value("rxHz")));
+const listening = (value) => !!listenBand(parseFreq(value("rxHz"), CHANNEL_MAX_HZ));
 const isLowFm = (r) => ownFreqs(r) && listenBand(r.rxHz) === "low_fm";
 const typingLowFm = (r, value) => ownFreqs(r) &&
-	listenBand(value ? parseFreq(value("rxHz")) : r.rxHz) === "low_fm";
+	listenBand(value ? parseFreq(value("rxHz"), CHANNEL_MAX_HZ) : r.rxHz) === "low_fm";
 
 // The mode as the radio shows it: an FM channel in the air band is received in AM
 // A channel of a kind (channel-modes.md): the kind's short name
@@ -80,7 +80,7 @@ const modeText = (r, t) => {
 	if (isLowFm(r)) return "FM";
 	if (r.kind) return kindText(r.kind, t);
 	if (r.mode === "dmr") return "DMR";
-	return band ? t(`editor.mode.${band}`) : "FM";
+	return band === "air" || band === "bcast" ? t(`editor.mode.${band}`) : "FM";
 };
 
 // A channel's Mode, in its form and in the table: FM, DMR and the kinds offered (modes.js), the channel's own kind too.
@@ -233,7 +233,7 @@ export function columns(table, m, t, { features = null } = {}) {
 				return err;
 			}, { format: mhz, numeric: true })),
 			col("txHz", "editor.col.tx", "text", (r, k, v) => {
-				if (!isLowFm(r)) return freq(t)(r, k, v);
+				if (!isLowFm(r)) return freq(t, CHANNEL_MAX_HZ)(r, k, v);
 			}, { format: mhz, numeric: true, readOnly: (r) => !ownFreqs(r) || isLowFm(r) }),
 			col("power", "editor.col.power", "select", pick, { options: () => powerOptions(t) }),
 			only("fm", col("bw", "editor.col.bw", "select", pick, { options: () => [[12.5, "12.5"], [25, "25"]] })),
@@ -541,13 +541,13 @@ export function channelForm(m, t, { features = null, record = null } = {}) {
 		sel("power", "editor.col.power", () => powerOptions(t)),
 		// in a receive-only band TX follows RX, locked (rxFreq)
 		{ type: "pair", key: "freqs", show: ownFreqs, disabled: (w, value) => listening(value),
-			fields: [txt("rxHz", "editor.col.rx", rxFreq(m, t), mhz), { ...txt("txHz", "editor.col.tx", freq(t), mhz), disabled: (w, value) => listening(value), follows: "rxHz" }], buttons: [
+			fields: [txt("rxHz", "editor.col.rx", rxFreq(m, t), mhz), { ...txt("txHz", "editor.col.tx", freq(t, CHANNEL_MAX_HZ), mhz), disabled: (w, value) => listening(value), follows: "rxHz" }], buttons: [
 			["→", t("editor.freq.rx_to_tx"), ([rx]) => [rx, rx]],
 			["⇄", t("editor.freq.swap"), ([rx, tx]) => [tx, rx]],
 			["←", t("editor.freq.tx_to_rx"), ([, tx]) => [tx, tx]],
 		] },
 		{ type: "note", key: "band", text: (value) => {
-			const band = listenBand(parseFreq(value("rxHz")));
+			const band = listenBand(parseFreq(value("rxHz"), CHANNEL_MAX_HZ));
 			return band ? t(`editor.band.${band}`) : "";
 		} },
 		txt("tot", "editor.col.tot", tot(t), (v) => (v ? String(v) : t("editor.tot.default"))),

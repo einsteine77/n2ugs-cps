@@ -13,17 +13,17 @@ import {
 	ZONE_BITMAP, ZONE_DATA, ZONE_RECORD, CONTACTS, CONTACT_SIZE, decodeContact, encodeContact, LIST_COUNTS, LISTS,
 	LIST_SIZE, decodeList, encodeList, DTMF_CONTACTS, decodeDtmf, encodeDtmf, validDtmf, APRS_BASE, APRS_SIZE,
 	decodeAprs, encodeAprs, decodeGeneral, encodeGeneral, VFO, LUCZ,
-} from "./records.js?v=54fc8aee5d";
-import { parseTone, nameBytes } from "./fields.js?v=33f6aa5be1";
-import { readHeader } from "./iddb.js?v=acc878c452";
+} from "./records.js?v=db53846d01";
+import { parseTone, nameBytes, CHANNEL_MAX_HZ } from "./fields.js?v=2d61ba04a4";
+import { readHeader } from "./iddb.js?v=b839c43e04";
 import { decodeChannelMdc, mdcDmrId, validateChannelMdc } from "./mdctx.js?v=ff86c20cf0";
-import { decodeMdc, withMdcContacts, encodeMdcTable, encodeMdcIddb, validateMdc } from "./mdcunits.js?v=86163bd9d2";
+import { decodeMdc, withMdcContacts, encodeMdcTable, encodeMdcIddb, validateMdc } from "./mdcunits.js?v=d5595761ae";
 import { decodeFire, encodeFire, OLD_FIRE_KEYS, validateFire } from "./firetones.js?v=73789276e1";
 import { decodeIdRanges, encodeIdRanges, validateIdRanges } from "./idranges.js?v=5f671cb9c8";
 import { decodeWxRooms, encodeWxRooms, validateWxRooms } from "./wxrooms.js?v=04d1fd2a58";
 import { decodeDtmfSig, encodeDtmfSig, validateDtmfSig } from "./dtmfsig.js";
 import { decodeArea, keyValid, KEYS, RECORD_KEYS, recordValid, getValue, setValue, deleteValue, dedupe, putArea, moveArea } from "./kv.js?v=a246801c71";
-import { decodeModes, encodeModes, syncModes, setKind, removeModes, validateModes, modeAreaUse, MODE_LIMITS } from "./channelmodes.js?v=f08aeca081";
+import { decodeModes, encodeModes, syncModes, setKind, removeModes, validateModes, modeAreaUse, MODE_LIMITS } from "./channelmodes.js?v=cd095621ec";
 
 import { decodeKpg, encodeKpg, syncKpg } from "./kpg.js?v=e7528c7fc2";
 import { decodeContactModes, encodeContactModes, idOutOfRange, decodeContactSystems, encodeContactSystems } from "./contactmodes.js?v=68f91c2663";
@@ -341,10 +341,18 @@ export function remove(m, table, items) {
 
 // DM-32UV uses the analog channel receiver for 66–88 MHz, the broadcast tuner above 88 MHz, and AM in the air band.
 export const AIR_HZ = [108000000, 137000000], BCAST_HZ = [88000000, 108000000];
+// N2UGS: past the band table the radio receives only, every mode, while Tools > RX past bands is On (the firmware's
+// board.c rx_ext rows: 16–65, 174–400 and 480–1120 MHz). 220–230 MHz stays out: the firmware keeps it a TX band.
+// The transmit bands stay 136–174 and 400–480 MHz: nothing here opens a TX range
+export const RX_TOP_HZ = CHANNEL_MAX_HZ;
+export const RX_EXT_HZ = [[16000000, 65000000], [174000010, 219999990], [230000010, 399999990], [480000010, RX_TOP_HZ]];
+// 240–270 MHz (UHF satellite) is received with the switch Off too
+export const needsRxExt = (hz) => listenBand(hz) === "ext" && !(hz >= 240000000 && hz <= 270000000);
 export function listenBand(hz) {
 	if (hz >= 66000000 && hz <= BCAST_HZ[0]) return "low_fm";
 	if (hz >= AIR_HZ[0] && hz < AIR_HZ[1]) return "air";
 	if (hz > BCAST_HZ[0] && hz < BCAST_HZ[1]) return "bcast";
+	if (RX_EXT_HZ.some(([lo, hi]) => hz >= lo && hz <= hi)) return "ext";
 	return null;
 }
 
@@ -390,12 +398,14 @@ export function validate(m, { bands = null, features = null } = {}) {
 	validateMdc(m, err, warn);
 	validateChannelMdc(m, err, warn);
 
+	let extCount = 0;
 	for (const c of m.channels) {
 		if (!c.name) err("channels", c, "name", "no_name");
 		if (c.name.length > LIMITS.name) err("channels", c, "name", "too_long", { max: LIMITS.name });
 		for (const f of ["rxHz", "txHz"]) {
-			if (!(c[f] > 0 && c[f] < 1e9)) err("channels", c, f, "bad_freq");
-			else if (bands && listenBand(c[f]) !== "low_fm" && !bands.some(([lo, hi]) => c[f] >= lo && c[f] <= hi)) warn("channels", c, f, "out_of_band");
+			if (!(c[f] > 0 && c[f] <= RX_TOP_HZ)) err("channels", c, f, "bad_freq");
+			else if (bands && listenBand(c[f]) !== "low_fm" && listenBand(c[f]) !== "ext" &&
+				!bands.some(([lo, hi]) => c[f] >= lo && c[f] <= hi)) warn("channels", c, f, "out_of_band");
 		}
 		for (const f of ["rxTone", "txTone"]) if (parseTone(c[f]) === null) err("channels", c, f, "bad_tone");
 		if (c.colorCode < 0 || c.colorCode > 15) err("channels", c, "colorCode", "range", { min: 0, max: 15 });
@@ -404,14 +414,19 @@ export function validate(m, { bands = null, features = null } = {}) {
 		// A channel of a kind keeps a safe stand-in record (an AM channel stands in as DMR, receive only),
 		// so its base record's mode is not its real mode: only a plain DMR channel warns here. The no_contact
 		// rule above already guards on kind the same way.
-		if (band && c.mode === "dmr" && !c.kind) warn("channels", c, "mode", `listen_dmr_${band}`);
+		if (band && band !== "ext" && c.mode === "dmr" && !c.kind) warn("channels", c, "mode", `listen_dmr_${band}`);
 		const txBand = listenBand(c.txHz);
 		if ((band === "low_fm" || txBand === "low_fm") && !c.rxOnly)
 			warn("channels", c, "rxOnly", "listen_tx_low_fm");
+		// N2UGS: past the bands the radio never transmits: such a TX frequency can't be saved
+		else if ((band === "ext" || txBand === "ext") && !c.rxOnly) err("channels", c, "rxOnly", "listen_tx_ext");
 		else if (txBand && !c.rxOnly) warn("channels", c, "rxOnly", `listen_tx_${txBand}`);
+		if (needsRxExt(c.rxHz)) extCount++;
 		for (const k of REFS) if (typeof c[k] === "number") warn("channels", c, k, "dangling", { number: c[k] });
 		if (c.dmrId > 0xFFFFFF) err("channels", c, "dmrId", "id_range");
 	}
+	// the radio-wide switch lives in the radio, not the codeplug: say once that these channels need it
+	if (extCount) warn("channels", m.channels.find((c) => needsRxExt(c.rxHz)), "rxHz", "rx_ext_on", { n: extCount });
 	const names = new Map();
 	for (const c of m.channels) names.set(c.name, (names.get(c.name) || 0) + 1);
 	for (const c of m.channels) if (c.name && names.get(c.name) > 1) warn("channels", c, "name", "duplicate");

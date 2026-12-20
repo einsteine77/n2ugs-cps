@@ -6,15 +6,15 @@
 // converted, or reported as foreign.
 
 import { CodeplugImage, CODEPLUG_SPAN, TFTP_SIZE } from "../codeplug/image.js?v=703fd88836";
-import { recordSize, extent, convert, readHeader } from "../codeplug/iddb.js?v=acc878c452";
+import { recordSize, extent, convert, readHeader } from "../codeplug/iddb.js?v=b839c43e04";
 import { openBundle, bundleFolder } from "../flasher/backup.js?v=e584bd0a0f";
 import { unzip } from "../flasher/zip.js?v=1a8b14e683";
 import { equal, startsWith, toHex } from "../flasher/bytes.js?v=b13dcbcbc9";
-import { classify } from "../codeplug/detect.js?v=f588348b19";
-import { importStock, STOCK, RDT_MD380 } from "../codeplug/stock_tyt.js?v=bdc6a7622c";
-import { DM32_STOCK, importStock as importDm32 } from "../codeplug/stock_baofeng.js?v=9c34d318cb";
-import { empty, encode } from "../codeplug/model.js?v=b78bef8095";
-import { KEY_BASE, KEY_MAX, withoutSecrets } from "../codeplug/channelmodes.js?v=f08aeca081";
+import { classify } from "../codeplug/detect.js?v=e09710fd62";
+import { importStock, STOCK, RDT_MD380 } from "../codeplug/stock_tyt.js?v=919c749a81";
+import { DM32_STOCK, importStock as importDm32 } from "../codeplug/stock_baofeng.js?v=76256febf7";
+import { empty, encode } from "../codeplug/model.js?v=6f33ddce0e";
+import { KEY_BASE, KEY_MAX, withoutSecrets } from "../codeplug/channelmodes.js?v=cd095621ec";
 import { areaForWrite, decodeArea, putArea, KV_ADDR, KV_SIZE } from "../codeplug/kv.js?v=a246801c71";
 
 // code: the editor.err.* text; params: what the file was, for the error report (never its contents)

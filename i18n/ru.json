@@ -2977,6 +2977,12 @@
   "editor.problem.wx_room_dup": "У другой избранной комнаты такой же ID.",
   "editor.problem.wx_rooms_too_many": "Избранных комнат больше {max}: рация сохраняет первые {max}.",
   "editor.w2.fn.wiresx": "WIRES-X",
-  "editor.ysf.dev_help": "Для хотспота Pi-Star или WPSD установите как в его параметре MMDVMHost LowDeviation. Большинство хотспотов используют 0: широкая."
+  "editor.ysf.dev_help": "Для хотспота Pi-Star или WPSD установите как в его параметре MMDVMHost LowDeviation. Большинство хотспотов используют 0: широкая.",
+  "editor.band.ext": "За пределами диапазонов рации: только приём, в любом режиме. Чтобы слышать её, включите на рации Tools > RX past bands (240–270 МГц принимаются и без этого). Приём может быть слабым.",
+  "editor.problem.listen_tx_ext": "Рация не может передавать на этой частоте: она за пределами её диапазонов. Включите «Только RX».",
+  "editor.problem.rx_ext_on.one": "{n} канал за пределами диапазонов рации. Рация принимает его, только если включено Tools > RX past bands.",
+  "editor.problem.rx_ext_on.few": "{n} канала за пределами диапазонов рации. Рация принимает их, только если включено Tools > RX past bands.",
+  "editor.problem.rx_ext_on.many": "{n} каналов за пределами диапазонов рации. Рация принимает их, только если включено Tools > RX past bands.",
+  "editor.problem.rx_ext_on.other": "{n} канала за пределами диапазонов рации. Рация принимает их, только если включено Tools > RX past bands."
  }
 }

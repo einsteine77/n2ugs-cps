@@ -2879,6 +2879,10 @@
   "editor.problem.wx_room_dup": "Kegemaran lain mempunyai ID bilik ini.",
   "editor.problem.wx_rooms_too_many": "Lebih daripada {max} bilik kegemaran: radio menyimpan {max} yang pertama.",
   "editor.w2.fn.wiresx": "WIRES-X",
-  "editor.ysf.dev_help": "Untuk hotspot Pi-Star atau WPSD, padankan dengan tetapan LowDeviation MMDVMHost-nya. Kebanyakan hotspot menggunakan 0: Lebar."
+  "editor.ysf.dev_help": "Untuk hotspot Pi-Star atau WPSD, padankan dengan tetapan LowDeviation MMDVMHost-nya. Kebanyakan hotspot menggunakan 0: Lebar.",
+  "editor.band.ext": "Di luar jalur radio: terima sahaja, dalam semua mod. Pada radio, hidupkan Tools > RX past bands untuk mendengarnya (240–270 MHz boleh didengar tanpanya). Penerimaan mungkin lemah.",
+  "editor.problem.listen_tx_ext": "Radio tidak boleh memancar pada frekuensi ini: ia di luar jalur radio. Hidupkan RX Sahaja.",
+  "editor.problem.rx_ext_on.one": "{n} saluran berada di luar jalur radio. Radio hanya menerimanya apabila Tools > RX past bands dihidupkan.",
+  "editor.problem.rx_ext_on.other": "{n} saluran berada di luar jalur radio. Radio hanya menerimanya apabila Tools > RX past bands dihidupkan."
  }
 }

@@ -2911,6 +2911,10 @@
   "editor.problem.wx_room_dup": "Ein anderer Favorit hat diese Raum-ID.",
   "editor.problem.wx_rooms_too_many": "Mehr als {max} Lieblingsräume: Das Funkgerät behält die ersten {max}.",
   "editor.w2.fn.wiresx": "WIRES-X",
-  "editor.ysf.dev_help": "Bei einem Pi-Star- oder WPSD-Hotspot passend zur Einstellung LowDeviation in MMDVMHost wählen. Die meisten Hotspots nutzen 0: Breit."
+  "editor.ysf.dev_help": "Bei einem Pi-Star- oder WPSD-Hotspot passend zur Einstellung LowDeviation in MMDVMHost wählen. Die meisten Hotspots nutzen 0: Breit.",
+  "editor.band.ext": "Außerhalb der Bänder des Funkgeräts: nur Empfang, in jeder Betriebsart. Aktivieren Sie am Funkgerät Tools > RX past bands, um sie zu hören (240–270 MHz geht auch ohne). Der Empfang kann schwach sein.",
+  "editor.problem.listen_tx_ext": "Das Funkgerät kann auf dieser Frequenz nicht senden: Sie liegt außerhalb seiner Bänder. Aktivieren Sie „Nur RX“.",
+  "editor.problem.rx_ext_on.one": "{n} Kanal liegt außerhalb der Bänder des Funkgeräts. Das Funkgerät empfängt ihn nur, wenn Tools > RX past bands aktiviert ist.",
+  "editor.problem.rx_ext_on.other": "{n} Kanäle liegen außerhalb der Bänder des Funkgeräts. Das Funkgerät empfängt sie nur, wenn Tools > RX past bands aktiviert ist."
  }
 }
