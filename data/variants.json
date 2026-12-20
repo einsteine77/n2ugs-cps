@@ -51,6 +51,48 @@
      "why": "APRS is an amateur radio service; KISS over TCP and the APRS-IS client go with it"
     }
    ]
+  },
+  {
+   "id": "dmr-fm",
+   "title": "DMR and FM",
+   "summary": "DMR, FM and APRS",
+   "off": [
+    {
+     "name": "DSTAR",
+     "why": ""
+    },
+    {
+     "name": "M17",
+     "why": ""
+    },
+    {
+     "name": "P25",
+     "why": ""
+    },
+    {
+     "name": "NXDN",
+     "why": ""
+    },
+    {
+     "name": "YSF",
+     "why": ""
+    }
+   ]
+  },
+  {
+   "id": "multimode",
+   "title": "Multimode",
+   "summary": "FM, DMR, P25, NXDN and System Fusion",
+   "off": [
+    {
+     "name": "DSTAR",
+     "why": ""
+    },
+    {
+     "name": "M17",
+     "why": ""
+    }
+   ]
   }
  ]
 }

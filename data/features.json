@@ -2,11 +2,11 @@
  "groups": [
   "Network (USB network adapter and IP over DMR)",
   "Radio and voice",
+  "Fork additions",
   "DMR data",
   "Bench",
   "Host link and USB",
   "User interface",
-  "Other",
   "Storage"
  ],
  "features": [
@@ -58,6 +58,20 @@
     "MD-380": "3,292*"
    },
    "notes": "MD-380: software decode (ADC) and PWM encode; CTCSS 100.0 Hz works on air both ways (2026-10-19), DCS not yet checked"
+  },
+  {
+   "name": "TONE_SCAN",
+   "title": "Receive-only tone search",
+   "group": "Fork additions",
+   "help": "Receive-only CTCSS and DCS candidate search, on boards with a configurable RX tone detector.",
+   "needs": {
+    "all": [],
+    "any": []
+   },
+   "bytes": {
+    "DM-32UV": "1,392"
+   },
+   "notes": ""
   },
   {
    "name": "DMR",
@@ -330,6 +344,22 @@
    "notes": "Bench only, never in a release (debuglink)"
   },
   {
+   "name": "DMR_REPLAY",
+   "title": "Local replay of clear DMR group calls",
+   "group": "Fork additions",
+   "help": "",
+   "needs": {
+    "all": [
+     "DMR"
+    ],
+    "any": []
+   },
+   "bytes": {
+    "DM-32UV": "2,128"
+   },
+   "notes": "Uses a 10,500-byte buffer the board provides (dmr-voice.md 8)"
+  },
+  {
    "name": "DMR_IP_GATEWAY",
    "title": "IP over DMR gateway",
    "group": "Network (USB network adapter and IP over DMR)",
@@ -530,7 +560,7 @@
   },
   {
    "name": "MDNS",
-   "title": "mDNS / DNS-SD",
+   "title": "mDNS / DNS-SD (rfoundry-<id>.local)",
    "group": "Network (USB network adapter and IP over DMR)",
    "help": "mDNS / DNS-SD responder on the USB network link: <host>.local and the radio's services (needs DMR_IP_GATEWAY, the IP stack it runs on; core/net/mdns.c, docs/spec/mdns.md)",
    "needs": {
@@ -1133,6 +1163,20 @@
    "notes": ""
   },
   {
+   "name": "STARTUP_PIN",
+   "title": "Start-up PIN and the PIN-controlled programming lock",
+   "group": "Fork additions",
+   "help": "",
+   "needs": {
+    "all": [],
+    "any": []
+   },
+   "bytes": {
+    "DM-32UV": "4,168"
+   },
+   "notes": ""
+  },
+  {
    "name": "SCAN",
    "title": "Scan, band scan, dual watch, nuisance delete",
    "group": "Radio and voice",
@@ -1180,6 +1224,20 @@
    "notes": ""
   },
   {
+   "name": "DIGITAL_RX_TRIM",
+   "title": "Separate attenuation of decoded digital voice",
+   "group": "Fork additions",
+   "help": "A separate attenuation step for decoded digital receive audio (Settings > Sound).",
+   "needs": {
+    "all": [],
+    "any": []
+   },
+   "bytes": {
+    "DM-32UV": "324"
+   },
+   "notes": ""
+  },
+  {
    "name": "FM_TX_TONES",
    "title": "FM TX tones: roger beep, 1750 Hz burst",
    "group": "Radio and voice",
@@ -1212,6 +1270,23 @@
    "notes": "MD-380: TX tone path not written"
   },
   {
+   "name": "DTMF_PTTID",
+   "title": "DTMF PTT ID (ANI), the signaling record, stun and kill",
+   "group": "Fork additions",
+   "help": "N2UGS DTMF PTT ID: the radio's ANI sent as DTMF at the start and/or end of an FM transmission, set per channel, and the codeplug's DTMF signaling record (ANI, selective call and remote codes; a remote stun or kill refuses PTT). Needs DTMF",
+   "needs": {
+    "all": [
+     "FM",
+     "DTMF"
+    ],
+    "any": []
+   },
+   "bytes": {
+    "DM-32UV": "5,144"
+   },
+   "notes": "N2UGS. Includes DTMF_RX (dtmf-signaling.md)"
+  },
+  {
    "name": "RX_EXT",
    "title": "Receive past the rated bands, Settings > Advanced",
    "group": "Radio and voice",
@@ -1227,30 +1302,35 @@
   },
   {
    "name": "RX_EXT_ON",
-   "title": "RX_EXT_ON",
-   "group": "Other",
-   "help": "the Settings > Advanced > RX past bands switch starts on (a first start, a factory reset): this fork's choice; the upstream default is off. Needs RX_EXT",
+   "title": "Receive past the bands on at the first start",
+   "group": "Fork additions",
+   "help": "the Settings > Advanced > RX past bands switch starts on (a first start, a factory reset): this fork's choice; RadioFoundry's is off. Needs RX_EXT",
    "needs": {
     "all": [],
     "any": []
    },
-   "bytes": {},
-   "notes": ""
+   "bytes": {
+    "DM-32UV": "0"
+   },
+   "notes": "A default only: no code of its own"
   },
   {
    "name": "AIR_AES",
-   "title": "AES-256 voice (P25, NXDN)",
-   "group": "Radio and voice",
-   "help": "P25 (TIA-102.AAAD-A) and NXDN (TS 1-D) conventional voice with keys from the codeplug keyring; interoperability with other makers' radios untested",
+   "title": "AES-256 voice encryption of the air modes",
+   "group": "Fork additions",
+   "help": "AES-256 voice encryption of the air modes: a P25 or NXDN channel names a key of the radio's keyring, sends encrypted and plays calls encrypted with it (core/crypto, docs/spec/air-encryption.md). Needs an air-framed mode. Where the law forbids encryption (amateur frequencies in most countries) the owner leaves a channel's key off",
    "needs": {
     "all": [],
     "any": [
      "P25",
-     "NXDN"
+     "NXDN",
+     "YSF"
     ]
    },
-   "bytes": {},
-   "notes": ""
+   "bytes": {
+    "DM-32UV": "10,940"
+   },
+   "notes": "Includes P25_DES (air-encryption.md)"
   },
   {
    "name": "VOX",
@@ -1313,7 +1393,7 @@
    "bytes": {
     "DM-1701": "520*"
    },
-   "notes": "Needs a vibration motor (hal_power_t.vibrate): none of these radios has one the firmware drives. On for the DM-1801 Pro. Measured 2026-10-16 with CONFIG_SNMP=n; 236 B with LTO"
+   "notes": "Needs a vibration motor (hal_power_t.vibrate): none of these radios has one RadioFoundry drives. On for the DM-1801 Pro. Measured 2026-10-16 with CONFIG_SNMP=n; 236 B with LTO"
   },
   {
    "name": "GPS",
@@ -1350,7 +1430,7 @@
    "name": "STUB_ENTRY",
    "title": "Loader hand-over (stub entry, command 0x1A)",
    "group": "Host link and USB",
-   "help": "runtime RAM-monitor entry: command 0x1A on the host port loads the host's flash-access stub into free RAM and jumps to it without a power cycle, so updates need no key combo at power-on (the web flasher, stub/stubtool.py, n2ugs-flash; core/stubentry, docs/spec/stub-entry.md). Its own feature: with the debug link off it answers on its own small listener (PING, VERSION, STUB). Needs HOSTLINK (the task that owns the port) and a platform with hal_system_t.enter_stub: the HR_C7000, and the STM32F4 with an 8 KB staging buffer (docs/spec/stub-stm32f4.md). On wherever the host link is; a board leaves it off in its config.mk only for a stated reason",
+   "help": "runtime RAM-monitor entry: command 0x1A on the host port loads the host's flash-access stub into free RAM and jumps to it without a power cycle, so updates need no key combo at power-on (the web flasher, stub/stubtool.py, rfoundry; core/stubentry, docs/spec/stub-entry.md). Its own feature: with the debug link off it answers on its own small listener (PING, VERSION, STUB). Needs HOSTLINK (the task that owns the port) and a platform with hal_system_t.enter_stub: the HR_C7000, and the STM32F4 with an 8 KB staging buffer (docs/spec/stub-stm32f4.md). On wherever the host link is; a board leaves it off in its config.mk only for a stated reason",
    "needs": {
     "all": [
      "HOSTLINK"
@@ -1443,7 +1523,7 @@
    "name": "FAULT_TRACE",
    "title": "Fault trace on the host UART",
    "group": "Host link and USB",
-   "help": "the fault trace: a CPU fault prints its registers on the host UART, three framed lines a second apart, before the restart (core/crash/crash_trace.c, the fault trace tool; docs/spec/crash-log.md 2.3). Only where the host port is a UART the fault handler can drive polled: the HR_C7000 radios (the STM32 radios' config.mk turn it off: USB only). Off: straight to the record and the restart. Needs nothing else",
+   "help": "the fault trace: a CPU fault prints its registers on the host UART, three framed lines a second apart, before the restart (core/crash/crash_trace.c, tools/rfoundry_fault_trace.py; docs/spec/crash-log.md 2.3). Only where the host port is a UART the fault handler can drive polled: the HR_C7000 radios (the STM32 radios' config.mk turn it off: USB only). Off: straight to the record and the restart. Needs nothing else",
    "needs": {
     "all": [],
     "any": []
@@ -1480,6 +1560,20 @@
     "DM-1701": "~0*"
    },
    "notes": "Needs a second receiver chip (DM-32's RDA5807M); glue not written yet"
+  },
+  {
+   "name": "SPLASH_IMAGE",
+   "title": "Codeplug startup image (four-shade)",
+   "group": "Fork additions",
+   "help": "Optional image in the codeplug for the normal startup screen.",
+   "needs": {
+    "all": [],
+    "any": []
+   },
+   "bytes": {
+    "DM-32UV": "320"
+   },
+   "notes": ""
   },
   {
    "name": "APRS",
@@ -1584,6 +1678,22 @@
    "notes": "Needs GPS. 176 B of RAM. MD-380 measured 2026-10-29 (LTO)"
   },
   {
+   "name": "GPS_UTM",
+   "title": "UTM coordinates on the GPS page",
+   "group": "Fork additions",
+   "help": "WGS 84 UTM coordinates on the GPS Status page.",
+   "needs": {
+    "all": [
+     "GPS_SKY"
+    ],
+    "any": []
+   },
+   "bytes": {
+    "DM-32UV": "3,368"
+   },
+   "notes": "Measured with GPS_SKY on (the sky view itself: 7,996 B); the N2UGS build has the sky view on and UTM off"
+  },
+  {
    "name": "KEY_ASSIGN",
    "title": "Key assignment (Settings > Keys, codeplug)",
    "group": "Radio and voice",
@@ -1682,9 +1792,9 @@
   },
   {
    "name": "P25",
-   "title": "P25 Phase 1 digital voice",
+   "title": "P25 channels in the codeplug: the conventional codec",
    "group": "Radio and voice",
-   "help": "P25 conventional channels (C4FM, 12.5 kHz): voice both ways, with each channel's NAC and talkgroup",
+   "help": "P25 Phase 1 conventional (core/p25, docs/spec/p25.md): the one switch for everything P25 needs. It brings the air interface (core/air: the framer, the soft modem, the shared FEC, and the board's provider behind board.air), the engine and the P25 channel mode, the full-rate voice decoder and the MBE core it sits on (core/mbe). A board without an air interface provider (board.air) lists it in BOARD_NOT_WRITTEN. Needs DMR: its talk groups are the codeplug's contacts and RX group lists",
    "needs": {
     "all": [
      "DMR"
@@ -1698,9 +1808,9 @@
   },
   {
    "name": "P25_TRUNK",
-   "title": "P25 trunking (receive)",
+   "title": "P25 trunked systems in the codeplug: the codec",
    "group": "Radio and voice",
-   "help": "follows a P25 Phase 1 trunked system's control channel and joins calls on the talkgroups you listen to",
+   "help": "P25 trunked: the codec of its systems and channels (docs/spec/p25-codeplug.md 3), a control channel decoded and voice channel grants followed, and where the system allows it registration, voice requests and transmit on the grant (core/p25/p25_follow.c, docs/spec/p25-trunking.md). Needs P25",
    "needs": {
     "all": [
      "P25"
@@ -1713,10 +1823,27 @@
    "notes": "Needs P25; on top of it. MD-380: no air interface, nothing runs. A trunked channel hunts its system's control channel and follows voice grants for its talk group; where the system allows transmit it registers, affiliates, asks for a voice channel on PTT and transmits on the grant (p25-trunking.md). Run on the DM-1701 and the DM-32UV against a control channel the SDR bench plays, not on a live system. RAM: 1,232 B on the DM-1701"
   },
   {
+   "name": "P25_DES",
+   "title": "Legacy DES-OFB voice on P25 channels",
+   "group": "Fork additions",
+   "help": "Legacy single DES-OFB on conventional P25 Phase 1 memory channels.",
+   "needs": {
+    "all": [
+     "P25",
+     "AIR_AES"
+    ],
+    "any": []
+   },
+   "bytes": {
+    "DM-32UV": "1,984"
+   },
+   "notes": ""
+  },
+  {
    "name": "NXDN",
-   "title": "NXDN digital voice",
+   "title": "NXDN conventional voice, 4800 and 9600 bit/s: the frame codec, receive, the call layer, the engine and the NXDN mode in the radio core",
    "group": "Radio and voice",
-   "help": "NXDN 4800 (6.25 kHz) and 9600 (12.5 kHz) channels with a software modem: voice both ways, with each channel's RAN",
+   "help": "NXDN conventional voice (core/nxdn, docs/spec/nxdn.md): 4800 and 9600 bit/s frames, the call layer and its engine on the air interface, and the NXDN channel mode. Voice frames go to and from the vocoder the board already hosts for DMR, through the DMR voice path; nothing of the vocoder is in it. Needs DMR",
    "needs": {
     "all": [
      "DMR"
@@ -1729,6 +1856,68 @@
    "notes": "Needs DMR (its voice goes through the DMR vocoder path) and a board with an air interface provider (board.air); where the provider only receives a rate, PTT is refused at that rate. The VFO's mode tile, the debug link or a stored NXDN channel sets it (nxdn.md 6, nxdn-codeplug.md). On the DM-1701 and the DM-32UV transmit is checked off air at both rates and receive with a bench transmitter, speech frames through the vocoder included (DM-1701); the sound at the speaker is untested (modem-hrc6000.md 10.6). RAM: 2,184 B on the DM-1701; with P25 also on it shares P25's engine memory (9,464 B flash, 256 B RAM on top of P25)"
   },
   {
+   "name": "NXDN_SCRAMBLER",
+   "title": "NXDN 15-bit voice scrambler",
+   "group": "Fork additions",
+   "help": "Conventional NXDN voice scrambling with keys maintained in the codeplug.",
+   "needs": {
+    "all": [
+     "NXDN"
+    ],
+    "any": []
+   },
+   "bytes": {
+    "DM-32UV": "1,320"
+   },
+   "notes": ""
+  },
+  {
+   "name": "YSF",
+   "title": "YSF conventional voice and data, Wide and Narrow deviation: the frame layer, the engine and the YSF channel mode in the radio core",
+   "group": "Radio and voice",
+   "help": "YSF (Yaesu System Fusion) conventional voice and data (core/ysf, docs/spec/ysf.md): C4FM 9600 bit/s, the frame layer and its engine on the air interface, and the YSF channel mode (core/radio/radio_ysf.c). Voice frames go to and from the vocoder the board already hosts for DMR, through the DMR voice path; nothing of the vocoder is in it. Needs DMR",
+   "needs": {
+    "all": [
+     "DMR"
+    ],
+    "any": []
+   },
+   "bytes": {},
+   "notes": "Needs DMR (its voice goes through the DMR vocoder path) and a board with an air interface provider (board.air). The VFO's mode tile, the debug link or a stored YSF channel sets it (ysf.md, ysf-codeplug.md). Host tested only: no air validation yet (no real YSF transmission received or sent on the radio), and VW full-rate voice is not written"
+  },
+  {
+   "name": "M17",
+   "title": "M17 stream mode voice: the frames, the engine, the M17 channel mode in the radio core, Codec 2 at 3200 bit/s",
+   "group": "Radio and voice",
+   "help": "M17 stream mode voice (core/m17, docs/spec/m17.md): 4FSK 4800 symbols/s frames, their FEC and the engine on the air interface, the M17 channel mode (core/radio/radio_m17.c), and its voice codec, Codec 2 at 3200 bit/s (core/codec2, LGPL-2.1: about 31 KB of state and 20 KB of stack, in the vocoder's lent code window where it has one). Off unless asked for (CONFIG_M17=y). The firmware runs Codec 2 in fixed point both ways (core/codec2/codec2_fixed_3200.c; docs/spec/m17.md 6). Needs an air-framed mode (P25, NXDN or YSF), whose air interface it runs on",
+   "needs": {
+    "all": [],
+    "any": [
+     "P25",
+     "NXDN",
+     "YSF"
+    ]
+   },
+   "bytes": {},
+   "notes": "Needs an air-framed mode (P25, NXDN or YSF) and a board with an air interface provider. Off by default: Codec 2 needs about 31 KB of RAM and 20 KB of stack (the codec window lends them on the HR_C7000 radios), and real time of its floating point on a core without an FPU is not measured (m17.md). Host tested only"
+  },
+  {
+   "name": "DSTAR",
+   "title": "D-STAR DV (experimental)",
+   "group": "Fork additions",
+   "help": "Experimental D-STAR DV (4800 baud GMSK; requires the software MBE voice core).",
+   "needs": {
+    "all": [
+     "IMBE"
+    ],
+    "any": []
+   },
+   "bytes": {
+    "DM-32UV": "16,288"
+   },
+   "notes": "Needs the software MBE voice core (IMBE)"
+  },
+  {
    "name": "AIR_RAW",
    "title": "Air interface bench: raw symbols and tap samples (debug link 0x24)",
    "group": "Bench",
@@ -1739,13 +1928,195 @@
     ],
     "any": [
      "P25",
-     "NXDN"
+     "NXDN",
+     "YSF"
     ]
    },
    "bytes": {
     "DM-1701": "2,780*"
    },
    "notes": "Bench only, never in a release (debuglink.md 3.28)"
+  },
+  {
+   "name": "MDC1200",
+   "title": "MDC-1200 PTT ID and ID decode on FM channels",
+   "group": "DMR data",
+   "help": "MDC-1200 PTT ID on FM channels (core/mdc, docs/spec/radio-features.md 3.8); the tones go out through the APRS AFSK sender (needs APRS_AFSK). Off unless asked for (CONFIG_MDC1200=y): it borrows the idle APRS transmit and receive buffers, so it is not on for builds that did not choose it",
+   "needs": {
+    "all": [
+     "APRS_AFSK"
+    ],
+    "any": []
+   },
+   "bytes": {},
+   "notes": "Needs APRS on FM (APRS_AFSK; decoding also APRS_RX). Off by default. Not measured on the ARM radios"
+  },
+  {
+   "name": "FIRE_TONES",
+   "title": "Fire tone (Quick Call II) paging",
+   "group": "Fork additions",
+   "help": "Fire tones (N2UGS): Quick Call II paging decoded on watched FM channels, a beep and a banner per page (core/mdc/firetone.c). It listens through MDC-1200's receive path, so it follows that switch",
+   "needs": {
+    "all": [
+     "MDC1200"
+    ],
+    "any": []
+   },
+   "bytes": {
+    "DM-32UV": "3,732"
+   },
+   "notes": "N2UGS. Listens through MDC-1200's receive path"
+  },
+  {
+   "name": "W2_STYLES",
+   "title": "W2WFP display styles (Tactical, Future; Bright / Dark)",
+   "group": "Fork additions",
+   "help": "W2WFP display styles Tactical and Future, Bright / Dark mode (docs/spec/w2wfp.md 30): off unless a board turns it on",
+   "needs": {
+    "all": [],
+    "any": []
+   },
+   "bytes": {
+    "DM-32UV": "25,776"
+   },
+   "notes": "Includes APRS_MAP"
+  },
+  {
+   "name": "W2_AUDIO",
+   "title": "W2WFP audio: EQ styles and the receive sensitivity gate",
+   "group": "Fork additions",
+   "help": "W2WFP audio (docs/spec/w2wfp.md 36): EQ styles on the speaker and the microphone of DMR, P25 and NXDN, and the receive sensitivity gate: off unless a board turns it on. Mic sensitivity needs no switch",
+   "needs": {
+    "all": [],
+    "any": []
+   },
+   "bytes": {
+    "DM-32UV": "992"
+   },
+   "notes": ""
+  },
+  {
+   "name": "DTMF_RX",
+   "title": "DTMF receive: ANI on Home, selective call, remote stun / kill / revive",
+   "group": "Fork additions",
+   "help": "DTMF receive (N2UGS): touch tones decoded on FM channels that ask for it, the caller's ANI on Home, selective call and remote stun / kill / revive codes (core/dtmf). It listens through MDC-1200's receive path and takes its codes from DTMF_PTTID's signaling record, so it needs both",
+   "needs": {
+    "all": [],
+    "any": []
+   },
+   "bytes": {
+    "DM-32UV": "3,896"
+   },
+   "notes": "N2UGS. Needs MDC1200 and DTMF_PTTID"
+  },
+  {
+   "name": "M17_PACKET",
+   "title": "M17 packet mode and SMS in Messages",
+   "group": "Fork additions",
+   "help": "M17 Packet Mode (N2UGS): M17 packets received and sent on an M17 channel, their SMS text messages kept in Messages with the APRS ones (core/m17/m17_packet.c, docs/spec/m17.md 9). On with M17 where APRS receive keeps that store",
+   "needs": {
+    "all": [],
+    "any": []
+   },
+   "bytes": {
+    "DM-32UV": "2,732"
+   },
+   "notes": "N2UGS (m17.md 9). Needs M17 and APRS_RX"
+  },
+  {
+   "name": "M17_META_TEXT",
+   "title": "M17 META status text with voice",
+   "group": "Fork additions",
+   "help": "M17 META text (N2UGS): a status text sent in the LSF's META with M17 voice, and the caller's shown on Home (core/m17/m17_meta.c, docs/spec/m17.md 10). On with M17",
+   "needs": {
+    "all": [
+     "M17"
+    ],
+    "any": []
+   },
+   "bytes": {
+    "DM-32UV": "1,504"
+   },
+   "notes": "N2UGS (m17.md 10)"
+  },
+  {
+   "name": "APRS_MAP",
+   "title": "APRS Map: offline street map and radar view",
+   "group": "Fork additions",
+   "help": "APRS Map (N2UGS): an offline street map from the data flash (written by the CPS's APRS Map page) with the heard stations on it, or a radar view (core/ui/ui_aprs_map.c). On with the display styles: the N2UGS build's. Needs APRS (the station list it draws, core/aprs/aprs_map.c)",
+   "needs": {
+    "all": [
+     "APRS"
+    ],
+    "any": []
+   },
+   "bytes": {
+    "DM-32UV": "8,332"
+   },
+   "notes": "N2UGS (aprs-map.md)"
+  },
+  {
+   "name": "RSSI_GRAPH",
+   "title": "RSSI graph (Tools)",
+   "group": "Fork additions",
+   "help": "Tools > RSSI graph: a time history for the tuned receive frequency.",
+   "needs": {
+    "all": [],
+    "any": []
+   },
+   "bytes": {
+    "DM-32UV": "516"
+   },
+   "notes": ""
+  },
+  {
+   "name": "MONITOR_SCAN",
+   "title": "Monitor Scan: receive-only frequency sweep (experimental)",
+   "group": "Fork additions",
+   "help": "Experimental receive-only frequency sweep (Tools > Monitor Scan; core/radio/monitor_session.h, radio_sm.c): needs the board's receive-only hooks (hal_radio_t monitor_rx_only and monitor_tx_blocked); a board without them lists it in BOARD_NOT_WRITTEN. Needs FM and VFO",
+   "needs": {
+    "all": [
+     "FM",
+     "VFO"
+    ],
+    "any": []
+   },
+   "bytes": {
+    "DM-32UV": "5,472"
+   },
+   "notes": "Off by default; the figure is the cost of turning it on. Needs the board's receive-only hooks"
+  },
+  {
+   "name": "CW",
+   "title": "CW: carrier-envelope Morse reception and practice (experimental)",
+   "group": "Fork additions",
+   "help": "Experimental carrier-envelope Morse reception and local practice (core/radio/morse.c, monitor_cw.h): takes the receiver through the same receive-only hook, so a board without it lists it in BOARD_NOT_WRITTEN. Needs FM, VFO and BEEP",
+   "needs": {
+    "all": [
+     "FM",
+     "VFO",
+     "BEEP"
+    ],
+    "any": []
+   },
+   "bytes": {
+    "DM-32UV": "3,532"
+   },
+   "notes": "Off by default; the figure is the cost of turning it on"
+  },
+  {
+   "name": "SIG_TONES",
+   "title": "Signaling tones set in the CPS",
+   "group": "Fork additions",
+   "help": "signaling tones configured through the CPS: a chain of up to ten tones for the start of a transmission, its end and a reception's end, on the speaker, on air or both, in DMR and FM (docs/spec/radio-features.md 4.3; needs BEEP)",
+   "needs": {
+    "all": [
+     "BEEP"
+    ],
+    "any": []
+   },
+   "bytes": {},
+   "notes": "Not measured: the build with it off doesn't link yet (beep_play_custom is called from core/radio/radio_sm.c without it)"
   }
  ],
  "reported": []
