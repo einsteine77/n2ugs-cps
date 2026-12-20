@@ -13,7 +13,7 @@
 // channel's c.fire, the departments it listens for (references into m.fireTones, so a reorder keeps them).
 
 import { EE } from "./image.js?v=703fd88836";
-import { decodeArea, getValue, deleteValue, dedupe, putArea } from "./kv.js?v=4217a3fb1e";
+import { decodeArea, getValue, deleteValue, dedupe, putArea } from "./kv.js?v=a246801c71";
 
 export const FIRE_AREA = [EE + 0xB000, EE + 0xE000];
 const AREA_BYTES = FIRE_AREA[1] - FIRE_AREA[0];

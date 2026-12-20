@@ -2879,6 +2879,10 @@
   "editor.problem.wx_room_dup": "May ibang paborito na may ganitong room ID.",
   "editor.problem.wx_rooms_too_many": "Higit sa {max} paboritong room: ang unang {max} lang ang itinatago ng radyo.",
   "editor.w2.fn.wiresx": "WIRES-X",
-  "editor.ysf.dev_help": "Para sa Pi-Star o WPSD hotspot, itugma sa MMDVMHost LowDeviation setting nito. 0: Wide ang gamit ng karamihan ng hotspot."
+  "editor.ysf.dev_help": "Para sa Pi-Star o WPSD hotspot, itugma sa MMDVMHost LowDeviation setting nito. 0: Wide ang gamit ng karamihan ng hotspot.",
+  "editor.band.ext": "Lampas sa mga band ng radyo: receive lang, sa anumang mode. Para marinig ito, tiyaking naka-on ang Tools > RX past bands sa radyo (naka-on bilang default sa N2UGS firmware; naririnig ang 240–270 MHz kahit wala nito). Maaaring mahina ang pagtanggap.",
+  "editor.problem.listen_tx_ext": "Hindi makakapag-transmit ang radyo sa frequency na ito: lampas ito sa mga band ng radyo. I-on ang RX Lang.",
+  "editor.problem.rx_ext_on.one": "{n} channel ang lampas sa mga band ng radyo. Tiyaking naka-on ang Tools > RX past bands sa radyo (naka-on bilang default sa N2UGS firmware).",
+  "editor.problem.rx_ext_on.other": "{n} channel ang lampas sa mga band ng radyo. Tiyaking naka-on ang Tools > RX past bands sa radyo (naka-on bilang default sa N2UGS firmware)."
  }
 }

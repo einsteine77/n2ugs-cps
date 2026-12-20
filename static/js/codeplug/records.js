@@ -8,9 +8,9 @@
 import { EE, FL } from "./image.js?v=703fd88836";
 import {
 	getFreq, putFreq, getBcdId, putBcdId, getTone, putTone, getName, putName, getCoord, coordBytes, u16, put16,
-} from "./fields.js?v=33f6aa5be1";
-import { decodeArea, getKey, getValue, getRecord, KEYS, RECORD_KEYS } from "./kv.js?v=4217a3fb1e";
-import { BOOT_IMAGE_KEY, bootImageValid } from "./bootimage.js?v=6e2dafd957";
+} from "./fields.js?v=2d61ba04a4";
+import { decodeArea, getKey, getValue, getRecord, KEYS, RECORD_KEYS } from "./kv.js?v=a246801c71";
+import { BOOT_IMAGE_KEY, bootImageValid } from "./bootimage.js?v=5a5454a96c";
 
 export const LIMITS = {
 	channels: 1024, zones: 68, zoneChannels: 80, contacts: 1024, rxLists: 76, rxListContacts: 32,
@@ -101,7 +101,7 @@ export function blankChannel() {
 
 // A record, or null if its frequencies don't decode (an erased or broken record)
 export function decodeChannel(r, memory = false) {
-	const rxHz = getFreq(r, 0x10), txHz = getFreq(r, 0x14);
+	const rxHz = getFreq(r, 0x10, true), txHz = getFreq(r, 0x14, true);	// GHz receive-only channels (7.3.3)
 	if (rxHz === null || txHz === null) return null;
 	const l1 = r[0x26], f1 = r[0x30], f4 = r[0x33];
 	const hasLoc = (l1 & 0x08) !== 0;
@@ -146,7 +146,7 @@ export function decodeChannel(r, memory = false) {
 
 // Write a channel's fields onto its stored record r (a blank one if r doesn't decode); r is changed in place
 export function encodeChannel(c, r, memory = false) {
-	if (getFreq(r, 0x10) === null) r.set(blankChannel());
+	if (getFreq(r, 0x10, true) === null) r.set(blankChannel());
 	putName(r, 0, 16, c.name);
 	putFreq(r, 0x10, c.rxHz);
 	putFreq(r, 0x14, c.txHz);

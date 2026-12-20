@@ -9,13 +9,13 @@
 // through the codeplug interface (writeConverted).
 
 import { CODEPLUG_SPAN } from "./backup.js?v=e584bd0a0f";
-import { codeplugSectors } from "./restore.js?v=85dad4d2b6";
-import { classify } from "../codeplug/detect.js?v=3ed3b719d4";
-import { STOCK, detectStock, importStock } from "../codeplug/stock_tyt.js?v=2fd3d5d6e2";
-import { empty, encode, decode } from "../codeplug/model.js?v=2386ef5e26";
+import { codeplugSectors } from "./restore.js?v=8e4fc06bf2";
+import { classify } from "../codeplug/detect.js?v=e09710fd62";
+import { STOCK, detectStock, importStock } from "../codeplug/stock_tyt.js?v=919c749a81";
+import { empty, encode, decode } from "../codeplug/model.js?v=6f33ddce0e";
 import { CodeplugImage } from "../codeplug/image.js?v=703fd88836";
-import { writeRanges, VFOS } from "../codeplug/transport.js?v=6f4651f502";
-import { DM32_STOCK, detectStock as detectPaged, importStock as importPaged } from "../codeplug/stock_baofeng.js?v=e1e9170109";
+import { writeRanges, VFOS } from "../codeplug/transport.js?v=4e52b928c0";
+import { DM32_STOCK, detectStock as detectPaged, importStock as importPaged } from "../codeplug/stock_baofeng.js?v=76256febf7";
 
 // The stock family a memory chip read holds, or null (a N2UGS Firmware codeplug, a blank one, or one not read here)
 export function stockLayoutOf(bytes) {

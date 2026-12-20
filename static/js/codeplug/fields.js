@@ -23,15 +23,32 @@ export function toBcd(v, digits) {
 	return w;
 }
 
-// Frequency: BCD of 10 Hz units as a LE word (438.500 MHz = bytes 00 00 85 43); null if malformed or 0
-export function getFreq(b, off) {
+// Frequency: BCD of 10 Hz units as a LE word (438.500 MHz = bytes 00 00 85 43); null if malformed or 0.
+// ghz: a channel record of the open firmware (open-firmware-cps.md 7.3.3): at 1 GHz or more the low seven digits keep
+// the 10 Hz units and the top nibble is 0xA or 0xB (never a BCD digit), adding 1000 or 1100 MHz, up to 1199.99999 MHz
+export const GHZ_HZ = 1e9, FIELD_MAX_HZ = 1199999990;
+// N2UGS: the top of a channel's own frequencies, the firmware's receive-only top (board.c rx_ext, 1120 MHz)
+export const CHANNEL_MAX_HZ = 1120000000;
+export function getFreq(b, off, ghz = false) {
 	const w = (b[off] | (b[off + 1] << 8) | (b[off + 2] << 16) | (b[off + 3] << 24)) >>> 0;
+	const top = w >>> 28;
+	if (ghz && (top === 0xA || top === 0xB)) {
+		const v = bcd(w & 0x0FFFFFFF, 7);
+		return v === null ? null : GHZ_HZ + ((top - 0xA) * 1e7 + v) * 10;
+	}
 	const v = bcd(w, 8);
 	return v ? v * 10 : null;
 }
 
 export function putFreq(b, off, hz) {
-	const w = toBcd(Math.round(hz / 10), 8);
+	const units = Math.round(hz / 10);
+	let w;
+	if (units >= GHZ_HZ / 10) {
+		const rem = units - GHZ_HZ / 10;	// 0..19999999: its top digit rides in the marker nibble
+		w = (toBcd(rem % 1e7, 7) | ((0xA + Math.floor(rem / 1e7)) << 28)) >>> 0;
+	} else {
+		w = toBcd(units, 8);
+	}
 	b[off] = w & 0xFF;
 	b[off + 1] = (w >>> 8) & 0xFF;
 	b[off + 2] = (w >>> 16) & 0xFF;
@@ -158,11 +175,12 @@ export function mhz(hz) {
 	return hz == null ? "" : (hz / 1e6).toFixed(5).replace(/0{1,2}$/, "");
 }
 
-// "446.00625" or "446006250" (Hz) to Hz on the 10 Hz grid; null if it isn't a frequency below 1 GHz
-export function parseFreq(text) {
+// "446.00625" or "446006250" (Hz) to Hz on the 10 Hz grid; null if it isn't a frequency below max (1 GHz unless a
+// field takes more: a channel's own frequencies reach the open firmware's receive-only top, model.js RX_TOP_HZ)
+export function parseFreq(text, max = GHZ_HZ) {
 	const s = String(text ?? "").trim();
 	if (!/^\d+(\.\d+)?$/.test(s)) return null;
 	const n = Number(s);
 	const hz = n < 1e4 ? Math.round(n * 1e5) * 10 : Math.round(n / 10) * 10;
-	return hz > 0 && hz < 1e9 ? hz : null;
+	return hz > 0 && (max > GHZ_HZ ? hz <= max : hz < max) ? hz : null;
 }

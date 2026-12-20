@@ -5,21 +5,21 @@
 // Conventional or Trunked (each trunked system its own folder), then a group (a folder of talkgroups or radios) or a
 // single entry. Nothing here changes a contact record: the folders, a radio's zone and a channel's contact list are
 // kept in the settings area, apart from the records, so every other tool reads the contacts as before:
-//   0x8034 the folders: a count, then per folder flags (bit 0 a group of radios, else of talkgroups; bits 1-2 its mode,
+//   0x7D34 the folders: a count, then per folder flags (bit 0 a group of radios, else of talkgroups; bits 1-2 its mode,
 //          contactmodes.js MODES; bits 3-4 its timeslot, 0 each talkgroup's own), its trunked system's number (0
 //          none), the name's length and its UTF-8 bytes (16 at most)
-//   0x8035 byte n-1: contact n's folder, its index + 1 (0 none); cut after the last that isn't 0
-//   0x8036 byte n-1: contact n's zone, its index + 1 (0 none), radios only; cut the same way
-//   0x8037 byte n-1: channel n's contact list, a radios folder's index + 1 in bits 0-6 (0 none), bit 7 private calls
+//   0x7D35 byte n-1: contact n's folder, its index + 1 (0 none); cut after the last that isn't 0
+//   0x7D36 byte n-1: contact n's zone, its index + 1 (0 none), radios only; cut the same way
+//   0x7D37 byte n-1: channel n's contact list, a radios folder's index + 1 in bits 0-6 (0 none), bit 7 private calls
 //          allowed from it; cut the same way
 // Absent when nothing uses it. In the model: m.folders [{name, kind "tg" | "unit", mode, ts, trunk}], c.folder and
 // c.zone on a contact, ch.clist and ch.privCalls on a channel. The radio names a call from every contact as it always
 // has; ch.clist and ch.privCalls are for the radio's private call picker (w2wfp.md 37.3)
 
-import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=4217a3fb1e";
-import { MODES } from "./contactmodes.js?v=2fb97fcd24";
+import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=a246801c71";
+import { MODES } from "./contactmodes.js?v=68f91c2663";
 
-export const KEY_FOLDERS = 0x8034, KEY_CFOLDER = 0x8035, KEY_CZONE = 0x8036, KEY_CH_CLIST = 0x8037;
+export const KEY_FOLDERS = 0x7D34, KEY_CFOLDER = 0x7D35, KEY_CZONE = 0x7D36, KEY_CH_CLIST = 0x7D37;
 export const FOLDERS_MAX = 100;	// 7 bits for a channel's list, with room past it
 export const FOLDER_NAME_MAX = 16;
 

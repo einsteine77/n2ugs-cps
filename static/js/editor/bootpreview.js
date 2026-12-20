@@ -8,7 +8,7 @@
 // tiny type along the bottom. Colours are the same rose paper/card/ink family, as shown on the panel.
 
 import { N2UGS_SPLASH_EDGE, N2UGS_SPLASH_PAL, N2UGS_SPLASH_RLE } from "./n2ugssplash.js?v=b49075f79e";
-import { BOOT_IMAGE_EDGE, bootImageValid } from "../codeplug/bootimage.js?v=6e2dafd957";
+import { BOOT_IMAGE_EDGE, bootImageValid } from "../codeplug/bootimage.js?v=5a5454a96c";
 
 export const BOOT_PREVIEW_WIDTH = 220;
 export const BOOT_PREVIEW_HEIGHT = 310;

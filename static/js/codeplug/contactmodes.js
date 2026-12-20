@@ -4,13 +4,13 @@
 // different station in each, so a contact may be marked with the mode it belongs to. The radio names a call from a
 // contact of the call's mode, else from one of any mode. Kept in the settings area, apart from the contact records
 // (other tools read those as they always did):
-//   0x8025 contact n's mode in bits 2(n-1)..2(n-1)+1 of the bytes (four contacts a byte, low bits first): 0 any,
+//   0x7D25 contact n's mode in bits 2(n-1)..2(n-1)+1 of the bytes (four contacts a byte, low bits first): 0 any,
 //          1 DMR, 2 NXDN, 3 P25; cut after the last byte that isn't 0, absent when every contact is any
 // In the model: each contact's c.mode ("dmr", "nxdn", "p25"; absent, or "any", is any mode)
 
-import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=4217a3fb1e";
+import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=a246801c71";
 
-export const KEY_CONTACT_MODE = 0x8025;
+export const KEY_CONTACT_MODE = 0x7D25;
 export const MODES = ["any", "dmr", "nxdn", "p25"];
 // The IDs each mode's calls carry: [unit, group] ranges (NXDN: 1-65519 units, 65535 is All Call; P25 groups are 16-bit)
 export const ID_RANGES = {
@@ -57,9 +57,9 @@ export function idOutOfRange(c) {
 
 // W2WFP (w2wfp.md 28): the trunked system a contact belongs to. Its name then shows only on that system's calls, never
 // on a conventional (or another system's) call with the same ID. Kept in the settings area:
-//   0x8028 byte n-1: contact n's system number (1-255), 0 none; cut after the last that isn't 0, absent when none is
+//   0x7D28 byte n-1: contact n's system number (1-255), 0 none; cut after the last that isn't 0, absent when none is
 // In the model: c.trunk, a system of m.systems (a trunked one), absent for none
-export const KEY_CONTACT_SYS = 0x8028;
+export const KEY_CONTACT_SYS = 0x7D28;
 
 export function decodeContactSystems(m, b) {
 	const v = getValue(decodeArea(b).entries, KEY_CONTACT_SYS);

@@ -4,19 +4,19 @@
 // membership editor for zones and RX group lists. Setters parse what was typed and return an error text, or
 // nothing when the value was taken.
 
-import { unitHex } from "../codeplug/mdcunits.js?v=ac7b2835aa";
-import { mdcHex, parseMdcId } from "../codeplug/mdctx.js?v=8d56a2f97e";
-import { FIRE_NAME, FIRE_HZ_MIN, FIRE_HZ_MAX, FIRE_S_MAX, FIRE_PER_CHANNEL } from "../codeplug/firetones.js?v=8641bd74ec";
-import { ID_RANGE_NAME, ID_MAX, idRangeSize } from "../codeplug/idranges.js?v=f1121f8a35";
-import { WX_ROOM_NAME, WX_ID_MAX } from "../codeplug/wxrooms.js?v=8a9ec0bd19";
+import { unitHex } from "../codeplug/mdcunits.js?v=d5595761ae";
+import { mdcHex, parseMdcId } from "../codeplug/mdctx.js?v=ff86c20cf0";
+import { FIRE_NAME, FIRE_HZ_MIN, FIRE_HZ_MAX, FIRE_S_MAX, FIRE_PER_CHANNEL } from "../codeplug/firetones.js?v=73789276e1";
+import { ID_RANGE_NAME, ID_MAX, idRangeSize } from "../codeplug/idranges.js?v=5f671cb9c8";
+import { WX_ROOM_NAME, WX_ID_MAX } from "../codeplug/wxrooms.js?v=04d1fd2a58";
 import { h, button } from "../flasher/dom.js?v=e2c534bcab";
-import { parseFreq, parseTone, mhz } from "../codeplug/fields.js?v=33f6aa5be1";
-import { LIMITS, POWER_NAMES, DMR_PRIV, FM_SQUELCH_OPEN } from "../codeplug/records.js?v=14f388a515";
-import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=2386ef5e26";
-import { keyValid } from "../codeplug/kv.js?v=4217a3fb1e";
-import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js?v=6e72410d49";
-import { KEY_ALGS, validKeyHex, setKind } from "../codeplug/channelmodes.js?v=ffd3d763d0";
-import { specField } from "./modefields.js?v=de323eb434";
+import { parseFreq, parseTone, mhz, CHANNEL_MAX_HZ } from "../codeplug/fields.js?v=2d61ba04a4";
+import { LIMITS, POWER_NAMES, DMR_PRIV, FM_SQUELCH_OPEN } from "../codeplug/records.js?v=db53846d01";
+import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=6f33ddce0e";
+import { keyValid } from "../codeplug/kv.js?v=a246801c71";
+import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js?v=7001f20df9";
+import { KEY_ALGS, validKeyHex, setKind } from "../codeplug/channelmodes.js?v=cd095621ec";
+import { specField } from "./modefields.js?v=43704414d0";
 
 // --- Parsers shared by the columns and the forms ---
 
@@ -46,8 +46,8 @@ const tot = (t) => (r, k, v) => {
 	r[k] = Math.ceil(n / 15) * 15;
 };
 
-const freq = (t) => (r, k, v) => {
-	const hz = parseFreq(v);
+const freq = (t, max) => (r, k, v) => {
+	const hz = parseFreq(v, max);
 	if (hz === null) return t("editor.err.bad_freq");
 	r[k] = hz;
 };
@@ -55,7 +55,7 @@ const freq = (t) => (r, k, v) => {
 // An RX frequency in a receive-only band (model.js listenBand) makes the channel RX only, with TX on RX (no stray TX
 // frequency left from before)
 const rxFreq = (m, t) => (r, k, v) => {
-	const err = freq(t)(r, k, v);
+	const err = freq(t, CHANNEL_MAX_HZ)(r, k, v);
 	if (!err && ownFreqs(r) && listenBand(r.rxHz)) {
 		r.rxOnly = true;
 		r.txHz = r.rxHz;
@@ -63,10 +63,10 @@ const rxFreq = (m, t) => (r, k, v) => {
 	}
 	return err;
 };
-const listening = (value) => !!listenBand(parseFreq(value("rxHz")));
+const listening = (value) => !!listenBand(parseFreq(value("rxHz"), CHANNEL_MAX_HZ));
 const isLowFm = (r) => ownFreqs(r) && listenBand(r.rxHz) === "low_fm";
 const typingLowFm = (r, value) => ownFreqs(r) &&
-	listenBand(value ? parseFreq(value("rxHz")) : r.rxHz) === "low_fm";
+	listenBand(value ? parseFreq(value("rxHz"), CHANNEL_MAX_HZ) : r.rxHz) === "low_fm";
 
 // The mode as the radio shows it: an FM channel in the air band is received in AM
 // A channel of a kind (channel-modes.md): the kind's short name
@@ -80,7 +80,7 @@ const modeText = (r, t) => {
 	if (isLowFm(r)) return "FM";
 	if (r.kind) return kindText(r.kind, t);
 	if (r.mode === "dmr") return "DMR";
-	return band ? t(`editor.mode.${band}`) : "FM";
+	return band === "air" || band === "bcast" ? t(`editor.mode.${band}`) : "FM";
 };
 
 // A channel's Mode, in its form and in the table: FM, DMR and the kinds offered (modes.js), the channel's own kind too.
@@ -233,7 +233,7 @@ export function columns(table, m, t, { features = null } = {}) {
 				return err;
 			}, { format: mhz, numeric: true })),
 			col("txHz", "editor.col.tx", "text", (r, k, v) => {
-				if (!isLowFm(r)) return freq(t)(r, k, v);
+				if (!isLowFm(r)) return freq(t, CHANNEL_MAX_HZ)(r, k, v);
 			}, { format: mhz, numeric: true, readOnly: (r) => !ownFreqs(r) || isLowFm(r) }),
 			col("power", "editor.col.power", "select", pick, { options: () => powerOptions(t) }),
 			only("fm", col("bw", "editor.col.bw", "select", pick, { options: () => [[12.5, "12.5"], [25, "25"]] })),
@@ -250,6 +250,9 @@ export function columns(table, m, t, { features = null } = {}) {
 			col("zoneSkip", "editor.col.zone_skip", "bool", bool),
 			// N2UGS: send the MDC-1200 PTT ID (the channel's own ID or the radio's, in the channel dialog)
 			only("fm", col("mdcTx", "editor.col.mdc", "select", pick, { options: () => [[0, t("editor.general.off")],
+				[1, t("editor.mdc.short1")], [2, t("editor.mdc.short2")], [3, t("editor.mdc.short3")]] })),
+			// N2UGS: DTMF PTT ID (the radio's ANI)
+			only("fm", col("dtmfTx", "editor.col.dtmf", "select", pick, { options: () => [[0, t("editor.general.off")],
 				[1, t("editor.mdc.short1")], [2, t("editor.mdc.short2")], [3, t("editor.mdc.short3")]] })),
 			...((m.fireTones || []).length ? [{
 				key: "fire", label: t("editor.col.fire"), type: "text", readOnly: true,
@@ -538,13 +541,13 @@ export function channelForm(m, t, { features = null, record = null } = {}) {
 		sel("power", "editor.col.power", () => powerOptions(t)),
 		// in a receive-only band TX follows RX, locked (rxFreq)
 		{ type: "pair", key: "freqs", show: ownFreqs, disabled: (w, value) => listening(value),
-			fields: [txt("rxHz", "editor.col.rx", rxFreq(m, t), mhz), { ...txt("txHz", "editor.col.tx", freq(t), mhz), disabled: (w, value) => listening(value), follows: "rxHz" }], buttons: [
+			fields: [txt("rxHz", "editor.col.rx", rxFreq(m, t), mhz), { ...txt("txHz", "editor.col.tx", freq(t, CHANNEL_MAX_HZ), mhz), disabled: (w, value) => listening(value), follows: "rxHz" }], buttons: [
 			["→", t("editor.freq.rx_to_tx"), ([rx]) => [rx, rx]],
 			["⇄", t("editor.freq.swap"), ([rx, tx]) => [tx, rx]],
 			["←", t("editor.freq.tx_to_rx"), ([, tx]) => [tx, tx]],
 		] },
 		{ type: "note", key: "band", text: (value) => {
-			const band = listenBand(parseFreq(value("rxHz")));
+			const band = listenBand(parseFreq(value("rxHz"), CHANNEL_MAX_HZ));
 			return band ? t(`editor.band.${band}`) : "";
 		} },
 		txt("tot", "editor.col.tot", tot(t), (v) => (v ? String(v) : t("editor.tot.default"))),
@@ -578,6 +581,13 @@ export function channelForm(m, t, { features = null, record = null } = {}) {
 		}, (v) => mdcHex(v)), show: (r, value) => r.mode === "fm" && !r.kind && !!r.mdcTx,
 			help: m.general?.mdcId ? t("editor.mdc.id_help", { id: mdcHex(m.general.mdcId) }) : t("editor.mdc.id_help_none") },
 		fm({ ...chk("mdcDecode", "editor.col.mdc_decode"), help: t("editor.mdc.decode_help") }),
+		// N2UGS: DTMF signaling, the radio's ANI (Radio tab) as PTT ID; decode and selective call
+		fm({ group: t("editor.form.dtmf") }),
+		fm({ ...sel("dtmfTx", "editor.col.dtmf_tx", () => [[0, t("editor.general.off")], [1, t("editor.mdc.tx1")],
+			[2, t("editor.mdc.tx2")], [3, t("editor.mdc.tx3")]]), get: (r) => r.dtmfTx ?? 0,
+			help: m.dtmf?.ani ? t("editor.dtmf.tx_help", { ani: m.dtmf.ani }) : t("editor.dtmf.tx_help_none") }),
+		fm({ ...chk("dtmfDecode", "editor.col.dtmf_decode"), help: t("editor.dtmf.decode_help") }),
+		fm({ ...chk("dtmfSelcall", "editor.col.dtmf_selcall"), help: t("editor.dtmf.selcall_help") }),
 		// N2UGS: the fire tone departments this channel listens for, picked by dispatch (up to 32)
 		...((m.fireTones || []).length ? [
 			fm({ group: t("editor.form.fire") }),

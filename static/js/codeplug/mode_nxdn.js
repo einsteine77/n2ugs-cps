@@ -5,7 +5,7 @@
 // layer (channelmodes.js). Bytes to fields and back, and the fields the pages show, as data. Talk targets are the
 // contact list's: a group contact is a group, a private one a unit.
 
-import { u8, u16, put16, grow } from "./modebytes.js?v=8577fd6eb5";
+import { u8, u16, put16, grow } from "./modebytes.js?v=911c91886b";
 
 export const RAN_MAX = 63, TX_RAN_SET = 0x80, TX_RAN_DEFAULT = 1, RATE_4800 = 0x04;
 // W2WFP (w2wfp.md 11): byte 0 bit 3, no group calls: PTT calls group 0 (a Kenwood without Group IDs)

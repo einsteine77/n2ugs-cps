@@ -28,32 +28,32 @@ export const KEYS = [
 	{ name: "totWarnTone", key: 0x0004, type: "bool", size: 1, min: 0, max: 1 },
 	{ name: "batteryTone", key: 0x0005, type: "bool", size: 1, min: 0, max: 1 },
 	{ name: "txDenyTone", key: 0x0006, type: "bool", size: 1, min: 0, max: 1 },
-	// W2WFP build keys (development range, docs/spec/w2wfp.md)
-	{ name: "pttDelay", key: 0x8001, type: "uint", size: 2, min: 0, max: 3000 },
-	{ name: "updownHome", key: 0x8002, type: "enum", size: 1, min: 0, max: 2 },
-	{ name: "autoLock", key: 0x8003, type: "uint", size: 2, min: 0, max: 3600 },
-	{ name: "homeLayout", key: 0x8004, type: "enum", size: 1, min: 0, max: 1 },
-	{ name: "splash", key: 0x8005, type: "enum", size: 1, min: 0, max: 2 },
-	{ name: "tgShow", key: 0x8007, type: "enum", size: 1, min: 0, max: 2 },
-	{ name: "pttLocked", key: 0x800F, type: "enum", size: 1, min: 0, max: 1 },
-	{ name: "nightColor", key: 0x8010, type: "enum", size: 1, min: 0, max: 1 },
-	{ name: "nightLevel", key: 0x8011, type: "uint", size: 1, min: 1, max: 100 },
-	{ name: "scanResume", key: 0x8023, type: "uint", size: 1, min: 0, max: 60 },
-	{ name: "scanShow", key: 0x8024, type: "enum", size: 1, min: 0, max: 1 },
-	{ name: "talkConfirm", key: 0x8027, type: "enum", size: 1, min: 0, max: 2 },
-	{ name: "displayStyle", key: 0x8029, type: "enum", size: 1, min: 0, max: 3 },	// 3: WaveX (N2UGS)
-	{ name: "displayMode", key: 0x802A, type: "enum", size: 1, min: 0, max: 1 },
-	{ name: "utcOffset", key: 0x802B, type: "int", size: 1, min: -12, max: 14 },
-	{ name: "styleExtras", key: 0x802C, type: "enum", size: 1, min: 0, max: 7 },
+	// W2WFP build keys (docs/spec/w2wfp.md 1): 0x7D01-0x7D37, once 0x8001-0x8037 (decodeArea moves those)
+	{ name: "pttDelay", key: 0x7D01, type: "uint", size: 2, min: 0, max: 3000 },
+	{ name: "updownHome", key: 0x7D02, type: "enum", size: 1, min: 0, max: 2 },
+	{ name: "autoLock", key: 0x7D03, type: "uint", size: 2, min: 0, max: 3600 },
+	{ name: "homeLayout", key: 0x7D04, type: "enum", size: 1, min: 0, max: 1 },
+	{ name: "splash", key: 0x7D05, type: "enum", size: 1, min: 0, max: 2 },
+	{ name: "tgShow", key: 0x7D07, type: "enum", size: 1, min: 0, max: 2 },
+	{ name: "pttLocked", key: 0x7D0F, type: "enum", size: 1, min: 0, max: 1 },
+	{ name: "nightColor", key: 0x7D10, type: "enum", size: 1, min: 0, max: 1 },
+	{ name: "nightLevel", key: 0x7D11, type: "uint", size: 1, min: 1, max: 100 },
+	{ name: "scanResume", key: 0x7D23, type: "uint", size: 1, min: 0, max: 60 },
+	{ name: "scanShow", key: 0x7D24, type: "enum", size: 1, min: 0, max: 1 },
+	{ name: "talkConfirm", key: 0x7D27, type: "enum", size: 1, min: 0, max: 2 },
+	{ name: "displayStyle", key: 0x7D29, type: "enum", size: 1, min: 0, max: 3 },	// 3: WaveX (N2UGS)
+	{ name: "displayMode", key: 0x7D2A, type: "enum", size: 1, min: 0, max: 1 },
+	{ name: "utcOffset", key: 0x7D2B, type: "int", size: 1, min: -12, max: 14 },
+	{ name: "styleExtras", key: 0x7D2C, type: "enum", size: 1, min: 0, max: 7 },
 	// W2WFP audio (w2wfp.md 36)
-	{ name: "micSens", key: 0x802D, type: "enum", size: 1, min: 0, max: 2 },
-	{ name: "micGain", key: 0x802E, type: "uint", size: 1, min: 0, max: 10 },
-	{ name: "rxSens", key: 0x802F, type: "enum", size: 1, min: 0, max: 3 },
-	{ name: "eqRx", key: 0x8030, type: "enum", size: 1, min: 0, max: 5 },
-	{ name: "eqTx", key: 0x8031, type: "enum", size: 1, min: 0, max: 5 },
+	{ name: "micSens", key: 0x7D2D, type: "enum", size: 1, min: 0, max: 2 },
+	{ name: "micGain", key: 0x7D2E, type: "uint", size: 1, min: 0, max: 10 },
+	{ name: "rxSens", key: 0x7D2F, type: "enum", size: 1, min: 0, max: 3 },
+	{ name: "eqRx", key: 0x7D30, type: "enum", size: 1, min: 0, max: 5 },
+	{ name: "eqTx", key: 0x7D31, type: "enum", size: 1, min: 0, max: 5 },
 	// Retired (update 19): the NXDN FM path test (w2wfp.md 14). Read as absent, deleted on the next write
-	{ name: "nxdnFm", key: 0x800C, type: "enum", size: 1, min: 0, max: 7, retired: true },
-	{ name: "nxdnFmAmp", key: 0x800D, type: "uint", size: 2, min: 0, max: 8000, retired: true },
+	{ name: "nxdnFm", key: 0x7D0C, type: "enum", size: 1, min: 0, max: 7, retired: true },
+	{ name: "nxdnFmAmp", key: 0x7D0D, type: "uint", size: 2, min: 0, max: 8000, retired: true },
 ];
 export const KEY = Object.fromEntries(KEYS.map((k) => [k.name, k.key]));
 
@@ -84,6 +84,12 @@ const u32 = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 
 // The area in an image's bytes: {state, entries}. state: "valid"; "empty" (an erased sector); "bad" (anything else
 // that isn't a valid area, version 0 too); "newer" (our magic with a later version). Only a valid area has entries
 export function decodeArea(bytes) {
+	const a = decodeAreaAsStored(bytes);
+	return a.state === "valid" ? { state: "valid", entries: moveOldKeys(a.entries) } : a;
+}
+
+// The area as its bytes hold it, the old W2WFP numbers included
+function decodeAreaAsStored(bytes) {
 	const s = bytes.subarray(KV_ADDR, KV_ADDR + KV_SIZE);
 	if (s.length < KV_SIZE) return { state: "empty", entries: [] };
 	if (!MAGIC.every((x, i) => s[i] === x)) return { state: s.every((x) => x === 0xFF) ? "empty" : "bad", entries: [] };
@@ -102,6 +108,27 @@ export function decodeArea(bytes) {
 		o += 4 + n;
 	}
 	return { state: "valid", entries };
+}
+
+// W2WFP's keys were first stored at 0x8001-0x8037, in the range the spec keeps for development; they are now at
+// 0x7D01-0x7D37 (old key 0x8000 + n is 0x7D00 + n), as the firmware moves them. Read here under the new numbers, so
+// every write stores only those: an old entry takes its new number in place, and where the area also holds the new
+// number, that one wins and the old entry is dropped
+export const W2_OLD_FIRST = 0x8001, W2_OLD_LAST = 0x8037, W2_FIRST = 0x7D01;
+export function moveOldKeys(entries) {
+	const have = new Set(entries.map((e) => e.key));
+	const out = [];
+	for (const e of entries) {
+		if (e.key < W2_OLD_FIRST || e.key > W2_OLD_LAST) out.push(e);
+		else {
+			const key = W2_FIRST + (e.key - W2_OLD_FIRST);
+			if (!have.has(key)) {
+				out.push({ key, value: e.value });
+				have.add(key);
+			}
+		}
+	}
+	return out;
 }
 
 // A key's value: the first entry's (4, "one entry per key"), or null when absent
@@ -238,6 +265,14 @@ export function encodeArea(entries, prev = null) {
 	if (prev) s.set(prev.subarray(12, hdr), 12);
 	else s.fill(0, 12, hdr);
 	return s;
+}
+
+// The area in an image's bytes rewritten under the new W2WFP numbers when it still holds an old one: what every save
+// does first, so a codeplug the editor writes never carries 0x8001-0x8037. True when nothing is left to move
+export function moveArea(bytes) {
+	const a = decodeAreaAsStored(bytes);
+	if (a.state !== "valid" || !a.entries.some((e) => e.key >= W2_OLD_FIRST && e.key <= W2_OLD_LAST)) return true;
+	return putArea(bytes, moveOldKeys(a.entries));
 }
 
 // Write entries into an image's bytes as the area, only when the sector's bytes change. Refuses (returns false,

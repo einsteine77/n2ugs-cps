@@ -13,22 +13,23 @@ import {
 	ZONE_BITMAP, ZONE_DATA, ZONE_RECORD, CONTACTS, CONTACT_SIZE, decodeContact, encodeContact, LIST_COUNTS, LISTS,
 	LIST_SIZE, decodeList, encodeList, DTMF_CONTACTS, decodeDtmf, encodeDtmf, validDtmf, APRS_BASE, APRS_SIZE,
 	decodeAprs, encodeAprs, decodeGeneral, encodeGeneral, VFO, LUCZ,
-} from "./records.js?v=14f388a515";
-import { parseTone, nameBytes } from "./fields.js?v=33f6aa5be1";
-import { readHeader } from "./iddb.js?v=acc878c452";
-import { decodeChannelMdc, mdcDmrId, validateChannelMdc } from "./mdctx.js?v=8d56a2f97e";
-import { decodeMdc, withMdcContacts, encodeMdcTable, encodeMdcIddb, validateMdc } from "./mdcunits.js?v=ac7b2835aa";
-import { decodeFire, encodeFire, OLD_FIRE_KEYS, validateFire } from "./firetones.js?v=8641bd74ec";
-import { decodeIdRanges, encodeIdRanges, validateIdRanges } from "./idranges.js?v=f1121f8a35";
-import { decodeWxRooms, encodeWxRooms, validateWxRooms } from "./wxrooms.js?v=8a9ec0bd19";
-import { decodeArea, keyValid, KEYS, RECORD_KEYS, recordValid, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=4217a3fb1e";
-import { decodeModes, encodeModes, syncModes, setKind, removeModes, validateModes, modeAreaUse, MODE_LIMITS } from "./channelmodes.js?v=ffd3d763d0";
+} from "./records.js?v=db53846d01";
+import { parseTone, nameBytes, CHANNEL_MAX_HZ } from "./fields.js?v=2d61ba04a4";
+import { readHeader } from "./iddb.js?v=b839c43e04";
+import { decodeChannelMdc, mdcDmrId, validateChannelMdc } from "./mdctx.js?v=ff86c20cf0";
+import { decodeMdc, withMdcContacts, encodeMdcTable, encodeMdcIddb, validateMdc } from "./mdcunits.js?v=d5595761ae";
+import { decodeFire, encodeFire, OLD_FIRE_KEYS, validateFire } from "./firetones.js?v=73789276e1";
+import { decodeIdRanges, encodeIdRanges, validateIdRanges } from "./idranges.js?v=5f671cb9c8";
+import { decodeWxRooms, encodeWxRooms, validateWxRooms } from "./wxrooms.js?v=04d1fd2a58";
+import { decodeDtmfSig, encodeDtmfSig, validateDtmfSig } from "./dtmfsig.js";
+import { decodeArea, keyValid, KEYS, RECORD_KEYS, recordValid, getValue, setValue, deleteValue, dedupe, putArea, moveArea } from "./kv.js?v=a246801c71";
+import { decodeModes, encodeModes, syncModes, setKind, removeModes, validateModes, modeAreaUse, MODE_LIMITS } from "./channelmodes.js?v=cd095621ec";
 
-import { decodeKpg, encodeKpg, syncKpg } from "./kpg.js?v=80eb835bbb";
-import { decodeContactModes, encodeContactModes, idOutOfRange, decodeContactSystems, encodeContactSystems } from "./contactmodes.js?v=2fb97fcd24";
-import { decodeNxdnAlias, encodeNxdnAlias } from "./nxdnalias.js?v=680e409728";
-import { decodeFolders, encodeFolders } from "./contactfolders.js?v=350075d87d";
-import { decodeScans, encodeScans, scanEntries, tidyScanLists, LISTS_MAX as SCAN_LISTS_MAX, CHANNELS_MAX as SCAN_CHANNELS_MAX } from "./scanlists.js?v=4a4be4f068";
+import { decodeKpg, encodeKpg, syncKpg } from "./kpg.js?v=e7528c7fc2";
+import { decodeContactModes, encodeContactModes, idOutOfRange, decodeContactSystems, encodeContactSystems } from "./contactmodes.js?v=68f91c2663";
+import { decodeNxdnAlias, encodeNxdnAlias } from "./nxdnalias.js?v=245c24cbb9";
+import { decodeFolders, encodeFolders } from "./contactfolders.js?v=d191f8a229";
+import { decodeScans, encodeScans, scanEntries, tidyScanLists, LISTS_MAX as SCAN_LISTS_MAX, CHANNELS_MAX as SCAN_CHANNELS_MAX } from "./scanlists.js?v=e30c71115a";
 
 const REFS = ["contact", "rxList", "aprs"];
 
@@ -82,6 +83,7 @@ export function decode(image) {
 	decodeFire(m, b);	// N2UGS: fire tone departments and the channels that watch them
 	decodeIdRanges(m, b);	// N2UGS: names for spans of unit IDs
 	decodeWxRooms(m, b);	// N2UGS: WIRES-X favorite rooms
+	decodeDtmfSig(m, b);	// N2UGS: DTMF signaling (settings area key 0x7E06)
 	decodeKpg(m, b);	// W2WFP: systems, personalities, linked copies
 	decodeScans(m, b);	// W2WFP: scan lists, and the list each zone scans
 	decodeContactModes(m, b);	// W2WFP: each contact's mode
@@ -194,6 +196,7 @@ function encodeAll(m) {
 	numberAll(m);
 	const img = m.base.clone();
 	const b = img.bytes;
+	moveArea(b);	// N2UGS: W2WFP's keys under their new numbers (kv.js moveOldKeys) before anything else is written
 
 	// Channels: records first, then the in-use bitmaps. A channel of a kind keeps its safe stand-in record
 	syncKpg(m);	// W2WFP: linked copies follow their personalities, systems' shared settings
@@ -280,6 +283,7 @@ function encodeAll(m) {
 	encodeFire(m, b);	// N2UGS: the old color boot image's area holds the fire tones (after the channels' numbers)
 	encodeIdRanges(m, b);	// N2UGS
 	encodeWxRooms(m, b);	// N2UGS: WIRES-X favorite rooms (settings area key 0x7E05)
+	encodeDtmfSig(m, b);	// N2UGS: DTMF signaling (settings area key 0x7E06)
 	fixLucz(b, m);
 	return img;
 }
@@ -305,7 +309,7 @@ export function newChannel(fields = {}) {
 		txTone: "", bw: 12.5, rxOnly: false, allSkip: false, zoneSkip: false, hideTg: false, vox: false, squelch: 0, colorCode: 1,
 		timeslot: 1, contact: null, rxList: null, aprs: null, dmrId: 0, noBeep: false, noEco: false, dmo: false,
 		roam: false, aliasTs1: 0, aliasTs2: 0, useLocation: false, lat: 0, lon: 0, sfr: false, sfrA: 0, sfrB: 0,
-		toneBurst: false, acceptBadCrc: false, mdcTx: 0, mdcDecode: false, mdcId: 0, kind: 0, w2sys: -1, w2link: null, ...fields,
+		toneBurst: false, acceptBadCrc: false, mdcTx: 0, mdcDecode: false, mdcId: 0, dtmfTx: 0, dtmfDecode: false, dtmfSelcall: false, kind: 0, w2sys: -1, w2link: null, ...fields,
 	};
 }
 
@@ -337,10 +341,18 @@ export function remove(m, table, items) {
 
 // DM-32UV uses the analog channel receiver for 66–88 MHz, the broadcast tuner above 88 MHz, and AM in the air band.
 export const AIR_HZ = [108000000, 137000000], BCAST_HZ = [88000000, 108000000];
+// N2UGS: past the band table the radio receives only, every mode, while Tools > RX past bands is On (the firmware's
+// board.c rx_ext rows: 16–65, 174–400 and 480–1120 MHz). 220–230 MHz stays out: the firmware keeps it a TX band.
+// The transmit bands stay 136–174 and 400–480 MHz: nothing here opens a TX range
+export const RX_TOP_HZ = CHANNEL_MAX_HZ;
+export const RX_EXT_HZ = [[16000000, 65000000], [174000010, 219999990], [230000010, 399999990], [480000010, RX_TOP_HZ]];
+// 240–270 MHz (UHF satellite) is received with the switch Off too
+export const needsRxExt = (hz) => listenBand(hz) === "ext" && !(hz >= 240000000 && hz <= 270000000);
 export function listenBand(hz) {
 	if (hz >= 66000000 && hz <= BCAST_HZ[0]) return "low_fm";
 	if (hz >= AIR_HZ[0] && hz < AIR_HZ[1]) return "air";
 	if (hz > BCAST_HZ[0] && hz < BCAST_HZ[1]) return "bcast";
+	if (RX_EXT_HZ.some(([lo, hi]) => hz >= lo && hz <= hi)) return "ext";
 	return null;
 }
 
@@ -386,12 +398,14 @@ export function validate(m, { bands = null, features = null } = {}) {
 	validateMdc(m, err, warn);
 	validateChannelMdc(m, err, warn);
 
+	let extCount = 0;
 	for (const c of m.channels) {
 		if (!c.name) err("channels", c, "name", "no_name");
 		if (c.name.length > LIMITS.name) err("channels", c, "name", "too_long", { max: LIMITS.name });
 		for (const f of ["rxHz", "txHz"]) {
-			if (!(c[f] > 0 && c[f] < 1e9)) err("channels", c, f, "bad_freq");
-			else if (bands && listenBand(c[f]) !== "low_fm" && !bands.some(([lo, hi]) => c[f] >= lo && c[f] <= hi)) warn("channels", c, f, "out_of_band");
+			if (!(c[f] > 0 && c[f] <= RX_TOP_HZ)) err("channels", c, f, "bad_freq");
+			else if (bands && listenBand(c[f]) !== "low_fm" && listenBand(c[f]) !== "ext" &&
+				!bands.some(([lo, hi]) => c[f] >= lo && c[f] <= hi)) warn("channels", c, f, "out_of_band");
 		}
 		for (const f of ["rxTone", "txTone"]) if (parseTone(c[f]) === null) err("channels", c, f, "bad_tone");
 		if (c.colorCode < 0 || c.colorCode > 15) err("channels", c, "colorCode", "range", { min: 0, max: 15 });
@@ -400,14 +414,19 @@ export function validate(m, { bands = null, features = null } = {}) {
 		// A channel of a kind keeps a safe stand-in record (an AM channel stands in as DMR, receive only),
 		// so its base record's mode is not its real mode: only a plain DMR channel warns here. The no_contact
 		// rule above already guards on kind the same way.
-		if (band && c.mode === "dmr" && !c.kind) warn("channels", c, "mode", `listen_dmr_${band}`);
+		if (band && band !== "ext" && c.mode === "dmr" && !c.kind) warn("channels", c, "mode", `listen_dmr_${band}`);
 		const txBand = listenBand(c.txHz);
 		if ((band === "low_fm" || txBand === "low_fm") && !c.rxOnly)
 			warn("channels", c, "rxOnly", "listen_tx_low_fm");
+		// N2UGS: past the bands the radio never transmits: such a TX frequency can't be saved
+		else if ((band === "ext" || txBand === "ext") && !c.rxOnly) err("channels", c, "rxOnly", "listen_tx_ext");
 		else if (txBand && !c.rxOnly) warn("channels", c, "rxOnly", `listen_tx_${txBand}`);
+		if (needsRxExt(c.rxHz)) extCount++;
 		for (const k of REFS) if (typeof c[k] === "number") warn("channels", c, k, "dangling", { number: c[k] });
 		if (c.dmrId > 0xFFFFFF) err("channels", c, "dmrId", "id_range");
 	}
+	// the radio-wide switch lives in the radio, not the codeplug: say once that these channels need it
+	if (extCount) warn("channels", m.channels.find((c) => needsRxExt(c.rxHz)), "rxHz", "rx_ext_on", { n: extCount });
 	const names = new Map();
 	for (const c of m.channels) names.set(c.name, (names.get(c.name) || 0) + 1);
 	for (const c of m.channels) if (c.name && names.get(c.name) > 1) warn("channels", c, "name", "duplicate");
@@ -467,6 +486,7 @@ export function validate(m, { bands = null, features = null } = {}) {
 	validateFire(m, err, warn);	// N2UGS
 	validateIdRanges(m, err, warn);	// N2UGS
 	validateWxRooms(m, err, warn);	// N2UGS
+	validateDtmfSig(m, err, warn);	// N2UGS
 	validateModes(m, err, warn, { features, baseNames: () => (m.base ? channelNames(m.base.bytes) : new Map()) });
 	// The settings area's size (kv.js encodeArea throws "codeplug settings area full"): the lists' keys are counted with
 	// every other family's, so a codeplug that grew past its sector is a Problem before the save fails
@@ -483,9 +503,9 @@ function fireEntries(m, entries) {
 }
 
 // W2WFP (docs/spec/w2wfp.md 4): the channels that hide the talkgroup in simple mode, a bitmap in the settings area
-// (key 0x8006): bit n - 1 is channel n. Read into each channel's hideTg; written only when it changed, and removed when
+// (key 0x7D06): bit n - 1 is channel n. Read into each channel's hideTg; written only when it changed, and removed when
 // no channel hides it
-export const W2_HIDE_TG = 0x8006;
+export const W2_HIDE_TG = 0x7D06;
 
 export function decodeHideTg(m, b) {
 	const v = getValue(decodeArea(b).entries, W2_HIDE_TG);

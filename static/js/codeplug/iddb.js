@@ -9,7 +9,7 @@
 // unchanged pages stay the same bytes. Image addresses as in image.js.
 
 import { FL } from "./image.js?v=703fd88836";
-import { foldLetters } from "./fields.js?v=33f6aa5be1";
+import { foldLetters } from "./fields.js?v=2d61ba04a4";
 
 export const AREA1 = FL + 0x30000;
 export const AREA1_SIZE = 0x40000;

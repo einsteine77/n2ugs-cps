@@ -4,16 +4,16 @@
 // with priority channels, a revert channel (what PTT transmits on during a scan) and its timing. N2UGS: a zone scan
 // uses the first list (by number) that holds the selected channel; a channel in no list scans its zone. Kept in the
 // settings area so it reads back from the radio:
-//   0x8012 + n list n (16 of them): entries (u8), priority 1 kind (u8) and channel (u16), priority 2 the same, revert
+//   0x7D12 + n list n (16 of them): entries (u8), priority 1 kind (u8) and channel (u16), priority 2 the same, revert
 //              (u8), dwell, dropout, look-back and look-back while holding (u16, ms), name length (u8), name (UTF-8, at
 //              most 16 bytes), then the channels (u16 each)
-//   0x8022     the old per-zone list map (W2WFP): the radio no longer reads it, and the next write removes it
+//   0x7D22     the old per-zone list map (W2WFP): the radio no longer reads it, and the next write removes it
 // In the model: m.scanLists [{number, name, channels: [channel objects], p1: {kind, ch}, p2: {kind, ch}, revert,
 // dwell, dropout, lookback, lookbackB}]
 
-import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=4217a3fb1e";
+import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=a246801c71";
 
-export const KEY_SCANLIST = 0x8012, KEY_ZONE_SCAN = 0x8022;
+export const KEY_SCANLIST = 0x7D12, KEY_ZONE_SCAN = 0x7D22;
 export const LISTS_MAX = 16;		// lists the key family holds
 export const CHANNELS_MAX = 80;		// channels a list holds (the radio's scan set's width)
 export const NAME_MAX = 16;
