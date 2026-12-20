@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 N2UGS
+# One-click release: publishes a release that's staged on the release-staging branch under staging/<tag>/
+# (title.txt, notes.md, target.txt and assets/). Run it by hand: Actions > Publish release > Run workflow.
+# Leave the tag empty to publish the newest staged folder. It creates the tag on the target branch, uploads the
+# assets and then starts the Discord release post (a release made by this workflow doesn't trigger it on its own).
+name: Publish release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to publish (empty: the newest folder on release-staging)"
+        required: false
+        default: ""
+      prerelease:
+        description: "Mark as a pre-release (test build)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: release-staging
+
+      - name: Pick the staged release
+        id: pick
+        env:
+          TAG_IN: ${{ inputs.tag }}
+        run: |
+          tag="$(echo "$TAG_IN" | tr -d '[:space:]')"
+          if [ -z "$tag" ]; then tag="$(ls staging | sort | tail -1)"; fi
+          dir="staging/$tag"
+          for f in title.txt notes.md target.txt; do
+            [ -s "$dir/$f" ] || { echo "::error::$dir/$f is missing or empty"; exit 1; }
+          done
+          ls "$dir"/assets/* >/dev/null 2>&1 || { echo "::error::$dir/assets has no files"; exit 1; }
+          if [ -f "$dir/assets/SHA256SUMS" ]; then (cd "$dir/assets" && sha256sum -c SHA256SUMS); fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          echo "Publishing $tag: $(cat "$dir/title.txt")"
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.pick.outputs.tag }}
+          DIR: ${{ steps.pick.outputs.dir }}
+          PRE: ${{ inputs.prerelease }}
+        run: |
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists"; exit 1
+          fi
+          extra=""
+          [ "$PRE" = "true" ] && extra="--prerelease" || extra="--latest"
+          gh release create "$TAG" "$DIR"/assets/* -R "$GITHUB_REPOSITORY" \
+            --target "$(tr -d '[:space:]' < "$DIR/target.txt")" \
+            --title "$(cat "$DIR/title.txt")" \
+            --notes-file "$DIR/notes.md" $extra
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json url,assets --jq '.url, (.assets[].name)'
+
+      - name: Post to Discord
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.pick.outputs.tag }}
+        run: gh workflow run discord-release.yml -R "$GITHUB_REPOSITORY" --ref main -f tag="$TAG"
