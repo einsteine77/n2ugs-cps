@@ -85,12 +85,8 @@ Text is shortened with a middle ellipsis only as a last resort (P5 allows it for
   keeps its contact name on the destination line and identifies the private call in the details. "ENC" indicates
   DMR privacy. The transmit frequency appears for FM and in the VFO.
 
-On builds with the Pink artwork, Settings > Display > Visual style also offers RadioFoundry and Centered Home.
-Centered Home uses the standard boot artwork and themes. On large color panels, it centers the zone, channel and
-talk target where they fit, gives the status strip more height, and draws a thicker highlight divider. Its larger
-battery and signal icons give way when unread or lock indicators need space. The Zone name on Home setting applies
-independently of Large text. Pink Home can give the stored channel name priority over the frequency.
-When Scan channel number is off, the standard, Centered and Pink Home layouts omit the channel number prefix
+The Zone name on Home setting applies independently of Large text.
+When Scan channel number is off, the Home layouts omit the channel number prefix
 throughout a zone scan, including while held on a channel. The channel name can use the space the prefix occupied.
 
 `uiSim --ellipsis` (section 7) lists what is still shortened; `uiSim --layout` fails the build on a middle ellipsis

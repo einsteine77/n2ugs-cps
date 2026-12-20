@@ -63,9 +63,7 @@ Some settings are on the menu before the feature behind them exists, or don't ap
 | Theme | Dark, Light, High contrast | Dark | The screen colors. Not on radios with a monochrome screen | Works |
 | Highlight color | Default, Red, Orange, Yellow, Teal, Light blue, Purple, Pink | Default | The color of the selected row or tile and of the channel number on Home. Not on radios with a monochrome screen | Works |
 | Filled status bar | On, Off | On | Fills the top status line with the highlight color (light gray with Default, white in the high-contrast theme) and draws its text black. Not on radios with a monochrome screen | Works |
-| Visual style | Pink, RadioFoundry, Centered Home | Pink | Available on supported large color screens. Centered Home uses the existing themes and emphasizes the channel and talk target | Works |
 | Large text | On, Off | Off | Home shows only the status line, the channel and the talk target, large | Works |
-| Large channel name | On, Off | Off | On Pink Home, emphasizes a stored channel’s name and keeps the frequency visible | Works |
 | Zone name on Home | On, Off | On | Shows the active zone when there is room. The VFO still shows its frequency information. | Works |
 | Scan channel number | On, Off | On | Shows the number before the name on Home during a zone scan. Turn it off to give the name more space. | Scan builds |
 | Home text color | Default, Red, Orange, Yellow, Teal, Light blue, Purple, Pink | Default | Changes the Home foreground without replacing transmit, receive or warning colors. The display adjusts the tint for the chosen background. | Color screens |
