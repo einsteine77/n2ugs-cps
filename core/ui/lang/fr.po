@@ -1808,9 +1808,9 @@ msgid "Channels: not in this build"
 msgstr "Canaux non supportés"
 
 #: core/ui/ui_menus.c
-msgctxt "HINT_1_7_OPEN_BACK"
-msgid "1-7 open  Back"
-msgstr "1-7 ouvrir  Retour"
+msgctxt "HINT_1_9_OPEN_BACK"
+msgid "1-9 open  Back"
+msgstr "1-9 ouvrir  Retour"
 
 #: core/ui/ui_menus.c
 msgctxt "ACT_ROW_TALK_TO"

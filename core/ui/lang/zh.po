@@ -1810,9 +1810,9 @@ msgid "Channels: not in this build"
 msgstr "信道：本版本无"
 
 #: core/ui/ui_menus.c
-msgctxt "HINT_1_7_OPEN_BACK"
-msgid "1-7 open  Back"
-msgstr "1-7 打开  返回"
+msgctxt "HINT_1_9_OPEN_BACK"
+msgid "1-9 open  Back"
+msgstr "1-9 打开  返回"
 
 #: core/ui/ui_menus.c
 msgctxt "ACT_ROW_TALK_TO"

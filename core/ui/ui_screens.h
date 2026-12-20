@@ -264,7 +264,7 @@ typedef struct {
 } ui_item_t;
 // N2UGS: the WaveX app grid's tiles (ui_wx_tile)
 enum { UI_ICON_NONE, UI_ICON_PHONE, UI_ICON_CONTACTS, UI_ICON_MESSAGES, UI_ICON_RECENT, UI_ICON_ZONES,
-	UI_ICON_CHANNELS, UI_ICON_TOOLS, UI_ICON_SETTINGS, UI_ICON_MAP };
+	UI_ICON_CHANNELS, UI_ICON_TOOLS, UI_ICON_SETTINGS, UI_ICON_MAP, UI_ICON_SCAN, UI_ICON_APRS };	// tools/gen_hub_icons.py's order
 
 typedef void (*ui_item_fn)(uint16_t i, ui_item_t *it);
 

@@ -95,14 +95,16 @@ void item_num_set(ui_item_t *it, uint16_t n)
 
 // ======================= Hub =======================
 
-enum { HUB_LAST_CALLER, HUB_CONTACTS, HUB_MESSAGES, HUB_RECENT, HUB_ZONES, HUB_CHANNELS, HUB_TOOLS, HUB_SETTINGS };
+// N2UGS: Scan and APRS after Settings, so every entry before them keeps its digit (OK 7: Settings everywhere)
+enum { HUB_LAST_CALLER, HUB_CONTACTS, HUB_MESSAGES, HUB_RECENT, HUB_ZONES, HUB_CHANNELS, HUB_TOOLS, HUB_SETTINGS,
+       HUB_SCAN, HUB_APRS, HUB_COUNT };
 
 static bool hub_has_last(void)
 {
 	return !ui_has_action(ACT_CONTEXT);	// few-key boards: "Last caller" stands in for CONTEXT (7.5)
 }
 
-static uint16_t hub_count(void) { return hub_has_last() ? 8 : 7; }
+static uint16_t hub_count(void) { return hub_has_last() ? HUB_COUNT : HUB_COUNT - 1u; }
 
 static uint8_t hub_entry(uint16_t i)
 {
@@ -113,9 +115,10 @@ static void hub_item(uint16_t i, ui_item_t *it)
 {
 	static const tr_id_t names[] = { TRN(HUB_ROW_LAST_CALLER, "Last caller"), TRN(TITLE_CONTACTS, "Contacts"),
 		TRN(TITLE_MESSAGES, "Messages"), TRN(TITLE_RECENT, "Recent"), TRN(TITLE_ZONES, "Zones"),
-		TRN(TITLE_CHANNELS, "Channels"), TRN(TITLE_TOOLS, "Tools"), TRN(TITLE_SETTINGS, "Settings") };
+		TRN(TITLE_CHANNELS, "Channels"), TRN(TITLE_TOOLS, "Tools"), TRN(TITLE_SETTINGS, "Settings"),
+		TRN(WORD_SCAN, "Scan"), TRX(WORD_APRS, "APRS") };
 	static const uint8_t icons[] = { UI_ICON_PHONE, UI_ICON_CONTACTS, UI_ICON_MESSAGES, UI_ICON_RECENT,
-		UI_ICON_ZONES, UI_ICON_CHANNELS, UI_ICON_TOOLS, UI_ICON_SETTINGS };
+		UI_ICON_ZONES, UI_ICON_CHANNELS, UI_ICON_TOOLS, UI_ICON_SETTINGS, UI_ICON_SCAN, UI_ICON_APRS };
 	uint8_t e = hub_entry(i);
 	str_copy(it->label, sizeof it->label, tr(names[e]));
 	item_num(it, e);
@@ -133,13 +136,19 @@ static void hub_item(uint16_t i, ui_item_t *it)
 		sb_str(&b, TEXT_ALT_NEXT TEXT_ALT_CLOSE);
 	} else if (e == HUB_TOOLS && ui_st.scanning) {
 		sb_str(&b, TR(HUB_VALUE_SCANNING, "Scanning"));
+	} else if (e == HUB_SCAN) {
+		sb_str(&b, ui_st.scanning ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
+		if (!(ui_svc_features() & UI_FEAT_SCAN))
+			it->flags |= UI_ITEM_DIM;
+	} else if (e == HUB_APRS && !CONFIG_APRS) {
+		it->flags |= UI_ITEM_DIM;
 	}
 }
 
 static void hub_select(uint16_t i, bool hold)
 {
 	static const uint8_t scr[] = { SCR_RECENT, SCR_CONTACTS, SCR_MESSAGES, SCR_RECENT, SCR_ZONES, SCR_CHANNELS,
-				       SCR_TOOLS, SCR_SETTINGS };
+				       SCR_TOOLS, SCR_SETTINGS, SCR_HOME, SCR_APRS };
 	(void)hold;
 	uint8_t e = hub_entry(i);
 	if (e == HUB_LAST_CALLER) {
@@ -157,11 +166,20 @@ static void hub_select(uint16_t i, bool hold)
 		ui_toast(TR(WHY_CHANNELS_NOT_IN_BUILD, "Channels: not in this build"));
 		return;
 	}
+	if (e == HUB_SCAN) {	// Tools > Scan's toggle, one press from the grid
+		if (!(ui_svc_features() & UI_FEAT_SCAN)) {
+			ui_toast(TR(WHY_SCAN_NOT_IN_BUILD, "Scan: not in this build"));
+		} else {
+			ui_go_home();
+			ui_scan_toggle();
+		}
+		return;
+	}
 	ui_push(scr[e], 0);
 }
 
 static const ui_scr_def_t hub_screen = {
-	.name = "hub", .flags = SF_LIST | SF_NUMBERED | SF_FIELD, .hint = TRN(HINT_1_7_OPEN_BACK, "1-7 open  Back"),
+	.name = "hub", .flags = SF_LIST | SF_NUMBERED | SF_FIELD, .hint = TRN(HINT_1_9_OPEN_BACK, "1-9 open  Back"),
 	.count = hub_count, .item = hub_item, .select = hub_select,
 };
 
