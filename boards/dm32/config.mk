@@ -81,7 +81,7 @@ CONFIG_CRASH_REPORT ?= n
 CONFIG_APRS_IGATE ?= n
 CONFIG_LANG_ES ?= n
 CONFIG_ZONE_SHARE ?= n
-CONFIG_GPS_SKY ?= y
+CONFIG_GPS_SKY ?= $(CONFIG_GPS)
 CONFIG_GPS_UTM ?= n
 # Left out of tools/ci.sh's maximal configuration (N2UGS): everything on doesn't fit the DM-32UV's 880 KB of code and
 # 211 KB of RAM, so the maximal build checks what this fork ships, plus everything that fits. Left out: the IP stack
