@@ -684,6 +684,16 @@ bool ui_svc_dtmf_sel_open(void)
 	return radio_dtmf_sel_open();
 }
 
+bool ui_svc_fire_loud(void)
+{
+	return radio_fire_loud();
+}
+
+void ui_svc_fire_quiet(void)
+{
+	radio_req_fire_quiet();
+}
+
 void ui_svc_volume_hold(bool hold)
 {
 	radio_req_volume_hold(hold);

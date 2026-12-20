@@ -100,6 +100,7 @@ static const debuglink_air_core_t bench_core;	// below
 static radio_t3_view_t shared_t3;	// ... and the whole trunking view (radio_get_t3_view)
 #endif
 static volatile bool dtmf_ready;	// shared_view.dtmf_ready, read without the lock (radio_dtmf_ready)
+static volatile bool fire_loud;		// shared_view.fire.loud, likewise (radio_fire_loud)
 static volatile bool dtmf_sel_open;	// shared_view.dtmf_rx.selcall_open, likewise (radio_dtmf_sel_open)
 #if CONFIG_DUAL_WATCH
 static channel_t shared_vfo[2];		// the VFOs' settings (radio_get_vfo), under view_lock
@@ -175,6 +176,9 @@ static void publish(void)
 	dtmf_ready = sm.view.dtmf_ready;
 #if CONFIG_DTMF_RX
 	dtmf_sel_open = sm.view.dtmf_rx.selcall_open;
+#endif
+#if CONFIG_FIRE_TONES
+	fire_loud = sm.view.fire.loud;
 #endif
 	radio_sm_shown_view(&sm, &shared_view);	// a roaming survey visit: the screens keep the site it left
 #if CONFIG_YSF
@@ -762,6 +766,12 @@ void radio_req_dtmf_sel(uint8_t cmd) { post(RREQ_DTMF_SEL, cmd, 0); }
 bool radio_dtmf_sel_open(void)
 {
 	return dtmf_sel_open;
+}
+
+void radio_req_fire_quiet(void) { post(RREQ_FIRE_QUIET, 0, 0); }
+bool radio_fire_loud(void)
+{
+	return fire_loud;
 }
 
 void radio_req_dual(const radio_dual_ref_t ref[2], uint8_t sel)

@@ -99,6 +99,8 @@ WEAK void ui_svc_m17_status_get(char out[53]) { out[0] = '\0'; }
 WEAK bool ui_svc_m17_status_set(const char *text) { (void)text; return false; }
 WEAK void ui_svc_dtmf_sel(uint8_t cmd) { (void)cmd; }
 WEAK bool ui_svc_dtmf_sel_open(void) { return false; }
+WEAK bool ui_svc_fire_loud(void) { return false; }
+WEAK void ui_svc_fire_quiet(void) {}
 WEAK void ui_svc_volume_hold(bool hold) { (void)hold; }
 WEAK void ui_svc_poll(void) { }
 WEAK void ui_svc_keys_poll(void) { }

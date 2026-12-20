@@ -350,6 +350,7 @@ static void step_update(radio_sm_t *sm)
 	sm->view.vfo_step_auto = sm->vfo_step_set == 0;
 }
 
+static void follow_volume(radio_sm_t *sm);
 static void changed(radio_sm_t *sm)
 {
 	step_update(sm);	// every change that can move the width comes here
@@ -7642,12 +7643,38 @@ static void fire_paged(radio_sm_t *sm, uint8_t entry, uint32_t now_ms)
 	sm->view.fire.last_ms = now_ms != 0 ? now_ms : 1;
 	sm->view.fire.channel = sm->fire_ch;
 	sm->view.fire.seq++;
+	// With the volume all the way down, the alert volume takes over for the alert and the traffic after it
+	// (radio/fire_loud.h): the speaker goes up before the alert sounds
+	if (fire_loud_page(&sm->fire_loud, radio_volume_settable(), sm->volume_sent, now_ms) && !sm->view.fire.loud) {
+		sm->view.fire.loud = true;
+		follow_volume(sm);
+	}
 #if CONFIG_BEEP
-	// Three rising notes, once: no other beep sounds like it
-	static const beep_seg_t alert[] = { { 880, 120 }, { 0, 40 }, { 1175, 120 }, { 0, 40 }, { 1568, 120 } };
-	beep_play_custom(alert, (uint8_t)(sizeof alert / sizeof alert[0]), beep_level_now(sm), beep_shared_now());
+	// A pager's warble (beep.h BEEP_FIRE_ALERT), at twice a beep's level now
+	beep_play(BEEP_FIRE_ALERT, fire_alert_level(beep_level_now(sm)), beep_shared_now());
 #endif
 	changed(sm);
+}
+
+// The alert volume held after a page (radio/fire_loud.h): let go once the traffic has ended, or by the user
+static void fire_loud_end(radio_sm_t *sm)
+{
+	fire_loud_stop(&sm->fire_loud);
+	if (sm->view.fire.loud) {
+		sm->view.fire.loud = false;
+		changed(sm);
+	}
+}
+
+static void fire_loud_service(radio_sm_t *sm, uint32_t now_ms)
+{
+	if (!sm->fire_loud.on) {
+		return;
+	}
+	bool heard = sm->view.state == RS_RX && fire_watching(sm) && sm->fire_ch == sm->view.fire.channel;
+	if (!fire_loud_poll(&sm->fire_loud, heard, now_ms)) {
+		fire_loud_end(sm);
+	}
 }
 #endif
 
@@ -11905,6 +11932,17 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 	// channel, so it neither gives way to nor cancels anything either
 	bool alert = req->type == RREQ_BEEP || req->type == RREQ_VIBRATE || req->type == RREQ_VOLUME ||
 		     req->type == RREQ_VOLUME_OVERRIDE || req->type == RREQ_VOLUME_HOLD;
+#if CONFIG_FIRE_TONES
+	// N2UGS: after a page heard with the volume all the way down, a key, PTT or a volume change gives the volume set
+	// back (radio/fire_loud.h)
+	if (sm->fire_loud.on && (req->type == RREQ_FIRE_QUIET || req->type == RREQ_VOLUME ||
+				 req->type == RREQ_VOLUME_OVERRIDE || (req->type == RREQ_PTT && req->arg != 0))) {
+		fire_loud_end(sm);
+	}
+#endif
+	if (req->type == RREQ_FIRE_QUIET) {
+		return;
+	}
 #if CONFIG_CW
 	if (req->type == RREQ_CW_TOOL) {
 		cw_tool_request(sm, (uint32_t)req->arg, now_ms);
@@ -12788,6 +12826,11 @@ static void follow_volume(radio_sm_t *sm)
 		// unlock hint when a held knob turns
 		int dk = v - sm->knob_seen;
 		if (sm->knob_seen < 0 || dk >= 2 || dk <= -2 || ((v == 0 || v == 100) && v != sm->knob_seen)) {
+#if CONFIG_FIRE_TONES
+			if (sm->knob_seen >= 0 && sm->fire_loud.on) {
+				fire_loud_end(sm);	// the knob turned after a page: its level again
+			}
+#endif
 			sm->knob_seen = (int16_t)v;
 			sm->view.volume_knob = (int8_t)v;
 			changed(sm);
@@ -12805,6 +12848,14 @@ static void follow_volume(radio_sm_t *sm)
 		v = sm->volume_sent;
 		src = RVOL_HOLD;
 	}
+#if CONFIG_FIRE_TONES
+	if (sm->fire_loud.on) {
+		uint8_t loud = radio_volume_percent(FIRE_ALERT_VOLUME_STEP);
+		if (v < loud) {
+			v = loud;	// a page heard with the volume all the way down: the alert volume (fire_loud.h)
+		}
+	}
+#endif
 	if (src != sm->view.volume_src || sm->vol_step != sm->view.volume_step ||
 	    sm->vol_override != sm->view.volume_override) {
 		sm->view.volume_src = src;
@@ -13083,6 +13134,9 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 		reload(sm, now_ms);
 		persist(sm, now_ms);
 	}
+#if CONFIG_FIRE_TONES
+	fire_loud_service(sm, now_ms);
+#endif
 	follow_volume(sm);
 	battery_poll(sm, now_ms);
 #if CONFIG_BEEP

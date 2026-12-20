@@ -36,6 +36,7 @@ typedef enum {
 	BEEP_TX_PERMIT_DV,	// P25 / NXDN: talk now, played before keying (Motorola ASTRO 25 style)
 	BEEP_CALL_ALERT,	// incoming DMR call alert
 	BEEP_DMR_ROGER,		// local PTT release confirmation
+	BEEP_FIRE_ALERT,	// N2UGS: a fire tone page (mdc/firetone.h): a pager's warble, played louder than other beeps
 	BEEP_COUNT
 } beep_t;
 
@@ -52,6 +53,16 @@ typedef struct {
 #define BEEP_HZ_SWEEP		1u
 #define BEEP_SWEEP_LO_HZ	150u
 #define BEEP_SWEEP_HI_HZ	3800u	// the 8 kHz stream's band, short of its 4 kHz edge
+// N2UGS: a segment with this hz is a pager's warble: BEEP_WARBLE_LO_HZ and BEEP_WARBLE_HI_HZ in turn, each for
+// BEEP_WARBLE_HALF_MS, phase continuous (no fade between the two: only at the segment's edges). Fixed patterns only
+#define BEEP_HZ_WARBLE		2u
+#define BEEP_WARBLE_LO_HZ	1000u
+#define BEEP_WARBLE_HI_HZ	1500u
+#define BEEP_WARBLE_HALF_MS	30u
+// The level range: 1..100 for every beep (100 = about half of full scale, room to mix over voice); up to
+// BEEP_LEVEL_LOUD_MAX for the fire alert only (twice the level, near full scale: N2UGS)
+#define BEEP_LEVEL_MAX		100u
+#define BEEP_LEVEL_LOUD_MAX	200u
 
 typedef struct {
 	uint32_t played;	// patterns started
@@ -84,7 +95,7 @@ void beep_gen_start(beep_gen_t *g, const beep_seg_t *s, uint8_t n, int32_t amp_q
 bool beep_gen_block(beep_gen_t *g, int16_t *pcm, unsigned count);
 
 void beep_init(const hal_audio_t *audio);
-// Start a pattern at level 1..100 (0 or BEEP_NONE: nothing). shared: the DMR voice stream is running and mixes the
+// Start a pattern at level 1..100, BEEP_FIRE_ALERT up to BEEP_LEVEL_LOUD_MAX (0 or BEEP_NONE: nothing). shared: the DMR voice stream is running and mixes the
 // beep in; otherwise the beep starts its own stream. Replaces a pattern still playing
 void beep_play(beep_t b, uint8_t level, bool shared);
 // Play a pattern given as steps (n up to BEEP_CUSTOM_MAX; 0 or a step list with no tone: nothing). The steps are copied,
