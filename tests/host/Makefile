@@ -275,6 +275,11 @@ aprsTest: aprsTest.c $(APRSLIB) $(NMEALIB) $(wildcard $(CORE)/aprs/*.h)
 TESTS   += mdc1200Test fireToneTest
 fireToneTest: fireToneTest.c $(CORE)/mdc/firetone.c $(CORE)/mdc/firetone.h
 	$(CC) $(CFLAGS) -o $@ fireToneTest.c $(CORE)/mdc/firetone.c -lm
+# N2UGS: the fire tone page alert, a pager's warble at twice a beep's level, and the alert volume's hold
+TESTS   += fireAlertTest
+fireAlertTest: fireAlertTest.c $(CORE)/radio/beep.c $(CORE)/radio/beep.h $(CORE)/radio/fire_loud.h
+	$(CC) $(CFLAGS) $(CORE_HAL) -Wshadow -o $@ fireAlertTest.c $(CORE)/radio/beep.c
+
 TESTS   += dtmfRxTest
 dtmfRxTest: dtmfRxTest.c $(CORE)/dtmf/dtmf_rx.c $(CORE)/dtmf/dtmf_sel.c $(wildcard $(CORE)/dtmf/*.h)
 	$(CC) $(CFLAGS) -o $@ dtmfRxTest.c $(CORE)/dtmf/dtmf_rx.c $(CORE)/dtmf/dtmf_sel.c -lm
@@ -330,6 +335,7 @@ run: $(TESTS)
 	./aprsMapTest
 	./mdc1200Test
 	./fireToneTest
+	./fireAlertTest
 	./dtmfRxTest
 	./dtmfSeqTest
 ifneq ($(TSHARK),)

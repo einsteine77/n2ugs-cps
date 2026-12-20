@@ -81,7 +81,8 @@ typedef struct {
 // Nothing ties these steps to the radio core. If you change when core/radio/radio_sm.c plays a beep, update the
 // matching step here. The calls are in dmr_follow() (TX_PERMIT, TX_PERMIT_SHORT, CALL_END, DMR_ROGER),
 // tx_timer() (TOT_WARN), deny() (TX_DENY), battery_poll() (BATTERY_CRIT), scan_service() (SCAN_HOLD),
-// emergency_tick() (EMERGENCY), t3_tick() (SYSTEM_BACK) and ptt_down() (TX_PERMIT_DV, on a P25 or NXDN channel).
+// emergency_tick() (EMERGENCY), t3_tick() (SYSTEM_BACK), ptt_down() (TX_PERMIT_DV, on a P25 or NXDN channel) and
+// fire_paged() (FIRE_ALERT, N2UGS).
 static const step_t steps[] = {
 	{ "Browse the menu", "ok down down back", NULL, true, false, 0 },
 	{ "Group call heard", "rx:9991234,91,g,Q1AAA_Joe", NULL, false, true, 700 },
@@ -93,6 +94,7 @@ static const step_t steps[] = {
 	{ "Reply, permit before keying (radios with CAP_BEEP_NOT_ON_AIR)", "pttdown", "TX_PERMIT_SHORT", false, false, 600 },
 	{ NULL, "pttup", NULL, false, true, 300 },
 	{ "DMR roger beep at the end of a transmission (Settings > Sound)", NULL, "DMR_ROGER", false, false, 300 },
+	{ "Fire tone page heard (N2UGS): the pager alert", NULL, "FIRE_ALERT", false, false, 500 },
 	{ "Text message", "msg:9991234,Net_starts_in_5_min", NULL, false, false, 0 },
 	{ NULL, "back", NULL, false, false, 0 },
 	{ "DMR call alert", "alert:9991234", NULL, false, false, 0 },

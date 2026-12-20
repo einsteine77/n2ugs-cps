@@ -116,7 +116,7 @@ static bool r_tone(uint16_t hz)
 }
 static int rx_sleeps;	// N2UGS: receiver power save naps (radio_settings_t.rx_save, off unless a test sets it)
 static void r_sleep(bool on) { rx_sleeps += on; }
-static const hal_radio_t fake_radio = {
+static hal_radio_t fake_radio = {	// a test adds the volume hook (fire tone pages)
 	.init = r_init, .set_mode = r_set_mode, .rx = r_rx, .tx = r_tx, .tx_off = r_tx_off, .status = r_status,
 	.audio = r_audio, .tx_tone = r_tone, .rx_sleep = r_sleep,
 };
@@ -125,7 +125,7 @@ static void p_led(uint8_t which, bool on) { (void)which; (void)on; }
 static uint16_t p_battery_mv(void) { return 7600; }
 static uint8_t p_battery_pct(void) { return 80; }
 static uint8_t p_mic(void) { return 0; }
-static const hal_power_t fake_power = {
+static hal_power_t fake_power = {	// likewise
 	.led = p_led, .battery_mv = p_battery_mv, .battery_pct = p_battery_pct, .mic_level = p_mic,
 };
 
@@ -2889,12 +2889,164 @@ static void test_fire_scan(void)
 	run(200);
 	fake_afsk = saved;
 }
+
+// N2UGS: fire tone page loudness (radio/fire_loud.h). The pager warble at twice a beep's level; with the volume all
+// the way down on a radio whose firmware sets the speaker level, the alert volume for the alert and the traffic after
+// it, until the channel has been quiet FIRE_LOUD_HOLD_MS, FIRE_LOUD_MAX_MS have passed, or a key or a volume change
+#include <math.h>
+static int16_t page_pcm[8000 * 5];
+static int vol_set = -1;	// the speaker level last given to the board
+static void r_volume(uint8_t pct) { vol_set = pct; }
+static int8_t p_volume(void) { return -1; }	// no knob: the stored step
+
+static void page_feed(void)
+{
+	// ENGINE 1 (fire_area): A 349.0 Hz for 1 s, B 600.9 Hz for 3 s, then a second of silence (the decoder's latch
+	// waits for the tone to end)
+	for (size_t i = 0; i < sizeof page_pcm / sizeof page_pcm[0]; i++) {
+		double f = i < 8000 ? 349.0 : 600.9;
+		page_pcm[i] = i < 32000 ? (int16_t)(8000.0 * sin(2.0 * M_PI * f * (double)i / 8000.0)) : 0;
+	}
+	brx.s = page_pcm;
+	brx.n = sizeof page_pcm / sizeof page_pcm[0];
+	brx.pos = 0;
+}
+
+// The peak of the beep's own stream over its next blocks (the alert's level)
+static int alert_peak(void)
+{
+	int peak = 0;
+	int16_t spk[AUDIO_BLOCK_SAMPLES], mic[AUDIO_BLOCK_SAMPLES] = { 0 };
+	for (int b = 0; b < 100 && pcm.cb != NULL; b++) {
+		pcm.cb(mic, spk, pcm.ctx);
+		for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++) {
+			int v = spk[i] < 0 ? -spk[i] : spk[i];
+			peak = v > peak ? v : peak;
+		}
+	}
+	return peak;
+}
+
+static bool paged(uint16_t seq0)
+{
+	for (int i = 0; i < 300 && sm.view.fire.seq == seq0; i++) {
+		run(RADIO_POLL_MS);
+	}
+	return sm.view.fire.seq != seq0;
+}
+
+static void test_fire_loud(void)
+{
+	hal_afsk_t saved = fake_afsk;
+	fake_afsk.rx_rate_hz = 8000;
+	fake_afsk.rx_start = b_rx_start;
+	fake_afsk.rx_read = b_rx_read;
+	fake_afsk.rx_stop = b_rx_stop;
+	memset(&brx, 0, sizeof(brx));
+	reset();
+	fire_area();
+	cp_serial++;
+	radio_sm_init(&sm, now);
+	run(200);
+	CHECK(sm.fire_on && sm.fire_ch == 1);
+	uint8_t beep_level = sm.set.beep_level;
+
+	// The DM-32UV's case: the volume works in analog hardware only. The warble at twice a beep's level, no hold
+	beep_reset_stats();
+	pcm.cb = NULL;
+	page_feed();
+	hw.noise_on_ch = 30;
+	CHECK(paged(sm.view.fire.seq));
+	beep_stats_t bs;
+	beep_get_stats(&bs);
+	CHECK(bs.last == BEEP_FIRE_ALERT);
+	int peak = alert_peak();
+	int want = fire_alert_level(beep_level) * 160;	// beep.c AMP_PER_LEVEL
+	CHECK(peak > want * 97 / 100 && peak <= want);
+	CHECK(!sm.fire_loud.on && !sm.view.fire.loud);
+	hw.noise_on_ch = 0;
+	run(2000);
+
+	// A radio whose firmware sets the level (no knob: the stored step). Volume all the way down: the page holds the
+	// alert volume, the alert at twice a beep's level at that volume
+	fake_radio.volume = r_volume;
+	fake_power.volume = p_volume;
+	req(RREQ_VOLUME, 0);
+	run(200);
+	CHECK(vol_set == 0);
+	pcm.cb = NULL;
+	page_feed();
+	hw.noise_on_ch = 30;
+	CHECK(paged(sm.view.fire.seq));
+	CHECK(sm.fire_loud.on && sm.view.fire.loud);
+	CHECK(vol_set == radio_volume_percent(FIRE_ALERT_VOLUME_STEP));
+	peak = alert_peak();
+	CHECK(peak > want * 97 / 100 && peak <= want);
+	// The traffic after it: still loud while it lasts, and for FIRE_LOUD_HOLD_MS after
+	run(20000);
+	CHECK(sm.fire_loud.on && vol_set == radio_volume_percent(FIRE_ALERT_VOLUME_STEP));
+	hw.noise_on_ch = 0;
+	run(FIRE_LOUD_HOLD_MS - 1000);
+	CHECK(sm.fire_loud.on);
+	run(2000);
+	CHECK(!sm.fire_loud.on && !sm.view.fire.loud && vol_set == 0);
+
+	// A key gives the volume set back at once
+	page_feed();
+	hw.noise_on_ch = 30;
+	CHECK(paged(sm.view.fire.seq) && sm.fire_loud.on);
+	req(RREQ_FIRE_QUIET, 0);
+	run(100);
+	CHECK(!sm.fire_loud.on && vol_set == 0);
+	hw.noise_on_ch = 0;
+	run(2000);
+
+	// So does a volume change (the new level)
+	page_feed();
+	hw.noise_on_ch = 30;
+	CHECK(paged(sm.view.fire.seq) && sm.fire_loud.on);
+	req(RREQ_VOLUME, 3);
+	run(100);
+	CHECK(!sm.fire_loud.on && vol_set == radio_volume_percent(3));
+	req(RREQ_VOLUME, 0);
+	hw.noise_on_ch = 0;
+	run(2000);
+
+	// Endless traffic: let go after FIRE_LOUD_MAX_MS
+	page_feed();
+	hw.noise_on_ch = 30;
+	CHECK(paged(sm.view.fire.seq) && sm.fire_loud.on);
+	run(FIRE_LOUD_MAX_MS - 5000);
+	CHECK(sm.fire_loud.on);
+	run(6000);
+	CHECK(!sm.fire_loud.on && vol_set == 0);
+	hw.noise_on_ch = 0;
+	run(2000);
+
+	// Not all the way down: only the alert is louder, the traffic plays at the volume set
+	req(RREQ_VOLUME, 4);
+	run(200);
+	page_feed();
+	hw.noise_on_ch = 30;
+	CHECK(paged(sm.view.fire.seq));
+	CHECK(!sm.fire_loud.on && vol_set == radio_volume_percent(4));
+	hw.noise_on_ch = 0;
+	run(2000);
+
+	fake_radio.volume = NULL;
+	fake_power.volume = NULL;
+	memset(flash_mem, 0xFF, sizeof flash_mem);
+	cp_serial++;
+	run(200);
+	fake_afsk = saved;
+}
 #endif
 
 int main(void)
 {
 #if CONFIG_FIRE_TONES
 	test_fire_scan();
+	test_fire_loud();
 #endif
 #if CONFIG_MDC1200
 	test_mdc_ptt_id();
