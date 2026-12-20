@@ -7,7 +7,8 @@
 # The programming cable's UART0 carries the host link and PPP (platform/hrc7000/config.mk).
 # The 240x320 panel at full resolution in 16 colors (display_dm32.c, board.mk). The 16x32 font is the large class's
 # channel name; text is anti-aliased, and lists and labels are one size up (9x18)
-CONFIG_DSTAR ?= y
+# D-STAR's voice is the software MBE core (CONFIG_IMBE, with P25): on with it, off in a build without P25 (no-DMR)
+CONFIG_DSTAR ?= $(CONFIG_IMBE)
 CONFIG_FONT_XL ?= y	# N2UGS: 16x32 extra-large font kept (Jer needs it)
 CONFIG_DMR_REPLAY ?= $(CONFIG_DMR)
 # The default image omits the single-frequency repeater to save main RAM.
