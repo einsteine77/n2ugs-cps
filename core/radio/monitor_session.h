@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef DM32_MONITOR_SESSION_H
-#define DM32_MONITOR_SESSION_H
+#ifndef RFOUNDRY_MONITOR_SESSION_H
+#define RFOUNDRY_MONITOR_SESSION_H
 #include "monitor_cw.h"
 /*
  * Radio-task adapter contract.

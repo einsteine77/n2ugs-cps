@@ -4842,7 +4842,7 @@ static void test_sig_fm(void)
 	req(RREQ_PTT, 0);
 	run(300);
 	board.radio = &fake_radio;
-	// ... and on a board whose beeps can't sound on air (the DM-32UV's codec plays no speaker PCM in FM TX): the tone
+	// ... and on a board whose beeps can't sound on air (a codec that plays no speaker PCM in FM TX): the tone
 	// plays before keying, once, and the radio keys when it is over
 	uint32_t caps = board.caps;
 	board.caps |= CAP_BEEP_NOT_ON_AIR;
@@ -4867,7 +4867,7 @@ static void test_sig_fm(void)
 	req(RREQ_PTT, 0);
 	run(1000);
 	CHECK(hw.tx_calls == keys && sm.view.state != RS_TX);
-	// ... and on such a board with a sidetone (the DM-32UV): a speaker-only start tone still plays before keying
+	// ... and on such a board with a sidetone: a speaker-only start tone still plays before keying
 	board.radio = &radio_side;
 	start();
 	signaling(set_sig_begin_local);

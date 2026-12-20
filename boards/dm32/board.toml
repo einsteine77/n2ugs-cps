@@ -40,6 +40,12 @@ release = "stable"
 # The Baofeng serial updater erases the whole application area before it writes (hardware-dm32.md 13.2 step 7), so
 # the codec can't be kept across an update: every flash merges it again. The platform's two "sectors", the application
 # and the codec slot (boards/dm32/memory.ld), let manifests say where the codec goes
+# The N2UGS release build (.github/workflows/n2ugs-release.yml reads it from here); tools/ci.sh builds it too
+[ci]
+extra = [
+	{ name = "n2ugs", make = ["CONFIG_M17=y", "CONFIG_MDC1200=y"] },
+]
+
 [flash]
 family = "serial-loader"
 keep_codec = false

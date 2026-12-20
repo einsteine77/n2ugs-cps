@@ -13,8 +13,8 @@ Code: `core/aprs/aprs_map.c` (the format: open, check, walk; host tested in `tes
 
 ## 1. Where it lives
 
-The last 2 MiB of the open-firmware flash image: on the DM-32UV, data flash 0xD00000 to 0xEFFFFF (CPS image
-0x600000 to 0x7FFFFF, `APRS_MAP_MAX`). The ID database ends below it: the CPS caps it at image 0x600000 (about
+The last 2 MiB of the open-firmware flash image (CPS image 0x600000 to 0x7FFFFF, `APRS_MAP_MAX`); where that is in a
+radio's data flash is on its hardware page ([feature-matrix.md](../feature-matrix.md) lists the radios). The ID database ends below it: the CPS caps it at image 0x600000 (about
 5.4 MiB). A radio whose image is shorter than twice the map area has no map.
 
 The CPS writes only the 4 KB blocks that changed, the header block last, then `codeplug_written()`; the screen

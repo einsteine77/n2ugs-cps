@@ -32,7 +32,7 @@ export function packBootImage(rgba) {
 	return image;
 }
 
-// DM-32UV color splash, in three unused sectors of the open-firmware EEPROM image.
+// The 16-color splash, in three unused sectors of the open-firmware EEPROM image.
 // RFB1, CRC32 of the legacy image, CRC32 of the color payload, 16 little-endian
 // RGB565 colors, then 128 rows of 4-bit palette indexes (high nibble first).
 export const BOOT_COLOR_EDGE = 128;

@@ -57,7 +57,7 @@ builds).
 there. The editor's Radio tab now reads and writes them too (Buttons): a row per key, its press and its hold, from the
 `keyfn_t` list. A function a slot can't take (Monitor and Tone burst have no hold, nor a home key's press; Emergency is
 hold only) isn't offered. An untouched image keeps its slots byte for byte; a change writes the layout 2 marker and all
-nine roles. The DM-32UV's roles: SK1, SK2, then the home keys P1 and P2 (`boards/dm32/board.c`).
+nine roles. A board names its roles in `board_t`: the side keys (`side_keys`), then the home keys (`home_keys`).
 
 **Up/Down on Home** (key 0x8002: 0 channel, 1 zone, 2 talk target) and **Auto lock** (0x8003: seconds, 0 never) live in
 the radio's own settings. When a codeplug lands (the key slots' reload, `ui_svc_storage.c` `w2_ui_keys`) a present key
@@ -160,8 +160,8 @@ work (`docs/spec/p25-trunking.md`, `docs/spec/dmr-trunking.md`).
   when some system is trunked; older readers stop before it. Without it a trunked system finds its system through its
   first talkgroup, then by type and name. Changing a system's protocol away from trunked, or deleting it, deletes its
   system on the channel-mode layer once no channel uses it.
-- **Limits** (the firmware's, shown in the box): P25 is Phase 1 only (TDMA voice channels are not followed) and the
-  DM-32UV tunes VHF and UHF only; DMR is ETSI Tier III only (not Capacity Plus, Connect Plus or XPT).
+- **Limits** (the firmware's, shown in the box): P25 is Phase 1 only (TDMA voice channels are not followed), the
+  radio tunes only its own bands; DMR is ETSI Tier III only (not Capacity Plus, Connect Plus or XPT).
 
 Tests: `site/tests/w2wfp.test.mjs` (a P25 trunked system, its control channel and talkgroups through a save and a read,
 the link kept after its system is renamed).
@@ -232,14 +232,14 @@ Tests: `tests/host/nxdnTest.c` testRtch (an RTCH call heard whole, its masks; RC
 
 ## 13. NXDN header repeated on repeater channels
 
-Seen on the NXR-810: with RDCH the repeater reacted only when the DM-32 let go of PTT, as if it caught the release
+Seen on the NXR-810: with RDCH the repeater reacted only when the radio let go of PTT, as if it caught the release
 frame and not the start of the call. On a split channel (TX and RX frequencies differ: `cfg.split`) the header frame
 now goes three times (`nxdn_call_tx_t.extra_heads` = 2) after the preamble, so a receiver that misses the first while
 the transmitter's synthesizer moves to the TX frequency still gets one. Receivers take the call once (tests/host/nxdnTest.c).
 
 ## 14. NXDN 4800 through the FM path (test)
 
-Measured on the SDR (2026-11-24): the DM-32's NXDN 4800 signal is about 8.5 kHz wide against an NX-5300's 4.7 kHz.
+Measured on the SDR (2026-11-24): an HR_C7000 radio's NXDN 4800 signal is about 8.5 kHz wide against an NX-5300's 4.7 kHz.
 The HR_C7000's 4FSK path sends 2400 symbols/s as doubled 4800 symbols/s through its DMR pulse filter, whose
 response reaches about 2.9 kHz from the carrier where NXDN's reaches 1.4 kHz. A deviation change can't fix that, and
 the modulator takes four levels only, so shaping in the symbol stream can't either.
@@ -277,13 +277,13 @@ later look.
 - **Night mode**: a key function, Night mode (`KEYFN_NIGHT` 20, `ACT_NIGHT`), on a press or a hold; it is last in the
   radio's own key menus. It toggles the screen between its colors and every color as its brightness in one hue, red or
   green (key 0x8010), with the backlight at its own level (key 0x8011, percent, 20 when absent). It works with the keys
-  locked. RAM only: off at power up. On a 16-color panel (the DM-32UV) the palette is tinted as it is sent
+  locked. RAM only: off at power up. On a 16-color panel the palette is tinted as it is sent
   (`gfx_night`), so drawing and screen captures keep the true colors; a 1 bpp or 16 bpp panel only dims. The editor
   puts Night mode on SK2's hold when a color is picked and SK2's hold is Default or Nothing.
 
 ## 16. W2WFP RadioWorks logo
 
-- The start screen (`W2WFP_LOGO`, set in boards/dm32/config.mk): the mark (the tower in the navy and gold disc, 140 px,
+- The start screen (`W2WFP_LOGO`, set in a board's `config.mk`): the mark (the tower in the navy and gold disc, 140 px,
   `core/ui/w2wfp_logo.h`, 1.6 KB of flash run-length coded in navy, gold and white), "W2WFP" and "RadioWorks" in the
   radio's fonts, the owner's boot lines small under them, and the board, version and "RadioFoundry" along the foot.
   Key 0x8005: 0 (or absent) this screen, 1 the boot text large, 2 RadioFoundry's. `tools/w2wfp/logo_c.py` makes the
@@ -546,14 +546,14 @@ in use stays until it is left.
 
 ## 22. NXDN through Kenwood repeaters, update 20
 
-- **RTCH direction bit.** A DM-32 on the Repeater (RTCH) frame type now sends LICH direction bit 1, the value this
+- **RTCH direction bit.** A radio on the Repeater (RTCH) frame type now sends LICH direction bit 1, the value this
   firmware's constants call outbound. A Kenwood NXR-810's own output read here as direction 0 ("RTCH in" on the
-  diagnosis line), and it ignored the DM-32's RTCH sent with 0, as it would another repeater's output. Tested on the
-  repeater (2026-11-27): no difference, the NXR still ignores RTCH from the DM-32. Direct (RDCH) is the setting for
+  diagnosis line), and it ignored the radio's RTCH sent with 0, as it would another repeater's output. Tested on the
+  repeater (2026-11-27): no difference, the NXR still ignores RTCH from the radio. Direct (RDCH) is the setting for
   the NXR-810, and with it the ID passes both ways. The "no ID through the repeater" seen before was the test set-up:
   with the two radios side by side, the one transmitting on the input desensed the other's receiver on the output, so
   neither heard the repeater repeat the other. Radios a room apart see each other's IDs.
-- **Fast late entry.** Through a repeater the DM-32 often misses the header and joins late. It used to hold the voice
+- **Fast late entry.** Through a repeater the radio often misses the header and joins late. It used to hold the voice
   until a whole superframe's SACCH had brought the VCALL (320-640 ms, and longer after a SACCH error). Where every call
   of the RAN is played (no group squelch: Use Group IDs off), a late entry now plays its voice at once, taken as clear
   voice of the channel's rate, and the caller's ID fills in when the VCALL arrives; a VCALL that says the call is
@@ -569,14 +569,14 @@ their 16-bit big-endian sum. The format is as published by others who decode it;
 placement were checked against DSD-FME logs of an NX-5300 and a dispatch
 console. The meaning of `82 04` is not published; it is sent as the radios send it.
 
-- **What the DM-32 sends** (`nxdn_call.c`): in the first superframe, the first two frames' FACCH1 carry the four
+- **What the radio sends** (`nxdn_call.c`): in the first superframe, the first two frames' FACCH1 carry the four
   segments (two each, both halves stolen, as a Kenwood's first superframe does), so a receiver has the name at once.
   After that the SACCH superframes alternate: the VCALL, then the next segment, so a late entry still finds a VCALL
   every second superframe (640 ms at most) and the whole alias comes round every eight. The first superframe's two
   frames carry no voice: the call is 160 ms longer for the same speech.
 - **Setting**: Radio tab, **NXDN alias** (key 0x8026, up to 14 printable ASCII characters; blank sends none). Sent with
   clear calls only: an alias in the clear would name an encrypted caller. One alias for the radio, every NXDN channel.
-- **Receive**: the DM-32 ignores aliases it hears for now (to do: show a Kenwood's alias as the caller's name).
+- **Receive**: the radio ignores aliases it hears for now (to do: show a Kenwood's alias as the caller's name).
 
 Tests: `tests/host/nxdnTest.c` testAlias (the block and its sum, the segments, a call's frames and superframes, the
 voice whole, and a call without an alias as before).
@@ -584,7 +584,7 @@ voice whole, and a call without an alias as before).
 ## 24. NXDN talk confirmation, update 20
 
 A Kenwood shows that a repeater took its call by a light after PTT is let go. The NXR-810 ends each repeated call
-with TX_REL frames that carry the talker's unit ID. The DM-32 now watches for them:
+with TX_REL frames that carry the talker's unit ID. The radio now watches for them:
 
 - **Receive** (`nxdn_call.c`): every TX_REL heard, in or out of a call, leaves its source and a count
   (`nxdn_call_rx_t.rel_src`, `rel_count`), shown in the NXDN view (`rel_src`, `rel_seq`, with our `unit_id`).
@@ -843,14 +843,14 @@ with, so Install and Update need no build service and no custom build.
   RadioFoundry's copyright, as MIT asks. What tools and the flasher recognize the firmware by (the host link's
   description, the image's marker) is unchanged.
 - **Support line** (`W2_SUPPORT_URL`): About's "Support the project:" line, left out while it is empty.
-- **The shipped firmware** (`.github/workflows/w2wfp-dm32.yml`): the site job takes the firmware job's image as
-  `static/firmware/radioworks_dm32.bin` with `static/firmware/bundled.json` (`tools/w2wfp/bundle_firmware.py`: name,
+- **The shipped firmware** (W2WFP's own workflow, not in this repository): the site job takes the firmware job's image as
+  `static/firmware/radioworks_<board>.bin` with `static/firmware/bundled.json` (`tools/w2wfp/bundle_firmware.py`: name,
   board, version from `git describe`, commit, size, SHA-256). Neither is committed (`.gitignore`).
 - **Flasher** (`site/static/js/flasher/app.js`): `bundledFor` reads `bundled.json` once. For its radio the build
   step has nothing to choose ("This program comes with RadioWorks Firmware ... Select Next"), and `requestBuild`
   (Install and Update) loads the shipped image, checks its size and SHA-256 and the board's checks (`verify`), instead
   of asking the build service. A version link, or "Use my own firmware build", still works as before.
-- **Releases**: a `v*` tag runs the workflow and publishes a GitHub release with `radioworks_dm32.bin` and the CPS
+- **Releases**: a `v*` tag runs the workflow and publishes a GitHub release with `radioworks_<board>.bin` and the CPS
   installer and portable program.
 
 Tests: `site/tests/buildfit.test.mjs` (the shipped firmware's failure shows like a build's); `tools/w2wfp/

@@ -131,7 +131,7 @@ export function encodeChannel(c, r, memory = false) {
 	putFreq(r, 0x10, c.rxHz);
 	putFreq(r, 0x14, c.txHz);
 	r[0x18] = c.mode === "dmr" ? 1 : 0;
-	// Named DMR memory extension used by the DM32 firmware; the VFO uses these bytes for offset/step.
+	// Named DMR memory extension used by the open firmware; the VFO uses these bytes for offset/step.
 	const priv = c.dmrPrivacy ?? (c.dmrAesKid ? DMR_PRIV.aes : DMR_PRIV.default);
 	const aes128 = memory && !c.kind && c.mode === "dmr" && priv === DMR_PRIV.aes128;
 	if (memory && !c.kind && c.mode === "dmr" && priv > DMR_PRIV.default && priv <= DMR_PRIV.aes128) {

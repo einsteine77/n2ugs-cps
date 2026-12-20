@@ -414,8 +414,7 @@ Your radio's section in the [Radio reference](23-radios.md) says which way appli
 
 On a build with startup image support, choose **Change Startup Image** in the web installer to open the Codeplug
 Editor at the **Radio** tab. Read from the radio, select a PNG, JPEG, or WebP in **Startup image**, and write the codeplug.
-Current DM-32UV firmware displays a 128 × 128 image with up to 16 colors. Older
-firmware with custom startup images displays the four-shade version using
-the current theme. **Settings
+This firmware displays the 64 × 64 four-shade version using the current theme; the 128 × 128 color
+image of other builds isn't shown, because its area holds the fire tone table. **Settings
 → My radio → Preview splash** shows what will appear at startup. Restore the
 built-in screen in the same editor field.

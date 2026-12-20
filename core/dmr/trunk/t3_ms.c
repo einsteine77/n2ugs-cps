@@ -2,7 +2,7 @@
 // Copyright (c) 2026 The RadioFoundry Authors
 // The DMR Tier III mobile station engine (t3_ms.h, docs/spec/dmr-trunking.md)
 //
-// Connect Plus listen-only following (T3_OPT_CONNECT_PLUS) added for the DM-32UV fork:
+// Connect Plus listen-only following (T3_OPT_CONNECT_PLUS) added for the N2UGS fork:
 // Copyright (c) 2026 Jeremy Medinac N2UGS. Those parts depend on cp_pdu.{h,c}, which are GPL-3.0-or-later, so a
 // build with them is GPL as a whole; they are marked "Connect Plus" below.
 #include <string.h>

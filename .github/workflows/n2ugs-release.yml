@@ -2,10 +2,11 @@
 # Copyright (c) 2026 The RadioFoundry Authors
 # Copyright (c) 2026 N2UGS
 #
-# N2UGS firmware releases for the Baofeng DM-32UV. Push a tag named vYYYY.MM.DD-cpNN (an optional suffix after it,
-# like -fw, is fine) and this builds the DM-32UV image with the N2UGS settings (M17, MDC-1200, fire tones), checks
+# N2UGS firmware releases. Push a tag named vYYYY.MM.DD-cpNN (an optional suffix after it, like -fw, is fine) and
+# this builds the image of the board whose board.toml [ci] has the extra configuration named n2ugs, with its make
+# settings (M17, MDC-1200, fire tones), checks
 # every task's stack, runs the decoder host tests, packages it with tools/release.py (the .bin, its manifest and
-# SHA256SUMS, named like rfoundry-dm32-2026.12.02-cp13-n2ugs.bin) and attaches it, with the offline codeplug editor
+# SHA256SUMS, named like rfoundry-<board>-2026.12.02-cp13-n2ugs.bin) and attaches it, with the offline codeplug editor
 # from main, to the GitHub release for the tag (created when missing). The AMBE codec is never part of it.
 #
 # Every push to firmware-source is built and checked the same way, without publishing. A tag ending in -test (v2026.12.02-cp14-test) publishes to a draft release instead, to try a release out. Run it by
@@ -22,7 +23,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version, like 2026.12.02-cp14 (the image is named rfoundry-dm32-<version>-n2ugs.bin)"
+        description: "Version, like 2026.12.02-cp14 (the image is named rfoundry-<board>-<version>-n2ugs.bin)"
         required: true
       publish:
         description: "Attach the files to a draft release for this version"
@@ -38,7 +39,7 @@ concurrency:
 
 jobs:
   firmware:
-    name: DM-32UV firmware
+    name: N2UGS firmware
     runs-on: ubuntu-24.04
     permissions:
       contents: write   # the release, when publishing
@@ -104,15 +105,38 @@ jobs:
           ./fireToneTest
           ./mdc1200Test
 
-      - name: Build the DM-32UV image (N2UGS settings) and check its stacks
+      - name: The N2UGS board (board.toml [ci] extra n2ugs)
+        id: b
+        run: |
+          set -euo pipefail
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import glob, os, tomllib
+          hits = []
+          for p in sorted(glob.glob("boards/*/board.toml")):
+              with open(p, "rb") as f:
+                  for e in tomllib.load(f).get("ci", {}).get("extra", []):
+                      if e["name"] == "n2ugs":
+                          hits.append((os.path.basename(os.path.dirname(p)), e["make"]))
+          if len(hits) != 1:
+              raise SystemExit("::error::%d boards have a [ci] extra named n2ugs, need 1" % len(hits))
+          with open(os.path.join("boards", hits[0][0], "board.toml"), "rb") as f:
+              name = tomllib.load(f)["name"]
+          print("board=%s" % hits[0][0])
+          print("make=%s" % " ".join(hits[0][1]))
+          print("name=%s" % name)
+          PY
+
+      - name: Build the N2UGS image and check its stacks
         env:
+          BOARD: ${{ steps.b.outputs.board }}
+          MAKE_ARGS: ${{ steps.b.outputs.make }}
           RUN: ${{ steps.tc.outputs.run }}
           RELEASE: ${{ steps.v.outputs.release }}
         run: |
           set -euo pipefail
           run=()
           [ -z "$RUN" ] || run=("$RUN")   # the csky-elf image's run.sh, or nothing with the compiler on the runner
-          opts=(BOARD=dm32 CONFIG_M17=y CONFIG_MDC1200=y)
+          read -r -a opts <<< "BOARD=$BOARD $MAKE_ARGS"
           opts+=(RFOUNDRY_RELEASE="$RELEASE")
           "${run[@]}" make "${opts[@]}" -j"$(nproc)"
           "${run[@]}" make "${opts[@]}" stack-check   # the same settings: it doesn't relink a different image
@@ -123,9 +147,10 @@ jobs:
       - name: Package
         env:
           VERSION: ${{ steps.v.outputs.version }}
+          BOARD: ${{ steps.b.outputs.board }}
         run: |
           set -euo pipefail
-          python3 tools/release.py --board dm32 --version "$VERSION" --out dist --features "$(cat features.txt)"
+          python3 tools/release.py --board "$BOARD" --version "$VERSION" --out dist --features "$(cat features.txt)"
           # the offline codeplug editor, from the site on main, when it's there
           git show origin/main:downloads/dm32-codeplug-editor-offline.zip > dist/dm32-codeplug-editor-offline.zip 2>/dev/null ||
             rm -f dist/dm32-codeplug-editor-offline.zip
@@ -134,7 +159,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
         with:
-          name: n2ugs-dm32-${{ steps.v.outputs.version }}
+          name: n2ugs-${{ steps.b.outputs.board }}-${{ steps.v.outputs.version }}
           path: dist/
           if-no-files-found: error
 
@@ -145,17 +170,19 @@ jobs:
           TAG: ${{ steps.v.outputs.tag }}
           VERSION: ${{ steps.v.outputs.version }}
           DRAFT: ${{ steps.v.outputs.draft }}
+          BOARD: ${{ steps.b.outputs.board }}
+          RADIO: ${{ steps.b.outputs.name }}
         run: |
           set -euo pipefail
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber
             echo "Attached to the existing release $TAG"
           else
-            notes="N2UGS firmware $VERSION for the Baofeng DM-32UV, built from \`$(git rev-parse --short HEAD)\` on the firmware-source branch.
+            notes="N2UGS firmware $VERSION for the $RADIO, built from \`$(git rev-parse --short HEAD)\` on the firmware-source branch.
 
           Online CPS and flasher: https://www.flashmydm32.com/
 
-          Flash \`rfoundry-dm32-$VERSION.bin\` first, then write your codeplug. The image does not include the AMBE codec; the radio keeps its own."
+          Flash \`rfoundry-$BOARD-$VERSION.bin\` first, then write your codeplug. The image does not include the AMBE codec; the radio keeps its own."
             args=(--title "N2UGS firmware $VERSION" --notes "$notes")
             if [ "$DRAFT" = true ]; then
               args+=(--draft --target "$GITHUB_SHA")

@@ -1989,7 +1989,7 @@ static struct {
 	const int16_t *s;
 	size_t n, pos;
 	int starts, stops, refuse;
-	bool paced;		// 256 samples every 32 ms, as the DM-32UV delivers them, not all that is queued at once
+	bool paced;		// 256 samples every 32 ms, as a paced audio path delivers them, not all that is queued at once
 	uint32_t paced_ms;	// when pacing started
 	size_t paced_given;
 #if CONFIG_DUAL_WATCH
@@ -2017,7 +2017,7 @@ static uint16_t b_rx_read(int16_t *buf, uint16_t max)
 	uint16_t k = 0;
 #if CONFIG_DUAL_WATCH
 	if (brx.timed) {
-		// The DM-32UV delivers 256 samples every 32 ms. The signal on air keeps moving across retunes.
+		// A paced audio path delivers 256 samples every 32 ms. The signal on air keeps moving across retunes.
 		size_t ready = ((now - brx.capture_ms) / 32u) * 256u;
 		while (k < max && brx.captured < ready) {
 			int32_t i = (int32_t)(brx.capture_ms - brx.air_ms) * 8 + (int32_t)brx.captured++;

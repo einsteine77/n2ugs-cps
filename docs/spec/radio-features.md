@@ -340,7 +340,7 @@ the debug link's SETTING op 29 sets it in RAM only.
 | Board | FM | DMR |
 |---|---|---|
 | with `hal_radio_t.mic_gain` (HR_C7000 boards) | the board's FM level for the channel bandwidth plus (step - 5) x 2 dB, written into the modem's mic gain at each FM transmit start | the board's DMR level plus the same offset, at each DMR entry and DMR transmit start; the samples to the vocoder are not scaled |
-| without it (including the DM-32UV) | not changed | the mic samples are scaled before the vocoder (`ambeVoiceSetMicGain`); positive gain is capped by the peak of each PCM block |
+| without it | not changed | the mic samples are scaled before the vocoder (`ambeVoiceSetMicGain`); positive gain is capped by the peak of each PCM block |
 
 The board only stores the offset in the hook; a change takes effect at the next transmission. On an HR_C7000 radio
 the register is clamped to 0-42 dB (`hrc7000_mic_db`). The VOX meter reads the same codec ADC, so on these radios
@@ -791,7 +791,7 @@ A board may list receive-only ranges past its rated bands: the last `board_t.rx_
 
 | Rule | Detail |
 |---|---|
-| Setting | **Tools > RX past bands** toggles it directly; the same switch remains in Settings > Advanced. Stored in `settings_t.cp_flags`; a factory reset returns it to the default selected by `CONFIG_RX_EXT_ON` (the DM-32UV sets it off). Both rows are hidden on a board with no range. Older stored settings take an enabled default once when such a build first loads them; an owner's explicit On or Off choice survives later boots. |
+| Setting | **Tools > RX past bands** toggles it directly; the same switch remains in Settings > Advanced. Stored in `settings_t.cp_flags`; a factory reset returns it to the default selected by `CONFIG_RX_EXT_ON` (a board's `config.mk` may set it off). Both rows are hidden on a board with no range. Older stored settings take an enabled default once when such a build first loads them; an owner's explicit On or Off choice survives later boots. |
 | Table | Everything that reads the bands uses `board_band_count()`: the VFO's tuning and wrap, the keypad entry, VFO scan, the channel editor, `rigctld` and the debug link's `bands=`. |
 | Transmit | Never: `board_in_band(hz, true)` skips the entries, so PTT gives `TXDENY_BAND`. |
 | Modes | Every mode the build runs, in the VFO and on stored channels alike; the extension is receive-only, and that is the whole of it. The listen-band rules (AM in the air band, the broadcast receiver) don't apply there. |

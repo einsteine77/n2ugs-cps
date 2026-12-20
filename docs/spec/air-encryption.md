@@ -162,7 +162,7 @@ matching algorithm, ID and key length when the channel is tuned.
 | `aesTest` | AES-128 and AES-256 against FIPS 197 C.1/C.3, and OFB-AES256 against SP 800-38A F.4.5 |
 | `voiceCipherTest` | P25: the MI LFSR and the 18 frame masks of a superframe against OP25's. NXDN: the 32 VCH of TS 1-D 7.2.1.3 from the TS 1-A tone pattern, the IV LFSR, a corrected channel error, the VCALL_IV layout |
 | `p25EngineTestAes` | An encrypted call over many superframes in order; a wrong key; another key id; no key; PTT refused without a key; a late entry |
-| `dmrAesTest` | DMR: the AES-128 PI parameters from a stock DM-32UV report and its OpenSSL OFB keystream, three superframes of a public AES-256 recording, a superframe lost and told by the slot counter, TX to RX, late entry (the next MI in the AMBE bits, Golay-corrected) |
+| `dmrAesTest` | DMR: the AES-128 PI parameters from a stock radio's report and its OpenSSL OFB keystream, three superframes of a public AES-256 recording, a superframe lost and told by the slot counter, TX to RX, late entry (the next MI in the AMBE bits, Golay-corrected) |
 | `dmrCallTestAes` | DMR through the call stack: the PI header after the voice LC headers, encrypted bursts the key decrypts, a receiver with the key ID plays them, another key ID or no key never does, the key ID without its key refuses PTT, late entry (burst F's single block and the superframe's MI fragments start a receiver that never heard the PI header; another key ID or no single block stays silent) |
 | `nxdnEngineTestAes` | The same at 4800 and 9600 bit/s; the late entry decrypts from the next session, every frame right |
 | `radioCoreTestP25`, `radioCoreTestNxdn` | A stored channel with AES and a keyring: plays, another key id is silent, PTT sends encrypted (a far radio with the key hears it, one without does not), a key missing from the keyring refuses PTT |
@@ -213,4 +213,5 @@ algorithms share the burst-position and late-entry checks and use separate keyri
 
 AES-256 was checked against a public recording over 10 superframes. For AES-128, a stock radio report supplied
 ALG 0x24, key ID 98 and the PI and late-entry parameters. The host tests compare the derived keystream with OpenSSL
-and simulate both receive paths. Over-the-air interoperability of this build remains unverified. [Stock capture report](https://github.com/donttellmeimcute/DM32-nxdn-p25/issues/47#issuecomment-7050380617)
+and simulate both receive paths. Over-the-air interoperability of this build remains unverified. The stock capture report is cited on the page of the
+radio it was taken from ([feature-matrix.md](../feature-matrix.md) lists the radios and their pages).

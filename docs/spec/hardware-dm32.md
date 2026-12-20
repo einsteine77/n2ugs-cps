@@ -1275,6 +1275,7 @@ For the USB audio design ([usb-audio.md](usb-audio.md) 2). Not measured.
 | 0x278000 – 0x6DBFFF | contact database (50 000 entries) | never write |
 | 0x6DC000 – 0xFFFFFF | the radio's own, purpose undocumented: most likely voice recordings and an extended contact database (unverified) | the original firmware may overwrite anything here |
 | 0x700000 – 0xFFFFFF | RadioFoundry's data (open-firmware codeplug image at 0x700000, section 17) | see caveat in the row above |
+| 0xD00000 – 0xEFFFFF | the APRS Map's street map: the last 2 MiB of the open-firmware image (image 0x600000 – 0x7FFFFF, [aprs-map.md](aprs-map.md) 1) | written by the CPS's APRS Map page |
 | 0x710000 (0x175 bytes) | a decoded calibration copy left by an earlier firmware (header 00 40 00 47 FF FF FF FF) | read only if no factory page is found |
 
 The vendor CPS protocol on UART0 (115200) is a raw 24-bit window on this flash: `52 addr3 len2` reads, `57 addr3 00 10
@@ -1605,6 +1606,12 @@ transmission). Checked on this radio against the SDR bench, at the lowest power,
 
 Not checked: a call with a radio of another make, a live trunked system, sensitivity, and the receive copy's
 calibration (modem-hrc7000.md 10.4).
+
+### 17.4 DMR AES-128 parameters
+
+The AES-128 values of [air-encryption.md](air-encryption.md) (ALG 0x24, key ID 98, the PI and late-entry parameters)
+come from a report taken with this radio's stock firmware:
+[stock capture report](https://github.com/donttellmeimcute/DM32-nxdn-p25/issues/47#issuecomment-7050380617).
 
 ## Receive past the rated bands
 

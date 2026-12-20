@@ -2081,12 +2081,13 @@ __attribute__((unused)) static uint32_t permit_hold_max(const radio_sm_t *sm)
 	return PERMIT_HOLD_MAX_MS;
 }
 
-// FM: the start tone set to the speaker plays before the radio keys on a board that can't sound it on air (the
-// DM-32UV mutes its speaker as the transmitter comes up, so a tone at the key was heard only now and then)
+// FM: the start tone set to the speaker plays before the radio keys on a board that can't sound it on air (a
+// radio that mutes its speaker as the transmitter comes up, so a tone at the key was heard only now and then)
 __attribute__((unused)) static bool fm_begin_early(const radio_sm_t *sm)
 {
 	// A board with a sidetone hears a start tone that also goes on air through it (lead_side): only a speaker-only
-	// tone plays early there. The DM-32UV has one, so excluding every sidetone board left it playing at the key
+	// tone plays early there. A board that mutes its speaker can have a sidetone too, so excluding every sidetone
+	// board left its tone at the key
 	uint8_t out = sig_out(sm, SIG_EV_BEGIN);
 	return CONFIG_SIG_TONES && permit_before_key(sm) && out != SIG_OUT_DEFAULT && !sm->host_audio &&
 	       !(board.radio->tx_tone_side != NULL && sig_out_air(out, SIG_EV_BEGIN));
@@ -5946,7 +5947,7 @@ static void scan_start(radio_sm_t *sm, uint8_t kind, uint32_t lo_hz, uint32_t hi
 			hi_hz -= (hi_hz % step + step - offset) % step;
 		}
 #endif
-		// The lower end of the DM-32UV VHF band overlaps the AM airband.
+		// The lower end of a VHF band can overlap the AM airband.
 #if CONFIG_AM_RX && CONFIG_NXDN
 		if (sm->view.ch.mode == RADIO_MODE_NXDN && radio_am_tx_refused(lo_hz)) {
 			uint32_t step = sm->view.vfo_step_hz;
@@ -8208,7 +8209,7 @@ static uint16_t air_number(const radio_sm_t *sm)
 // the release frame goes out, then the channel is tuned again. Voice is silence for now: this checks the waveform ---
 #include "nxdn/nxdn_fm.h"
 #include "nxdn/nxdn_codeplug.h"
-#define W2_FM_AMP_DEFAULT	200	// a first guess: the AFSK path gave about 7 Hz of deviation per count at 25 kHz (dm32)
+#define W2_FM_AMP_DEFAULT	200	// a first guess: the AFSK path gave about 7 Hz of deviation per count at 25 kHz (an HR_C7000 radio)
 
 static nxdn_fm_t w2_fm;
 

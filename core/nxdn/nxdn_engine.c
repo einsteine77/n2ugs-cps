@@ -291,7 +291,7 @@ bool nxdn_engine_tx_prepare(nxdn_engine_t *e)
 #endif
 		// A subscriber unit sends inbound, direct or through a repeater (table 5.2-2). W2WFP (w2wfp.md 22): on RTCH
 		// the other direction bit. A Kenwood NXR repeater's own output reads here as "inbound", and it ignored the
-		// DM-32's RTCH sent with that bit, as a repeater would another repeater's output
+		// radio's RTCH sent with that bit, as a repeater would another repeater's output
 		nxdn_call_tx_begin(&e->tx, &v, e->cfg.tx_ran, e->cfg.repeater ? NXDN_DIR_OUTBOUND : NXDN_DIR_INBOUND,
 				   e->cfg.rate9600);
 		if (e->cfg.trunk || e->cfg.repeater)
