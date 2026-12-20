@@ -614,6 +614,7 @@ ifneq ($(call feature_on,SIG_TONES),)
   endif
 endif
 $(foreach f,FM_TX_TONES DTMF DTMF_PTTID VOX BATTERY_SAVE AM_RX APRS_AFSK,$(if $(and $(call feature_on,$(f)),$(if $(call feature_on,FM),,x)),$(error CONFIG_$(f)=y needs CONFIG_FM=y)))
+$(if $(and $(call feature_on,DTMF_PTTID),$(if $(call feature_on,DTMF),,x)),$(error CONFIG_DTMF_PTTID=y needs CONFIG_DTMF=y (it sends DTMF)))
 ifneq ($(call feature_on,AUDIO_PROBE),)
   ifeq ($(call feature_on,DEBUGLINK)$(call feature_on,DMR),yy)
   else
