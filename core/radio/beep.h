@@ -89,7 +89,8 @@ void beep_init(const hal_audio_t *audio);
 void beep_play(beep_t b, uint8_t level, bool shared);
 // Play a pattern given as steps (n up to BEEP_CUSTOM_MAX; 0 or a step list with no tone: nothing). The steps are copied,
 // so the caller's array may go. Two copies alternate: a pattern still playing is not rewritten under the audio side.
-// Built with CONFIG_SIG_TONES only
+// Built with the features that play one: the signaling tones, fire tone pages and the DTMF receive beeps
+#define BEEP_CUSTOM_ON	(CONFIG_SIG_TONES || CONFIG_FIRE_TONES || CONFIG_DTMF_RX)
 void beep_play_custom(const beep_seg_t *segs, uint8_t n, uint8_t level, bool shared);
 #if CONFIG_CW
 // Only local PCM. A zero-length message is a straight key with a two-second watchdog.

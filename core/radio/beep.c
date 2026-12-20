@@ -110,7 +110,7 @@ static int32_t cw_amp;
 static bool cw_manual;
 #endif
 
-#if CONFIG_SIG_TONES
+#if BEEP_CUSTOM_ON
 // Custom patterns (BEEP_CUSTOM): two copies, alternating
 static beep_seg_t cust[2][BEEP_CUSTOM_MAX];
 static uint8_t cust_n[2];
@@ -119,7 +119,7 @@ static uint8_t cust_next;
 
 // Handed from the radio task to the audio side
 static uint8_t req_pattern;
-#if CONFIG_SIG_TONES
+#if BEEP_CUSTOM_ON
 static uint8_t req_slot;
 #endif
 static uint8_t req_level;
@@ -204,7 +204,7 @@ bool beep_streaming(void)
 
 void beep_play(beep_t b, uint8_t level, bool shared)
 {
-	bool custom = CONFIG_SIG_TONES && b == BEEP_CUSTOM;
+	bool custom = BEEP_CUSTOM_ON && b == BEEP_CUSTOM;
 #if CONFIG_CW
 	custom = custom || b == BEEP_MORSE;
 #endif
@@ -248,7 +248,7 @@ void beep_play(beep_t b, uint8_t level, bool shared)
 	stats.played++;
 }
 
-#if CONFIG_SIG_TONES
+#if BEEP_CUSTOM_ON
 void beep_play_custom(const beep_seg_t *segs, uint8_t n, uint8_t level, bool shared)
 {
 	bool tone = false;
@@ -439,7 +439,7 @@ static bool tone_mix(int16_t *spk)
 			count = 0;
 		} else
 #endif
-#if CONFIG_SIG_TONES
+#if BEEP_CUSTOM_ON
 		if (cb_pattern == BEEP_CUSTOM) {
 			segs = cust[req_slot];
 			count = cust_n[req_slot];
