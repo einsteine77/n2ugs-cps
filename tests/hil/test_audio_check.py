@@ -50,10 +50,17 @@ def test_patterns_from_source():
     assert len(p["tx_permit"]) > 1 and all(hz > 0 for hz, _ in p["tx_permit"])
 
 
+def test_fire_alert_pattern():
+    # the fire tone page (N2UGS): one pager warble, 1.5 s, rung once
+    assert A.beep_patterns()["fire_alert"] == [(A.WARBLE_HZ, 1500)]
+
+
 def test_every_beep_clean():
     for name, segs in A.beep_patterns().items():
         if any(hz == A.SWEEP_HZ for hz, _ in segs):
             continue        # the speaker test's sweep: test_sweep_*
+        if any(hz == A.WARBLE_HZ for hz, _ in segs):
+            continue        # the fire tone alert's pager warble: test_fire_alert_pattern here, tests/host/fireAlertTest
         x, t0 = render(segs, echo=0.3)
         r = check(x, segs)
         assert not r.problems, name

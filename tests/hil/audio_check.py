@@ -40,16 +40,17 @@ GONE_DB = 20.0          # a tone within this of the floor is gone: a dropout, no
 DIRECT_DB = 10.0
 HARMONICS = 6           # harmonics of each tone kept out of the pop measure (the speaker distorts)
 SWEEP_HZ = -1           # beep_patterns' hz for the sweep segment (beep.h BEEP_HZ_SWEEP)
+WARBLE_HZ = -2          # beep_patterns' hz for a pager warble segment (beep.h BEEP_HZ_WARBLE, the fire tone alert)
 
 
 def beep_patterns(root=ROOT):
     """The beep patterns from core/radio/beep.c, so the tests copy none: {name: [(hz, ms), ...]} with the
-    debug link's names (BEEP_TX_PERMIT -> tx_permit); hz 0 is a silence, SWEEP_HZ the speaker test's sweep."""
+    debug link's names (BEEP_TX_PERMIT -> tx_permit); hz 0 is a silence, SWEEP_HZ the speaker test's sweep, WARBLE_HZ a pager warble."""
     src = open(os.path.join(root, "core", "radio", "beep.c")).read()
     tables = {}
     for name, body in re.findall(r"static const beep_seg_t (p_\w+)\[\]\s*=\s*\{(.*?)\};", src, re.S):
-        tables[name] = [(SWEEP_HZ if h == "BEEP_HZ_SWEEP" else int(h), int(m))
-                        for h, m in re.findall(r"\{\s*(\d+|BEEP_HZ_SWEEP)\s*,\s*(\d+)\s*\}", body)]
+        tables[name] = [({"BEEP_HZ_SWEEP": SWEEP_HZ, "BEEP_HZ_WARBLE": WARBLE_HZ}.get(h) or int(h), int(m))
+                        for h, m in re.findall(r"\{\s*(\d+|BEEP_HZ_SWEEP|BEEP_HZ_WARBLE)\s*,\s*(\d+)\s*\}", body)]
     out = {}
     for beep, table in re.findall(r"\[BEEP_(\w+)\]\s*=\s*PAT\((p_\w+)\)", src):
         out[beep.lower()] = tables[table]
