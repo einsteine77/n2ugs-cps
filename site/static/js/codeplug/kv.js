@@ -26,6 +26,33 @@ export const KEYS = [
 	{ name: "totWarnTone", key: 0x0004, type: "bool", size: 1, min: 0, max: 1 },
 	{ name: "batteryTone", key: 0x0005, type: "bool", size: 1, min: 0, max: 1 },
 	{ name: "txDenyTone", key: 0x0006, type: "bool", size: 1, min: 0, max: 1 },
+	// The N2UGS fork's (codeplug-settings.md 3): the radio's MDC-1200 unit ID, and the W2WFP build's keys at 0x7D01-0x7D37
+	// (once 0x8001-0x8037: the radio and the N2UGS Codeplug Editor move them). This editor has no fields for them yet;
+	// the rows keep their values whole and checked
+	{ name: "mdcId", key: 0x7E04, type: "uint", size: 2, min: 0, max: 0xFFFF },
+	{ name: "pttDelay", key: 0x7D01, type: "uint", size: 2, min: 0, max: 3000 },
+	{ name: "updownHome", key: 0x7D02, type: "enum", size: 1, min: 0, max: 2 },
+	{ name: "autoLock", key: 0x7D03, type: "uint", size: 2, min: 0, max: 3600 },
+	{ name: "homeLayout", key: 0x7D04, type: "enum", size: 1, min: 0, max: 1 },
+	{ name: "splash", key: 0x7D05, type: "enum", size: 1, min: 0, max: 2 },
+	{ name: "tgShow", key: 0x7D07, type: "enum", size: 1, min: 0, max: 2 },
+	{ name: "nxdnFm", key: 0x7D0C, type: "enum", size: 1, min: 0, max: 7 },
+	{ name: "nxdnFmAmp", key: 0x7D0D, type: "uint", size: 2, min: 0, max: 8000 },
+	{ name: "pttLocked", key: 0x7D0F, type: "enum", size: 1, min: 0, max: 1 },
+	{ name: "nightColor", key: 0x7D10, type: "enum", size: 1, min: 0, max: 1 },
+	{ name: "nightLevel", key: 0x7D11, type: "uint", size: 1, min: 1, max: 100 },
+	{ name: "scanResume", key: 0x7D23, type: "uint", size: 1, min: 0, max: 60 },
+	{ name: "scanShow", key: 0x7D24, type: "enum", size: 1, min: 0, max: 1 },
+	{ name: "talkConfirm", key: 0x7D27, type: "enum", size: 1, min: 0, max: 2 },
+	{ name: "displayStyle", key: 0x7D29, type: "enum", size: 1, min: 0, max: 3 },
+	{ name: "displayMode", key: 0x7D2A, type: "enum", size: 1, min: 0, max: 1 },
+	{ name: "utcOffset", key: 0x7D2B, type: "int", size: 1, min: -12, max: 14 },
+	{ name: "styleExtras", key: 0x7D2C, type: "enum", size: 1, min: 0, max: 7 },
+	{ name: "micSens", key: 0x7D2D, type: "enum", size: 1, min: 0, max: 2 },
+	{ name: "micGain", key: 0x7D2E, type: "uint", size: 1, min: 0, max: 10 },
+	{ name: "rxSens", key: 0x7D2F, type: "enum", size: 1, min: 0, max: 3 },
+	{ name: "eqRx", key: 0x7D30, type: "enum", size: 1, min: 0, max: 5 },
+	{ name: "eqTx", key: 0x7D31, type: "enum", size: 1, min: 0, max: 5 },
 ];
 export const KEY = Object.fromEntries(KEYS.map((k) => [k.name, k.key]));
 const SCALAR_MAX = 8;	// a scalar's widest value

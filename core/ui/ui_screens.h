@@ -150,8 +150,8 @@ typedef struct {
 	bool knob_lock;		// the volume knob does nothing while the keys are locked (Knob when locked Off)
 	bool night;		// W2WFP night mode on (w2wfp.md 15): RAM only, off at power up
 #if CONFIG_W2_STYLES
-	uint8_t w2_style;	// W2WFP display style (w2wfp.md 30): UI_W2_STYLE_*, the codeplug's key 0x8029
-	int8_t w2_utc_off;	// W2WFP: the clock's hours from UTC, -12..14 (key 0x802B)
+	uint8_t w2_style;	// W2WFP display style (w2wfp.md 30): UI_W2_STYLE_*, the codeplug's key 0x7D29
+	int8_t w2_utc_off;	// W2WFP: the clock's hours from UTC, -12..14 (key 0x7D2B)
 #endif
 	uint16_t auto_off_min;	// switch off after this long without use, 0 = never (Settings > Power saving)
 	uint16_t unread;	// unread messages

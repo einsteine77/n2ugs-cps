@@ -572,6 +572,7 @@ static void kv_load(radio_sm_t *sm, uint32_t now_ms)
 		(void)w.nxdn_fm;
 		sm->w2_fm_mode = 0;
 		sm->w2_fm_amp = w.nxdn_fm_amp;
+		sm->mdc_id = w.mdc_id;	// N2UGS: the radio's MDC-1200 unit ID (0 absent)
 		// W2WFP scan resume after transmit (w2wfp.md 19): absent is 5 s, as a Kenwood's
 		sm->w2_resume_ms = (uint16_t)((w.scan_resume_s == 0xFFu ? 5u : w.scan_resume_s) * 1000u);
 		// W2WFP NXDN talk confirmation (w2wfp.md 24, 31): on unless set off; never a tone. Simple mode: the LED only
@@ -7465,17 +7466,11 @@ static uint8_t *mdc_tone_buf(void)
 #endif
 }
 
-// The radio's own MDC-1200 ID: the codeplug's (CODEPLUG_KEY_MDC_ID), else the menu's FM roger MDC ID
+// The radio's own MDC-1200 ID: the codeplug's (CODEPLUG_KEY_FORK_MDC_ID, its row in radio_keys.h), else the menu's FM
+// roger MDC ID
 static uint16_t mdc_radio_id(const radio_sm_t *sm)
 {
-	uint8_t b[2];
-	if (codeplug_kv_get(CODEPLUG_KEY_MDC_ID, b, sizeof(b)) >= 2) {
-		uint16_t id = (uint16_t)(b[0] | (b[1] << 8));
-		if (id != 0) {
-			return id;
-		}
-	}
-	return sm->set.fm_roger_mdc_id;
+	return sm->mdc_id != 0 ? sm->mdc_id : sm->set.fm_roger_mdc_id;
 }
 
 // A channel's configured identity takes precedence over the radio's own ID; a channel set to send with no ID of its

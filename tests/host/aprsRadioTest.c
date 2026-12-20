@@ -325,10 +325,33 @@ static uint32_t cp_serial = 1;
 static char cp_path[2][10];		// the APRS record's path entries
 static uint8_t cp_ssid;			// ... and its SSID
 uint32_t codeplug_serial(void) { return cp_serial; }
-void codeplug_kv_begin(codeplug_kv_cursor_t *c, uint16_t lo, uint16_t hi) { (void)c; (void)lo; (void)hi; }	// no settings area
+// The settings area holds at most the radio's MDC-1200 ID (kv_mdc_id below), which the radio core's key rows walk to
+void codeplug_kv_begin(codeplug_kv_cursor_t *c, uint16_t lo, uint16_t hi)
+{
+	memset(c, 0, sizeof(*c));
+	c->lo = lo;
+	c->hi = hi;
+}
+int codeplug_kv_get(uint16_t key, void *buf, uint16_t max);
 int codeplug_kv_next(codeplug_kv_cursor_t *c, uint16_t *key, void *buf, uint16_t max)
-	{ (void)c; (void)key; (void)buf; (void)max; return -1; }
-uint8_t codeplug_kv_serial(void) { return 0; }
+{
+	if (c->done || CODEPLUG_KEY_FORK_MDC_ID < c->lo || CODEPLUG_KEY_FORK_MDC_ID > c->hi) {
+		return -1;
+	}
+	c->done = 1;
+	uint8_t v[2];
+	int n = codeplug_kv_get(CODEPLUG_KEY_FORK_MDC_ID, v, sizeof v);
+	if (n < 0) {
+		return -1;
+	}
+	*key = CODEPLUG_KEY_FORK_MDC_ID;
+	if (buf != NULL) {
+		memcpy(buf, v, max < (uint16_t)n ? max : (uint16_t)n);
+	}
+	return n;
+}
+static uint8_t kv_serial;	// moves when a test changes a key, as a write moves the area's
+uint8_t codeplug_kv_serial(void) { return kv_serial; }
 // W2WFP: the scan lists live in the settings area (w2wfp.md 18), which this test's fake codeplug has none of
 int codeplug_kv_get_at(uint16_t key, uint16_t offset, void *buf, uint16_t max)
 {
@@ -2375,6 +2398,8 @@ static void test_mdc_radio_id(void)
 {
 	mdc_channel(CODEPLUG_ANI_PRE, 0);
 	kv_mdc_id = 0x2468;
+	kv_serial++;	// a key written: the radio core reads its keys again at its next tick
+	radio_sm_tick(&sm, now);
 	req(RREQ_PTT, 1);
 	run(100);
 	CHECK(hw.starts == 1 && mdc_sent(MDC1200_ARG_PTT_PRE, 0x2468));
@@ -2392,6 +2417,8 @@ static void test_mdc_radio_id(void)
 	run(500);
 	// no codeplug ID: the menu's
 	kv_mdc_id = -1;
+	kv_serial++;
+	radio_sm_tick(&sm, now);
 	mdc_channel(CODEPLUG_ANI_POST, 0);
 	radio_settings_t s = sm.set;
 	s.fm_roger_mdc_id = 0xBEEF;

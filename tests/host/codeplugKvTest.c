@@ -624,6 +624,78 @@ static void test_get_at(void)
 	CHECK(codeplug_kv_get_at(0x8013, 0, v, 1) == -1);
 }
 
+// W2WFP's keys moved from 0x8001-0x8037 to 0x7D01-0x7D37 (codeplug_kv_rekey): only the old numbers (each moved, its
+// value whole), only the new (nothing written), both (the new one wins, the old entry dropped), keys outside the
+// range untouched, and an area another firmware owns or of a newer version left alone
+static void test_rekey(void)
+{
+	uint8_t d[256], v[32];
+	uint16_t n = 0, len, cnt;
+	const uint8_t delay[] = { 0xE8, 0x03 }, style[] = { 2 }, alias[] = { 'N', '2', 'U', 'G', 'S' }, ars[] = { 1, 2, 3, 0 };
+	// old only
+	fresh();
+	n = 0;
+	n = (uint16_t)(n + entry(&d[n], CODEPLUG_KEY_ARS_SERVER, ars, sizeof ars));
+	n = (uint16_t)(n + entry(&d[n], 0x8001, delay, sizeof delay));
+	n = (uint16_t)(n + entry(&d[n], 0x8029, style, sizeof style));
+	n = (uint16_t)(n + entry(&d[n], 0x8026, alias, sizeof alias));
+	raw_area(d, n, CODEPLUG_KV_VERSION, CODEPLUG_KV_HDR, false);
+	codeplug_init();
+	CHECK(codeplug_kv_any(CODEPLUG_W2_OLD_FIRST, CODEPLUG_W2_OLD_LAST));
+	uint8_t serial = codeplug_kv_serial();
+	CHECK(codeplug_kv_rekey(CODEPLUG_W2_OLD_FIRST, CODEPLUG_W2_OLD_LAST, CODEPLUG_W2_FIRST) == 1);
+	CHECK(codeplug_kv_serial() != serial);
+	CHECK(!codeplug_kv_any(CODEPLUG_W2_OLD_FIRST, CODEPLUG_W2_OLD_LAST));
+	CHECK(codeplug_kv_get(CODEPLUG_KEY_W2_PTT_DELAY, v, sizeof v) == 2 && v[0] == 0xE8 && v[1] == 0x03);
+	CHECK(codeplug_kv_get(CODEPLUG_KEY_W2_STYLE, v, sizeof v) == 1 && v[0] == 2);
+	CHECK(codeplug_kv_get(CODEPLUG_KEY_W2_NXDN_ALIAS, v, sizeof v) == 5 && memcmp(v, alias, 5) == 0);
+	CHECK(codeplug_kv_get(CODEPLUG_KEY_ARS_SERVER, v, sizeof v) == 4 && v[2] == 3);
+	CHECK(codeplug_kv_get(0x8001, v, sizeof v) == -1);
+	CHECK(codeplug_kv_info(&len, &cnt) == CODEPLUG_KV_VALID && cnt == 4);
+	// done: a second pass finds nothing and writes nothing
+	serial = codeplug_kv_serial();
+	CHECK(codeplug_kv_rekey(CODEPLUG_W2_OLD_FIRST, CODEPLUG_W2_OLD_LAST, CODEPLUG_W2_FIRST) == 0);
+	CHECK(codeplug_kv_serial() == serial);
+
+	// new only: nothing to move, nothing written
+	fresh();
+	n = 0;
+	n = (uint16_t)(n + entry(&d[n], CODEPLUG_KEY_W2_PTT_DELAY, delay, sizeof delay));
+	raw_area(d, n, CODEPLUG_KV_VERSION, CODEPLUG_KV_HDR, false);
+	codeplug_init();
+	uint8_t before[64];
+	memcpy(before, &sim_flash_data[AREA], sizeof before);
+	CHECK(!codeplug_kv_any(CODEPLUG_W2_OLD_FIRST, CODEPLUG_W2_OLD_LAST));
+	CHECK(codeplug_kv_rekey(CODEPLUG_W2_OLD_FIRST, CODEPLUG_W2_OLD_LAST, CODEPLUG_W2_FIRST) == 0);
+	CHECK(memcmp(before, &sim_flash_data[AREA], sizeof before) == 0);
+	CHECK(codeplug_kv_get(CODEPLUG_KEY_W2_PTT_DELAY, v, sizeof v) == 2 && v[1] == 0x03);
+
+	// both: the new number's value stays, the old entry goes; an old key without a new one still moves
+	fresh();
+	const uint8_t old_style[] = { 1 }, new_style[] = { 3 }, level[] = { 40 };
+	n = 0;
+	n = (uint16_t)(n + entry(&d[n], 0x8029, old_style, sizeof old_style));
+	n = (uint16_t)(n + entry(&d[n], CODEPLUG_KEY_W2_STYLE, new_style, sizeof new_style));
+	n = (uint16_t)(n + entry(&d[n], 0x8011, level, sizeof level));
+	raw_area(d, n, CODEPLUG_KV_VERSION, CODEPLUG_KV_HDR, false);
+	codeplug_init();
+	CHECK(codeplug_kv_rekey(CODEPLUG_W2_OLD_FIRST, CODEPLUG_W2_OLD_LAST, CODEPLUG_W2_FIRST) == 1);
+	CHECK(codeplug_kv_get(CODEPLUG_KEY_W2_STYLE, v, sizeof v) == 1 && v[0] == 3);
+	CHECK(codeplug_kv_get(CODEPLUG_KEY_W2_NIGHT_LEVEL, v, sizeof v) == 1 && v[0] == 40);
+	CHECK(codeplug_kv_get(0x8029, v, sizeof v) == -1 && codeplug_kv_get(0x8011, v, sizeof v) == -1);
+	CHECK(codeplug_kv_info(&len, &cnt) == CODEPLUG_KV_VALID && cnt == 2);
+
+	// a newer version's area is never rewritten
+	fresh();
+	n = 0;
+	n = (uint16_t)(n + entry(&d[n], 0x8001, delay, sizeof delay));
+	raw_area(d, n, CODEPLUG_KV_VERSION + 1, CODEPLUG_KV_HDR, false);
+	codeplug_init();
+	memcpy(before, &sim_flash_data[AREA], sizeof before);
+	CHECK(codeplug_kv_rekey(CODEPLUG_W2_OLD_FIRST, CODEPLUG_W2_OLD_LAST, CODEPLUG_W2_FIRST) <= 0);
+	CHECK(memcmp(before, &sim_flash_data[AREA], sizeof before) == 0);
+}
+
 int main(void)
 {
 	test_blank();
@@ -637,6 +709,7 @@ int main(void)
 	test_remove();
 	test_walk();
 	test_get_at();
+	test_rekey();
 	test_keep();
 	test_scalar();
 	test_head();

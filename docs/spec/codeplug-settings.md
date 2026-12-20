@@ -115,9 +115,47 @@ continuation keeps the reserved bytes and the header length as it found them.
 | 0x1900 | Traffic keys | record list | 0x1900-0x1CFF: keys that encrypt traffic, each a system's ([channel-modes.md](channel-modes.md) 5.4) | none | a type that uses them built |
 | 0x1D00 | Zone tags | record list | 0x1D00-0x1DFF: reserved for per-zone mode records ([channel-modes.md](channel-modes.md) 5.6) | none | none yet |
 | 0x1E00 | Zone priority | record list | 0x1E00-0x1E43: zone slot n's priority channel, a u16 channel number (little endian); absent = none ([radio-features.md](radio-features.md) 2) | none | read in every build |
+| 0x7D01 | PTT hold delay (W2WFP) | uint | PTT held this many ms before the radio keys, 0-3000; absent or 0 = none ([w2wfp.md](w2wfp.md) 3) | `radio_w2_t.ptt_delay_ms` (RAM) | read in every build |
+| 0x7D02 | Up / Down on Home (W2WFP) | enum | 0 channel, 1 zone, 2 talk target | `w2_ui_keys_t.updown` (RAM) | read in every build |
+| 0x7D03 | Auto lock (W2WFP) | uint | Lock the keys after this many s without a key press, 0-3600; 0 = never | `w2_ui_keys_t.auto_lock_s` (RAM) | read in every build |
+| 0x7D04 | Home layout (W2WFP) | enum | 0 standard, 1 simple (the zone and the channel's name) | `w2_ui_keys_t.home` (RAM) | read in every build |
+| 0x7D05 | Start screen (W2WFP) | enum | 0 W2WFP RadioWorks (RadioFoundry's on a build without the logo), 1 the owner's (the boot text large), 2 RadioFoundry's | `w2_splash_t.splash` (RAM) | read in every build |
+| 0x7D06 | Hidden talkgroups (W2WFP) | record | Bit n - 1 set: channel n hides the talkgroup in simple mode | none | read in every build |
+| 0x7D07 | Talkgroup display (W2WFP) | enum | 0 the number and the name, 1 the number, 2 the name | `w2_ui_keys_t.tg` (RAM) | read in every build |
+| 0x7D08 | Systems (W2WFP editor) | record | The editor's KPG-style systems ([w2wfp.md](w2wfp.md) 7); the radio doesn't read it | none | none: the editor's |
+| 0x7D09 | System membership (W2WFP editor) | record | Byte n - 1 is channel n's system + 1 | none | none: the editor's |
+| 0x7D0A | Linked copies (W2WFP editor) | record | Per linked copy, its channel number and its personality's (u16 each) | none | none: the editor's |
+| 0x7D0B | Group ID Scan lists (W2WFP editor) | record | Byte i is system i's RX group list number (0: per channel) | none | none: the editor's |
+| 0x7D0C | NXDN FM path (W2WFP, retired) | enum | Bit 0 on, 1 inverted, 2 filters off; read and ignored ([w2wfp.md](w2wfp.md) 14) | `radio_w2_t.nxdn_fm` (RAM, unused) | read in every build |
+| 0x7D0D | NXDN FM path level (W2WFP) | uint | PCM of an outer symbol, 0-8000; 0 = the build's default | `radio_w2_t.nxdn_fm_amp` (RAM) | read in every build |
+| 0x7D0E | Analog bandwidth (W2WFP editor) | record | Byte i is system i's (0 per channel, 1 Narrow, 2 Wide) | none | none: the editor's |
+| 0x7D0F | PTT when locked (W2WFP) | enum | 0 PTT is locked with the keys, 1 it still talks; absent = the radio's own | `w2_ui_keys_t.ptt_locked` (RAM) | read in every build |
+| 0x7D10 | Night mode hue (W2WFP) | enum | 0 red, 1 green | `w2_ui_keys_t.night_color` (RAM) | read in every build |
+| 0x7D11 | Night mode backlight (W2WFP) | uint | Percent, 1-100; absent = 20 | `w2_ui_keys_t.night_level` (RAM) | read in every build |
+| 0x7D12 | Scan lists (W2WFP) | record list | 0x7D12-0x7D21: scan list n: its channels, priority channels, revert channel and timing ([w2wfp.md](w2wfp.md) 18.2) | none | read in every build |
+| 0x7D22 | Zone scan map (W2WFP, retired) | record | The old per-zone list map; no longer read, removed by the editor's next write | none | none |
+| 0x7D23 | Scan resume (W2WFP) | uint | Seconds after transmit before a paused scan resumes, 0-60; 0 = PTT ends the scan, absent = 5 | `radio_w2_t.scan_resume_s` (RAM) | read in every build |
+| 0x7D24 | Scan display (W2WFP) | enum | 0 static (the start channel), 1 each channel | `w2_ui_keys_t.scan_show` (RAM) | read in every build |
+| 0x7D25 | Contact modes (W2WFP) | record | Contact n's mode in bits 2(n-1)..+1: 0 any, 1 DMR, 2 NXDN, 3 P25 | none | read in every build |
+| 0x7D26 | NXDN alias (W2WFP) | string | The alias sent with our NXDN calls, Kenwood format, up to 14 printable ASCII characters | none | NXDN in the build (`CONFIG_NXDN`) |
+| 0x7D27 | NXDN talk confirmation (W2WFP) | enum | 0 off, else on (2, once "screen and tone", is on); absent = on | `radio_w2_t.talk_confirm` (RAM) | `CONFIG_NXDN` |
+| 0x7D28 | Contact systems (W2WFP) | record | Byte n - 1: contact n's trunked system (1-255), 0 none | none | read in every build |
+| 0x7D29 | Display style (W2WFP) | enum | 0 Standard, 1 Tactical, 2 Modern, 3 WaveX (N2UGS) | `w2_ui_keys_t.style` (RAM) | display styles in the build (`CONFIG_W2_STYLES`) |
+| 0x7D2A | Bright / Dark mode (W2WFP) | enum | 0 Bright (the light theme), 1 Dark; absent = the radio's | `w2_ui_keys_t.mode` (RAM) | `CONFIG_W2_STYLES` |
+| 0x7D2B | Hours from UTC (W2WFP) | int | The clock's hours from UTC, -12..14; absent = 0 | `w2_ui_keys_t.utc_off` (RAM) | `CONFIG_W2_STYLES` |
+| 0x7D2C | Home extras (W2WFP) | enum | Bit 0 Modern's LAST line, 1 its protocol line, 2 Tactical simple's LAST line | `w2_ui_keys_t.extra` (RAM) | `CONFIG_W2_STYLES` |
+| 0x7D2D | Mic sensitivity (W2WFP) | enum | 0 Medium, 1 Low, 2 High ([w2wfp.md](w2wfp.md) 36) | `w2_ui_keys_t.audio[0]`, taken when it changes | read in every build |
+| 0x7D2E | Mic gain (W2WFP) | uint | 0-10, 5 = the board's level | `w2_ui_keys_t.audio[1]`, taken when it changes | read in every build |
+| 0x7D2F | Receive sensitivity (W2WFP) | enum | 0 Normal, 1 Medium, 2 Low, 3 Local | `w2_ui_keys_t.audio[2]`, taken when it changes | W2WFP audio in the build (`CONFIG_W2_AUDIO`) |
+| 0x7D30 | Speaker EQ (W2WFP) | enum | The speaker's EQ style, 0-5 | `w2_ui_keys_t.audio[3]`, taken when it changes | `CONFIG_W2_AUDIO` |
+| 0x7D31 | Microphone EQ (W2WFP) | enum | The microphone's EQ style, 0-5 | `w2_ui_keys_t.audio[4]`, taken when it changes | `CONFIG_W2_AUDIO` |
+| 0x7D34 | Folders (W2WFP editor) | record | The talkgroup and contact folders ([w2wfp.md](w2wfp.md) 37); the radio doesn't read it | none | none: the editor's |
+| 0x7D35 | Contact folders (W2WFP editor) | record | Byte n - 1 is contact n's folder + 1 | none | none: the editor's |
+| 0x7D36 | Contact zones (W2WFP editor) | record | Byte n - 1 is contact n's zone + 1 | none | none: the editor's |
+| 0x7D37 | Channel contact lists (W2WFP editor) | record | Byte n - 1 is channel n's contact list + 1 in bits 0-6, bit 7 private calls | none | none: the editor's |
 | 0x7E00 | MDC-1200 zone list (N2UGS) | record | Up to 68 entries of 5 bytes: a zone name's FNV-1a hash (u32) and the 64K block (u8, 1-255) its MDC-1200 unit names are kept in; hash 0 is the shared block (`core/radio/radio.h`, [dmr-trunking.md](dmr-trunking.md) 14) | none | MDC-1200 in the build (`CONFIG_MDC1200`) |
 | 0x7E01 | Zone border colors (N2UGS) | record | 6-byte entries: a zone name's FNV-1a hash (u32) and its Home border color (RGB565, u16) ([dmr-trunking.md](dmr-trunking.md) 15) | none | the zone border, off by default (`-DCONFIG_ZONE_BORDER=1` brings it back); kept and carried otherwise |
-| 0x7E04 | MDC-1200 unit ID (N2UGS) | uint | The radio's own MDC-1200 ID (u16), sent where a channel has none and for the MDC roger; absent or 0 = the menu's FM roger MDC ID | none: the menu's FM roger MDC ID stands in | `CONFIG_MDC1200` |
+| 0x7E04 | MDC-1200 unit ID (N2UGS) | uint | The radio's own MDC-1200 ID, 0-65535 (two bytes), sent where a channel has none and for the MDC roger; absent or 0 = the menu's FM roger MDC ID | `radio_w2_t.mdc_id` (RAM; absent: the menu's FM roger MDC ID stands in) | `CONFIG_MDC1200` |
 | 0x7E05 | WIRES-X favorite rooms (N2UGS) | record | u8 version 1, u8 count n, then n times a u24 room number, a u8 name length and the name (`core/ui/ui_wiresx.c`) | none | YSF in the build (`CONFIG_YSF`) |
 | 0x7E06 | DTMF signaling (N2UGS) | record | u8 version 1; the ANI, selective call, stun, kill and revive codes (16 bytes each, NUL padded); u8 tone ms, u8 gap ms; u16 clear token: a new nonzero value clears a stun or kill once ([dtmf-signaling.md](dtmf-signaling.md)) | `settings_t.dtmf_inhibit` and `dtmf_clear_token` hold the stun or kill state and the last clear token taken | DTMF PTT ID in the build (`CONFIG_DTMF_PTTID`) |
 | 0x7E07 | M17 status text (N2UGS) | string | ASCII, up to 52 bytes, no terminator: the text sent in the META of M17 voice (Settings > My radio; [m17.md](m17.md) 10); absent = none | none (the radio writes the key itself) | M17 META text in the build (`CONFIG_M17_META_TEXT`) |

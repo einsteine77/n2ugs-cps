@@ -382,6 +382,7 @@ typedef struct {
 	uint16_t ptt_delay_ms;		// the codeplug's PTT hold delay (CODEPLUG_KEY_W2_PTT_DELAY), 0 = none
 	uint8_t w2_fm_mode;		// NXDN 4800 transmit through the FM path (CODEPLUG_KEY_W2_NXDN_FM)
 	uint16_t w2_fm_amp;		// its outer symbol's PCM (CODEPLUG_KEY_W2_NXDN_FM_AMP), 0 = default
+	uint16_t mdc_id;		// N2UGS: the radio's MDC-1200 unit ID (CODEPLUG_KEY_FORK_MDC_ID), 0 = absent
 	bool w2_fm_tx;			// such a transmission runs
 	bool w2_fm_end;			// ... and PTT has let go of it
 	bool air_end_tone;		// the release tone plays once the P25 or NXDN transmission has ended

@@ -50,6 +50,7 @@ typedef struct {
 	uint16_t nxdn_fm_amp;	// its PCM of an outer symbol (0: the default)
 	uint8_t scan_resume_s;	// a scan PTT paused resumes after this long without TX or RX (0: never; 0xFF absent)
 	uint8_t talk_confirm;	// NXDN talk confirmation: 0 off, else on (2, once "screen and tone", is on; 0xFF absent)
+	uint16_t mdc_id;	// N2UGS: the radio's MDC-1200 unit ID (0: absent, the menu's FM roger MDC ID stands in)
 } radio_w2_t;
 
 static const codeplug_key_row_t radio_w2_rows[] = {
@@ -58,6 +59,7 @@ static const codeplug_key_row_t radio_w2_rows[] = {
 	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_NXDN_FM_AMP, CODEPLUG_T_UINT, 2, radio_w2_t, nxdn_fm_amp, 0, 8000),
 	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_SCAN_RESUME, CODEPLUG_T_UINT, 1, radio_w2_t, scan_resume_s, 0, 60),
 	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_TALK_CONFIRM, CODEPLUG_T_ENUM, CONFIG_NXDN, radio_w2_t, talk_confirm, 0, 2),
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_FORK_MDC_ID, CODEPLUG_T_UINT, CONFIG_MDC1200, radio_w2_t, mdc_id, 0, 0xFFFF),
 };
 #define RADIO_W2_ROWS_N	((uint8_t)(sizeof(radio_w2_rows) / sizeof(radio_w2_rows[0])))
 #define RADIO_TONES_MASK	((uint8_t)((1u << RADIO_TONE_ROWS_N) - 1u))	// the bits of tones_off

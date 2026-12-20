@@ -4078,7 +4078,7 @@ static bool run_token(char *t, char *err, size_t len)
 		ui_apply_setting(UI_SET_W2_TG, atoi(arg));
 		return true;
 	}
-	if (strcmp(t, "utcoff") == 0 && arg != NULL) {	// W2WFP: the clock's hours from UTC (key 0x802B)
+	if (strcmp(t, "utcoff") == 0 && arg != NULL) {	// W2WFP: the clock's hours from UTC (key 0x7D2B)
 		(void)ui_svc_setting_set(UI_SET_W2_UTC_OFF, atoi(arg));
 		ui_apply_setting(UI_SET_W2_UTC_OFF, atoi(arg));
 		return true;
