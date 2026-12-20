@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 N2UGS
 # The N2UGS startup image: 128 x 128, 16 colors at most (the color splash), and its 64 x 64 shade fallback
 from PIL import Image, ImageDraw, ImageFont
 S = 128
