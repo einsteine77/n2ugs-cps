@@ -573,7 +573,7 @@ done
 # Each platform's flash stubs (platform.toml stubs), once, when any board on the platform was built: one image serves
 # every board on it. Built with that platform's compiler (the first board's print-cc), then the stub's own check target
 for p in $(for x in ${SELECTED_PLATFORMS:-}; do echo "$x"; done | sort -u); do
-	pb=$(reg list --platform "$p" | head -1)
+	pb=$(reg list --platform "$p" | sed -n 1p)	# sed reads it all: no broken pipe
 	cc=$(make -s BOARD="$pb" print-cc 2>/dev/null)
 	for st in $(reg platform "$p" stubs); do
 		sdir="$OUT/$(echo "$st" | tr '/' '-')"
