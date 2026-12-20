@@ -59,10 +59,9 @@ static struct {
 
 static void man_path(char *out, const char *rel)
 {
-	if (rel[0] == '/') {
-		snprintf(out, 512, "%s", rel);
-	} else {
-		snprintf(out, 512, "%s/%s", man.dir, rel);
+	int n = rel[0] == '/' ? snprintf(out, 512, "%s", rel) : snprintf(out, 512, "%s/%s", man.dir, rel);
+	if (n < 0 || n >= 512) {
+		out[0] = '\0';	// a path that doesn't fit: none, so the open fails rather than a cut path
 	}
 }
 
