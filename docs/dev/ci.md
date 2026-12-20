@@ -31,6 +31,20 @@ Each change is checked once. A branch is tested through its pull request (`pr-te
 the merge (`ci.yml`). The unit tests run once per check, with the coverage counters and the sanitizers in the same
 build. The unit tests job's Python step builds the site and runs the flasher's tests, and the release gate runs for a tag.
 
+## The fork's boards
+
+The N2UGS fork ships one radio, the DM-32UV, so its CI builds only that board: `tools/ci.sh` with no `--board`
+builds the boards in `RFOUNDRY_CI_BOARDS` (a comma separated list, default `dm32`), and `--toolchain` and `--platform`
+select among them. The workflows' firmware jobs run the C-SKY toolchain only. The other boards' code stays in the tree
+as upstream wrote it, but isn't built or size-checked here, so a change to shared code can break them unnoticed.
+`RFOUNDRY_CI_BOARDS=all tools/ci.sh` builds every board, as upstream's CI does, and `--board <id>` builds any one.
+Everything else in CI (the registry, host tests, Python checks, translations, the site, licenses) is unchanged and
+covers the whole tree.
+
+The DM-32UV's maximal configuration leaves out what doesn't fit its code space and RAM with everything on: the
+switches in `boards/dm32/config.mk`'s `MAXIMAL_SKIP`, each one the owner's release leaves out too, with the reason
+there.
+
 ## On main: `ci.yml`
 
 Triggered by changes under `boards/`, `config/`, `core/`, `drivers/`, `hal/`, `platform/`, `tests/`, `tools/`,

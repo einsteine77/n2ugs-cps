@@ -7,6 +7,10 @@
 #   tools/ci.sh                 host tests, Python checks, every board with its feature matrix, license checks
 #   tools/ci.sh --quick         the same with only each board's default and maximal builds (no matrix)
 #   tools/ci.sh --board dm1701  one board only (or a comma separated list: --board dm1701,md380); an unknown id fails
+#   RFOUNDRY_CI_BOARDS=all tools/ci.sh   every board. The N2UGS fork's CI builds only the boards it ships, by default
+#                               dm32 (RFOUNDRY_CI_BOARDS, a comma separated list; docs/dev/ci.md, "The fork's boards"):
+#                               the other boards' code stays in the tree as upstream wrote it, unbuilt. --toolchain and
+#                               --platform select among those boards; --board names any board
 #   tools/ci.sh --toolchain arm every board whose platform builds with that toolchain (platform.toml [toolchain] id,
 #                               or a comma separated list), from the registry; what each CI firmware job runs
 #   tools/ci.sh --platform stm32f4   every board on that platform (or a comma separated list); with --toolchain,
@@ -73,6 +77,7 @@ cd "$(dirname "$0")/.." || exit 2
 QUICK=0
 MATRIX=0
 ONLY=""
+BOARD_ARG=""
 PLATFORMS=""
 TOOLCHAINS=""
 STEPS="registry,host,python,firmware,licenses,similarity"
@@ -80,7 +85,7 @@ while [ $# -gt 0 ]; do
 	case "$1" in
 	--quick) QUICK=1 ;;
 	--matrix) MATRIX=1 ;;
-	--board) ONLY="$2"; shift ;;
+	--board) ONLY="$2"; BOARD_ARG=1; shift ;;
 	--platform) PLATFORMS="$2"; shift ;;
 	--toolchain) TOOLCHAINS="$2"; shift ;;
 	--steps) STEPS="$2"; shift ;;
@@ -124,6 +129,21 @@ if [ -n "$PLATFORMS$TOOLCHAINS" ]; then
 	sel="$sel${PLATFORMS:+${sel:+, }platform $PLATFORMS}"
 	echo "ci: $sel: ${ONLY:-no boards}"
 	[ -n "$ONLY" ] || ONLY=","
+fi
+# The fork's boards (N2UGS): with no --board, only these build. "all": every board, as upstream's CI
+CI_BOARDS=${RFOUNDRY_CI_BOARDS:-dm32}
+if [ "$CI_BOARDS" != all ] && [ -z "$BOARD_ARG" ]; then
+	if [ -n "$PLATFORMS$TOOLCHAINS" ]; then
+		sel=""
+		for b in $(echo "$ONLY" | tr ',' ' '); do
+			case ",$CI_BOARDS," in *",$b,"*) sel="$sel${sel:+,}$b" ;; esac
+		done
+		echo "ci: the fork's boards ($CI_BOARDS) among them: ${sel:-none}"
+		ONLY=${sel:-,}
+	else
+		ONLY=$CI_BOARDS
+		echo "ci: the fork's boards: $ONLY (RFOUNDRY_CI_BOARDS=all for every board)"
+	fi
 fi
 for b in $(echo "$ONLY" | tr ',' ' '); do
 	[ -f "boards/$b/board.mk" ] || { echo "ci: unknown board $b (no boards/$b/board.mk)" >&2; exit 2; }

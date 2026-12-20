@@ -91,8 +91,9 @@ jobs:
       matrix:
         # the [toolchain] ids of platform/*/platform.toml, with their names; a new platform on a toolchain listed here
         # needs no edit, a new toolchain gets an entry here and its set-up in .github/actions/toolchain
+        # The N2UGS fork builds only its boards (tools/ci.sh RFOUNDRY_CI_BOARDS, default dm32, a C-SKY radio): no Arm
+        # job. Add { toolchain: arm, name: Arm } back with an Arm board in that list
         include:
-          - { toolchain: arm, name: Arm }
           - { toolchain: csky, name: C-SKY }
     permissions:
       contents: read
