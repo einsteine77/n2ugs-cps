@@ -90,12 +90,16 @@ FEATURE_LINE = re.compile(r"^CONFIG_(\w+)\s*\?=\s*(.*)$")
 
 
 def feature_names(text=None):
-	"""The FEATURES list of config/features.mk, in its order"""
+	"""The FEATURES list of config/features.mk, in its order: the FEATURES := list, then each FEATURES += line's
+	names as Make appends them (a switch defined further down the file adds itself next to its definition)"""
 	text = text if text is not None else read("config/features.mk")
 	m = re.search(r"^FEATURES\s*:=\s*((?:.*\\\n)*.*)$", text, re.M)
 	if not m:
 		raise SourceError("config/features.mk: no FEATURES list")
-	return m.group(1).replace("\\\n", " ").split()
+	names = m.group(1).replace("\\\n", " ").split()
+	for more in re.findall(r"^FEATURES\s*\+=\s*((?:.*\\\n)*.*)$", text, re.M):
+		names += [n for n in more.replace("\\\n", " ").split() if n not in names]
+	return names
 
 
 def features():
