@@ -750,6 +750,14 @@ static void status(radio_status_t *st)
 #endif
 	st->carrier = false;
 	st->tone_ok = mode != RADIO_MODE_FM || fd6818_rx_tone_ok(&fd, fd_tone(rx_tone.type));
+#if CONFIG_RX_EXT
+	// Past the rated bands the synthesizer's lock is unverified (hardware-dm32.md 8.3): read it, the poll comes well
+	// after the tune
+	if (have_rx && !asleep && !transmitting && board_rx_ext_only(rx_hz)) {
+		st->pll = (uint8_t)((fd6818_pll_lock_now(&fd) ? RADIO_PLL_LOCK : RADIO_PLL_UNLOCK) |
+				    (rf_b ? RADIO_PLL_SECTION_B : 0));
+	}
+#endif
 }
 
 // The speaker hears one of two sources (PTB15, checked on the radio): 1 = the FD6818's audio output directly (FM

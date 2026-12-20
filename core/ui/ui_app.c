@@ -20,6 +20,7 @@
 #include "ui_svc.h"
 #include "ui_svc_aprs.h"
 #include "ui_screens.h"		// ui_layout_init: a line of Chinese needs a taller font
+#include "ui_freq_entry.h"
 #include "fmt.h"
 #include "i18n.h"
 #include "input/input.h"
@@ -868,34 +869,15 @@ static void __attribute__((noinline)) m17_msg_tick(uint16_t seq)
 
 // --- VFO frequency entry (digits on Home in the VFO; task-flows.md 12) ---
 
-static void entry_range(const char *digits, int len, uint64_t *lo, uint64_t *hi)
-{
-	// Up to eight digits are positional from 100 MHz down to 10 Hz. A ninth changes all nine to 4+5 MHz/decimals,
-	// so existing entries keep their meaning while 112000000 can express 1120.00000 MHz. 64 bits also cover invalid GHz prefixes.
-	int total = len == UI_ENTRY_MAX ? UI_ENTRY_MAX : UI_ENTRY_MAX - 1;
-	uint64_t v = 0, unit = 10;
-	for (int i = 0; i < total; i++)
-		v = v * 10u + (uint32_t)(i < len ? digits[i] - '0' : 0);
-	uint64_t span = unit;
-	for (int i = len; i < total; i++)
-		span *= 10u;
-	*lo = v * unit;
-	*hi = *lo + span - unit;
-}
-
 bool ui_freq_entry_digit(char *digits, uint8_t *len, char d)
 {
 	static char hint[40];
 	if (*len >= UI_ENTRY_MAX)
 		return false;
 	digits[*len] = d;
-	uint64_t lo, hi;
-	entry_range(digits, *len + 1, &lo, &hi);
-	for (int i = 0; i < board_band_count(); i++) {
-		if (lo <= board.bands[i].hi_hz && hi >= board.bands[i].lo_hz) {
-			digits[++*len] = 0;
-			return true;
-		}
+	if (ui_freq_prefix_ok(digits, *len + 1)) {
+		digits[++*len] = 0;
+		return true;
 	}
 	digits[*len] = 0;
 	char bands[32];
@@ -913,7 +895,7 @@ uint32_t ui_freq_parse(const char *digits, uint8_t len)
 	if (len < UI_ENTRY_MHZ || len > UI_ENTRY_MAX)
 		return 0;
 	uint64_t lo, hi;
-	entry_range(digits, len, &lo, &hi);
+	ui_freq_entry_range(digits, len, &lo, &hi);
 	return lo <= UINT32_MAX && board_in_band((uint32_t)lo, false) ? (uint32_t)lo : 0;
 }
 

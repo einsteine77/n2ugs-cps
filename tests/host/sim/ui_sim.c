@@ -4421,6 +4421,10 @@ static bool run_token(char *t, char *err, size_t len)
 		rx_ext_on = ui_svc_setting_get(UI_SET_RX_EXT) != 0;
 		return true;
 	}
+	if (strcmp(t, "pll-unlock") == 0 || strcmp(t, "pll-lock-b") == 0) {	// the board read the synthesizer past the bands
+		view.pll = strcmp(t, "pll-unlock") == 0 ? RADIO_PLL_UNLOCK : (RADIO_PLL_LOCK | RADIO_PLL_SECTION_B);
+		return true;
+	}
 	if (strcmp(t, "rxonly") == 0) {	// no band may transmit
 		board.bands = rx_only_bands;
 		board.band_count = sizeof rx_only_bands / sizeof rx_only_bands[0];

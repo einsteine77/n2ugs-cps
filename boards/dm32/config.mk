@@ -28,8 +28,9 @@ CONFIG_TONE_SCAN ?= $(CONFIG_SUBTONE)
 CONFIG_VOX ?= n
 # The speaker amplifier has an analog knob; decoded digital voice can be quieter before the amplifier.
 CONFIG_DIGITAL_RX_TRIM ?= $(CONFIG_DMR)
-# Extended reception is an explicit owner choice in Tools > RX past bands, never the default on a first start or reset
-CONFIG_RX_EXT_ON ?= n
+# N2UGS: Tools > RX past bands starts On (receive only past the rated bands, 700/800/900 MHz included; PTT is always
+# denied there). A saved explicit Off stays Off (settings.c, SETTINGS_CP_RX_EXT_SET)
+CONFIG_RX_EXT_ON ?= y
 CONFIG_RSSI_GRAPH ?= y
 # Conventional P25 DES-OFB is available when both of its dependencies are enabled.
 CONFIG_P25_DES ?= $(if $(and $(filter y,$(CONFIG_P25)),$(filter y,$(CONFIG_AIR_AES))),y,n)

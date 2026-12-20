@@ -203,6 +203,8 @@ void fd6818_set_state(fd6818_t *dev, uint16_t state);
 // in a row, 1 ms apart)
 #define FD6818_LOCK_READS	3u
 bool fd6818_pll_locked(fd6818_t *dev, uint32_t timeout_ms);
+// One read of the lock bit, no wait: for a status poll well after the tune
+bool fd6818_pll_lock_now(fd6818_t *dev);
 // Which of n set-ups (variants) the RF section takes: each attached in turn, tuned to hz in RX, the first whose
 // synthesizer locks within timeout_ms. A later one can also lock a section an earlier one is right for, so when one
 // after the first locks, the earlier ones are tried again with FD6818_DETECT_RETRY times the wait. Returns the index,

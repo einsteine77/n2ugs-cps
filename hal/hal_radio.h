@@ -26,7 +26,11 @@ typedef struct {
 	uint8_t noise;		// chip noise reading, larger = more noise (1 dB units where the chip allows); UINT8_MAX when it can't hear
 	bool carrier;		// the chip's own squelch says carrier (if it has one)
 	bool tone_ok;		// the RX sub-audio tone or code matches (true when none is set)
+	uint8_t pll;		// RADIO_PLL_*: the synthesizer's lock where the board reads it (past the rated bands)
 } radio_status_t;
+
+enum { RADIO_PLL_UNKNOWN = 0, RADIO_PLL_LOCK, RADIO_PLL_UNLOCK, RADIO_PLL_STATE = 0x03,
+       RADIO_PLL_SECTION_B = 0x80 };	// with the state: the board's second RF section (its alternate RF chip set-up)
 
 typedef struct {
 	void (*init)(void);

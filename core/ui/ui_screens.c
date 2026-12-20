@@ -2933,7 +2933,10 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
 			break;
 		}
 #endif
-		if (v->last_rx_ms) {
+		bool no_lock = (v->pll & RADIO_PLL_STATE) == RADIO_PLL_UNLOCK;	// N2UGS: past the bands, no synthesizer lock
+		if (no_lock) {
+			sb_str(&b, TR(ACTIVITY_NO_LOCK, "No lock on this frequency"));
+		} else if (v->last_rx_ms) {
 			sb_str(&b, TR(ACTIVITY_BODY_LAST, "Last activity "));
 			sb_age(&b, s->now_ms - v->last_rx_ms);
 		} else {
@@ -2942,7 +2945,7 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
 		bool mon = v->monitor && L->activity_h >= 2 * sm->h;
 		y += (L->activity_h - (mon ? 2 : 1) * sm->h) / 2;	// centered in the activity area
 		gfx_text_fit(sm, buf, gfx_width(), fit, sizeof fit);
-		gfx_text(sm, 0, y, fit, ui_col.dim);
+		gfx_text(sm, 0, y, fit, no_lock ? ui_col.warn : ui_col.dim);
 		if (mon)
 			gfx_text(sm, 0, y + sm->h, TR(ACTIVITY_STATE_SQUELCH_OPEN, "Squelch open"), ui_col.warn);
 		break;
@@ -5718,6 +5721,13 @@ void ui_draw_diag(const radio_view_t *v, uint32_t keys, int32_t enc_total, uint8
 		sb_str(&b, v->tone_ok ? " tone" : " -tone");
 	gfx_text(f, 0, y, buf, ui_col.fg);
 	y += f->h;
+	if ((v->pll & RADIO_PLL_STATE) != RADIO_PLL_UNKNOWN) {	// past the rated bands: the synthesizer and the RF section
+		sb_init(&b, buf, sizeof buf);
+		sb_str(&b, (v->pll & RADIO_PLL_STATE) == RADIO_PLL_LOCK ? "synth lock rf " : "synth NO LOCK rf ");
+		sb_chr(&b, (v->pll & RADIO_PLL_SECTION_B) ? 'B' : 'A');
+		gfx_text(f, 0, y, buf, (v->pll & RADIO_PLL_STATE) == RADIO_PLL_LOCK ? ui_col.fg : ui_col.warn);
+		y += f->h;
+	}
 
 #if CONFIG_M17
 	// N2UGS: on an M17 channel, what its receiver did since the channel was selected: calls and stream frames framed,
@@ -6100,6 +6110,13 @@ void ui_w2_facts(const radio_view_t *v, const ui_state_t *s, ui_w2_facts_t *f)
 			f->mm = (uint8_t)(p.utc_hms / 100u % 100u);
 			f->clock = true;
 		}
+	}
+	// N2UGS: past the rated bands the synthesizer said it isn't locked on this frequency
+	if (f->note[0] == 0 && !f->tx && (v->pll & RADIO_PLL_STATE) == RADIO_PLL_UNLOCK) {
+		sbuf_t nb;
+		sb_init(&nb, f->note, sizeof f->note);
+		sb_str(&nb, TR(WX_NO_LOCK, "NO LOCK"));
+		f->note_warn = true;
 	}
 }
 #endif

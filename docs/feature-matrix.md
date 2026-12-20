@@ -49,7 +49,7 @@ is `tools/bringup.py list --radio <id>`.
 | `am_rx` | not recorded | ✕ | not recorded | ✕ | ✕ | ✕ | ✕ | ✕ |
 | `bcast_fm` | not recorded | ✕ | not recorded | not written | ✕ | ✕ | ✕ | ✕ |
 | `rx_ext` | not recorded | not recorded | not recorded | not recorded | not written | not recorded | not written | not recorded |
-| `rx_ext_on` | off | not recorded | not recorded | not recorded | off | not recorded | off | not recorded |
+| `rx_ext_on` | not recorded | not recorded | not recorded | not recorded | off | not recorded | off | not recorded |
 | `p25` | not recorded | not recorded | not recorded | not recorded | not written | not recorded | not recorded | partial, needs re-run |
 | `p25_trunk` | not recorded | not recorded | not recorded | not recorded | not written | not recorded | not recorded | not recorded |
 | `nxdn` | not recorded | not recorded | not recorded | not recorded | not written | not recorded | not recorded | partial, needs re-run |
@@ -288,7 +288,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `DTMF` | ● | ● | ● | ● | … | ● | ● | ✕ |
 | `DTMF_PTTID` | ● | ● | ● | ● | ○ | ● | ● | ○ |
 | `RX_EXT` | ● | ● | ● | ● | … | ● | … | ● |
-| `RX_EXT_ON` | ○ | ● | ● | ● | ○ | ● | ○ | ● |
+| `RX_EXT_ON` | ● | ● | ● | ● | ○ | ● | ○ | ● |
 | `AIR_AES` | ● | ● | ● | ● | ● | ● | ● | ● |
 | `VOX` | … | ● | ● | … | ● | ● | ● | … |
 | `REF_TRIM` | ● | ● | ● | ● | ● | ● | ● | ● |

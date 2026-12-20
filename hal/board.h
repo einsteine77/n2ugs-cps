@@ -183,6 +183,26 @@ static inline void board_rx_ext_set(bool on)
 	}
 }
 
+// hz is in the receive-only extension alone: in force now and in no rated or listen band before it (the lock check and
+// the hints past the bands)
+static inline bool board_rx_ext_only(uint32_t hz)
+{
+	if (board.rx_ext_count == 0u || board_band_count() != board.band_count) {
+		return false;
+	}
+	for (uint8_t i = 0; i < board.band_count - board.rx_ext_count; i++) {
+		if (hz >= board.bands[i].lo_hz && hz <= board.bands[i].hi_hz) {
+			return false;
+		}
+	}
+	for (uint8_t i = (uint8_t)(board.band_count - board.rx_ext_count); i < board.band_count; i++) {
+		if (hz >= board.bands[i].lo_hz && hz <= board.bands[i].hi_hz) {
+			return true;
+		}
+	}
+	return false;
+}
+
 // The radio runs from a battery (every handheld). False for a mobile on a fixed supply (CAP_NO_BATTERY)
 static inline bool board_has_battery(void)
 {

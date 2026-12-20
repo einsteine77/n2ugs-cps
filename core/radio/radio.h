@@ -571,6 +571,7 @@ typedef struct {
 	int16_t rssi_sample_dbm;	// raw, before the display meter's hold and deadband
 #endif
 	uint8_t noise;
+	uint8_t pll;		// RADIO_PLL_* from the board's status (hal_radio.h); RADIO_PLL_UNKNOWN where it isn't read
 	uint32_t tx_elapsed_ms;	// time in TX, while RS_TX
 	bool tx_auto;		// that TX is the radio's own, not the user's: a data list (ARS, an ACK), a roaming probe, an
 				// APRS beacon. It doesn't light the screen (radio_view_wakes)

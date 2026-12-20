@@ -204,6 +204,11 @@ void fd6818_set_freq(fd6818_t *dev, uint32_t hz)
 	dev->freq_10hz = f;
 }
 
+bool fd6818_pll_lock_now(fd6818_t *dev)
+{
+	return (fd6818_read(dev, FD6818_REG_CSS_STATUS) & FD6818_CSS_PLL_LOCK) != 0u;
+}
+
 bool fd6818_pll_locked(fd6818_t *dev, uint32_t timeout_ms)
 {
 	// The bit can read set once while the synthesizer settles: a lock is FD6818_LOCK_READS reads in a row, 1 ms apart

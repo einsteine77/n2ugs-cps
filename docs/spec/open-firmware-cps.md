@@ -422,7 +422,7 @@ assuming 500 ms steps (`codeplug.c` `GEN_HANG_UNIT_MS`, `dmr-voice.md` 7); that 
 | Offset | Size | Field |
 | --- | --- | --- |
 | 0x00 | 16 | Name, 0xFF padded. A record is empty when its in-use bit is clear |
-| 0x10 | 4 | RX frequency: BCD of the frequency in 10 Hz units, stored as a LE 32-bit word (438.500 MHz = 43850000 -> 0x43850000 -> bytes 00 00 85 43). At 1 GHz or more the low seven digits keep the 10 Hz units and the top nibble is 0xA or 0xB — never a BCD digit — adding 1000 or 1100 MHz (1120.00000 MHz = 12000000 + 1100 MHz -> 0xB2000000 -> bytes 00 00 00 B2), up to 1199.99999 MHz. A reader without it sees malformed BCD and skips the record: a GHz channel never wraps into another frequency there |
+| 0x10 | 4 | RX frequency: BCD of the frequency in 10 Hz units, stored as a LE 32-bit word (438.500 MHz = 43850000 -> 0x43850000 -> bytes 00 00 85 43). At 1 GHz or more the low seven digits keep the 10 Hz units and the top nibble is 0xA or 0xB — never a BCD digit — adding 1000 or 1100 MHz (1120.00000 MHz = 2000000 + 1100 MHz -> 0xB2000000 -> bytes 00 00 00 B2), up to 1199.99999 MHz. A reader without it sees malformed BCD and skips the record: a GHz channel never wraps into another frequency there |
 | 0x14 | 4 | TX frequency, same encoding |
 | 0x18 | 1 | Mode: 0 FM, 1 DMR |
 | 0x19 | 1 | Power: 0 = use the radio's master power; n = power level n-1. qdmr maps 1 min, 3 low, 6 mid, 9 high, 10 max; the levels themselves are per radio. Radios with 9 or more levels read n as level n-1; radios with fewer spread the scale over their levels (2 levels: 1-5 low, 6-10 high) |

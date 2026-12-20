@@ -6018,6 +6018,11 @@ msgid "Last ID "
 msgstr "Último ID "
 
 #: core/ui/ui_screens.c
+msgctxt "ACTIVITY_NO_LOCK"
+msgid "No lock on this frequency"
+msgstr "Sin enganche en esta frecuencia"
+
+#: core/ui/ui_screens.c
 msgctxt "ACTIVITY_BODY_LAST"
 msgid "Last activity "
 msgstr "Últ. actividad "
@@ -6436,6 +6441,11 @@ msgstr "cifrado"
 msgctxt "WX_M17_NO_SYNC"
 msgid "SIGNAL, NO M17 SYNC"
 msgstr "SEÑAL, SIN SINCRO M17"
+
+#: core/ui/ui_screens.c
+msgctxt "WX_NO_LOCK"
+msgid "NO LOCK"
+msgstr "SIN ENGANCHE"
 
 #: core/ui/ui_svc_storage.c
 msgctxt "STORE_ERR_CODEPLUG_WRITE"

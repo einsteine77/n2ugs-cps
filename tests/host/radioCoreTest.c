@@ -6273,6 +6273,18 @@ static void test_rx_ext(void)
 	req(RREQ_PTT, 0);
 	run(20);
 	CHECK(!board_in_band(1120000001, false));
+	// The 700, 800 and 900 MHz bands and above 1 GHz: each tunes the VFO, and PTT is denied before the TX hook
+	static const uint32_t past[] = { 770106250u, 851012500u, 935500000u, 1100000000u };
+	for (size_t i = 0; i < sizeof past / sizeof past[0]; i++) {
+		req(RREQ_VFO_SET, past[i]);
+		run(20);
+		CHECK(sm.view.vfo && sm.view.ch.rx_hz == past[i]);
+		tx0 = hw.tx_calls;
+		req(RREQ_PTT, 1);
+		CHECK(sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_BAND && hw.tx_calls == tx0);
+		req(RREQ_PTT, 0);
+		run(20);
+	}
 	board_rx_ext_set(false);
 	CHECK(!board_in_band(500000000, false) && !board_in_band(1120000000, false));
 	req(RREQ_RELOAD, 0);	// what turning it off in Settings does: a VFO left past the table returns to a band

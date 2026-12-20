@@ -13203,6 +13203,7 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 		return;		// the bench has the modem: no squelch, scan or time-out here (bench_tick caps a keying)
 	}
 #endif
+	st.pll = RADIO_PLL_UNKNOWN;	// boards that don't read the lock leave it
 #if CONFIG_BCAST_FM
 	if (sm->view.bcast && own_rx)
 		bcast_status(sm, &st);
@@ -13227,6 +13228,7 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 	}
 #endif
 	sm->view.noise = st.noise;
+	sm->view.pll = st.pll;
 #if CONFIG_TONE_SCAN
 	if (tone_scan_active(sm)) {
 		activity(sm, now_ms);
