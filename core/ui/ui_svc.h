@@ -247,6 +247,9 @@ void ui_svc_dtmf_block(bool blocked);
 // remote stun or kill; and whether a selective call channel is open now. Weak no-ops without the radio core
 void ui_svc_dtmf_sel(uint8_t cmd);
 bool ui_svc_dtmf_sel_open(void);
+// N2UGS: the alert volume held after a fire tone page (radio/fire_loud.h), and a key giving the volume set back
+bool ui_svc_fire_loud(void);
+void ui_svc_fire_quiet(void);
 // Keys locked with Settings > Key lock > Knob when locked Off: the radio holds its level and ignores the volume knob; false
 // follows the knob again. Weak no-op without the radio core
 void ui_svc_volume_hold(bool hold);

@@ -10,6 +10,7 @@
 #include "radio/radio.h"
 #if CONFIG_FIRE_TONES
 #include "mdc/firetone.h"
+#include "radio/fire_loud.h"
 #endif
 #if CONFIG_DTMF_RX
 #include "dtmf/dtmf_rx.h"
@@ -232,6 +233,7 @@ typedef enum {
 	RREQ_MONITOR_SCAN_START,	// radio task copies the queued configuration
 	RREQ_MONITOR_SCAN,	// arg: RADIO_MONITOR_*
 #endif
+	RREQ_FIRE_QUIET,	// N2UGS: a key after a fire tone page: the volume set is in force again (radio/fire_loud.h)
 } radio_req_type_t;
 
 // RREQ_TONE's argument: which (RADIO_TONE_*) in bits 25:24, the tone type in 23:16, the value in 15:0
@@ -539,6 +541,7 @@ typedef struct {
 	firetone_t fire;		// fire tones (N2UGS): this channel's departments and the decoder
 	uint16_t fire_ch;		// the channel fire was loaded for, 0xFFFF: not loaded
 	bool fire_on;			// the channel watches departments
+	fire_loud_t fire_loud;		// a page heard with the volume all the way down: the alert volume held
 #endif
 #if CONFIG_DTMF_RX
 	dtmf_rx_t dtmfr;		// DTMF receive (N2UGS): the decoder on the channel's receive audio

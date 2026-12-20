@@ -451,6 +451,7 @@ typedef struct {
 	uint32_t last_ms;		// hal_millis() at the last page, 0 = none yet
 	uint16_t channel;		// the channel it was heard on (1-based)
 	char name[RADIO_FIRE_NAME_LEN + 1];	// its department
+	bool loud;			// the alert volume is held over the volume set (radio/fire_loud.h)
 } radio_fire_view_t;
 #endif
 
@@ -916,6 +917,9 @@ void radio_req_dtmf(char digit, bool down);
 void radio_req_dtmf_sel(uint8_t cmd);
 // The view's dtmf_rx.selcall_open as last published, cheap for the UI's key handling (false without CONFIG_DTMF_RX)
 bool radio_dtmf_sel_open(void);
+// N2UGS: the volume set in force again after a fire tone page (a key), and whether the alert volume is held now
+void radio_req_fire_quiet(void);
+bool radio_fire_loud(void);
 // The view's dtmf_ready as last published, cheap for the input task (false without CONFIG_DTMF)
 bool radio_dtmf_ready(void);
 // Speaker volume steps (radio-features.md 4.2): 0 (mute) .. RADIO_VOLUME_MAX, passed to hal_radio_t.volume() as a

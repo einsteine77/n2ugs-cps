@@ -50,6 +50,8 @@ static const beep_seg_t p_message[] = { { 1000, 60 }, { 0, 30 }, { 1300, 60 }, {
 static const beep_seg_t p_call_alert[] = { { 1600, 130 }, { 0, 80 }, { 1600, 130 } };
 // Two rising notes: back on the trunked system
 static const beep_seg_t p_system_back[] = { { 1000, 60 }, { 0, 60 }, { 1400, 60 } };
+// N2UGS: a fire tone page. A pager's alert: one warble (1000 / 1500 Hz, 30 ms each), 1.5 s, rung once
+static const beep_seg_t p_fire_alert[] = { { BEEP_HZ_WARBLE, 1500 } };	// N2UGS: one ring, Jer asked
 // The speaker test (tests/hil/test_speaker.py): silence with the route up (a pop or a click there is the route's, not
 // the sweep's), the sweep, a short tail
 static const beep_seg_t p_sweep[] = { { 0, 400 }, { BEEP_HZ_SWEEP, 4000 }, { 0, 200 } };
@@ -78,6 +80,7 @@ static const struct {
 	[BEEP_SYSTEM_BACK] = PAT(p_system_back),
 	[BEEP_CALL_ALERT] = PAT(p_call_alert),
 	[BEEP_TX_PERMIT_DV] = PAT(p_permit_dv),
+	[BEEP_FIRE_ALERT] = PAT(p_fire_alert),
 };
 
 // One period of a sine, Q15
@@ -217,7 +220,8 @@ void beep_play(beep_t b, uint8_t level, bool shared)
 		return;
 	}
 	req_pattern = (uint8_t)b;
-	req_level = level > 100 ? 100 : level;
+	uint8_t top = b == BEEP_FIRE_ALERT ? BEEP_LEVEL_LOUD_MAX : BEEP_LEVEL_MAX;
+	req_level = level > top ? top : level;
 	lead_target = lead_blocks();	// before the warm below: an amplifier only just powered still needs the lead
 	beep_warm(last_now);		// a beep is a sound: the amplifier stays up for the next one
 	STORE(req_seq, (uint8_t)(req_seq + 1));
@@ -256,7 +260,7 @@ void beep_play_custom(const beep_seg_t *segs, uint8_t n, uint8_t level, bool sha
 		n = BEEP_CUSTOM_MAX;
 	}
 	for (uint8_t i = 0; i < n; i++) {
-		tone = tone || (segs[i].hz > BEEP_HZ_SWEEP && segs[i].ms != 0);
+		tone = tone || (segs[i].hz > BEEP_HZ_WARBLE && segs[i].ms != 0);
 	}
 	if (!tone) {
 		return;
@@ -349,6 +353,11 @@ void beep_service(bool shared, uint32_t now_ms)
 	}
 }
 
+// The warble's two phase steps (hz / rate of a 2^32 turn) and its half period in samples
+#define WARBLE_LO_STEP	((uint32_t)(((uint64_t)BEEP_WARBLE_LO_HZ << 32) / AUDIO_RATE_HZ))
+#define WARBLE_HI_STEP	((uint32_t)(((uint64_t)BEEP_WARBLE_HI_HZ << 32) / AUDIO_RATE_HZ))
+#define WARBLE_HALF	(BEEP_WARBLE_HALF_MS * (AUDIO_RATE_HZ / 1000u))
+
 static void gen_load(beep_gen_t *g)
 {
 	const beep_seg_t *s = &g->seg[g->i];
@@ -356,6 +365,9 @@ static void gen_load(beep_gen_t *g)
 	// Phase step: hz / rate of a 2^32 turn
 	g->step = (uint32_t)(((uint64_t)s->hz << 32) / AUDIO_RATE_HZ);
 	g->dstep = 0;
+	if (s->hz == BEEP_HZ_WARBLE) {
+		g->step = WARBLE_LO_STEP;	// beep_gen_next swaps the two
+	}
 	if (s->hz == BEEP_HZ_SWEEP && g->len != 0) {
 		g->step = (uint32_t)(((uint64_t)BEEP_SWEEP_LO_HZ << 32) / AUDIO_RATE_HZ);
 		g->dstep = (uint32_t)((((uint64_t)(BEEP_SWEEP_HI_HZ - BEEP_SWEEP_LO_HZ) << 32) / AUDIO_RATE_HZ) / g->len);
@@ -394,6 +406,9 @@ static bool beep_gen_next(beep_gen_t *g, int32_t *v)
 	if (g->step != 0) {
 		uint32_t done = g->len - g->left;
 		uint32_t edge = done < g->left ? done : g->left - 1;
+		if (g->seg[g->i].hz == BEEP_HZ_WARBLE) {
+			g->step = (done / WARBLE_HALF) & 1u ? WARBLE_HI_STEP : WARBLE_LO_STEP;
+		}
 		int32_t amp = g->amp;
 		if (edge < RAMP_SAMPLES) {
 			amp = amp * (int32_t)edge / RAMP_SAMPLES;

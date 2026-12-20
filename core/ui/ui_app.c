@@ -2619,6 +2619,11 @@ void ui_app_key(const input_event_t *ev)
 	}
 	dirty = true;
 	last_key_ms = now;
+#if CONFIG_FIRE_TONES
+	// N2UGS: a page heard with the volume all the way down holds the alert volume; any key gives the volume set back
+	if ((ev->gesture == GESTURE_PRESS || ev->gesture == GESTURE_LONG || ev->action == ACT_PTT) && ui_svc_fire_loud())
+		ui_svc_fire_quiet();
+#endif
 	// A fire tone page's banner: the first key of any kind hides it and does nothing else; PTT hides it and talks
 	if (ui_st.banner.kind == UI_BANNER_FIRE && (ev->gesture == GESTURE_PRESS || ev->gesture == GESTURE_LONG ||
 						    ev->action == ACT_PTT)) {
@@ -3162,7 +3167,7 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 		ui_pop();
 	}
 #if CONFIG_FIRE_TONES
-	// A fire tone page (N2UGS): the radio task beeped once; the banner names the department
+	// A fire tone page (N2UGS): the radio task sounded the pager alert; the banner names the department
 	static uint16_t fire_seen;
 	if (v->fire.seq != fire_seen) {
 		fire_seen = v->fire.seq;
