@@ -4734,8 +4734,20 @@ static void wx_grid(const ui_list_t *l, int y, int bottom)
 {
 	const ui_layout_t *L = &ui_layout;
 	const font_t *f = L->small;
-	int w = gfx_width(), cols = 3, tile = 54, pitch = tile + f->h + 14;
-	int rows = (bottom - y) / pitch;
+	// The tiles as large as fit every row on one page (54 px at most), else pages of the smallest tile
+#define HUB_TILE_MIN	36	// the 28 px glyph (hub_icons.h) and its margin
+	int w = gfx_width(), cols = 3, want = (l->count + cols - 1) / cols;
+	if (want > 3)
+		want = 3;
+	int pad = want >= 3 ? 4 : 8, cap_gap = want >= 3 ? 2 : 4;	// three rows: closer, to fit
+	int avail = bottom - y - pad - (l->count > cols * 3 ? 10 : 0);	// room for the page dots when they show
+	int tile = avail / (want > 0 ? want : 1) - f->h - 2 * cap_gap - 2;
+	if (tile > 54)
+		tile = 54;
+	if (tile < HUB_TILE_MIN)
+		tile = HUB_TILE_MIN;
+	int pitch = tile + f->h + 2 * cap_gap + 2;
+	int rows = avail / pitch;
 	if (rows < 1)
 		rows = 1;
 	uint16_t cap = (uint16_t)(cols * rows), top = l->top != NULL ? *l->top : 0;
@@ -4752,7 +4764,7 @@ static void wx_grid(const ui_list_t *l, int y, int bottom)
 		memset(&it, 0, sizeof it);
 		l->item(i, &it);
 		int c = (i - top) % cols, r = (i - top) / cols;
-		int tx = gap + c * (tile + gap), ty = y + 8 + r * pitch;
+		int tx = gap + c * (tile + gap), ty = y + pad + r * pitch;
 		bool focus = i == l->focus;
 		ui_wx_tile(it.icon, tx, ty, tile, focus);
 		if (it.flags & UI_ITEM_WARN)	// something new (unread messages): a red badge
@@ -4765,7 +4777,7 @@ static void wx_grid(const ui_list_t *l, int y, int bottom)
 				*q = (char)(*q - 'a' + 'A');
 		const font_t *cf = gfx_text_width(f, up) <= tile + gap - 2 ? f : L->tiny;
 		gfx_text_fit(cf, up, tile + gap - 2, fit, sizeof fit);
-		gfx_text(cf, tx + (tile - gfx_text_width(cf, fit)) / 2, ty + tile + 6 + (f->h - cf->h) / 2, fit,
+		gfx_text(cf, tx + (tile - gfx_text_width(cf, fit)) / 2, ty + tile + cap_gap + (f->h - cf->h) / 2, fit,
 			 (it.flags & UI_ITEM_DIM) ? ui_col.dim : ui_col.fg);
 	}
 	// More tiles above or below: page dots, the current one bright

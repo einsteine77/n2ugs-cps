@@ -11,6 +11,7 @@
 #include "ui_svc.h"
 #include "i18n.h"
 #include "fmt.h"
+#include "hub_icons.h"	// N2UGS: the app grid's tile glyphs (tools/gen_hub_icons.py)
 
 typedef struct {
 	color_t bg, ink, dim, accent;		// accent: Modern's signal bars and battery fill
@@ -1303,83 +1304,36 @@ int ui_wx_top(const radio_view_t *v, const ui_state_t *s, radio_state_t st, cons
 	return y + 4;
 }
 
-// A filled circle of radius r about (x, y)
-static void wx_dot(int x, int y, int r, color_t c)
-{
-	wx_round(x - r, y - r, 2 * r + 1, 2 * r + 1, r, c);
-}
+// N2UGS: the app grid's tiles. A slate slab with a crisp light glyph, the focused tile in the one accent blue with a
+// white glyph: one look for every tile, as a professional radio's menu. The glyphs are drawn once from vector shapes
+// (tools/gen_hub_icons.py) and kept as 2-bit coverage, so their edges are smoothed with two in-between shades (16-color
+// panels keep within their palette)
+#define WX_ACCENT	RGB565(0, 112, 210)
 
-// The tiles' glyphs, white on the tile's color, drawn to the tile's size (s: its side, (x, y): its top left)
-static void wx_glyph(uint8_t icon, int x, int y, int s, color_t bg)
+// b over a at k thirds (k 0..3)
+static color_t wx_mix(color_t a, color_t b, unsigned k)
 {
-	const color_t g = WX_WHITE;
-	int cx = x + s / 2, cy = y + s / 2, u = s / 12 > 1 ? s / 12 : 1;	// u: one stroke
-	switch (icon) {
-	case UI_ICON_PHONE:	// a handset, ear and mouth pieces on a slanted grip
-		gfx_line(cx - 3 * u, cy - 3 * u, cx + 3 * u, cy + 3 * u, 2 * u, g);
-		wx_dot(cx - 4 * u, cy - 3 * u, 2 * u, g);
-		wx_dot(cx + 3 * u, cy + 4 * u, 2 * u, g);
-		break;
-	case UI_ICON_CONTACTS:	// a head and shoulders
-		wx_dot(cx, cy - 2 * u, 2 * u + u / 2, g);
-		wx_round(cx - 4 * u, cy + 2 * u, 8 * u + 1, 4 * u, 2 * u, g);
-		break;
-	case UI_ICON_MESSAGES:	// a speech bubble with its tail
-		wx_round(cx - 5 * u, cy - 4 * u, 10 * u + 1, 7 * u, 3 * u, g);
-		gfx_line(cx - 3 * u, cy + 2 * u, cx - 4 * u, cy + 5 * u, 2 * u, g);
-		break;
-	case UI_ICON_RECENT:	// a clock face
-		wx_dot(cx, cy, 5 * u, g);
-		wx_dot(cx, cy, 4 * u, bg);
-		gfx_line(cx, cy, cx, cy - 3 * u, u, g);
-		gfx_line(cx, cy, cx + 2 * u, cy + u, u, g);
-		break;
-	case UI_ICON_ZONES:	// three stacked layers
-		for (int k = 0; k < 3; k++)
-			wx_round(cx - 5 * u + k * u, cy - 4 * u + k * 3 * u, 10 * u - 2 * k * u + 1, 2 * u, u, g);
-		break;
-	case UI_ICON_CHANNELS:	// a list: three rows, each with its dot
-		for (int k = -1; k <= 1; k++) {
-			wx_dot(cx - 4 * u, cy + k * 3 * u, u, g);
-			gfx_fill(cx - 2 * u, cy + k * 3 * u - u / 2, 7 * u, u > 1 ? u : 1, g);
-		}
-		break;
-	case UI_ICON_TOOLS:	// a wrench: the handle and its open head
-		gfx_line(cx - 4 * u, cy + 4 * u, cx + u, cy - u, 2 * u, g);
-		wx_dot(cx + 2 * u, cy - 2 * u, 3 * u, g);
-		wx_dot(cx + 3 * u, cy - 3 * u, u + u / 2, bg);
-		break;
-	case UI_ICON_SETTINGS:	// a gear: eight teeth round a ring
-		for (int k = 0; k < 8; k++) {
-			static const int8_t dx[8] = { 0, 4, 6, 4, 0, -4, -6, -4 }, dy[8] = { -6, -4, 0, 4, 6, 4, 0, -4 };
-			wx_dot(cx + dx[k] * u * 3 / 4, cy + dy[k] * u * 3 / 4, u + u / 2, g);
-		}
-		wx_dot(cx, cy, 4 * u, g);
-		wx_dot(cx, cy, 2 * u, bg);
-		break;
-	case UI_ICON_MAP:	// a location pin
-		wx_dot(cx, cy - 2 * u, 4 * u, g);
-		gfx_line(cx - 2 * u, cy + u, cx, cy + 5 * u, 2 * u, g);
-		gfx_line(cx + 2 * u, cy + u, cx, cy + 5 * u, 2 * u, g);
-		wx_dot(cx, cy - 2 * u, 3 * u / 2, bg);
-		break;
-	default:
-		break;
-	}
+	unsigned ar = a >> 11, ag = (a >> 5) & 63u, ab = a & 31u, br = b >> 11, bg = (b >> 5) & 63u, bb = b & 31u;
+	return (color_t)((((ar * (3u - k) + br * k + 1u) / 3u) << 11) | (((ag * (3u - k) + bg * k + 1u) / 3u) << 5) |
+			 ((ab * (3u - k) + bb * k + 1u) / 3u));
 }
 
 void ui_wx_tile(uint8_t icon, int x, int y, int size, bool focus)
 {
-	static const color_t col[] = { WX_GRAY, WX_GREEN, WX_ORANGE, WX_PURPLE, WX_BLUE, WX_TEAL, WX_CYAN, WX_GRAY,
-		WX_GRAY, WX_RED };
-	color_t c = icon < sizeof col / sizeof col[0] ? col[icon] : WX_GRAY;
-	int r = size / 4;
-	if (focus) {
-		wx_round(x - 4, y - 4, size + 8, size + 8, r + 4, WX_ORANGE);
-		wx_round(x - 2, y - 2, size + 4, size + 4, r + 2, wx_menu_pal()->bg);
+	bool bright = ui_theme_get() == UI_THEME_LIGHT;
+	color_t tile = focus ? WX_ACCENT : bright ? RGB565(224, 227, 233) : RGB565(40, 44, 52);
+	color_t ink = focus ? WX_WHITE : bright ? RGB565(36, 44, 58) : RGB565(232, 236, 242);
+	wx_round(x, y, size, size, size / 5, tile);
+	if (icon == UI_ICON_NONE || icon >= HUB_ICON_COUNT)
+		return;
+	const color_t shade[4] = { tile, wx_mix(tile, ink, 1), wx_mix(tile, ink, 2), ink };
+	const uint8_t *g = hub_icon_bits[icon];
+	int gx = x + (size - HUB_ICON_PX) / 2, gy = y + (size - HUB_ICON_PX) / 2;
+	for (int i = 0; i < HUB_ICON_PX * HUB_ICON_PX; i++) {
+		unsigned k = (g[i >> 2] >> ((i & 3) * 2)) & 3u;
+		if (k != 0)
+			gfx_pixel(gx + i % HUB_ICON_PX, gy + i / HUB_ICON_PX, shade[k]);
 	}
-	wx_round(x, y, size, size, r, c);
-	wx_glyph(icon, x, y, size, c);
 }
 
 bool ui_w2_style_home(const radio_view_t *v, const ui_state_t *s)

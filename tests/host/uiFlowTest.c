@@ -334,6 +334,10 @@ static const flow_t flows[] = {
 #endif
 	{ "11 nuisance skip", "ok 6 1", "ctx 1", "pos=4 scanning=1", 2, false },
 	{ "11 scan stop", "ok 6 1", "back", "scanning=0", 1, false },
+	{ "N2UGS Hub: 8 is Scan, one press", "", "ok 8", "screen=home scanning=1", 2, false },
+	{ "N2UGS Hub: Scan again stops it", "ok 8", "ok 8", "scanning=0", 2, false },
+	{ "N2UGS Hub: 9 is APRS", "", "ok 9", "screen=aprs", 2, false },
+	{ "N2UGS Hub: 7 is still Settings", "", "ok 7", "screen=settings", 2, false },
 	// W2WFP (docs/spec/w2wfp.md 18.6): a zone set to a scan list scans it, and the strip names it, P on a priority stop
 	{ "W scan of a zone set to a list", "scanlist:County", "ok 6 1", "scanning=1 scanlist=County scanpri=0", 3, false },
 	{ "W scan: a priority stop", "scanlist:County,P", "ok 6 1", "scanning=1 scanlist=County scanpri=1", 3, false },
@@ -1566,7 +1570,7 @@ static const flow_t flows_k[] = {
 	  "talk=3100 pos=4 screen=home", 1, false },
 	{ "N encoder: down a list", "ok", "enc+ enc+", "focus=Recent", 2, false },
 	{ "N encoder: back up a list", "ok enc+ enc+", "enc-", "focus=Messages", 1, false },
-	{ "N encoder: wraps up to the last row", "ok", "enc-", "focus=Settings", 1, false },
+	{ "N encoder: wraps up to the last row (N2UGS: APRS)", "ok", "enc-", "focus=APRS", 1, false },
 	{ "N encoder: a number goes up", "ok 7 2 ok", "enc+", "focus=Brightness", 1, false },
 	{ "P auto power off warns", "ok 7 7 down ok long:back", "wait:1741000", "banner=Switching_off poweroff=0", 0,
 	  false },
@@ -1600,7 +1604,7 @@ static const flow_t flows_f[] = {
 	  "writes=1 toast=Saved_channel_3", 1, true },
 #endif
 	// No programmable keys: the Keys group ends at its three general rows (ui.md 3.1)
-	{ "F no key rows without keys", "ok up ok up up up up up ok", "down down down", "focus=Long hides=Key_1", 3, false },
+	{ "F no key rows without keys", "ok up up up ok up up up up up ok", "down down down", "focus=Long hides=Key_1", 3, false },
 #if CONFIG_ZONE_EDIT
 	// No CONTEXT: long OK opens a zone's list in Zones and Channel actions in the list (information-architecture 7.5)
 	{ "F 23 move the channel in use down", "", "ok down down down down ok long:ok long:ok down ok",
@@ -1698,6 +1702,8 @@ static const flow_t flows_w2[] = {
 	{ "W2 WaveX menus: Hub is an app grid", "theme:light style:wavex", "ok", "screen=hub shows=CONTACTS shows=SETTINGS",
 	  1, false },
 	{ "W2 WaveX menus: a digit opens a tile", "theme:light style:wavex", "ok 6", "screen=tools shows=Tools", 2, false },
+	{ "W2 WaveX menus: all nine tiles on one page", "theme:dark style:wavex", "ok", "shows=SETTINGS shows=SCAN shows=APRS",
+	  1, false },
 	{ "W2 WaveX menus: Down moves through the tiles", "theme:dark style:wavex", "ok down ok", "screen=messages", 3,
 	  false },
 	{ "W2 WaveX menus: a list's rows and values", "theme:light style:wavex", "ok 6", "shows=Scan shows=Off", 2,
