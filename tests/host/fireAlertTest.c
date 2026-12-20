@@ -48,14 +48,14 @@ static void test_pattern(void)
 {
 	const beep_seg_t *segs;
 	uint8_t n = beep_pattern(BEEP_FIRE_ALERT, &segs);
-	CHECK(n == 5);
+	CHECK(n == 1);
 	uint32_t ms = 0, warble_ms = 0;
 	for (uint8_t i = 0; i < n; i++) {
 		ms += segs[i].ms;
 		warble_ms += segs[i].hz == BEEP_HZ_WARBLE ? segs[i].ms : 0;
 		CHECK(segs[i].hz == BEEP_HZ_WARBLE || segs[i].hz == 0);
 	}
-	CHECK(ms == 3000 && warble_ms == 2600);	// three warbles, 3 s in all
+	CHECK(ms == 1500 && warble_ms == 1500);	// one ring, 1.5 s
 	CHECK(segs[0].hz == BEEP_HZ_WARBLE && segs[n - 1].hz == BEEP_HZ_WARBLE);
 }
 
@@ -72,7 +72,7 @@ static double pitch(unsigned from, unsigned len)
 static void test_sound(void)
 {
 	unsigned len = render(100);
-	CHECK(len > 2990 * 8 && len <= 3000 * 8);
+	CHECK(len > 1490 * 8 && len <= 1500 * 8);
 	// The first warble: 1000 Hz and 1500 Hz in turn, 30 ms each (240 samples); measured inside each half
 	unsigned half = BEEP_WARBLE_HALF_MS * 8;
 	for (unsigned h = 1; h < 20; h++) {
@@ -80,13 +80,13 @@ static void test_sound(void)
 		double want = (h & 1) ? BEEP_WARBLE_HI_HZ : BEEP_WARBLE_LO_HZ;
 		CHECK(p > want * 0.9 && p < want * 1.1);
 	}
-	// The gaps between the warbles are silent
-	for (unsigned i = 820 * 8; i < 990 * 8; i++) {
-		CHECK(pcm[i] == 0);
-		if (pcm[i] != 0) {
-			break;
-		}
+	// One ring: no silent stretch (10 ms or more) inside it
+	unsigned zeros = 0, longest = 0;
+	for (unsigned i = 0; i < len; i++) {
+		zeros = pcm[i] == 0 ? zeros + 1 : 0;
+		longest = zeros > longest ? zeros : longest;
 	}
+	CHECK(longest < 80);
 	// No click where the pitch changes (phase continuous): sample to sample, never more than the faster tone's
 	// steepest slope
 	int amp = 100 * 160, worst = 0;

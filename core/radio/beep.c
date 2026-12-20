@@ -50,10 +50,8 @@ static const beep_seg_t p_message[] = { { 1000, 60 }, { 0, 30 }, { 1300, 60 }, {
 static const beep_seg_t p_call_alert[] = { { 1600, 130 }, { 0, 80 }, { 1600, 130 } };
 // Two rising notes: back on the trunked system
 static const beep_seg_t p_system_back[] = { { 1000, 60 }, { 0, 60 }, { 1400, 60 } };
-// N2UGS: a fire tone page. A pager's alert: three warbles (1000 / 1500 Hz, 30 ms each), 0.8 s, 0.8 s and 1 s with
-// 0.2 s between them, 3 s in all
-static const beep_seg_t p_fire_alert[] = { { BEEP_HZ_WARBLE, 800 }, { 0, 200 }, { BEEP_HZ_WARBLE, 800 }, { 0, 200 },
-					   { BEEP_HZ_WARBLE, 1000 } };
+// N2UGS: a fire tone page. A pager's alert: one warble (1000 / 1500 Hz, 30 ms each), 1.5 s, rung once
+static const beep_seg_t p_fire_alert[] = { { BEEP_HZ_WARBLE, 1500 } };	// N2UGS: one ring, Jer asked
 // The speaker test (tests/hil/test_speaker.py): silence with the route up (a pop or a click there is the route's, not
 // the sweep's), the sweep, a short tail
 static const beep_seg_t p_sweep[] = { { 0, 400 }, { BEEP_HZ_SWEEP, 4000 }, { 0, 200 } };
