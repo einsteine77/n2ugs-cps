@@ -11,6 +11,7 @@
 #include "ui_svc.h"
 #include "i18n.h"
 #include "fmt.h"
+#include "codeplug/codeplug_modes.h"	// CODEPLUG_KIND_DMR_TRUNK (the trunked status card)
 
 typedef struct {
 	color_t bg, ink, dim, accent;		// accent: Modern's signal bars and battery fill

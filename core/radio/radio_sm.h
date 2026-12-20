@@ -516,7 +516,9 @@ typedef struct {
 	uint32_t burst_ms;		// start of the side-key burst
 	bool burst_keyed;		// the 1750 Hz burst keyed the transmitter (not PTT)
 	uint32_t burst_end_ms;		// the burst ends by itself at this time (RREQ_TONE_BURST arg2), 0 = no limit
-	bool fm_end_tone_pending;	// the user released PTT; play after the carrier drops
+#endif
+	bool fm_end_tone_pending;	// FM: the user released PTT; the end tone plays after the carrier drops
+#if CONFIG_FM_TX_TONES
 	uint32_t roger_ms;		// start of the roger beep's current step (the end tone's, sigtone.h), 0 = none
 #if CONFIG_SIG_TONES
 	uint8_t roger_n, roger_i;	// its steps and the one sounding

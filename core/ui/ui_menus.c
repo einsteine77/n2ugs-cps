@@ -72,9 +72,9 @@ extern const ui_scr_def_t ui_dmr_dial_screen;
 extern const ui_scr_def_t ui_aprs_screen, ui_aprs_heard_screen, ui_aprs_station_screen;	// ui_aprs.c
 #if CONFIG_APRS_RX
 extern const ui_scr_def_t ui_aprs_frame_screen, ui_aprs_scope_screen, ui_aprs_sonde_screen;
-extern const ui_scr_def_t ui_aprs_map_mode_screen, ui_aprs_map_screen;	// N2UGS (CONFIG_APRS_MAP)
-extern const ui_scr_def_t ui_wiresx_screen;	// N2UGS (CONFIG_YSF, ui_wiresx.c)
 #endif
+extern const ui_scr_def_t ui_aprs_map_mode_screen, ui_aprs_map_screen;	// N2UGS (CONFIG_APRS_MAP, ui_aprs_map.c)
+extern const ui_scr_def_t ui_wiresx_screen;	// N2UGS (CONFIG_YSF, ui_wiresx.c)
 #if CONFIG_POSITION
 extern const ui_scr_def_t ui_fixed_pos_screen;	// ui_position.c
 #endif
@@ -8463,12 +8463,14 @@ static const tr_id_t n_theme[] = {
 	TRN(SET_VALUE_THEME_DARK, "Dark"),
 	TRN(SET_VALUE_THEME_LIGHT, "Light"),
 	TRN(SET_VALUE_THEME_HIGH_CONTRAST, "High contrast") };
+#endif
 #if CONFIG_W2_STYLES
 // W2WFP (w2wfp.md 30, 33): the display style, also set from the CPS (key 0x8029); a change here is written back to it
 static const int16_t v_w2_style[] = { 0, 1, 2, 3 };
 static const tr_id_t n_w2_style[] = { TRN(SET_VALUE_STYLE_STANDARD, "Standard"), TRN(SET_VALUE_STYLE_TACTICAL, "Tactical"),
 	TRN(SET_VALUE_STYLE_MODERN, "Modern"), TRN(SET_VALUE_STYLE_WAVEX, "WaveX") };
 #endif
+#if CONFIG_UI_COLOR
 static const int16_t v_accent[] = { UI_ACCENT_DEFAULT, UI_ACCENT_RED, UI_ACCENT_ORANGE, UI_ACCENT_YELLOW, UI_ACCENT_TEAL,
 				     UI_ACCENT_BLUE, UI_ACCENT_PURPLE, UI_ACCENT_PINK };
 static const tr_id_t n_accent[] = { TRN(VALUE_DEFAULT, "Default"), TRN(SET_VALUE_ACCENT_RED, "Red"),
@@ -9047,10 +9049,12 @@ static const set_group_t groups[] = {
 };
 #define GROUPS	(sizeof groups / sizeof groups[0])
 
+#if CONFIG_SCAN && CONFIG_UI_SETTINGS
 static void zone_scan_open(void)
 {
 	ui_push(SCR_GROUP, GROUPS - 1u);
 }
+#endif
 
 uint8_t ui_set_group_count(void) { return GROUPS - 1u; }
 tr_id_t ui_set_group_name(uint8_t g) { return g < GROUPS ? groups[g].name : TR_NONE; }

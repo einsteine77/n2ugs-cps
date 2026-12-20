@@ -140,8 +140,9 @@ typedef enum { RADIO_BATT_OK, RADIO_BATT_LOW, RADIO_BATT_CRITICAL } radio_batt_t
 #define RADIO_DTMF_GAP_MS	60	// shortest pause between two digits: the same digit twice decodes as two
 #define RADIO_DTMF_SHOWN	8	// digits of this transmission the view keeps (the TX screen shows them)
 
+#define RADIO_ALIAS_MAX		31	// talker alias characters (DMR_TA_TEXT_MAX); the call screens' name buffers too
+
 #if CONFIG_DMR
-#define RADIO_ALIAS_MAX		31	// talker alias characters (DMR_TA_TEXT_MAX)
 
 // What the DMR side is doing, for the screens
 typedef enum {

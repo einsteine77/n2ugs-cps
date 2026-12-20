@@ -1720,8 +1720,10 @@ static int draw_chip_dmon(const font_t *f, int x, int y, int w, const radio_view
 // Put the received access code before the destination and leave the line free until there is a call.
 static bool monitor_air_fields(sbuf_t *b, const radio_view_t *v)
 {
+#if CONFIG_DMR
 	if (!v->dmr.hear_all_latch)
 		return false;
+#endif
 	uint32_t dst;
 	bool unit;
 #if CONFIG_P25
@@ -3670,6 +3672,7 @@ void ui_home_frame_clear(void)
 	home_framed = false;
 }
 
+#if CONFIG_ZONE_BORDER || CONFIG_VOLUME_BAR
 // Draw inside the border's frame, the bottom rows of the layout moved up with its foot; zone_frame_off undoes it
 static ui_layout_t zone_frame_keep;
 static void zone_frame_on(void)
@@ -3685,6 +3688,7 @@ static void zone_frame_off(void)
 	ui_layout = zone_frame_keep;
 	gfx_frame_off();
 }
+#endif
 
 void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 {
@@ -5994,8 +5998,13 @@ void ui_w2_facts(const radio_view_t *v, const ui_state_t *s, ui_w2_facts_t *f)
 		if (v->ch.mode == RADIO_MODE_NXDN)
 			own = v->nxdn.unit_id;
 #endif
+#if CONFIG_DMR
 		if (own == 0)
 			own = v->ch.dmr_id != 0 ? v->ch.dmr_id : codeplug_dmr_id();
+#else
+		if (own == 0)
+			own = v->ch.dmr_id;	// no general settings DMR ID without DMR
+#endif
 		w2_who(f->who, sizeof f->who, NULL, own);
 		if (talk != 0 && (!talk_group || !hide_tg))
 			w2_target(f->target, sizeof f->target, talk, talk_name, talk_group, s->w2_tg);
