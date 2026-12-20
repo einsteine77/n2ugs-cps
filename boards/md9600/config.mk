@@ -62,3 +62,5 @@ MAXIMAL_SKIP := NET_PPP
 CONFIG_LANG_ES ?= n
 CONFIG_RX_EXT ?= n
 BOARD_NOT_WRITTEN += RX_EXT	# no receive range in its chip documents (a PLL and an IF chain, no single receiver chip)
+BOARD_NOT_WRITTEN += MONITOR_SCAN	# the radio glue has no receive-only hooks yet (hal_radio_t monitor_rx_only, monitor_tx_blocked)
+BOARD_NOT_WRITTEN += CW	# its receive takes the radio through the same receive-only hook, not written for this radio yet

@@ -92,3 +92,5 @@ endif
 ifneq ($(RT10_DMR_MIC_DB),)
 MCU_DEFS += -DRT10_DMR_MIC_DB=$(RT10_DMR_MIC_DB)u
 endif
+BOARD_NOT_WRITTEN += MONITOR_SCAN	# the radio glue has no receive-only hooks yet (hal_radio_t monitor_rx_only, monitor_tx_blocked)
+BOARD_NOT_WRITTEN += CW	# its receive takes the radio through the same receive-only hook, not written for this radio yet
