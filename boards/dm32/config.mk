@@ -8,7 +8,7 @@
 # The 240x320 panel at full resolution in 16 colors (display_dm32.c, board.mk). The 16x32 font is the large class's
 # channel name; text is anti-aliased, and lists and labels are one size up (9x18)
 CONFIG_DSTAR ?= y
-CONFIG_FONT_XL ?= n	# N2UGS: the 16x32 font off (15 KB); views that used it take the largest left
+CONFIG_FONT_XL ?= y	# N2UGS: 16x32 extra-large font kept (Jer needs it)
 CONFIG_DMR_REPLAY ?= $(CONFIG_DMR)
 # The default image omits the single-frequency repeater to save main RAM.
 CONFIG_SFR ?= n
