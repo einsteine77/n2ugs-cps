@@ -13,23 +13,23 @@ import {
 	ZONE_BITMAP, ZONE_DATA, ZONE_RECORD, CONTACTS, CONTACT_SIZE, decodeContact, encodeContact, LIST_COUNTS, LISTS,
 	LIST_SIZE, decodeList, encodeList, DTMF_CONTACTS, decodeDtmf, encodeDtmf, validDtmf, APRS_BASE, APRS_SIZE,
 	decodeAprs, encodeAprs, decodeGeneral, encodeGeneral, VFO, LUCZ,
-} from "./records.js?v=14f388a515";
+} from "./records.js?v=54fc8aee5d";
 import { parseTone, nameBytes } from "./fields.js?v=33f6aa5be1";
 import { readHeader } from "./iddb.js?v=acc878c452";
-import { decodeChannelMdc, mdcDmrId, validateChannelMdc } from "./mdctx.js?v=8d56a2f97e";
-import { decodeMdc, withMdcContacts, encodeMdcTable, encodeMdcIddb, validateMdc } from "./mdcunits.js?v=ac7b2835aa";
-import { decodeFire, encodeFire, OLD_FIRE_KEYS, validateFire } from "./firetones.js?v=8641bd74ec";
-import { decodeIdRanges, encodeIdRanges, validateIdRanges } from "./idranges.js?v=f1121f8a35";
-import { decodeWxRooms, encodeWxRooms, validateWxRooms } from "./wxrooms.js?v=8a9ec0bd19";
+import { decodeChannelMdc, mdcDmrId, validateChannelMdc } from "./mdctx.js?v=ff86c20cf0";
+import { decodeMdc, withMdcContacts, encodeMdcTable, encodeMdcIddb, validateMdc } from "./mdcunits.js?v=86163bd9d2";
+import { decodeFire, encodeFire, OLD_FIRE_KEYS, validateFire } from "./firetones.js?v=73789276e1";
+import { decodeIdRanges, encodeIdRanges, validateIdRanges } from "./idranges.js?v=5f671cb9c8";
+import { decodeWxRooms, encodeWxRooms, validateWxRooms } from "./wxrooms.js?v=04d1fd2a58";
 import { decodeDtmfSig, encodeDtmfSig, validateDtmfSig } from "./dtmfsig.js";
-import { decodeArea, keyValid, KEYS, RECORD_KEYS, recordValid, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=4217a3fb1e";
-import { decodeModes, encodeModes, syncModes, setKind, removeModes, validateModes, modeAreaUse, MODE_LIMITS } from "./channelmodes.js?v=ffd3d763d0";
+import { decodeArea, keyValid, KEYS, RECORD_KEYS, recordValid, getValue, setValue, deleteValue, dedupe, putArea, moveArea } from "./kv.js?v=a246801c71";
+import { decodeModes, encodeModes, syncModes, setKind, removeModes, validateModes, modeAreaUse, MODE_LIMITS } from "./channelmodes.js?v=f08aeca081";
 
-import { decodeKpg, encodeKpg, syncKpg } from "./kpg.js?v=80eb835bbb";
-import { decodeContactModes, encodeContactModes, idOutOfRange, decodeContactSystems, encodeContactSystems } from "./contactmodes.js?v=2fb97fcd24";
-import { decodeNxdnAlias, encodeNxdnAlias } from "./nxdnalias.js?v=680e409728";
-import { decodeFolders, encodeFolders } from "./contactfolders.js?v=350075d87d";
-import { decodeScans, encodeScans, scanEntries, tidyScanLists, LISTS_MAX as SCAN_LISTS_MAX, CHANNELS_MAX as SCAN_CHANNELS_MAX } from "./scanlists.js?v=4a4be4f068";
+import { decodeKpg, encodeKpg, syncKpg } from "./kpg.js?v=e7528c7fc2";
+import { decodeContactModes, encodeContactModes, idOutOfRange, decodeContactSystems, encodeContactSystems } from "./contactmodes.js?v=68f91c2663";
+import { decodeNxdnAlias, encodeNxdnAlias } from "./nxdnalias.js?v=245c24cbb9";
+import { decodeFolders, encodeFolders } from "./contactfolders.js?v=d191f8a229";
+import { decodeScans, encodeScans, scanEntries, tidyScanLists, LISTS_MAX as SCAN_LISTS_MAX, CHANNELS_MAX as SCAN_CHANNELS_MAX } from "./scanlists.js?v=e30c71115a";
 
 const REFS = ["contact", "rxList", "aprs"];
 
@@ -196,6 +196,7 @@ function encodeAll(m) {
 	numberAll(m);
 	const img = m.base.clone();
 	const b = img.bytes;
+	moveArea(b);	// N2UGS: W2WFP's keys under their new numbers (kv.js moveOldKeys) before anything else is written
 
 	// Channels: records first, then the in-use bitmaps. A channel of a kind keeps its safe stand-in record
 	syncKpg(m);	// W2WFP: linked copies follow their personalities, systems' shared settings
@@ -487,9 +488,9 @@ function fireEntries(m, entries) {
 }
 
 // W2WFP (docs/spec/w2wfp.md 4): the channels that hide the talkgroup in simple mode, a bitmap in the settings area
-// (key 0x8006): bit n - 1 is channel n. Read into each channel's hideTg; written only when it changed, and removed when
+// (key 0x7D06): bit n - 1 is channel n. Read into each channel's hideTg; written only when it changed, and removed when
 // no channel hides it
-export const W2_HIDE_TG = 0x8006;
+export const W2_HIDE_TG = 0x7D06;
 
 export function decodeHideTg(m, b) {
 	const v = getValue(decodeArea(b).entries, W2_HIDE_TG);

@@ -16,14 +16,14 @@
 // control channels make a trunked system, and its talkgroup tables that system's receive-only talkgroup channels, a
 // zone per category. DMR and other trunking are recognized and refused.
 
-import { parse as parseCsv, stringify as toCsv, detect as detectTable, importTable } from "./csv.js?v=0979d19c43";
+import { parse as parseCsv, stringify as toCsv, detect as detectTable, importTable } from "./csv.js?v=40212fc2da";
 import { parseTone } from "./fields.js?v=33f6aa5be1";
-import { LIMITS } from "./records.js?v=14f388a515";
-import { encode, newChannel, newContact, numberAll } from "./model.js?v=2386ef5e26";
-import { decodeArea, KV_HDR, KV_SIZE } from "./kv.js?v=4217a3fb1e";
-import { MODE_LIMITS, newSystem, setKind, syncModes } from "./channelmodes.js?v=ffd3d763d0";
+import { LIMITS } from "./records.js?v=54fc8aee5d";
+import { encode, newChannel, newContact, numberAll } from "./model.js?v=b78bef8095";
+import { decodeArea, KV_HDR, KV_SIZE } from "./kv.js?v=a246801c71";
+import { MODE_LIMITS, newSystem, setKind, syncModes } from "./channelmodes.js?v=f08aeca081";
 import { NAC_ANY } from "./mode_p25.js?v=cb26d9ea3d";
-import { fits, protoFor, SYSTEMS_MAX, TRUNK } from "./kpg.js?v=80eb835bbb";
+import { fits, protoFor, SYSTEMS_MAX, TRUNK } from "./kpg.js?v=e7528c7fc2";
 
 export class RrError extends Error {
 	constructor(code, params = {}) {

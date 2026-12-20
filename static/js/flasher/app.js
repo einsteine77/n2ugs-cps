@@ -31,7 +31,7 @@ import { verify, segments, forDevBuild } from "./manifest.js?v=304e6dd353";
 import { Dfu, DfuError, NormalModeError, WebUsbTransport, checkKey, usbSupported } from "./dfu.js?v=6af8d2af3e";
 import { Link, LinkError, CableError, SerialStream, N2UGS_USB, N2UGS_NET, probe, whyNoAnswer, noAnswerKey, serialSupported, serialApi, browserErrorKey, knownRadioPort, linkStats } from "./link.js?v=133367856f";
 import { readRadio, makeBundle, openBundle, bundleFolder, notBundle, bundleName, describeFirmware, CODEPLUG_SPAN } from "./backup.js?v=e584bd0a0f";
-import { targets, planInternal, planStock, codeplugSectors, writeCodeplug, codeplugLayout } from "./restore.js?v=85dad4d2b6";
+import { targets, planInternal, planStock, codeplugSectors, writeCodeplug, codeplugLayout } from "./restore.js?v=1b3cfdf4bc";
 import { Selection } from "./select.js?v=814aad575e";
 import { codecPresent, decideCodec, DecisionError } from "./decide.js?v=d28c51b745";
 import { tooBig } from "./buildfit.js?v=1a03787aad";
@@ -41,7 +41,7 @@ import { codecSegments, loadCodec, readCodec, saveCodec } from "./codecsave.js?v
 import { FakeRadio, simulation, randomBytes, rng } from "./fake.js?v=676b30b451";
 import { t, tOr, num, LANG, ROOT, HOME, h, download, filePicker, progressBar, stopBars, logBox, notice, button, spinner, panel, localTime, partNames, barsRunning, barStats } from "./dom.js?v=e2c534bcab";
 import { stepHistory } from "./stephistory.js?v=f06bcf949c";
-import * as c7ui from "./c7000ui.js?v=35fe84dceb";
+import * as c7ui from "./c7000ui.js?v=fc0c76d4d8";
 import { variantWarning, variantVerdict } from "./iapui.js?v=8f2089a461";
 import { groups as variantGroups } from "./variant.js?v=aaf5930a92";
 import { FakeC7000, c7000Simulation, fakeC7000Options } from "./fakec7000.js?v=9d0c466eb2";
@@ -2735,7 +2735,7 @@ async function bringChannels(status, { finish }) {
 	const saved = S.backupDone ? S.backupParts?.find((x) => x.what === "spi-flash")?.data : null;
 	let m;
 	try {
-		m = await import("./migrate.js?v=5f75a320c4");
+		m = await import("./migrate.js?v=c17422fb98");
 	} catch (e) {
 		diag.error("flash/channels load", e);
 	}

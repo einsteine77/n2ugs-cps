@@ -4,22 +4,22 @@
 // personalities of one protocol and holds settings they share; a personality is a channel record; a zone entry is a
 // personality, or a linked copy of one carrying its own name or Scan Add. All of it is the editor's: the radio reads
 // plain channels and zones. Kept in the settings area so it reads back from the radio:
-//   0x8008 systems: count, then per system protocol (PROTOS index), squelch (0xFF none), TOT s (u16, 0xFFFF none),
+//   0x7D08 systems: count, then per system protocol (PROTOS index), squelch (0xFF none), TOT s (u16, 0xFFFF none),
 //          name length, name (UTF-8, at most 16 bytes)
-//   0x8009 membership: byte n - 1 is channel n's system + 1 (0 none), cut after the last member
-//   0x800A links: per linked copy, its channel number and its personality's (u16 each)
-//   0x800B Group ID Scan: byte i is system i's RX group list number (0: per channel), cut after the last set
-//   0x800E analog bandwidth: byte i is system i's (0 per channel, 1 Narrow 12.5 kHz, 2 Wide 25 kHz), cut after the last set
+//   0x7D09 membership: byte n - 1 is channel n's system + 1 (0 none), cut after the last member
+//   0x7D0A links: per linked copy, its channel number and its personality's (u16 each)
+//   0x7D0B Group ID Scan: byte i is system i's RX group list number (0: per channel), cut after the last set
+//   0x7D0E analog bandwidth: byte i is system i's (0 per channel, 1 Narrow 12.5 kHz, 2 Wide 25 kHz), cut after the last set
 //   A trunked system (p25t, dmrt) is a front for one of the channel-mode layer's systems (channelmodes.js: the
-//   site, control channels, identity): 0x8008 then ends with one byte per system, that system's number (0 none),
+//   site, control channels, identity): 0x7D08 then ends with one byte per system, that system's number (0 none),
 //   present only when some system is trunked. Its personalities are talk groups: channels of the trunked kind
 // In the model: m.w2systems [{name, proto, squelch, tot, bw (12.5, 25, null per channel), rxList (an m.rxLists object, null per channel), trunk (the
 // m.systems object, trunked only)}], each channel's
 // w2sys (index, -1 none) and w2link (the personality object a copy follows, null)
 
-import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=4217a3fb1e";
+import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=a246801c71";
 
-export const KEY_SYSTEMS = 0x8008, KEY_SYSMAP = 0x8009, KEY_LINKS = 0x800A, KEY_SCANLISTS = 0x800B, KEY_BW = 0x800E;
+export const KEY_SYSTEMS = 0x7D08, KEY_SYSMAP = 0x7D09, KEY_LINKS = 0x7D0A, KEY_SCANLISTS = 0x7D0B, KEY_BW = 0x7D0E;
 // Stored as the index: a new protocol goes at the end
 export const PROTOS = ["fm", "dmr", "nxdn", "p25", "p25t", "dmrt", "mixed"];
 // The trunked protocols: the channel kind of their talk groups and the type of the system behind them (modes.js)

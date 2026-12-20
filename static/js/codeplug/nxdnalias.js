@@ -2,12 +2,12 @@
 // Copyright (c) 2026 The RadioFoundry Authors
 // W2WFP (docs/spec/w2wfp.md 23): the NXDN alias the radio sends with its calls, in the format Kenwood radios show as
 // the caller's name. Kept in the settings area:
-//   0x8026 the alias's characters, printable ASCII, at most 14, no terminator; absent: no alias sent
+//   0x7D26 the alias's characters, printable ASCII, at most 14, no terminator; absent: no alias sent
 // In the model: general.nxdnAlias, a string, or null when absent
 
-import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=4217a3fb1e";
+import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=a246801c71";
 
-export const KEY_NXDN_ALIAS = 0x8026;
+export const KEY_NXDN_ALIAS = 0x7D26;
 export const NXDN_ALIAS_MAX = 14;
 
 // What the radio can send: printable ASCII only

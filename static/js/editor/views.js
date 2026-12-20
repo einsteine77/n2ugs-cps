@@ -4,18 +4,18 @@
 // membership editor for zones and RX group lists. Setters parse what was typed and return an error text, or
 // nothing when the value was taken.
 
-import { unitHex } from "../codeplug/mdcunits.js?v=ac7b2835aa";
-import { mdcHex, parseMdcId } from "../codeplug/mdctx.js?v=8d56a2f97e";
-import { FIRE_NAME, FIRE_HZ_MIN, FIRE_HZ_MAX, FIRE_S_MAX, FIRE_PER_CHANNEL } from "../codeplug/firetones.js?v=8641bd74ec";
-import { ID_RANGE_NAME, ID_MAX, idRangeSize } from "../codeplug/idranges.js?v=f1121f8a35";
-import { WX_ROOM_NAME, WX_ID_MAX } from "../codeplug/wxrooms.js?v=8a9ec0bd19";
+import { unitHex } from "../codeplug/mdcunits.js?v=86163bd9d2";
+import { mdcHex, parseMdcId } from "../codeplug/mdctx.js?v=ff86c20cf0";
+import { FIRE_NAME, FIRE_HZ_MIN, FIRE_HZ_MAX, FIRE_S_MAX, FIRE_PER_CHANNEL } from "../codeplug/firetones.js?v=73789276e1";
+import { ID_RANGE_NAME, ID_MAX, idRangeSize } from "../codeplug/idranges.js?v=5f671cb9c8";
+import { WX_ROOM_NAME, WX_ID_MAX } from "../codeplug/wxrooms.js?v=04d1fd2a58";
 import { h, button } from "../flasher/dom.js?v=e2c534bcab";
 import { parseFreq, parseTone, mhz } from "../codeplug/fields.js?v=33f6aa5be1";
-import { LIMITS, POWER_NAMES, DMR_PRIV, FM_SQUELCH_OPEN } from "../codeplug/records.js?v=14f388a515";
-import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=2386ef5e26";
-import { keyValid } from "../codeplug/kv.js?v=4217a3fb1e";
-import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js?v=6e72410d49";
-import { KEY_ALGS, validKeyHex, setKind } from "../codeplug/channelmodes.js?v=ffd3d763d0";
+import { LIMITS, POWER_NAMES, DMR_PRIV, FM_SQUELCH_OPEN } from "../codeplug/records.js?v=54fc8aee5d";
+import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=b78bef8095";
+import { keyValid } from "../codeplug/kv.js?v=a246801c71";
+import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js?v=5a8ea5f11a";
+import { KEY_ALGS, validKeyHex, setKind } from "../codeplug/channelmodes.js?v=f08aeca081";
 import { specField } from "./modefields.js?v=de323eb434";
 
 // --- Parsers shared by the columns and the forms ---

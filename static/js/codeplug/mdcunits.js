@@ -13,7 +13,7 @@
 // m.mdcTable keeps the table's entries as read ([{ hash, block, zone }]), so a zone's block, and any entry this editor
 // has no use for, stay as they were.
 
-import { decodeArea, getValue, setValue, dedupe, putArea } from "./kv.js?v=4217a3fb1e";
+import { decodeArea, getValue, setValue, dedupe, putArea } from "./kv.js?v=a246801c71";
 import * as iddb from "./iddb.js?v=acc878c452";
 
 export const MDC_ZONES_KEY = 0x7E00;
