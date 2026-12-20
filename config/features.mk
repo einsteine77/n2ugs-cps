@@ -392,7 +392,7 @@ endif
 CONFIG_MDC1200 ?= n
 ifeq ($(CONFIG_MDC1200),y)
 ifneq ($(CONFIG_APRS_AFSK),y)
-$(error MDC1200 needs APRS_AFSK=y (the AFSK sender))
+$(error CONFIG_MDC1200=y needs CONFIG_APRS_AFSK=y (the AFSK sender))
 endif
 endif
 
@@ -401,7 +401,7 @@ endif
 CONFIG_FIRE_TONES ?= $(CONFIG_MDC1200)
 ifeq ($(CONFIG_FIRE_TONES),y)
 ifneq ($(CONFIG_MDC1200),y)
-$(error FIRE_TONES needs MDC1200=y (its receive audio path))
+$(error CONFIG_FIRE_TONES=y needs CONFIG_MDC1200=y (its receive audio path))
 endif
 endif
 
@@ -411,7 +411,7 @@ endif
 CONFIG_DTMF_RX ?= $(if $(and $(filter y,$(CONFIG_MDC1200)),$(filter y,$(CONFIG_DTMF_PTTID))),y,n)
 ifeq ($(CONFIG_DTMF_RX),y)
 ifneq ($(CONFIG_MDC1200)$(CONFIG_DTMF_PTTID),yy)
-$(error DTMF_RX needs MDC1200=y (its receive audio path) and DTMF_PTTID=y (its codes))
+$(error CONFIG_DTMF_RX=y needs $(if $(filter y,$(CONFIG_MDC1200)),CONFIG_DTMF_PTTID=y (its codes),CONFIG_MDC1200=y (its receive audio path)))
 endif
 endif
 FEATURES += DTMF_RX
@@ -421,7 +421,7 @@ FEATURES += DTMF_RX
 CONFIG_M17_PACKET ?= $(if $(and $(filter y,$(CONFIG_M17)),$(filter y,$(CONFIG_APRS_RX))),y,n)
 ifeq ($(CONFIG_M17_PACKET),y)
 ifneq ($(CONFIG_M17)$(CONFIG_APRS_RX),yy)
-$(error M17_PACKET needs M17=y and APRS_RX=y (the Messages store it shares))
+$(error CONFIG_M17_PACKET=y needs $(if $(filter y,$(CONFIG_M17)),CONFIG_APRS_RX=y (the Messages store it shares),CONFIG_M17=y))
 endif
 endif
 FEATURES += M17_PACKET
@@ -431,7 +431,7 @@ FEATURES += M17_PACKET
 CONFIG_M17_META_TEXT ?= $(CONFIG_M17)
 ifeq ($(CONFIG_M17_META_TEXT),y)
 ifneq ($(CONFIG_M17),y)
-$(error M17_META_TEXT needs M17=y)
+$(error CONFIG_M17_META_TEXT=y needs CONFIG_M17=y)
 endif
 endif
 FEATURES += M17_META_TEXT
