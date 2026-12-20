@@ -1106,9 +1106,14 @@ def band_table_problems(root, bid, hw):
         text = open(path, encoding="utf-8").read()
     except OSError:
         return ["hardware.tx_hz / rx_ext_hz: %s doesn't exist" % os.path.relpath(path, root)]
+    # the table may sit in one of the board's own headers that board.c includes ("x.h" from boards/<id>/)
+    for inc in re.findall(r'^#include "([^"/]+\.h)"', text, re.M):
+        hp = os.path.join(root, "boards", bid, inc)
+        if os.path.isfile(hp):
+            text += "\n" + open(hp, encoding="utf-8").read()
     m = re.search(r"static const band_t bands\[\] = \{(.*?)\n\};", text, re.S)
     if not m:
-        return ["hardware.tx_hz / rx_ext_hz: no bands[] table in %s" % os.path.relpath(path, root)]
+        return ["hardware.tx_hz / rx_ext_hz: no bands[] table in %s or its own headers" % os.path.relpath(path, root)]
     table = m.group(1)
     ext_at = table.find("#if CONFIG_RX_EXT")
     tx, rx, ext = [], [], []

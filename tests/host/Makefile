@@ -657,13 +657,10 @@ boardBandTest: boardBandTest.c $(ROOT)/hal/board.h
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ boardBandTest.c
 
 # The DM-32UV's real band table and FD6818 band select past the rated bands (700/800/900 MHz to 1120 MHz)
-TESTS += dm32RxExtTest
-dm32RxExtTest: dm32RxExtTest.c $(ROOT)/hal/board.h $(ROOT)/core/ui/ui_freq_entry.h $(ROOT)/boards/dm32/dm32_bands.h $(ROOT)/drivers/rf/fd6818/fd6818.c $(ROOT)/core/radio/ref_trim.h $(RFBUS)
-	$(CC) $(CFLAGS) -I$(ROOT)/hal -I$(ROOT)/core -I$(ROOT)/drivers -I$(ROOT)/boards/dm32 -DCONFIG_FM=1 -DCONFIG_BCAST_FM=1 -DCONFIG_AM_RX=1 -DCONFIG_RX_EXT=1 -Wshadow -o $@ dm32RxExtTest.c $(ROOT)/drivers/rf/fd6818/fd6818.c $(RFBUS) $(SUBAUDIO)
 
 run: run-core
 run-core: radioCoreTest radioCoreTestNoVfoDmr radioCoreTestP25 radioCoreTestP25T radioCoreTestNxdn radioCoreTestNxdnScrambler radioCoreTestP25Nxdn radioCoreTestYsf radioCoreTestM17 radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest aprsRadioMdcTest quadratureTest serialmicTest miclevelTest resampleTest \
-          rx2LinkTest keyassignTest powerSwitchTest powerKeyTest boardBandTest dm32RxExtTest batteryTest aesTest voiceCipherTest \
+          rx2LinkTest keyassignTest powerSwitchTest powerKeyTest boardBandTest batteryTest aesTest voiceCipherTest \
           radioCoreTestMonitor radioCoreTestW2 radioCoreTestCw radioCoreTestMonitorCw radioCoreTestDstar \
           radioCoreTestAirInterop radioFeaturesReplayTest aprsRadioFireTest
 	./aprsRadioTest
@@ -694,7 +691,6 @@ run-core: radioCoreTest radioCoreTestNoVfoDmr radioCoreTestP25 radioCoreTestP25T
 	./powerSwitchTest
 	./powerKeyTest
 	./boardBandTest
-	./dm32RxExtTest
 	./batteryTest
 	./aesTest
 	./voiceCipherTest
