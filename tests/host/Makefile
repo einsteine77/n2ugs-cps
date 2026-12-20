@@ -160,11 +160,12 @@ ysfEngineTest: ysfEngineTest.c $(CORE)/ysf/ysf_engine.c $(YSF) $(wildcard $(CORE
 
 # M17 frames, their FEC, and the engine on two made-up providers and through the soft modem (core/m17); M17 voice
 # on the vendored Codec 2 (core/codec2: its own flags, and -ffunction-sections with --gc-sections as the firmware's,
-# since its other modes' code is referenced but not built; core/codec2/README.md)
+# since its other modes' code is referenced but not built; core/codec2/README.md). Its constants are float, as in the
+# firmware (-fsingle-precision-constant)
 M17     := $(CORE)/m17/m17_frame.c $(CORE)/m17/m17_engine.c $(CORE)/m17/m17_packet.c $(CORE)/m17/m17_meta.c
 CODEC2  := $(wildcard $(CORE)/codec2/*.c)
 C2FLAGS := -O2 -w $(SANFLAGS) -ffunction-sections -fdata-sections -D__EMBEDDED__ -DNDEBUG -DCODEC2_FIXED_3200=1 -DCODEC2_FLOAT_REFERENCE=1 -DCODEC2_MODE_EN_DEFAULT=0 \
-           -DCODEC2_MODE_3200_EN=1 -Dmalloc=codec2_malloc -Dcalloc=codec2_calloc -Dfree=codec2_free
+           -DCODEC2_MODE_3200_EN=1 -Dmalloc=codec2_malloc -Dcalloc=codec2_calloc -Dfree=codec2_free -fsingle-precision-constant
 TESTS   += m17Test m17TestNoPacket m17VoiceTest codec2FixedDecodeTest
 m17Test: m17Test.c $(M17) $(wildcard $(CORE)/m17/*.h) $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c $(FEC)
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_AIR=1 -DCONFIG_M17=1 -DCONFIG_M17_PACKET=1 -DCONFIG_M17_META_TEXT=1 -o $@ m17Test.c $(M17) $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c $(FEC) -lm
