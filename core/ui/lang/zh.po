@@ -212,12 +212,12 @@ msgstr "区域未导入"
 #: core/ui/ui_app.c
 msgctxt "M17_BANNER_NOT_SENT"
 msgid "M17 message not sent"
-msgstr ""
+msgstr "M17 消息未发送"
 
 #: core/ui/ui_app.c
 msgctxt "M17_BANNER_NOT_SENT_WHY"
 msgid "Channel busy or TX not allowed"
-msgstr ""
+msgstr "信道忙或不允许发射"
 
 #: core/ui/ui_app.c
 msgctxt "FREQ_TOAST_BANDS"
@@ -502,12 +502,12 @@ msgstr "本信道仅接收"
 #: core/ui/ui_app.c core/ui/ui_menus.c
 msgctxt "CHAN_TOAST_NO_AES_KEY"
 msgid "Load AES-256 keys with the CPS"
-msgstr ""
+msgstr "用 CPS 载入 AES-256 密钥"
 
 #: core/ui/ui_app.c
 msgctxt "QUICK_TOAST_VFO_AUTO_MODE"
 msgid "VFO: automatic mode"
-msgstr ""
+msgstr "VFO：自动模式"
 
 #: core/ui/ui_app.c
 msgctxt "QUICK_WHY_FM_ONLY_BROADCAST"
@@ -802,32 +802,32 @@ msgstr "该区域已删除"
 #: core/ui/ui_app.c
 msgctxt "FIRE_BANNER_TITLE"
 msgid "Fire/EMS PAGE"
-msgstr ""
+msgstr "消防/急救呼叫"
 
 #: core/ui/ui_app.c core/ui/ui_screens.c
 msgctxt "DTMF_TX_INHIBITED"
 msgid "TX INHIBITED"
-msgstr ""
+msgstr "发射已禁止"
 
 #: core/ui/ui_app.c
 msgctxt "DTMF_BANNER_STUN"
 msgid "Remote stun code"
-msgstr ""
+msgstr "遥晕码"
 
 #: core/ui/ui_app.c core/ui/ui_screens.c
 msgctxt "DTMF_RADIO_DISABLED"
 msgid "RADIO DISABLED"
-msgstr ""
+msgstr "电台已停用"
 
 #: core/ui/ui_app.c
 msgctxt "DTMF_BANNER_KILL"
 msgid "Remote kill code"
-msgstr ""
+msgstr "遥毙码"
 
 #: core/ui/ui_app.c
 msgctxt "DTMF_BANNER_REVIVED"
 msgid "Radio revived"
-msgstr ""
+msgstr "电台已激活"
 
 #: core/ui/ui_app.c
 msgctxt "ROAM_TOAST_MOVED_TO"
@@ -1082,37 +1082,37 @@ msgstr "0-9 选  返回"
 #: core/ui/ui_aprs.c
 msgctxt "APRS_DIAG_REFRESH"
 msgid "Refresh"
-msgstr ""
+msgstr "刷新"
 
 #: core/ui/ui_aprs.c
 msgctxt "APRS_SCOPE_TITLE"
 msgid "AFSK scope"
-msgstr ""
+msgstr "AFSK 示波器"
 
 #: core/ui/ui_aprs.c
 msgctxt "SONDE_TITLE"
 msgid "Weather sonde"
-msgstr ""
+msgstr "气象探空仪"
 
 #: core/ui/ui_aprs.c
 msgctxt "APRS_DIAG_DEST"
 msgid "Destination"
-msgstr ""
+msgstr "目标"
 
 #: core/ui/ui_aprs.c
 msgctxt "APRS_DIAG_SOURCE"
 msgid "Source"
-msgstr ""
+msgstr "来源"
 
 #: core/ui/ui_aprs.c
 msgctxt "APRS_DIAG_DIGI"
 msgid "Digipeater"
-msgstr ""
+msgstr "数字中继"
 
 #: core/ui/ui_aprs.c
 msgctxt "APRS_DIAG_LAST_FRAME"
 msgid "Last AX.25 frame"
-msgstr ""
+msgstr "最近 AX.25 帧"
 
 #: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c core/ui/ui_wiresx.c
 msgctxt "HINT_BACK"
@@ -1122,77 +1122,77 @@ msgstr "返回"
 #: core/ui/ui_aprs.c
 msgctxt "APRS_WATERFALL"
 msgid "Waterfall"
-msgstr ""
+msgstr "瀑布图"
 
 #: core/ui/ui_aprs.c
 msgctxt "APRS_SCOPE_WAIT"
 msgid "Waiting for APRS audio"
-msgstr ""
+msgstr "等待 APRS 音频"
 
 #: core/ui/ui_aprs.c
 msgctxt "APRS_SCOPE_HINT"
 msgid "OK view  Back"
-msgstr ""
+msgstr "OK 查看  返回"
 
 #: core/ui/ui_aprs.c
 msgctxt "SONDE_RX_ONLY"
 msgid "Select RX-only FM 400.15-406 MHz"
-msgstr ""
+msgstr "选择仅接收 FM 400.15-406 MHz"
 
 #: core/ui/ui_aprs.c
 msgctxt "SONDE_VALID_FRAMES"
 msgid "CRC-valid frames"
-msgstr ""
+msgstr "CRC 有效帧"
 
 #: core/ui/ui_aprs.c
 msgctxt "SONDE_LAT"
 msgid "Latitude"
-msgstr ""
+msgstr "纬度"
 
 #: core/ui/ui_aprs.c
 msgctxt "SONDE_LON"
 msgid "Longitude"
-msgstr ""
+msgstr "经度"
 
 #: core/ui/ui_aprs.c
 msgctxt "SONDE_ALT"
 msgid "Altitude"
-msgstr ""
+msgstr "高度"
 
 #: core/ui/ui_aprs.c
 msgctxt "SONDE_ASCENT"
 msgid "Ascent"
-msgstr ""
+msgstr "上升速度"
 
 #: core/ui/ui_aprs.c
 msgctxt "SONDE_SATS"
 msgid "Satellites"
-msgstr ""
+msgstr "卫星"
 
 #: core/ui/ui_aprs.c
 msgctxt "SONDE_TIME"
 msgid "UTC"
-msgstr ""
+msgstr "UTC"
 
 #: core/ui/ui_aprs.c
 msgctxt "SONDE_TEMP"
 msgid "Temperature"
-msgstr ""
+msgstr "温度"
 
 #: core/ui/ui_aprs.c
 msgctxt "SONDE_HUM"
 msgid "Humidity"
-msgstr ""
+msgstr "湿度"
 
 #: core/ui/ui_aprs.c
 msgctxt "SONDE_PRESSURE"
 msgid "Pressure"
-msgstr ""
+msgstr "气压"
 
 #: core/ui/ui_aprs.c
 msgctxt "SONDE_BATTERY"
 msgid "Battery"
-msgstr ""
+msgstr "电池"
 
 #: core/ui/ui_aprs.c
 msgctxt "APRS_TITLE_HEARD"
@@ -1982,7 +1982,7 @@ msgstr "APRS 位置"
 #: core/ui/ui_menus.c
 msgctxt "M17_TOAST_NEEDS_M17"
 msgid "Use an M17 channel"
-msgstr ""
+msgstr "请使用 M17 信道"
 
 #: core/ui/ui_menus.c
 msgctxt "MSG_TOAST_SEND_FAILED"
@@ -2047,7 +2047,7 @@ msgstr "新 APRS 消息"
 #: core/ui/ui_menus.c
 msgctxt "MSG_ROW_NEW_M17"
 msgid "New M17 message"
-msgstr ""
+msgstr "新 M17 消息"
 
 #: core/ui/ui_menus.c
 msgctxt "MSG_HINT_LIST"
@@ -2107,7 +2107,7 @@ msgstr "来自 "
 #: core/ui/ui_menus.c
 msgctxt "M17_BODY_NOT_SENT"
 msgid " (M17, not sent)"
-msgstr ""
+msgstr " (M17，未发送)"
 
 #: core/ui/ui_menus.c
 msgctxt "HINT_OK_CHOOSE_MORE_BACK"
@@ -2592,17 +2592,17 @@ msgstr "省电"
 #: core/ui/ui_menus.c
 msgctxt "CHAN_LABEL_DMR_PRIVACY"
 msgid "Privacy"
-msgstr ""
+msgstr "加密"
 
 #: core/ui/ui_menus.c
 msgctxt "CHAN_LABEL_DMR_KEY"
 msgid "Key ID"
-msgstr ""
+msgstr "密钥 ID"
 
 #: core/ui/ui_menus.c
 msgctxt "CHAN_LABEL_AES_KEY"
 msgid "AES-256 key"
-msgstr ""
+msgstr "AES-256 密钥"
 
 #: core/ui/ui_menus.c
 msgctxt "CHAN_LABEL_NXDN_SCRAMBLER"
@@ -2932,7 +2932,7 @@ msgstr "编辑信道"
 #: core/ui/ui_menus.c
 msgctxt "ZONE_ROW_PRIORITY"
 msgid "Set priority"
-msgstr ""
+msgstr "设为优先"
 
 #: core/ui/ui_menus.c
 msgctxt "ZONE_ROW_REMOVE_CHANNEL"
@@ -2942,7 +2942,7 @@ msgstr "从区域移除"
 #: core/ui/ui_menus.c
 msgctxt "ZONE_ROW_CLEAR_PRIORITY"
 msgid "Clear priority"
-msgstr ""
+msgstr "清除优先"
 
 #: core/ui/ui_menus.c
 msgctxt "ZONE_TOAST_ALREADY_FIRST"
@@ -3387,12 +3387,12 @@ msgstr "预览开机画面"
 #: core/ui/ui_menus.c
 msgctxt "MYID_LABEL_M17_TEXT"
 msgid "M17 text"
-msgstr ""
+msgstr "M17 文本"
 
 #: core/ui/ui_menus.c
 msgctxt "MYID_LABEL_DTMF_ANI"
 msgid "DTMF ANI"
-msgstr ""
+msgstr "DTMF ANI"
 
 #: core/ui/ui_menus.c
 msgctxt "MYID_LABEL_RADIO_NAME"
@@ -3437,7 +3437,7 @@ msgstr "DMR ID 已保存"
 #: core/ui/ui_menus.c
 msgctxt "MYID_TOAST_ANI_IN_CPS"
 msgid "Set the ANI in the CPS"
-msgstr ""
+msgstr "在 CPS 中设置 ANI"
 
 #: core/ui/ui_menus.c
 msgctxt "WHY_TYPING_NOT_IN_BUILD"
@@ -3540,21 +3540,6 @@ msgid "Firmware: "
 msgstr "固件： "
 
 #: core/ui/ui_menus.c
-msgctxt "ABOUT_BODY_BASED_ON"
-msgid "Based on: "
-msgstr "基于： "
-
-#: core/ui/ui_menus.c
-msgctxt "ABOUT_BODY_INCLUDES"
-msgid "Includes: "
-msgstr ""
-
-#: core/ui/ui_menus.c
-msgctxt "ABOUT_BODY_SUPPORT"
-msgid "Support the project: "
-msgstr "支持本项目： "
-
-#: core/ui/ui_menus.c
 msgctxt "ABOUT_BODY_RELEASE"
 msgid "Release: "
 msgstr "版本： "
@@ -3570,9 +3555,24 @@ msgid "Date: "
 msgstr "日期： "
 
 #: core/ui/ui_menus.c
+msgctxt "ABOUT_BODY_MAINTAINER"
+msgid "Maintainer:"
+msgstr "维护者:"
+
+#: core/ui/ui_menus.c
+msgctxt "ABOUT_BODY_SUPPORT"
+msgid "Support the project: "
+msgstr "支持本项目： "
+
+#: core/ui/ui_menus.c
 msgctxt "ABOUT_BODY_LICENSE"
 msgid "License: "
 msgstr "许可： "
+
+#: core/ui/ui_menus.c
+msgctxt "ABOUT_BODY_BASED_ON"
+msgid "Based on: "
+msgstr "基于： "
 
 #: core/ui/ui_menus.c
 msgctxt "ABOUT_BODY_MAINTAINERS"
@@ -3580,14 +3580,14 @@ msgid "Maintainers:"
 msgstr "维护者:"
 
 #: core/ui/ui_menus.c
-msgctxt "ABOUT_BODY_MAINTAINER"
-msgid "Maintainer:"
-msgstr "维护者:"
-
-#: core/ui/ui_menus.c
 msgctxt "ABOUT_BODY_CONTRIBUTORS"
 msgid "Contributors:"
 msgstr "贡献者:"
+
+#: core/ui/ui_menus.c
+msgctxt "ABOUT_BODY_INCLUDES"
+msgid "Includes: "
+msgstr "包含： "
 
 #: core/ui/ui_menus.c
 msgctxt "ABOUT_BODY_FONT_SPLEEN"
@@ -3907,52 +3907,52 @@ msgstr "无法开始扫描"
 #: core/ui/ui_menus.c
 msgctxt "NEARBY_NO_FIX"
 msgid "Waiting for GPS fix"
-msgstr ""
+msgstr "等待 GPS 定位"
 
 #: core/ui/ui_menus.c
 msgctxt "NEARBY_NO_MATCH"
 msgid "No located channels in range"
-msgstr ""
+msgstr "范围内无带位置的信道"
 
 #: core/ui/ui_menus.c
 msgctxt "NEARBY_RESULT_HINT"
 msgid "Nearest first; OK to select"
-msgstr ""
+msgstr "由近到远；OK 选择"
 
 #: core/ui/ui_menus.c
 msgctxt "NEARBY_SCOPE"
 msgid "Search scope"
-msgstr ""
+msgstr "搜索范围"
 
 #: core/ui/ui_menus.c
 msgctxt "NEARBY_ALL"
 msgid "All zones"
-msgstr ""
+msgstr "所有区域"
 
 #: core/ui/ui_menus.c
 msgctxt "NEARBY_ZONE"
 msgid "Current zone"
-msgstr ""
+msgstr "当前区域"
 
 #: core/ui/ui_menus.c
 msgctxt "NEARBY_RADIUS"
 msgid "Radius"
-msgstr ""
+msgstr "半径"
 
 #: core/ui/ui_menus.c
 msgctxt "NEARBY_REFRESH"
 msgid "Refresh"
-msgstr ""
+msgstr "刷新"
 
 #: core/ui/ui_menus.c
 msgctxt "NEARBY_SCAN"
 msgid "Scan nearby (RX only)"
-msgstr ""
+msgstr "扫描附近（仅接收）"
 
 #: core/ui/ui_menus.c
 msgctxt "NEARBY_TITLE"
 msgid "Nearby repeaters"
-msgstr ""
+msgstr "附近中继"
 
 #: core/ui/ui_menus.c
 msgctxt "TOOLS_HINT_OPEN_BACK"
@@ -3982,7 +3982,7 @@ msgstr "收到的区域/信道"
 #: core/ui/ui_menus.c
 msgctxt "TOOLS_ROW_ZONE_SCAN_SPEED"
 msgid "Zone scan speed"
-msgstr ""
+msgstr "区域扫描速度"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_RX_PAST_BANDS"
@@ -4310,16 +4310,6 @@ msgid "Never"
 msgstr "从不"
 
 #: core/ui/ui_menus.c
-msgctxt "SET_VALUE_ACCENT_PINK"
-msgid "Pink"
-msgstr "粉"
-
-#: core/ui/ui_menus.c
-msgctxt "SET_VALUE_STYLE_CENTERED"
-msgid "Centered Home"
-msgstr "主页中置"
-
-#: core/ui/ui_menus.c
 msgctxt "SET_VALUE_THEME_DARK"
 msgid "Dark"
 msgstr "深色"
@@ -4337,22 +4327,22 @@ msgstr "高对比度"
 #: core/ui/ui_menus.c
 msgctxt "SET_VALUE_STYLE_STANDARD"
 msgid "Standard"
-msgstr ""
+msgstr "标准"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_VALUE_STYLE_TACTICAL"
 msgid "Tactical"
-msgstr ""
+msgstr "战术"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_VALUE_STYLE_MODERN"
 msgid "Modern"
-msgstr ""
+msgstr "现代"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_VALUE_STYLE_WAVEX"
 msgid "WaveX"
-msgstr ""
+msgstr "WaveX"
 
 #: core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "VALUE_DEFAULT"
@@ -4388,6 +4378,11 @@ msgstr "浅蓝"
 msgctxt "SET_VALUE_ACCENT_PURPLE"
 msgid "Purple"
 msgstr "紫"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_ACCENT_PINK"
+msgid "Pink"
+msgstr "粉"
 
 #: core/ui/ui_menus.c
 msgctxt "VALUE_3_MIN"
@@ -4477,17 +4472,17 @@ msgstr "播放通话"
 #: core/ui/ui_menus.c
 msgctxt "KEYFN_VALUE_NIGHT_MODE"
 msgid "Night mode"
-msgstr ""
+msgstr "晚间模式"
 
 #: core/ui/ui_menus.c
 msgctxt "KEYFN_VALUE_SCAN_MODE"
 msgid "Scan: list / zone"
-msgstr ""
+msgstr "扫描：列表 / 区域"
 
 #: core/ui/ui_menus.c
 msgctxt "KEYFN_VALUE_BRIGHT_DARK"
 msgid "Bright / Dark mode"
-msgstr ""
+msgstr "明亮 / 深色模式"
 
 #: core/ui/ui_menus.c
 msgctxt "KEYFN_VALUE_APRS_MAP"
@@ -4527,7 +4522,7 @@ msgstr "双路接收"
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_EMPTY_CHANNEL_DWELL"
 msgid "Empty-channel dwell"
-msgstr ""
+msgstr "空信道停留"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_SCAN_RESUME_DELAY"
@@ -4632,12 +4627,12 @@ msgstr "MDC 结束提示 ID"
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_MDC_TX"
 msgid "MDC TX"
-msgstr ""
+msgstr "MDC 发射"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_MDC_LEVEL"
 msgid "MDC level"
-msgstr ""
+msgstr "MDC 电平"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_DMR_ROGER"
@@ -4690,16 +4685,6 @@ msgid "Hint row"
 msgstr "提示行"
 
 #: core/ui/ui_menus.c
-msgctxt "SET_LABEL_VISUAL_STYLE"
-msgid "Visual style"
-msgstr "界面风格"
-
-#: core/ui/ui_menus.c
-msgctxt "SET_LABEL_LARGE_CHANNEL_NAME"
-msgid "Large channel name"
-msgstr "大号信道名"
-
-#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_STATUS_LEDS"
 msgid "Status LEDs"
 msgstr "状态 LED"
@@ -4727,7 +4712,7 @@ msgstr "扫描时显示频道号"
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_DISPLAY_STYLE"
 msgid "Display style"
-msgstr ""
+msgstr "显示风格"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_LANGUAGE"
@@ -4797,92 +4782,92 @@ msgstr "通话录音"
 #: core/ui/ui_menus.c
 msgctxt "AUDIO_VALUE_LOW"
 msgid "Low"
-msgstr ""
+msgstr "低"
 
 #: core/ui/ui_menus.c
 msgctxt "AUDIO_VALUE_MEDIUM"
 msgid "Medium"
-msgstr ""
+msgstr "中"
 
 #: core/ui/ui_menus.c
 msgctxt "AUDIO_VALUE_HIGH"
 msgid "High"
-msgstr ""
+msgstr "高"
 
 #: core/ui/ui_menus.c
 msgctxt "AUDIO_EQ_FLAT"
 msgid "Flat"
-msgstr ""
+msgstr "平直"
 
 #: core/ui/ui_menus.c
 msgctxt "AUDIO_EQ_CLEAR_VOICE"
 msgid "Clear voice"
-msgstr ""
+msgstr "清晰人声"
 
 #: core/ui/ui_menus.c
 msgctxt "AUDIO_EQ_BRIGHT"
 msgid "Bright"
-msgstr ""
+msgstr "明亮"
 
 #: core/ui/ui_menus.c
 msgctxt "AUDIO_EQ_BASS_BOOST"
 msgid "Bass boost"
-msgstr ""
+msgstr "低音增强"
 
 #: core/ui/ui_menus.c
 msgctxt "AUDIO_EQ_WARM"
 msgid "Warm"
-msgstr ""
+msgstr "温暖"
 
 #: core/ui/ui_menus.c
 msgctxt "AUDIO_EQ_LOW_CUT"
 msgid "Low cut"
-msgstr ""
+msgstr "低切"
 
 #: core/ui/ui_menus.c
 msgctxt "AUDIO_VALUE_NORMAL"
 msgid "Normal"
-msgstr ""
+msgstr "正常"
 
 #: core/ui/ui_menus.c
 msgctxt "AUDIO_VALUE_LOCAL"
 msgid "Local"
-msgstr ""
+msgstr "本地"
 
 #: core/ui/ui_menus.c
 msgctxt "AUDIO_LABEL_MIC_SENSITIVITY"
 msgid "Mic sensitivity"
-msgstr ""
+msgstr "麦克风灵敏度"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_MIC_GAIN"
 msgid "Mic gain"
-msgstr ""
+msgstr "麦克风增益"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_MIC_AGC"
 msgid "Mic AGC"
-msgstr ""
+msgstr "麦克风 AGC"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_MIC_NOISE_REDUCTION"
 msgid "Mic noise reduction"
-msgstr ""
+msgstr "麦克风降噪"
 
 #: core/ui/ui_menus.c
 msgctxt "AUDIO_LABEL_MIC_EQ"
 msgid "Mic EQ"
-msgstr ""
+msgstr "麦克风均衡"
 
 #: core/ui/ui_menus.c
 msgctxt "AUDIO_LABEL_SPEAKER_EQ"
 msgid "Speaker EQ"
-msgstr ""
+msgstr "扬声器均衡"
 
 #: core/ui/ui_menus.c
 msgctxt "AUDIO_LABEL_RX_SENSITIVITY"
 msgid "Receive sensitivity"
-msgstr ""
+msgstr "接收灵敏度"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_PRIVACY_KEY_TYPE"
@@ -5042,12 +5027,12 @@ msgstr "关闭开机 PIN"
 #: core/ui/ui_menus.c
 msgctxt "PIN_READ_SET"
 msgid "Set or change CPS read PIN"
-msgstr ""
+msgstr "设置或更改 CPS 读取 PIN"
 
 #: core/ui/ui_menus.c
 msgctxt "PIN_READ_REMOVE"
 msgid "Remove CPS read PIN"
-msgstr ""
+msgstr "移除 CPS 读取 PIN"
 
 #: core/ui/ui_menus.c
 msgctxt "PIN_MENU_CPS_SETUP"
@@ -5062,7 +5047,7 @@ msgstr "解锁或锁定 CPS"
 #: core/ui/ui_menus.c
 msgctxt "DTMF_REVIVE_MENU"
 msgid "Clear DTMF stun/kill"
-msgstr ""
+msgstr "解除 DTMF 遥晕/遥毙"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_ROW_FACTORY_RESET"
@@ -5137,7 +5122,7 @@ msgstr "我的电台"
 #: core/ui/ui_menus.c
 msgctxt "SET_ROW_AUDIO"
 msgid "Audio"
-msgstr ""
+msgstr "音频"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_ROW_ADVANCED"
@@ -5227,7 +5212,7 @@ msgstr "诊断：本版本无"
 #: core/ui/ui_menus.c
 msgctxt "DTMF_REVIVE_DONE"
 msgid "DTMF stun/kill cleared"
-msgstr ""
+msgstr "DTMF 遥晕/遥毙已解除"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_TOAST_SAVED_AS_YOU_CHANGE"
@@ -5427,7 +5412,7 @@ msgstr "旧电台频率"
 #: core/ui/ui_pin.c
 msgctxt "PIN_FOUR_HINT"
 msgid "4 digits then OK"
-msgstr ""
+msgstr "4 位数字后按 OK"
 
 #: core/ui/ui_pin.c
 msgctxt "PIN_DIGIT_HINT"
@@ -5457,7 +5442,7 @@ msgstr "不能设置 PIN"
 #: core/ui/ui_pin.c
 msgctxt "PIN_READ_OFF"
 msgid "CPS read PIN is off"
-msgstr ""
+msgstr "CPS 读取 PIN 已关闭"
 
 #: core/ui/ui_pin.c
 msgctxt "PIN_NOT_SET"
@@ -5472,7 +5457,7 @@ msgstr "CPS 锁已关"
 #: core/ui/ui_pin.c
 msgctxt "PIN_NEW_READ"
 msgid "New CPS read PIN"
-msgstr ""
+msgstr "新的 CPS 读取 PIN"
 
 #: core/ui/ui_pin.c
 msgctxt "PIN_ENTER_NEW"
@@ -5487,7 +5472,7 @@ msgstr "再次输入 PIN"
 #: core/ui/ui_pin.c
 msgctxt "PIN_READ_CURRENT"
 msgid "Current CPS read PIN"
-msgstr ""
+msgstr "当前 CPS 读取 PIN"
 
 #: core/ui/ui_pin.c
 msgctxt "PIN_CPS_RELOCK"
@@ -5532,7 +5517,7 @@ msgstr "PIN 不一致"
 #: core/ui/ui_pin.c
 msgctxt "PIN_READ_ON"
 msgid "CPS read PIN is on"
-msgstr ""
+msgstr "CPS 读取 PIN 已开启"
 
 #: core/ui/ui_pin.c
 msgctxt "PIN_SET"
@@ -5837,7 +5822,7 @@ msgstr "在 qdmr 中设置 DMR ID"
 #: core/ui/ui_screens.c
 msgctxt "DENY_FIX_VFO_CHANGE_MODE"
 msgid "Change mode in Quick settings"
-msgstr ""
+msgstr "在快捷菜单中更改模式"
 
 #: core/ui/ui_screens.c
 msgctxt "DENY_FIX_TUNE_OUT_OF_BAND"
@@ -5857,7 +5842,7 @@ msgstr "在电脑上结束测试台"
 #: core/ui/ui_screens.c
 msgctxt "DTMF_FIX_REVIVE"
 msgid "Revive code, or Settings>My radio"
-msgstr ""
+msgstr "激活码，或 设置>我的电台"
 
 #: core/ui/ui_screens.c
 msgctxt "TRUNK_WORD_PHONE_LINE"
@@ -5977,7 +5962,7 @@ msgstr "MON：数字监听"
 #: core/ui/ui_screens.c
 msgctxt "DTMF_SELCALL_WAIT"
 msgid "SELCALL: waiting for code"
-msgstr ""
+msgstr "SELCALL：等待代码"
 
 #: core/ui/ui_screens.c
 msgctxt "ACTIVITY_STATE_SQUELCH_OPEN"
@@ -6022,12 +6007,12 @@ msgstr "设置前不能发射"
 #: core/ui/ui_screens.c
 msgctxt "DTMF_LAST"
 msgid "Last "
-msgstr ""
+msgstr "最近 "
 
 #: core/ui/ui_screens.c
 msgctxt "ACTIVITY_BODY_LAST_TONE"
 msgid "Last tone "
-msgstr ""
+msgstr "最近音调 "
 
 #: core/ui/ui_screens.c
 msgctxt "ACTIVITY_BODY_LAST_ID"
@@ -6197,7 +6182,7 @@ msgstr "# 操作"
 #: core/ui/ui_screens.c
 msgctxt "BANNER_HINT_ANY_KEY"
 msgid "Any key hides"
-msgstr ""
+msgstr "任意键隐藏"
 
 #: core/ui/ui_screens.c
 msgctxt "BANNER_HINT_HIDE"
@@ -6342,12 +6327,12 @@ msgstr "{发射频率|发频}"
 #: core/ui/ui_screens.c
 msgctxt "QUICK_LABEL_CODE"
 msgid "Code"
-msgstr ""
+msgstr "代码"
 
 #: core/ui/ui_screens.c
 msgctxt "QUICK_LABEL_DEST"
 msgid "{Destination|Dest}"
-msgstr ""
+msgstr "{目标|目标}"
 
 #: core/ui/ui_screens.c
 msgctxt "QUICK_LABEL_TRUNK"
@@ -6357,7 +6342,7 @@ msgstr "集群"
 #: core/ui/ui_screens.c
 msgctxt "QUICK_NXDN_RATE"
 msgid "NXDN rate"
-msgstr ""
+msgstr "NXDN 速率"
 
 #: core/ui/ui_screens.c
 msgctxt "QUICK_LABEL_TONE_TX"
@@ -6427,32 +6412,32 @@ msgstr "* 更多  返回"
 #: core/ui/ui_screens.c
 msgctxt "WX_M17_CPU_SLOW"
 msgid "CPU SLOW"
-msgstr ""
+msgstr "CPU 过慢"
 
 #: core/ui/ui_screens.c
 msgctxt "WX_M17_NO_VOICE"
 msgid "NO VOICE"
-msgstr ""
+msgstr "无语音"
 
 #: core/ui/ui_screens.c
 msgctxt "WX_M17_WHY_NO_LSF"
 msgid "no LSF yet"
-msgstr ""
+msgstr "尚无 LSF"
 
 #: core/ui/ui_screens.c
 msgctxt "WX_M17_WHY_DATA"
 msgid "data"
-msgstr ""
+msgstr "数据"
 
 #: core/ui/ui_screens.c
 msgctxt "WX_M17_WHY_ENC"
 msgid "encrypted"
-msgstr ""
+msgstr "已加密"
 
 #: core/ui/ui_screens.c
 msgctxt "WX_M17_NO_SYNC"
 msgid "SIGNAL, NO M17 SYNC"
-msgstr ""
+msgstr "有信号，无 M17 同步"
 
 #: core/ui/ui_svc_storage.c
 msgctxt "STORE_ERR_CODEPLUG_WRITE"
@@ -6552,27 +6537,27 @@ msgstr "该邀请已失效"
 #: core/ui/ui_w2_styles.c
 msgctxt "W2_STYLE_EMER"
 msgid "EMER"
-msgstr ""
+msgstr "紧急"
 
 #: core/ui/ui_w2_styles.c
 msgctxt "W2_STYLE_LAST"
 msgid "LAST: "
-msgstr ""
+msgstr "最近： "
 
 #: core/ui/ui_w2_styles.c
 msgctxt "W2_STYLE_BAT"
 msgid "BAT "
-msgstr ""
+msgstr "电池 "
 
 #: core/ui/ui_w2_styles.c
 msgctxt "W2_STYLE_PRESET"
 msgid "PRESET "
-msgstr ""
+msgstr "预设 "
 
 #: core/ui/ui_w2_styles.c
 msgctxt "WX_LOCKED"
 msgid "LOCKED"
-msgstr ""
+msgstr "已锁定"
 
 #: core/ui/ui_w2_styles.c
 msgctxt "WX_MONITORING"
@@ -6592,62 +6577,62 @@ msgstr "上次"
 #: core/ui/ui_w2_styles.c
 msgctxt "WX_SIDE_B"
 msgid "SIDE B"
-msgstr ""
+msgstr "B 侧"
 
 #: core/ui/ui_w2_styles.c
 msgctxt "WX_SIDE_A"
 msgid "SIDE A"
-msgstr ""
+msgstr "A 侧"
 
 #: core/ui/ui_w2_styles.c
 msgctxt "WX_TRANSMITTING"
 msgid "TRANSMITTING"
-msgstr ""
+msgstr "发射中"
 
 #: core/ui/ui_w2_styles.c
 msgctxt "WX_MDC_SENT"
 msgid "MDC-1200 ID sent"
-msgstr ""
+msgstr "MDC-1200 ID 已发送"
 
 #: core/ui/ui_w2_styles.c
 msgctxt "WX_UNIT"
 msgid "Unit "
-msgstr ""
+msgstr "单元 "
 
 #: core/ui/ui_w2_styles.c
 msgctxt "WX_RECEIVING"
 msgid "RECEIVING"
-msgstr ""
+msgstr "接收中"
 
 #: core/ui/ui_w2_styles.c
 msgctxt "WX_ZONE"
 msgid "ZONE"
-msgstr ""
+msgstr "区域"
 
 #: core/ui/ui_w2_styles.c
 msgctxt "WX_TONE"
 msgid "Tone "
-msgstr ""
+msgstr "音调 "
 
 #: core/ui/ui_w2_styles.c
 msgctxt "WX_LAST"
 msgid "Last "
-msgstr ""
+msgstr "最近 "
 
 #: core/ui/ui_w2_styles.c
 msgctxt "WX_GPS_FIX"
 msgid "GPS fix"
-msgstr ""
+msgstr "GPS 已定位"
 
 #: core/ui/ui_w2_styles.c
 msgctxt "WX_GPS_SEARCHING"
 msgid "GPS searching"
-msgstr ""
+msgstr "GPS 搜索中"
 
 #: core/ui/ui_w2_styles.c
 msgctxt "WX_GPS_OFF"
 msgid "GPS off"
-msgstr ""
+msgstr "GPS 关"
 
 #: core/ui/ui_wiresx.c
 msgctxt "YSF_WX_READY"
