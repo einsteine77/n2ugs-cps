@@ -163,7 +163,12 @@ BOARD_SCHEMA = {
     # unconfirmed: a hardware switch (tests/hil/features.toml hardware) that is neither built nor in
     # BOARD_UNSUPPORTED or BOARD_NOT_WRITTEN because no source says yet whether the radio has the part: switch ->
     # what is missing (docs/build-config.md, "Unsupported, not written, unconfirmed")
+    # tx_hz / rx_hz / rx_ext_hz: the frequency ranges in Hz, [low, high], that the board's band table (board.c) transmits
+    # on, receives on only (its fixed receive rows), and receives on only past its bands while the user turns that on
+    # (CONFIG_RX_EXT), for the Codeplug Editor; checked against board.c (band_table_problems)
     "hardware": _req({"cpu": _opt(str), "bands": _req(str), "power": _req(str), "display": _req(str),
+                      "tx_hz": _opt(("list", RANGE)), "rx_hz": _opt(("list", RANGE)),
+                      "rx_ext_hz": _opt(("list", RANGE)),
                       "gallery": _req(str), "unconfirmed": _opt(("map", str)),
                       # the real-time clock (CLOCKS) and the source of that fact; no driver uses it yet
                       "clock": _req({"rtc": _req(CLOCKS), "note": _req(str)}),
@@ -1087,6 +1092,45 @@ def protect_problems(entries, mems, owned=()):
     return out
 
 
+BAND_ROW_RE = re.compile(r"\{\s*(\d+)u?,\s*(\d+)u?,\s*(true|false)\s*\}")
+
+
+def band_table_problems(root, bid, hw):
+    """What hardware.tx_hz / rx_hz / rx_ext_hz say that the board's band table (boards/<id>/board.c bands[]) doesn't:
+    tx_hz is every row that transmits, rx_hz every receive-only row with plain numbers before "#if CONFIG_RX_EXT",
+    rx_ext_hz the rows after it, each [low, high] in order."""
+    if not any(k in hw for k in ("tx_hz", "rx_hz", "rx_ext_hz")):
+        return []
+    path = os.path.join(root, "boards", bid, "board.c")
+    try:
+        text = open(path, encoding="utf-8").read()
+    except OSError:
+        return ["hardware.tx_hz / rx_ext_hz: %s doesn't exist" % os.path.relpath(path, root)]
+    m = re.search(r"static const band_t bands\[\] = \{(.*?)\n\};", text, re.S)
+    if not m:
+        return ["hardware.tx_hz / rx_ext_hz: no bands[] table in %s" % os.path.relpath(path, root)]
+    table = m.group(1)
+    ext_at = table.find("#if CONFIG_RX_EXT")
+    tx, rx, ext = [], [], []
+    for r in BAND_ROW_RE.finditer(table):
+        lo, hi, txs = int(r.group(1)), int(r.group(2)), r.group(3) == "true"
+        if txs:
+            tx.append([lo, hi])
+        elif ext_at >= 0 and r.start() > ext_at:
+            ext.append([lo, hi])
+        else:
+            rx.append([lo, hi])
+    out = []
+    for key, want in (("tx_hz", tx), ("rx_hz", rx), ("rx_ext_hz", ext)):
+        if key in hw and hw[key] != want:
+            out.append("hardware.%s %s doesn't match board.c bands[] %s" % (key, hw[key], want))
+    for key in ("tx_hz", "rx_hz", "rx_ext_hz"):
+        for rng in hw.get(key, []):
+            if len(rng) != 2 or rng[0] >= rng[1]:
+                out.append("hardware.%s %s is not [low, high]" % (key, rng))
+    return out
+
+
 def variant_problems(bid, d, boards, bad):
     """Reports through bad() what is wrong with [hardware] variants: a pattern and a check text to read the code by, unique codes, at least one the board's
     own image runs, and every runs naming a board and that board's build option values."""
@@ -1174,6 +1218,8 @@ def check(root=ROOT):
             if not os.path.isfile(os.path.join(root, p)):
                 bad("docs.%s %s doesn't exist" % (k, p))
         variant_problems(bid, d, boards, bad)
+        for p in band_table_problems(root, bid, d["hardware"]):
+            bad(p)
         for lk in d.get("looks", []):
             for n in [lk["name"]] + lk.get("also", []):
                 if n not in d["also"]:
@@ -1542,6 +1588,7 @@ def site_view(boards, root=ROOT):
             "id": bid, "name": d["name"], "maker": d["maker"], "model": d["model"], "also": list(d["also"]),
             "kind": d["kind"], "order": d["order"], "level": d["status"]["level"], "release": d["status"]["release"],
             "summary": d["status"]["summary"], "bands": hw["bands"], "power": hw["power"],
+            "tx_hz": hw.get("tx_hz"), "rx_hz": hw.get("rx_hz"), "rx_ext_hz": hw.get("rx_ext_hz"),
             "cpu": b.cpu, "display": hw["display"], "gallery": hw["gallery"], "docs": dict(d["docs"]), "flash": flash,
             "backup": dict(fl["backup"]), "frame": json.loads(json.dumps(d["frame"])), "codeplug": b.codeplug(),
             "looks": json.loads(json.dumps(d.get("looks", []))),

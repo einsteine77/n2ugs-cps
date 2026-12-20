@@ -9,7 +9,7 @@ import { h, t, ROOT, HOME, button, notice, download, progressBar, num as fmtNum,
 import { equal } from "../flasher/bytes.js";
 import { SerialStream, serialSupported, serialApi, RFOUNDRY_USB, browserErrorKey, knownRadioPort } from "../flasher/link.js";
 import { CodeplugImage, IDDB_HEADER, EDITOR_REGIONS } from "../codeplug/image.js";
-import { decode, encode, empty, remove, validate, newChannel, newContact, numberAll, assignNumbers } from "../codeplug/model.js";
+import { decode, encode, empty, remove, validate, newChannel, newContact, numberAll, assignNumbers, setRadioBands } from "../codeplug/model.js";
 import { LIMITS, decodeGeneral } from "../codeplug/records.js";
 import { BOOT_IMAGE_EDGE, packBootImage, BOOT_COLOR_EDGE, packBootColor, bootColorForWrite } from "../codeplug/bootimage.js";
 import { CpsSerial, TransportError, estimate, keepIdentity, IDENTITY, iddbRanges } from "../codeplug/transport.js";
@@ -116,7 +116,15 @@ function say(text, kind = "info", { report = null } = {}) {
 
 // --- Rendering ---
 
+// The band table the editor applies (model.js setRadioBands): the connected radio's, else the site's only radio with one
+// (a site built for one board), else none
+function syncBands() {
+	const own = S.radios?.filter((r) => r.tx_hz || r.rx_hz || r.rx_ext_hz) || [];
+	setRadioBands(S.conn?.radio || (own.length === 1 ? own[0] : null));
+}
+
 function problems() {
+	syncBands();
 	return validate(S.model, { bands: S.conn?.radio?.bands_hz || null, features: features() });
 }
 
@@ -646,6 +654,7 @@ async function connect() {
 		diag.note("radio found", { radio: radio.id, board: probe.board, git: probe.git, features: probe.features });
 		// dbKnown: the radio's ID database is the model's (read or written since the model was loaded)
 		S.conn = { transport: tr, radio: sizedRadio(tr), probe, image: null, uid: null, cable, dbKnown: false };
+		syncBands();
 		return S.conn;
 	} catch (e) {
 		await tr.close();
@@ -1063,6 +1072,7 @@ async function dropConnection() {
 	S.lastRadioImage = S.conn.image || S.lastRadioImage;	// a bug report can still offer it
 	await S.conn.transport.close();
 	S.conn = null;
+	syncBands();
 	refresh();
 }
 
@@ -1179,6 +1189,7 @@ async function start() {
 	} catch {
 		S.radios = [];
 	}
+	syncBands();
 	const draft = await loadDraft();
 	if (draft?.bytes) {
 		load(decode(imageFrom(draft.bytes)), draft.name || "codeplug");

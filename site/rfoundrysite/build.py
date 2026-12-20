@@ -160,7 +160,7 @@ class Site:
 		radios = []
 		for b in self.boards:
 			r = {k: b[k] for k in ("id", "name", "maker", "model", "also", "kind", "order", "status", "bands",
-					       "power", "gallery", "cpu", "display", "docs", "flash", "backup", "unsupported",
+					       "tx_hz", "rx_hz", "rx_ext_hz", "power", "gallery", "cpu", "display", "docs", "flash", "backup", "unsupported",
 					       "unsupported_reasons", "not_written", "not_written_reasons", "default_off", "required", "config", "screens", "codeplug", "volts",
 					       "clock", "variants", "variant_pattern", "variant_check")}
 			r["support"] = docsmod.plain(b["summary"])
