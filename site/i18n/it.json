@@ -273,6 +273,7 @@
  "screen.find_channel": "Cerca un canale",
  "screen.find_name": "Cerca per nome",
  "screen.find_number": "Cerca per numero",
+ "screen.dmr_dial": "Componi un ID DMR: chiama un numero digitato",
  "screen.find_frequency": "Cerca: sintonizza il VFO su una frequenza digitata",
  "screen.find_new_contact": "Cerca: crea un contatto da un numero digitato",
  "screen.contact_edit": "Un nuovo contatto",

@@ -505,6 +505,12 @@
     "DMR"
    ]
   },
+  "dmr_dial": {
+   "group": "calls",
+   "needs": [
+    "DMR"
+   ]
+  },
   "find_frequency": {
    "group": "channels",
    "needs": [
