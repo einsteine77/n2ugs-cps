@@ -437,8 +437,9 @@ endif
 FEATURES += M17_META_TEXT
 
 # APRS Map (N2UGS): an offline street map from the data flash (written by the CPS's APRS Map page) with the heard
-# stations on it, or a radar view (core/ui/ui_aprs_map.c). On with the display styles: the N2UGS build's
-CONFIG_APRS_MAP ?= $(CONFIG_W2_STYLES)
+# stations on it, or a radar view (core/ui/ui_aprs_map.c). On with the display styles: the N2UGS build's. Needs APRS
+# (the station list it draws, core/aprs/aprs_map.c)
+CONFIG_APRS_MAP ?= $(if $(and $(filter y,$(CONFIG_W2_STYLES)),$(filter y,$(CONFIG_APRS))),y,n)
 FEATURES += APRS_MAP
 
 # Tools > RSSI graph: a time history for the tuned receive frequency.
@@ -518,6 +519,7 @@ $(if $(and $(call feature_on,AIR_AES),$(if $(call feature_on,AIR),,x)),$(error C
 $(if $(and $(call feature_on,P25_DES),$(if $(and $(call feature_on,P25),$(call feature_on,AIR_AES)),,x)),$(error CONFIG_P25_DES=y needs CONFIG_P25=y and CONFIG_AIR_AES=y))
 $(if $(and $(call feature_on,P25_TRUNK),$(if $(call feature_on,P25),,x)),$(error CONFIG_P25_TRUNK=y needs CONFIG_P25=y))
 $(if $(and $(call feature_on,P25),$(if $(call feature_on,DMR),,x)),$(error CONFIG_P25=y needs CONFIG_DMR=y (its talk groups are the codeplug's contacts)))
+$(if $(and $(call feature_on,APRS_MAP),$(if $(call feature_on,APRS),,x)),$(error CONFIG_APRS_MAP=y needs CONFIG_APRS=y (the stations it draws)))
 $(if $(and $(call feature_on,NXDN),$(if $(call feature_on,DMR),,x)),$(error CONFIG_NXDN=y needs CONFIG_DMR=y (its voice is the DMR vocoder's)))
 $(if $(and $(call feature_on,NXDN_SCRAMBLER),$(if $(call feature_on,NXDN),,x)),$(error CONFIG_NXDN_SCRAMBLER=y needs CONFIG_NXDN=y))
 $(if $(and $(call feature_on,YSF),$(if $(call feature_on,DMR),,x)),$(error CONFIG_YSF=y needs CONFIG_DMR=y (its voice is the DMR vocoder's)))
