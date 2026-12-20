@@ -584,3 +584,90 @@ source = ["core/debuglink/debuglink_air.c", "core/debuglink/debuglink_air.h"]
 [feature.audio_probe]
 switch = "AUDIO_PROBE"
 spec = "docs/spec/usb-audio.md"
+
+# ── Fork additions (W2WFP, N2UGS and the experimental modes) ──
+
+[feature.dmr_replay]
+switch = "DMR_REPLAY"
+spec = "docs/spec/dmr-voice.md"
+
+[feature.startup_pin]
+switch = "STARTUP_PIN"
+spec = "docs/user/17-settings.md"
+
+[feature.digital_rx_trim]
+switch = "DIGITAL_RX_TRIM"
+spec = "docs/spec/radio-features.md"
+
+[feature.dtmf_pttid]
+switch = "DTMF_PTTID"
+spec = "docs/spec/dtmf-signaling.md"
+source = ["core/dtmf/dtmf_cfg.c", "core/dtmf/dtmf_cfg.h", "core/dtmf/dtmf_seq.c", "core/dtmf/dtmf_seq.h"]
+
+[feature.dtmf_rx]
+switch = "DTMF_RX"
+spec = "docs/spec/dtmf-signaling.md"
+source = ["core/dtmf/dtmf_rx.c", "core/dtmf/dtmf_rx.h", "core/dtmf/dtmf_sel.c", "core/dtmf/dtmf_sel.h"]
+
+[feature.splash_image]
+switch = "SPLASH_IMAGE"
+spec = "docs/spec/codeplug-settings.md"
+source = ["core/ui/ui_screens.c"]
+
+[feature.gps_utm]
+switch = "GPS_UTM"
+spec = "docs/spec/ui.md"
+source = ["core/ui/ui_gps.c"]
+
+[feature.nxdn_scrambler]
+switch = "NXDN_SCRAMBLER"
+spec = "docs/spec/nxdn.md"
+
+[feature.m17]
+switch = "M17"
+spec = "docs/spec/m17.md"
+source = ["core/m17", "core/codec2", "core/radio/radio_m17.c"]
+
+[feature.m17_packet]
+switch = "M17_PACKET"
+spec = "docs/spec/m17.md"
+source = ["core/m17/m17_packet.c"]
+
+[feature.m17_meta_text]
+switch = "M17_META_TEXT"
+spec = "docs/spec/m17.md"
+source = ["core/m17/m17_meta.c"]
+
+[feature.dstar]
+switch = "DSTAR"
+spec = "docs/spec/ui.md"
+source = ["core/dstar"]
+
+[feature.fire_tones]
+switch = "FIRE_TONES"
+spec = "docs/spec/codeplug-settings.md"
+source = ["core/mdc/firetone.c"]
+
+[feature.w2_audio]
+switch = "W2_AUDIO"
+spec = "docs/spec/w2wfp.md"
+
+[feature.aprs_map]
+switch = "APRS_MAP"
+spec = "docs/spec/aprs-map.md"
+source = ["core/aprs/aprs_map.c", "core/ui/ui_aprs_map.c"]
+
+[feature.rssi_graph]
+switch = "RSSI_GRAPH"
+spec = "docs/spec/radio-features.md"
+source = ["core/ui/ui_app.c"]
+
+[feature.monitor_scan]
+switch = "MONITOR_SCAN"
+spec = "docs/build-config.md"
+source = ["core/radio/monitor_session.h", "core/radio/radio_sm.c", "hal/hal_radio.h"]
+
+[feature.cw]
+switch = "CW"
+spec = "docs/build-config.md"
+source = ["core/radio/morse.c", "core/radio/morse.h", "core/radio/monitor_cw.h"]
