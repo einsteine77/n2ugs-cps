@@ -301,6 +301,27 @@ export function listenBand(hz) {
 	return null;
 }
 
+// --- A radio's own bands ---
+
+// The radio the codeplug is for, as radios.json has its band table (board.toml [hardware] tx_hz, rx_hz, rx_ext_hz, from
+// board.c bands[]): set by the editor (setRadioBands) for the radio it talks to, or null where it doesn't know one.
+// A frequency the radio receives but doesn't transmit on makes a channel receive only; rx_ext_hz is received only
+// while Tools > RX past bands is on
+let radioBands = null;
+export function setRadioBands(radio) {
+	radioBands = radio && (radio.tx_hz || radio.rx_hz || radio.rx_ext_hz)
+		? { tx: radio.tx_hz || [], rx: radio.rx_hz || [], ext: radio.rx_ext_hz || [] } : null;
+}
+const inRanges = (hz, ranges) => ranges.some(([lo, hi]) => hz >= lo && hz <= hi);
+// "ext" (past the bands: RX past bands on), "rx" (a fixed receive-only row) or null (transmits, or unknown)
+export function receiveOnlyBand(hz, bands = radioBands) {
+	if (!bands || !(hz > 0) || inRanges(hz, bands.tx)) return null;
+	if (inRanges(hz, bands.rx)) return "rx";
+	return inRanges(hz, bands.ext) ? "ext" : null;
+}
+// The editor's receive-only rule: the generic listen bands, or one of the radio's own receive-only rows
+export const receiveOnly = (hz) => !!(listenBand(hz) || receiveOnlyBand(hz));
+
 // --- Validation ---
 
 // Problems as {level: "error" | "warning", table, item, field, code, params}; the page words them
@@ -338,6 +359,9 @@ export function validate(m, { bands = null, features = null } = {}) {
 		if (band && c.mode === "dmr") warn("channels", c, "mode", `listen_dmr_${band}`);
 		const txBand = listenBand(c.txHz);
 		if (txBand && !c.rxOnly) warn("channels", c, "rxOnly", `listen_tx_${txBand}`);
+		// the radio's own receive-only rows: a TX frequency there can't be written, and past the bands RX needs the switch
+		else if (!txBand && receiveOnlyBand(c.txHz) && !c.rxOnly) err("channels", c, "rxOnly", "rx_only_tx");
+		if (!band && receiveOnlyBand(c.rxHz) === "ext") warn("channels", c, "rxHz", "needs_rx_ext");
 		for (const k of REFS) if (typeof c[k] === "number") warn("channels", c, k, "dangling", { number: c[k] });
 		if (c.dmrId > 0xFFFFFF) err("channels", c, "dmrId", "id_range");
 	}

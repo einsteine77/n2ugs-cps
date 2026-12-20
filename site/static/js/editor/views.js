@@ -7,7 +7,7 @@
 import { h, button } from "../flasher/dom.js";
 import { parseFreq, parseTone, mhz } from "../codeplug/fields.js";
 import { LIMITS, POWER_NAMES, DMR_PRIV, SQUELCH_OPEN } from "../codeplug/records.js";
-import { refNumber, listenBand } from "../codeplug/model.js";
+import { refNumber, listenBand, receiveOnly, receiveOnlyBand } from "../codeplug/model.js";
 import { keyValid } from "../codeplug/kv.js";
 import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js";
 import { KEY_ALGS, validKeyHex, setKind } from "../codeplug/channelmodes.js";
@@ -47,17 +47,17 @@ const freq = (t) => (r, k, v) => {
 	r[k] = hz;
 };
 
-// An RX frequency in a receive-only band (model.js listenBand) makes the channel RX only, with TX on RX (no stray TX
-// frequency left from before)
+// An RX frequency in a receive-only band (model.js listenBand, or the radio's own receive-only rows: receiveOnly)
+// makes the channel RX only, with TX on RX (no stray TX frequency left from before)
 const rxFreq = (t) => (r, k, v) => {
 	const err = freq(t)(r, k, v);
-	if (!err && listenBand(r.rxHz)) {
+	if (!err && receiveOnly(r.rxHz)) {
 		r.rxOnly = true;
 		r.txHz = r.rxHz;
 	}
 	return err;
 };
-const listening = (value) => !!listenBand(parseFreq(value("rxHz")));
+const listening = (value) => receiveOnly(parseFreq(value("rxHz")));
 
 // The mode as the radio shows it: an FM channel in the air band is received in AM
 // A channel of a kind (channel-modes.md): the kind's short name
@@ -424,7 +424,7 @@ export function channelForm(m, t, { features = null } = {}) {
 			["←", t("editor.freq.tx_to_rx"), ([, tx]) => [tx, tx]],
 		] },
 		{ type: "note", key: "band", text: (value) => {
-			const band = listenBand(parseFreq(value("rxHz")));
+			const hz = parseFreq(value("rxHz")), band = listenBand(hz) || receiveOnlyBand(hz);
 			return band ? t(`editor.band.${band}`) : "";
 		} },
 		txt("tot", "editor.col.tot", tot(t), (v) => (v ? String(v) : t("editor.tot.default"))),
