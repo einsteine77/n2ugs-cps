@@ -177,7 +177,7 @@ PAGES.append(dict(slug="guides/dm-32uv-p25-dmr-trunking", nav="P25 and DMR trunk
 	image="radio-screens", read="7 min", proficiency="Intermediate",
 	related=["guides/program-dm-32uv-cps", "guides/how-to-flash-dm-32uv", "compare"],
 	faq=[("Does the DM-32UV do P25 trunking?", "With N2UGS Firmware, yes: P25 Phase 1 trunking on VHF and UHF control channels. The radio follows the control channel instead of scanning voice frequencies. Stock Baofeng firmware has no P25."),
-		("Can it follow 700 or 800 MHz systems?", "No. The DM-32UV doesn't tune 700/800 MHz, so only VHF and UHF P25 systems can be followed."),
+		("Can it follow 700 or 800 MHz systems?", "Not reliably yet. Since cp30 the radio receives 700 and 800 MHz, but only as an experimental receive-only extension with reduced sensitivity, and following a control channel there hasn't been tested. VHF and UHF systems are the ones known to work."),
 		("Is Connect Plus supported?", "Yes. DMR Tier III trunking in N2UGS Firmware includes following a Connect Plus system from its control channel. Capacity Plus, Linked Capacity Plus and Hytera XPT work differently and aren't the same as Tier III."),
 		("Can I just listen without registering?", "Yes. Mark the trunked channel Listen only: the radio works as a scanner and never registers or transmits on the system."),
 		("Can I import a system from RadioReference?", "P25 trunked systems, yes: the editor imports the sites, control channels and talkgroups, with a zone for each heading. DMR trunked system pages aren't supported by the importer yet.")],
@@ -199,7 +199,7 @@ PAGES.append(dict(slug="guides/dm-32uv-p25-dmr-trunking", nav="P25 and DMR trunk
 <p>On a listen-only trunked channel, press <kbd>Up</kbd> or <kbd>Down</kbd> for the list of monitored talkgroups and pick one to listen to on its own. The Home screen's status card shows the talkgroup you're monitoring, or the one a call lands on.</p>
 <h2 id="limits">Limits</h2>
 <ul>
-<li>VHF and UHF only: the DM-32UV does not tune 700/800 MHz.</li>
+<li>VHF and UHF are the tested bands. Since cp30 the radio also receives 700 and 800 MHz (receive only, experimental, reduced sensitivity); trunking there is untested, and Home shows "No lock on this frequency" if the receiver can't tune it.</li>
 <li>P25 Phase 1. Phase 2 (TDMA) systems aren't followed.</li>
 <li>Capacity Plus, Linked Capacity Plus and Hytera XPT aren't DMR Tier III and work differently.</li>
 <li>Transmit only on systems and talkgroups you are authorized to use. Listen only is the right setting for scanning public safety and business systems.</li>
@@ -248,13 +248,13 @@ PAGES.append(dict(slug="guides/dm-32uv-fire-tones-mdc1200", nav="Fire tones and 
 	desc="Get a beep and banner on your Baofeng DM-32UV when your fire or EMS department is paged (Quick Call II two-tone), and see or send MDC-1200 unit IDs, with N2UGS Firmware.",
 	image="mdc-styles", read="6 min", proficiency="Intermediate",
 	related=["guides/program-dm-32uv-cps", "guides/dm-32uv-p25-dmr-trunking", "guides/how-to-flash-dm-32uv"],
-	faq=[("Can the DM-32UV decode fire pager tones?", "Yes, with N2UGS Firmware. Add Quick Call II departments (two-tone or long tone) in the editor and choose the FM channels that listen for them. When a department is paged, the radio beeps once and shows a banner."),
+	faq=[("Can the DM-32UV decode fire pager tones?", "Yes, with N2UGS Firmware. Add Quick Call II departments (two-tone or long tone) in the editor and choose the FM channels that listen for them. When a department is paged, the radio sounds a pager-style alert and shows a banner."),
 		("How many departments can one channel watch?", "Up to 32 departments per channel."),
 		("Does it show MDC-1200 caller ID?", "Yes. MDC-1200 decode shows the unit ID of each burst heard on a channel, with its name from the MDC Units list, and the Last ID on the Home screen."),
 		("Can it send MDC-1200?", "Yes. Each channel can send an MDC-1200 burst with a unit ID at the start, the end, or both, of each transmission. Leave the ID blank to send the radio's own MDC ID from the Radio tab.")],
 	body=f"""<p class="lead">Two features usually found on commercial radios: an alert when your department's pager tones go out, and MDC-1200 caller ID. N2UGS Firmware brings both to the DM-32UV, and the free editor sets them up.</p>
 <h2 id="fire">Fire and EMS tone alerts (Quick Call II)</h2>
-<p>Most fire and EMS paging uses Motorola Quick Call II: a two-tone sequence (tone A then tone B), or a single long tone. The radio listens on the FM channels you choose. When one of your departments is paged, it plays one alert beep and shows a banner.</p>
+<p>Most fire and EMS paging uses Motorola Quick Call II: a two-tone sequence (tone A then tone B), or a single long tone. The radio listens on the FM channels you choose. When one of your departments is paged, it plays a pager-style alert (one 1.5-second warble at twice the normal beep level) and shows a banner.</p>
 <ol class="steps-big">
 <li>In the <a href="{EDITOR}">editor</a>, open the <strong>Fire Tones</strong> tab and add a department.</li>
 <li>Enter <strong>Tone A</strong> and <strong>Tone B</strong> in Hz (250 to 3200), or leave tone B empty for a single long tone. Lengths go from 0.1 to 25.5 seconds. The built-in <strong>Quick Call II tone chart</strong> lists the standard Motorola groups, and <strong>Play</strong> lets you hear a department's tones.</li>
@@ -333,7 +333,7 @@ PAGES.append(dict(slug="guides/dm-32-vs-dm-32uv-vs-uv-32", nav="DM-32 vs DM-32UV
 <li><strong>Check the box or listing:</strong> DMR, digital, or Tier II in the description means a DM-32 / DM-32UV.</li>
 </ul>
 <h2 id="what-changes">What N2UGS Firmware changes on a DM-32UV</h2>
-<p>It replaces the stock firmware and keeps the radio's calibration and voice codec. It adds P25 and DMR Tier III / Connect Plus trunking, NXDN, D-STAR, M17 and YSF voice, AM airband, an APRS street map, MDC-1200 caller ID, fire tone paging, scan lists and roaming, and display styles including a phone-style app menu.</p>
+<p>It replaces the stock firmware and keeps the radio's calibration and voice codec. It adds P25 and DMR Tier III / Connect Plus trunking, NXDN, D-STAR, M17 and YSF voice, M17 text messages, DTMF signaling, AM airband, receive-only listening up to 1120 MHz, an APRS street map, MDC-1200 caller ID, fire tone paging, scan lists and roaming, and display styles including a phone-style app menu.</p>
 {fig("boot-screen", "The N2UGS start screen on the DM-32UV", "The N2UGS start screen.", maxw=300)}
 <p>Ready? <a href="{{root}}guides/how-to-flash-dm-32uv/">Flash your DM-32UV</a>.</p>
 """))
@@ -354,7 +354,7 @@ PAGES.append(dict(slug="compare", nav="Firmware compared", crumb="DM-32UV firmwa
 <h2 id="table">At a glance</h2>
 <table><thead><tr><th>Project</th><th>What it is</th><th>Digital modes</th><th>Trunking</th><th>Install</th><th>License</th></tr></thead><tbody>
 <tr><td>Stock Baofeng</td><td>Factory firmware + Windows CPS</td><td>DMR</td><td>No</td><td>Baofeng's Windows tools</td><td>Proprietary</td></tr>
-<tr class="us"><td><strong>N2UGS Firmware</strong> (this site)</td><td>Firmware + browser flasher + browser CPS</td><td>DMR, P25, NXDN, D-STAR, M17, YSF with WIRES-X room control (experimental)</td><td>P25 Phase 1 and DMR Tier III / Connect Plus, following the control channel</td><td>Browser (Chrome/Edge)</td><td>GPL-3.0 firmware, MIT site</td></tr>
+<tr class="us"><td><strong>N2UGS Firmware</strong> (this site)</td><td>Firmware + browser flasher + browser CPS</td><td>DMR, P25, NXDN, D-STAR, M17 with text messages, YSF with WIRES-X room control (experimental)</td><td>P25 Phase 1 and DMR Tier III / Connect Plus, following the control channel</td><td>Browser (Chrome/Edge)</td><td>GPL-3.0 firmware, MIT site</td></tr>
 <tr><td>WaveX</td><td>Firmware with a phone-style app interface</td><td>DMR, P25, NXDN, YSF with WIRES-X, M17, D-STAR, dPMR</td><td>P25 Phase 1 and DMR Tier III, receive</td><td>Browser</td><td>GPL-3.0</td></tr>
 <tr><td>RadioFoundry</td><td>One firmware for several DMR radios + web installer and editor</td><td>DMR, P25, NXDN on the DM-32UV</td><td>P25 (Phase 1; Phase 2 receive)</td><td>Browser</td><td>MIT</td></tr>
 <tr><td>NXDN-P25-DM32</td><td>Multimode firmware + web CPS and flasher</td><td>DMR, P25, NXDN, M17, YSF, D-STAR</td><td>P25, DMR Tier III and NXDN Type-C listed, not yet tested on a real system per the project</td><td>Browser (Chrome/Edge)</td><td>GPL-3.0</td></tr>
@@ -368,6 +368,9 @@ PAGES.append(dict(slug="compare", nav="Firmware compared", crumb="DM-32UV firmwa
 <li><strong>Trunking that follows the control channel:</strong> P25 Phase 1 and DMR Tier III / Connect Plus, with a listen-only scanner mode, talkgroup picking, and a SITE lock marker. <a href="{root}guides/dm-32uv-p25-dmr-trunking/">Guide</a>.</li>
 <li><strong>APRS street map</strong> on the radio, built from OpenStreetMap in the editor. <a href="{root}guides/dm-32uv-aprs-map/">Guide</a>.</li>
 <li><strong>MDC-1200</strong> caller ID decode and send, and <strong>Quick Call II fire tone alerts</strong>. <a href="{root}guides/dm-32uv-fire-tones-mdc1200/">Guide</a>.</li>
+<li><strong>M17 voice and messaging</strong> (cp30): a fast voice decoder, text messages in the Messages inbox shared with APRS, and status text with every call.</li>
+<li><strong>DTMF signaling</strong> (cp30): ANI / PTT ID, ANI decode on Home, selective call, and remote stun, kill and revive.</li>
+<li><strong>Receive up to 1120 MHz</strong> (cp30, experimental): 700, 800 and 900 MHz receive only, with reduced sensitivity. The radio never transmits there.</li>
 <li><strong>WIRES-X room control</strong> on YSF (cp29, experimental): find the node, connect by room ID or from favorite rooms set in the CPS, disconnect. Ported from lyra XE1POC's code.</li>
 <li><strong>A full browser CPS:</strong> RadioReference P25 system import, RadioID.net database, CSV / CHIRP / qdmr YAML, a problems checker, English and Spanish, offline app. <a href="{root}guides/program-dm-32uv-cps/">Guide</a>.</li>
 <li><strong>Reversible:</strong> the flasher backs up first and never writes the bootloader. <a href="{root}guides/dm-32uv-troubleshooting/">Restore guide</a>.</li>

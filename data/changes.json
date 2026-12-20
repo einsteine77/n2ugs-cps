@@ -2,6 +2,240 @@
  "about": "What's new, newest first. The site shows the first entry once to each visitor (static/js/whatsnew.js); the What's new button shows it again. Add an entry with each firmware or CPS release.",
  "releases": [
   {
+   "id": "2026.12.20-cp30",
+   "date": "2026-12-20",
+   "firmware": "2026.12.20-cp30-n2ugs",
+   "cps": "2026.12.20",
+   "en": {
+    "title": "N2UGS Firmware cp30: M17 messaging, DTMF, 700/800/900 MHz receive",
+    "firmware": [
+     "M17 voice receive fixed: a new fixed-point Codec 2 decoder, 3–4x faster. The WaveX Home shows M17 status.",
+     "M17 text messages arrive in the Messages inbox (shared with APRS), and M17 text with voice is shown during a call.",
+     "DTMF signaling: decode and show the caller's ANI, selective call, PTT ID (ANI) on transmit, and stun/kill/revive codes.",
+     "The fire tone page alert is now a pager-style warble, played once at twice the normal level.",
+     "New menu: redrawn icons in a 3x3 grid, with Scan (8) and APRS (9).",
+     "Receive past the bands is now On by default: 16–65, 174–400 and 480–1120 MHz, receive only. 700/800/900 MHz is experimental with reduced sensitivity; the radio shows \"No lock\" if it can't tune there, and never transmits there.",
+     "Smaller and faster firmware (flash use down from about 94% to 76%), plus fixes: a split-duplex hotspot crash, an NXDN glitch, the boot screen text and clipped labels.",
+     "Removed from the standard build to make room: USB network features (KISS over TCP, APRS-IS, status page), DMR IP gateway, control station, APRS iGate, Spanish radio menus, zone share and the GPS UTM display."
+    ],
+    "cps": [
+     "DTMF signaling settings.",
+     "Receive-only channels up to 1120 MHz (700/800/900 MHz), with checks.",
+     "WaveX settings move to their new numbers automatically when you read and write the radio."
+    ],
+    "note": "Update the firmware first, then read the radio in the Codeplug editor and write it back so your WaveX settings move to their new place. 700/800/900 MHz is experimental: reports welcome."
+   },
+   "es": {
+    "title": "Firmware N2UGS cp30: mensajes M17, DTMF, recepción en 700/800/900 MHz",
+    "firmware": [
+     "Recepción de voz M17 corregida: un nuevo decodificador Codec 2 de punto fijo, de 3 a 4 veces más rápido. El Inicio WaveX muestra el estado de M17.",
+     "Los mensajes de texto M17 llegan a la bandeja de Mensajes (compartida con APRS), y el texto con voz de M17 se muestra durante la llamada.",
+     "Señalización DTMF: decodifica y muestra el ANI de quien llama, llamada selectiva, PTT ID (ANI) al transmitir y códigos de bloqueo, desactivación y reactivación (stun/kill/revive).",
+     "La alerta de voceo por tonos de bomberos ahora es un trino tipo buscapersonas, que suena una vez al doble del nivel normal.",
+     "Menú nuevo: iconos rediseñados en una cuadrícula de 3x3, con Escanear (8) y APRS (9).",
+     "La recepción fuera de bandas ahora está activada de fábrica: 16–65, 174–400 y 480–1120 MHz, solo recepción. 700/800/900 MHz es experimental y con menor sensibilidad; la radio muestra \"No lock\" si no puede sintonizar ahí, y nunca transmite ahí.",
+     "Firmware más pequeño y rápido (el uso de flash baja de cerca del 94% al 76%), con correcciones: un bloqueo del hotspot en dúplex dividido, una falla de NXDN, el texto de la pantalla de arranque y etiquetas recortadas.",
+     "Se quitaron de la compilación estándar para hacer espacio: funciones de red USB (KISS sobre TCP, APRS-IS, página de estado), pasarela IP DMR, estación de control, iGate APRS, menús de la radio en español, compartir zonas y la vista UTM del GPS."
+    ],
+    "cps": [
+     "Ajustes de señalización DTMF.",
+     "Canales de solo recepción hasta 1120 MHz (700/800/900 MHz), con verificaciones.",
+     "Los ajustes WaveX pasan solos a sus nuevos números al leer y escribir la radio."
+    ],
+    "note": "Actualiza primero el firmware, luego lee la radio en el editor de codeplug y vuelve a escribirla para que tus ajustes WaveX pasen a su nuevo lugar. 700/800/900 MHz es experimental: se agradecen reportes."
+   },
+   "pl": {
+    "title": "N2UGS Firmware cp30: wiadomości M17, DTMF, odbiór 700/800/900 MHz",
+    "firmware": [
+     "Naprawiony odbiór głosu M17: nowy dekoder Codec 2 w arytmetyce stałoprzecinkowej, 3–4 razy szybszy. Ekran główny WaveX pokazuje stan M17.",
+     "Wiadomości tekstowe M17 trafiają do skrzynki Wiadomości (wspólnej z APRS), a tekst M17 nadawany z głosem jest wyświetlany podczas rozmowy.",
+     "Sygnalizacja DTMF: dekodowanie i wyświetlanie ANI dzwoniącego, wywołanie selektywne, PTT ID (ANI) przy nadawaniu oraz kody blokady, wyłączenia i przywrócenia (stun/kill/revive).",
+     "Alert wywołania tonami straży pożarnej to teraz trel w stylu pagera, odtwarzany raz z podwójną zwykłą głośnością.",
+     "Nowe menu: przerysowane ikony w siatce 3x3, ze Skanowaniem (8) i APRS (9).",
+     "Odbiór poza pasmami jest teraz domyślnie włączony: 16–65, 174–400 i 480–1120 MHz, tylko odbiór. 700/800/900 MHz jest eksperymentalne, z mniejszą czułością; radio pokazuje \"No lock\", jeśli nie może się tam dostroić, i nigdy tam nie nadaje.",
+     "Mniejsze i szybsze oprogramowanie (zajętość flash spadła z około 94% do 76%) oraz poprawki: awaria hotspotu w trybie split-duplex, błąd NXDN, tekst ekranu startowego i ucięte etykiety.",
+     "Usunięte ze standardowej kompilacji, aby zrobić miejsce: funkcje sieci USB (KISS przez TCP, APRS-IS, strona stanu), bramka IP DMR, stacja kontrolna, iGate APRS, hiszpańskie menu radia, udostępnianie stref i widok GPS UTM."
+    ],
+    "cps": [
+     "Ustawienia sygnalizacji DTMF.",
+     "Kanały tylko do odbioru do 1120 MHz (700/800/900 MHz), ze sprawdzaniem.",
+     "Ustawienia WaveX same przechodzą na nowe numery przy odczycie i zapisie radia."
+    ],
+    "note": "Najpierw zaktualizuj oprogramowanie, potem odczytaj radio w edytorze codeplugu i zapisz je z powrotem, aby ustawienia WaveX przeszły na nowe miejsce. 700/800/900 MHz jest eksperymentalne: raporty mile widziane."
+   },
+   "fr": {
+    "title": "N2UGS Firmware cp30 : messages M17, DTMF, réception 700/800/900 MHz",
+    "firmware": [
+     "Réception de la voix M17 corrigée : un nouveau décodeur Codec 2 en virgule fixe, 3 à 4 fois plus rapide. L'accueil WaveX affiche l'état M17.",
+     "Les messages texte M17 arrivent dans la boîte Messages (partagée avec APRS), et le texte M17 transmis avec la voix s'affiche pendant l'appel.",
+     "Signalisation DTMF : décodage et affichage de l'ANI de l'appelant, appel sélectif, PTT ID (ANI) à l'émission et codes de blocage, désactivation et réactivation (stun/kill/revive).",
+     "L'alerte d'appel par tonalités pompiers est désormais un trille façon pager, joué une fois au double du niveau normal.",
+     "Nouveau menu : icônes redessinées dans une grille 3x3, avec Balayage (8) et APRS (9).",
+     "La réception hors bandes est désormais activée par défaut : 16–65, 174–400 et 480–1120 MHz, en réception seule. 700/800/900 MHz est expérimental, avec une sensibilité réduite ; la radio affiche \"No lock\" si elle ne peut pas s'y accorder, et n'y émet jamais.",
+     "Firmware plus petit et plus rapide (occupation de la flash passée d'environ 94 % à 76 %), avec des corrections : un plantage du hotspot en split-duplex, un défaut NXDN, le texte de l'écran de démarrage et des libellés tronqués.",
+     "Retirés de la version standard pour faire de la place : les fonctions réseau USB (KISS sur TCP, APRS-IS, page d'état), la passerelle IP DMR, la station de contrôle, l'iGate APRS, les menus radio en espagnol, le partage de zones et l'affichage GPS UTM."
+    ],
+    "cps": [
+     "Réglages de signalisation DTMF.",
+     "Canaux en réception seule jusqu'à 1120 MHz (700/800/900 MHz), avec vérifications.",
+     "Les réglages WaveX passent automatiquement à leurs nouveaux numéros lors de la lecture et de l'écriture de la radio."
+    ],
+    "note": "Mettez d'abord à jour le firmware, puis lisez la radio dans l'éditeur de codeplug et réécrivez-la pour que vos réglages WaveX passent à leur nouvel emplacement. 700/800/900 MHz est expérimental : vos retours sont les bienvenus."
+   },
+   "ru": {
+    "title": "N2UGS Firmware cp30: сообщения M17, DTMF, приём 700/800/900 МГц",
+    "firmware": [
+     "Исправлен приём голоса M17: новый декодер Codec 2 с фиксированной точкой, в 3–4 раза быстрее. Главный экран WaveX показывает состояние M17.",
+     "Текстовые сообщения M17 приходят во «Входящие» (общие с APRS), а текст M17, передаваемый с голосом, показывается во время вызова.",
+     "Сигнализация DTMF: декодирование и показ ANI вызывающего, селективный вызов, PTT ID (ANI) при передаче и коды блокировки, отключения и восстановления (stun/kill/revive).",
+     "Сигнал пожарного вызова тонами теперь звучит как трель пейджера, один раз и вдвое громче обычного.",
+     "Новое меню: перерисованные значки в сетке 3x3, со «Сканированием» (8) и APRS (9).",
+     "Приём за пределами диапазонов теперь включён по умолчанию: 16–65, 174–400 и 480–1120 МГц, только приём. 700/800/900 МГц — экспериментально, с пониженной чувствительностью; рация показывает \"No lock\", если не может там настроиться, и никогда там не передаёт.",
+     "Прошивка меньше и быстрее (занятость flash снизилась примерно с 94% до 76%), плюс исправления: сбой хотспота в режиме split-duplex, сбой NXDN, текст экрана загрузки и обрезанные надписи.",
+     "Убрано из стандартной сборки, чтобы освободить место: сетевые функции USB (KISS по TCP, APRS-IS, страница состояния), IP-шлюз DMR, контрольная станция, iGate APRS, испанские меню рации, обмен зонами и показ GPS в UTM."
+    ],
+    "cps": [
+     "Настройки сигнализации DTMF.",
+     "Каналы только на приём до 1120 МГц (700/800/900 МГц), с проверками.",
+     "Настройки WaveX автоматически переходят на новые номера при чтении и записи рации."
+    ],
+    "note": "Сначала обновите прошивку, затем прочитайте рацию в редакторе кодплага и запишите её обратно, чтобы настройки WaveX перешли на новое место. 700/800/900 МГц — экспериментально: отчёты приветствуются."
+   },
+   "de": {
+    "title": "N2UGS Firmware cp30: M17-Nachrichten, DTMF, Empfang auf 700/800/900 MHz",
+    "firmware": [
+     "M17-Sprachempfang behoben: ein neuer Codec-2-Decoder in Festkommaarithmetik, 3- bis 4-mal schneller. Der WaveX-Startbildschirm zeigt den M17-Status.",
+     "M17-Textnachrichten landen im Nachrichten-Posteingang (gemeinsam mit APRS), und M17-Text mit Sprache wird während des Gesprächs angezeigt.",
+     "DTMF-Signalisierung: ANI des Anrufers dekodieren und anzeigen, Selektivruf, PTT-ID (ANI) beim Senden sowie Sperr-, Abschalt- und Freigabecodes (stun/kill/revive).",
+     "Der Feuerwehr-Tonruf-Alarm ist jetzt ein Triller wie bei einem Pager, einmal abgespielt mit doppelter normaler Lautstärke.",
+     "Neues Menü: neu gezeichnete Symbole in einem 3x3-Raster, mit Suchlauf (8) und APRS (9).",
+     "Empfang außerhalb der Bänder ist jetzt standardmäßig eingeschaltet: 16–65, 174–400 und 480–1120 MHz, nur Empfang. 700/800/900 MHz ist experimentell, mit geringerer Empfindlichkeit; das Funkgerät zeigt \"No lock\", wenn es dort nicht abstimmen kann, und sendet dort nie.",
+     "Kleinere und schnellere Firmware (Flash-Belegung von etwa 94 % auf 76 % gesunken), dazu Korrekturen: ein Absturz des Hotspots im Split-Duplex, ein NXDN-Fehler, der Text des Startbildschirms und abgeschnittene Beschriftungen.",
+     "Aus dem Standard-Build entfernt, um Platz zu schaffen: USB-Netzwerkfunktionen (KISS über TCP, APRS-IS, Statusseite), DMR-IP-Gateway, Kontrollstation, APRS-iGate, spanische Funkgerätemenüs, Zonenfreigabe und die GPS-UTM-Anzeige."
+    ],
+    "cps": [
+     "Einstellungen für DTMF-Signalisierung.",
+     "Reine Empfangskanäle bis 1120 MHz (700/800/900 MHz), mit Prüfungen.",
+     "WaveX-Einstellungen wechseln beim Lesen und Schreiben des Funkgeräts automatisch auf ihre neuen Nummern."
+    ],
+    "note": "Aktualisieren Sie zuerst die Firmware, lesen Sie dann das Funkgerät im Codeplug-Editor und schreiben Sie es zurück, damit Ihre WaveX-Einstellungen an ihren neuen Platz wechseln. 700/800/900 MHz ist experimentell: Rückmeldungen willkommen."
+   },
+   "it": {
+    "title": "N2UGS Firmware cp30: messaggi M17, DTMF, ricezione a 700/800/900 MHz",
+    "firmware": [
+     "Ricezione della voce M17 corretta: un nuovo decodificatore Codec 2 in virgola fissa, da 3 a 4 volte più veloce. La Home WaveX mostra lo stato M17.",
+     "I messaggi di testo M17 arrivano nella casella Messaggi (condivisa con APRS), e il testo M17 trasmesso con la voce viene mostrato durante la chiamata.",
+     "Segnalazione DTMF: decodifica e mostra l'ANI di chi chiama, chiamata selettiva, PTT ID (ANI) in trasmissione e codici di blocco, disattivazione e riattivazione (stun/kill/revive).",
+     "L'avviso di chiamata a toni dei vigili del fuoco ora è un trillo stile cercapersone, suonato una volta al doppio del livello normale.",
+     "Nuovo menu: icone ridisegnate in una griglia 3x3, con Scansione (8) e APRS (9).",
+     "La ricezione fuori banda ora è attiva di serie: 16–65, 174–400 e 480–1120 MHz, solo ricezione. 700/800/900 MHz è sperimentale, con sensibilità ridotta; la radio mostra \"No lock\" se non riesce a sintonizzarsi lì, e lì non trasmette mai.",
+     "Firmware più piccolo e più veloce (uso della flash sceso da circa il 94% al 76%), più correzioni: un blocco dell'hotspot in split-duplex, un difetto NXDN, il testo della schermata di avvio ed etichette tagliate.",
+     "Rimossi dalla build standard per fare spazio: le funzioni di rete USB (KISS su TCP, APRS-IS, pagina di stato), il gateway IP DMR, la stazione di controllo, l'iGate APRS, i menu radio in spagnolo, la condivisione delle zone e la visualizzazione GPS UTM."
+    ],
+    "cps": [
+     "Impostazioni di segnalazione DTMF.",
+     "Canali di sola ricezione fino a 1120 MHz (700/800/900 MHz), con controlli.",
+     "Le impostazioni WaveX passano da sole ai nuovi numeri quando leggi e scrivi la radio."
+    ],
+    "note": "Aggiorna prima il firmware, poi leggi la radio nell'editor del codeplug e riscrivila, così le impostazioni WaveX passano al nuovo posto. 700/800/900 MHz è sperimentale: le segnalazioni sono benvenute."
+   },
+   "pt": {
+    "title": "N2UGS Firmware cp30: mensagens M17, DTMF, recepção em 700/800/900 MHz",
+    "firmware": [
+     "Recepção de voz M17 corrigida: um novo decodificador Codec 2 de ponto fixo, de 3 a 4 vezes mais rápido. A tela inicial WaveX mostra o estado do M17.",
+     "As mensagens de texto M17 chegam à caixa de Mensagens (compartilhada com o APRS), e o texto M17 enviado com a voz aparece durante a chamada.",
+     "Sinalização DTMF: decodifica e mostra o ANI de quem chama, chamada seletiva, PTT ID (ANI) na transmissão e códigos de bloqueio, desativação e reativação (stun/kill/revive).",
+     "O alerta de acionamento por tons de bombeiros agora é um trinado tipo pager, tocado uma vez com o dobro do nível normal.",
+     "Menu novo: ícones redesenhados em uma grade 3x3, com Varredura (8) e APRS (9).",
+     "A recepção fora das bandas agora vem ativada: 16–65, 174–400 e 480–1120 MHz, somente recepção. 700/800/900 MHz é experimental, com sensibilidade reduzida; o rádio mostra \"No lock\" se não conseguir sintonizar ali, e nunca transmite ali.",
+     "Firmware menor e mais rápido (uso da flash caiu de cerca de 94% para 76%), além de correções: uma falha do hotspot em split-duplex, um defeito no NXDN, o texto da tela de inicialização e rótulos cortados.",
+     "Removidos da compilação padrão para abrir espaço: recursos de rede USB (KISS sobre TCP, APRS-IS, página de status), gateway IP DMR, estação de controle, iGate APRS, menus do rádio em espanhol, compartilhamento de zonas e a exibição GPS UTM."
+    ],
+    "cps": [
+     "Configurações de sinalização DTMF.",
+     "Canais somente de recepção até 1120 MHz (700/800/900 MHz), com verificações.",
+     "As configurações WaveX passam sozinhas para os novos números quando você lê e grava o rádio."
+    ],
+    "note": "Atualize primeiro o firmware, depois leia o rádio no editor de codeplug e grave-o de volta para que as configurações WaveX passem para o novo lugar. 700/800/900 MHz é experimental: relatos são bem-vindos."
+   },
+   "sr": {
+    "title": "N2UGS firmver cp30: M17 poruke, DTMF, prijem na 700/800/900 MHz",
+    "firmware": [
+     "Ispravljen prijem M17 glasa: novi Codec 2 dekoder u fiksnom zarezu, 3–4 puta brži. WaveX početni ekran prikazuje M17 stanje.",
+     "M17 tekstualne poruke stižu u prijemno sanduče Poruke (deljeno sa APRS-om), a M17 tekst uz glas se prikazuje tokom poziva.",
+     "DTMF signalizacija: dekodiranje i prikaz ANI-ja pozivaoca, selektivni poziv, PTT ID (ANI) pri predaji i kodovi za blokadu, isključenje i ponovno uključenje (stun/kill/revive).",
+     "Upozorenje za vatrogasni poziv tonovima sada je treperenje kao kod pejdžera, pušta se jednom na dvostruko jačem nivou od uobičajenog.",
+     "Novi meni: ponovo nacrtane ikone u mreži 3x3, sa Skeniranjem (8) i APRS-om (9).",
+     "Prijem van opsega je sada podrazumevano uključen: 16–65, 174–400 i 480–1120 MHz, samo prijem. 700/800/900 MHz je eksperimentalno, sa smanjenom osetljivošću; radio prikazuje \"No lock\" ako ne može da se tu podesi, i tu nikada ne predaje.",
+     "Manji i brži firmver (zauzetost flash memorije pala sa oko 94% na 76%), uz ispravke: pad hotspota u split-duplex režimu, greška u NXDN-u, tekst ekrana pri pokretanju i odsečene oznake.",
+     "Uklonjeno iz standardne verzije da bi se oslobodio prostor: USB mrežne funkcije (KISS preko TCP-a, APRS-IS, statusna stranica), DMR IP gateway, kontrolna stanica, APRS iGate, španski meniji radija, deljenje zona i GPS UTM prikaz."
+    ],
+    "cps": [
+     "Podešavanja DTMF signalizacije.",
+     "Kanali samo za prijem do 1120 MHz (700/800/900 MHz), sa proverama.",
+     "WaveX podešavanja automatski prelaze na nove brojeve kada čitate i upisujete radio."
+    ],
+    "note": "Prvo ažurirajte firmver, zatim pročitajte radio u Codeplug editoru i upišite ga nazad da bi WaveX podešavanja prešla na novo mesto. 700/800/900 MHz je eksperimentalno: izveštaji su dobrodošli."
+   },
+   "el": {
+    "title": "N2UGS Firmware cp30: μηνύματα M17, DTMF, λήψη στα 700/800/900 MHz",
+    "firmware": [
+     "Διορθώθηκε η λήψη φωνής M17: νέος αποκωδικοποιητής Codec 2 σταθερής υποδιαστολής, 3–4 φορές ταχύτερος. Η αρχική οθόνη WaveX δείχνει την κατάσταση M17.",
+     "Τα μηνύματα κειμένου M17 φτάνουν στα εισερχόμενα Μηνύματα (κοινά με το APRS), και το κείμενο M17 που στέλνεται με τη φωνή εμφανίζεται κατά την κλήση.",
+     "Σηματοδοσία DTMF: αποκωδικοποίηση και εμφάνιση του ANI του καλούντος, επιλεκτική κλήση, PTT ID (ANI) στην εκπομπή και κωδικοί κλειδώματος, απενεργοποίησης και επαναφοράς (stun/kill/revive).",
+     "Η ειδοποίηση κλήσης με τόνους πυροσβεστικής είναι πλέον τρίλια τύπου pager, που παίζει μία φορά στη διπλή από την κανονική στάθμη.",
+     "Νέο μενού: επανασχεδιασμένα εικονίδια σε πλέγμα 3x3, με Σάρωση (8) και APRS (9).",
+     "Η λήψη εκτός ζωνών είναι πλέον ενεργή εξ ορισμού: 16–65, 174–400 και 480–1120 MHz, μόνο λήψη. Τα 700/800/900 MHz είναι πειραματικά, με μειωμένη ευαισθησία· ο ασύρματος δείχνει \"No lock\" αν δεν μπορεί να συντονιστεί εκεί, και δεν εκπέμπει ποτέ εκεί.",
+     "Μικρότερο και ταχύτερο firmware (η χρήση της flash έπεσε από περίπου 94% σε 76%), με διορθώσεις: κόλλημα του hotspot σε split-duplex, σφάλμα NXDN, το κείμενο της οθόνης εκκίνησης και κομμένες ετικέτες.",
+     "Αφαιρέθηκαν από την τυπική έκδοση για να ελευθερωθεί χώρος: λειτουργίες δικτύου USB (KISS μέσω TCP, APRS-IS, σελίδα κατάστασης), πύλη IP DMR, σταθμός ελέγχου, iGate APRS, ισπανικά μενού ασυρμάτου, κοινή χρήση ζωνών και η εμφάνιση GPS σε UTM."
+    ],
+    "cps": [
+     "Ρυθμίσεις σηματοδοσίας DTMF.",
+     "Κανάλια μόνο λήψης έως 1120 MHz (700/800/900 MHz), με ελέγχους.",
+     "Οι ρυθμίσεις WaveX περνούν αυτόματα στους νέους αριθμούς τους όταν διαβάζετε και γράφετε τον ασύρματο."
+    ],
+    "note": "Ενημερώστε πρώτα το firmware, μετά διαβάστε τον ασύρματο στον επεξεργαστή codeplug και γράψτε τον ξανά, ώστε οι ρυθμίσεις WaveX να περάσουν στη νέα τους θέση. Τα 700/800/900 MHz είναι πειραματικά: οι αναφορές είναι ευπρόσδεκτες."
+   },
+   "fil": {
+    "title": "N2UGS Firmware cp30: M17 messaging, DTMF, 700/800/900 MHz receive",
+    "firmware": [
+     "Naayos ang pagtanggap ng M17 voice: bagong fixed-point Codec 2 decoder, 3–4 na beses na mas mabilis. Ipinapakita ng WaveX Home ang M17 status.",
+     "Pumapasok ang mga M17 text message sa Messages inbox (kahati ng APRS), at ipinapakita habang may tawag ang M17 text na kasama ng boses.",
+     "DTMF signaling: dine-decode at ipinapakita ang ANI ng tumatawag, selective call, PTT ID (ANI) sa pag-transmit, at mga stun/kill/revive code.",
+     "Ang fire tone page alert ay isa nang warble na parang pager, pinapatugtog nang isang beses sa doble ng karaniwang lakas.",
+     "Bagong menu: muling iginuhit na mga icon sa 3x3 grid, kasama ang Scan (8) at APRS (9).",
+     "Naka-On na bilang default ang pagtanggap lampas sa mga band: 16–65, 174–400 at 480–1120 MHz, receive only. Experimental ang 700/800/900 MHz at mas mahina ang sensitivity; ipinapakita ng radyo ang \"No lock\" kung hindi ito makapag-tune doon, at hindi ito kailanman nagta-transmit doon.",
+     "Mas maliit at mas mabilis na firmware (bumaba ang gamit ng flash mula humigit-kumulang 94% hanggang 76%), kasama ang mga ayos: crash ng split-duplex hotspot, isang NXDN glitch, ang text ng boot screen at mga naputol na label.",
+     "Inalis sa standard build para magkaroon ng espasyo: mga USB network feature (KISS over TCP, APRS-IS, status page), DMR IP gateway, control station, APRS iGate, mga Spanish na menu ng radyo, zone share at ang GPS UTM display."
+    ],
+    "cps": [
+     "Mga setting ng DTMF signaling.",
+     "Mga receive-only channel hanggang 1120 MHz (700/800/900 MHz), may mga check.",
+     "Kusang lumilipat ang mga WaveX setting sa mga bagong numero nila kapag binasa at isinulat ninyo ang radyo."
+    ],
+    "note": "I-update muna ang firmware, saka basahin ang radyo sa Codeplug editor at isulat ito pabalik para lumipat ang mga WaveX setting ninyo sa bagong lugar. Experimental ang 700/800/900 MHz: welcome ang mga ulat."
+   },
+   "ms": {
+    "title": "N2UGS Firmware cp30: mesej M17, DTMF, penerimaan 700/800/900 MHz",
+    "firmware": [
+     "Penerimaan suara M17 dibaiki: penyahkod Codec 2 titik tetap yang baharu, 3–4 kali lebih pantas. Skrin utama WaveX menunjukkan status M17.",
+     "Mesej teks M17 masuk ke peti Mesej (dikongsi dengan APRS), dan teks M17 yang dihantar bersama suara dipaparkan semasa panggilan.",
+     "Isyarat DTMF: menyahkod dan memaparkan ANI pemanggil, panggilan terpilih, PTT ID (ANI) semasa memancar, dan kod sekat, matikan dan hidupkan semula (stun/kill/revive).",
+     "Amaran panggilan nada bomba kini getaran bunyi gaya pager, dimainkan sekali pada dua kali ganda paras biasa.",
+     "Menu baharu: ikon dilukis semula dalam grid 3x3, dengan Imbas (8) dan APRS (9).",
+     "Penerimaan di luar jalur kini Hidup secara lalai: 16–65, 174–400 dan 480–1120 MHz, terima sahaja. 700/800/900 MHz adalah eksperimen dengan kepekaan yang lebih rendah; radio memaparkan \"No lock\" jika tidak dapat menala di situ, dan tidak sekali-kali memancar di situ.",
+     "Firmware lebih kecil dan lebih pantas (penggunaan flash turun daripada kira-kira 94% kepada 76%), serta pembaikan: ranap hotspot split-duplex, gangguan NXDN, teks skrin but dan label yang terpotong.",
+     "Dibuang daripada binaan standard untuk memberi ruang: ciri rangkaian USB (KISS melalui TCP, APRS-IS, halaman status), get laluan IP DMR, stesen kawalan, iGate APRS, menu radio bahasa Sepanyol, perkongsian zon dan paparan GPS UTM."
+    ],
+    "cps": [
+     "Tetapan isyarat DTMF.",
+     "Saluran terima sahaja sehingga 1120 MHz (700/800/900 MHz), dengan semakan.",
+     "Tetapan WaveX berpindah sendiri ke nombor baharunya apabila anda membaca dan menulis radio."
+    ],
+    "note": "Kemas kini firmware dahulu, kemudian baca radio dalam penyunting codeplug dan tulis semula supaya tetapan WaveX anda berpindah ke tempat baharunya. 700/800/900 MHz adalah eksperimen: laporan dialu-alukan."
+   }
+  },
+  {
    "id": "2026.12.13-cp29",
    "date": "2026-12-13",
    "firmware": "2026.12.13-cp29-n2ugs",

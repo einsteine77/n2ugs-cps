@@ -3,12 +3,12 @@
 **Open it in your browser: <https://www.flashmydm32.com/>**
 
 A free, open-source **web flasher and codeplug editor for the Baofeng DM-32UV** (also sold as the **DM-32**), and
-the **N2UGS firmware** it installs: P25 and DMR trunking, NXDN, D-STAR, M17, YSF, AM airband and an APRS street map
-on the radio. Everything runs in Chrome or Edge on Windows, macOS, Linux or ChromeOS, over the radio's USB programming
+the **N2UGS firmware** it installs: P25 and DMR trunking, NXDN, D-STAR, M17 with text messages, YSF, AM airband, DTMF
+signaling, receive-only listening up to 1120 MHz and an APRS street map on the radio. Everything runs in Chrome or Edge on Windows, macOS, Linux or ChromeOS, over the radio's USB programming
 cable, with nothing to install. Your radio's data, backups and files never leave your computer.
 
-**Latest firmware: N2UGS Firmware 2026.12.12-cp28-n2ugs** — APRS Map, WaveX-style menus and trunked talkgroup
-picking. The site shows what changed in a *What's new* window after each release.
+**Latest firmware: N2UGS Firmware 2026.12.20-cp30-n2ugs** — M17 voice and messaging, DTMF signaling, a pager-style
+fire tone alert, a new 9-tile menu and receive-only listening up to 1120 MHz (700/800/900 MHz, experimental). The site shows what changed in a *What's new* window after each release.
 
 ![The N2UGS CPS home page](.github/screenshots/home-page.png)
 
@@ -24,6 +24,9 @@ firmware from your backup whenever you want.
 - Trunked systems: P25 trunking and DMR Tier III / Connect Plus
 - MDC-1200 ANI decode per channel, and MDC unit names (shared and per-zone lists, unit IDs in hex), kept in the DMR ID database
 - Fire tones: Quick Call II paging departments by dispatch, and the FM channels that listen for them
+- DTMF signaling: the radio's ANI (PTT ID), selective call, and stun, kill and revive codes; per FM channel, send the
+  ANI, decode it or use selective call
+- Receive-only channels up to 1120 MHz (700, 800 and 900 MHz), made RX Only automatically
 - **APRS Map**: search for a place, choose a radius, build a street map from OpenStreetMap, preview it, and write it to
   the radio (only the blocks that changed). Maps save and open as `.n2map` files
 - An importer for RadioReference talkgroups and the RadioID.net DMR ID database
@@ -40,12 +43,23 @@ firmware from your backup whenever you want.
 
 - Connect Plus trunking (follows the control channel, no scanning)
 - MDC-1200 decode with caller ID and Last ID on the Home screen
-- Fire/EMS tone paging (Quick Call II two-tone and long tone) on chosen FM channels: one alert beep and a banner
+- Fire/EMS tone paging (Quick Call II two-tone and long tone) on chosen FM channels: a pager-style alert and a banner
 - The RadioWorks (W2WFP) features: scan lists, personalities, display styles, programmable keys, PTT delay, night
   mode, NXDN alias and audio settings
 - A **SITE** marker in the status bar on trunked channels. It stays on when the radio is locked to the control
   channel and blinks while it is hunting.
 - The N2UGS start screen
+- **New in cp30:**
+  - **M17 voice receive** with a fixed-point Codec 2 decoder, 3 to 4 times faster; M17 status on the WaveX Home
+  - **M17 messaging** in the Messages inbox shared with APRS, and **text with voice** (your status text on every call)
+  - **DTMF signaling**: ANI decode on Home, selective call, PTT ID, and remote stun, kill and revive
+  - **Pager-style fire tone alert**: one 1.5-second warble at twice the normal beep level
+  - **A 9-tile menu** with redrawn icons, Scan on 8 and APRS on 9
+  - **Receive past the bands, on by default**: 16–65, 174–400 and 480–1120 MHz, receive only and experimental, with a
+    "No lock" warning when the receiver can't tune a frequency
+  - **Smaller and faster**: about 76% of program memory, down from about 94%. To make room, the standard build leaves
+    out the USB network features (KISS over TCP, APRS-IS, status page, mDNS, TFTP, PPP), the DMR IP gateway, control
+    station mode, the APRS iGate, Spanish radio menus, zone sharing, the GPS UTM display and crash-report extras
 - **New in cp28:**
   - **APRS Map**: a street map of your area with the stations you hear, drawn with their APRS symbols and calls.
     Tracking tunes the APRS frequency and gives your channel back; with no map loaded you get radar rings.

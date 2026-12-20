@@ -1444,7 +1444,7 @@ function customFirmwareOptions(redraw) {
 			h("a", { href: "https://github.com/donttellmeimcute/DM32-nxdn-p25#compilar" }, t("flash.preset.instructions"))),
 		h("pre", {}, h("code", {}, cmd)), ownFirmwareFields(redraw));
 	return h("div", {},
-		h("fieldset", {}, h("legend", {}, t("flash.preset.modules")), controls),
+		h("fieldset", {}, h("legend", {}, t("flash.preset.modules")), h("p", { class: "small muted" }, t("flash.preset.always")), controls),
 		precompiled ? h("p", { role: "status" }, t("flash.preset.custom_ready", { version: precompiled.version }))
 			: h("p", { role: "status" }, t("flash.preset.custom_missing")),
 		busy ? null : own);

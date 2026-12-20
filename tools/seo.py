@@ -35,8 +35,8 @@ FAQ = {'en': [('Is there free programming software for the Baofeng DM-32UV?',
          'Yes. Baofeng sells the same radio as the DM-32 and the DM-32UV, and both work with this site. The UV-32 '
          'looks similar but is a different, analog-only radio, and this firmware is not for it.'),
         ('What does N2UGS Firmware add to the DM-32UV?',
-         'P25 with trunking, DMR Tier III / Connect Plus trunking, NXDN, D-STAR, M17 and YSF voice, AM airband '
-         'receive, APRS with a street map on the radio, MDC-1200 caller ID, fire tone paging, scan lists and '
+         'P25 with trunking, DMR Tier III / Connect Plus trunking, NXDN, D-STAR, M17 and YSF voice, M17 text messages, '
+         'DTMF signaling, AM airband receive, receive-only listening up to 1120 MHz, APRS with a street map on the radio, MDC-1200 caller ID, fire tone paging, scan lists and '
          'roaming. The radio keeps its calibration.'),
         ('Can I go back to the original Baofeng firmware?',
          'Yes. The flasher backs up the radio before the first install, and Restore puts the original Baofeng '
@@ -63,8 +63,8 @@ FAQ = {'en': [('Is there free programming software for the Baofeng DM-32UV?',
          'Sí. Baofeng vende la misma radio como DM-32 y como DM-32UV, y ambas funcionan con este sitio. La UV-32 se '
          'parece pero es otra radio, solo analógica, y este firmware no es para ella.'),
         ('¿Qué añade el firmware N2UGS al DM-32UV?',
-         'P25 con troncales, troncales DMR Tier III / Connect Plus, voz NXDN, D-STAR, M17 y YSF, recepción AM de '
-         'aviación, APRS con un mapa de calles en la radio, identificador MDC-1200, avisos con tonos de bomberos, '
+         'P25 con troncales, troncales DMR Tier III / Connect Plus, voz NXDN, D-STAR, M17 y YSF, mensajes de texto M17, '
+         'señalización DTMF, recepción AM de aviación, escucha solo en recepción hasta 1120 MHz, APRS con un mapa de calles en la radio, identificador MDC-1200, avisos con tonos de bomberos, '
          'listas de escaneo y roaming. La radio conserva su calibración.'),
         ('¿Puedo volver al firmware original de Baofeng?',
          'Sí. El flasher respalda la radio antes de la primera instalación, y Restaurar vuelve a poner el firmware '

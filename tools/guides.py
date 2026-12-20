@@ -20,7 +20,7 @@ import guides_content as C  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE = "https://www.flashmydm32.com/"
 OG = BASE + "static/img/og-card.jpg"
-MODIFIED = "2026-12-13"
+MODIFIED = "2026-12-20"
 AUTHOR = {"@type": "Person", "name": "N2UGS", "url": "https://github.com/einsteine77"}
 PUBLISHER = {"@type": "Organization", "name": "FlashMyDM32", "url": BASE, "logo": {"@type": "ImageObject", "url": BASE + "static/img/icon-192.png"}}
 
