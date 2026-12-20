@@ -487,6 +487,39 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | Air interface bench: raw symbols and tap samples (debug link 0x24) | `AIR_RAW` | 2,780* | — | Bench only, never in a release ([debuglink.md](spec/debuglink.md) 3.28) |
 | Voice capture for receive tests: the next 32 voice frames received, read over the debug link | `VOICE_CAPTURE` | 256* | 344* | Bench only, never in a release ([debuglink](spec/debuglink.md)) |
 
+## Fork additions
+
+Switches the W2WFP and N2UGS forks added, and the experimental modes. Bytes: the DM-32UV image in the N2UGS
+release configuration (`CONFIG_M17=y CONFIG_MDC1200=y`, LTO on) minus the image with the switch off, or, for a switch
+off by default, the image with it on minus the default; measured 2026-12-20 at a5fe02b (base image 676,400 B). A
+parent's figure includes its children.
+
+| Feature | Switch | Bytes DM-32UV | Notes |
+|---|---|---:|---|
+| Receive-only tone search | `TONE_SCAN` | 1,392 |  |
+| Local replay of clear DMR group calls | `DMR_REPLAY` | 2,128 | Uses a 10,500-byte buffer the board provides ([dmr-voice.md](spec/dmr-voice.md) 8) |
+| Start-up PIN and the PIN-controlled programming lock | `STARTUP_PIN` | 4,168 |  |
+| Separate attenuation of decoded digital voice | `DIGITAL_RX_TRIM` | 324 |  |
+| Receive past the bands on at the first start | `RX_EXT_ON` | 0 | A default only: no code of its own |
+| AES-256 voice encryption of the air modes | `AIR_AES` | 10,940 | Includes `P25_DES` ([air-encryption.md](spec/air-encryption.md)) |
+| Legacy DES-OFB voice on P25 channels | `P25_DES` | 1,984 |  |
+| NXDN 15-bit voice scrambler | `NXDN_SCRAMBLER` | 1,320 |  |
+| D-STAR DV (experimental) | `DSTAR` | 16,288 | Needs the software MBE voice core (`IMBE`) |
+| Signaling tones set in the CPS | `SIG_TONES` | — | Not measured: the build with it off doesn't link yet (`beep_play_custom` is called from `core/radio/radio_sm.c` without it) |
+| DTMF PTT ID (ANI), the signaling record, stun and kill | `DTMF_PTTID` | 5,144 | N2UGS. Includes `DTMF_RX` ([dtmf-signaling.md](spec/dtmf-signaling.md)) |
+| DTMF receive: ANI on Home, selective call, remote stun / kill / revive | `DTMF_RX` | 3,896 | N2UGS. Needs `MDC1200` and `DTMF_PTTID` |
+| Fire tone (Quick Call II) paging | `FIRE_TONES` | 3,732 | N2UGS. Listens through MDC-1200's receive path |
+| M17 packet mode and SMS in Messages | `M17_PACKET` | 2,732 | N2UGS ([m17.md](spec/m17.md) 9). Needs `M17` and `APRS_RX` |
+| M17 META status text with voice | `M17_META_TEXT` | 1,504 | N2UGS ([m17.md](spec/m17.md) 10) |
+| Codeplug startup image (four-shade) | `SPLASH_IMAGE` | 320 |  |
+| UTM coordinates on the GPS page | `GPS_UTM` | 3,368 | Measured with `GPS_SKY` on (the sky view itself: 7,996 B); both are off in the N2UGS build |
+| W2WFP display styles (Tactical, Future; Bright / Dark) | `W2_STYLES` | 25,776 | Includes `APRS_MAP` |
+| W2WFP audio: EQ styles and the receive sensitivity gate | `W2_AUDIO` | 992 |  |
+| APRS Map: offline street map and radar view | `APRS_MAP` | 8,332 | N2UGS ([aprs-map.md](spec/aprs-map.md)) |
+| RSSI graph (Tools) | `RSSI_GRAPH` | 516 |  |
+| Monitor Scan: receive-only frequency sweep (experimental) | `MONITOR_SCAN` | 5,472 | Off by default; the figure is the cost of turning it on. Needs the board's receive-only hooks |
+| CW: carrier-envelope Morse reception and practice (experimental) | `CW` | 3,532 | Off by default; the figure is the cost of turning it on |
+
 ## Whole images
 
 ### DM-1701 and MD-380
