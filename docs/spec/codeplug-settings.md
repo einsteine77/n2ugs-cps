@@ -114,6 +114,13 @@ continuation keeps the reserved bytes and the header length as it found them.
 | 0x1800 | Target lists | record list | 0x1800-0x18FF: receive lists of targets ([channel-modes.md](channel-modes.md) 5.3) | none | a kind that uses them built |
 | 0x1900 | Traffic keys | record list | 0x1900-0x1CFF: keys that encrypt traffic, each a system's ([channel-modes.md](channel-modes.md) 5.4) | none | a type that uses them built |
 | 0x1D00 | Zone tags | record list | 0x1D00-0x1DFF: reserved for per-zone mode records ([channel-modes.md](channel-modes.md) 5.6) | none | none yet |
+| 0x1E00 | Zone priority | record list | 0x1E00-0x1E43: zone slot n's priority channel, a u16 channel number (little endian); absent = none ([radio-features.md](radio-features.md) 2) | none | read in every build |
+| 0x7E00 | MDC-1200 zone list (N2UGS) | record | Up to 68 entries of 5 bytes: a zone name's FNV-1a hash (u32) and the 64K block (u8, 1-255) its MDC-1200 unit names are kept in; hash 0 is the shared block (`core/radio/radio.h`, [dmr-trunking.md](dmr-trunking.md) 14) | none | MDC-1200 in the build (`CONFIG_MDC1200`) |
+| 0x7E01 | Zone border colors (N2UGS) | record | 6-byte entries: a zone name's FNV-1a hash (u32) and its Home border color (RGB565, u16) ([dmr-trunking.md](dmr-trunking.md) 15) | none | the zone border, off by default (`-DCONFIG_ZONE_BORDER=1` brings it back); kept and carried otherwise |
+| 0x7E04 | MDC-1200 unit ID (N2UGS) | uint | The radio's own MDC-1200 ID (u16), sent where a channel has none and for the MDC roger; absent or 0 = the menu's FM roger MDC ID | none: the menu's FM roger MDC ID stands in | `CONFIG_MDC1200` |
+| 0x7E05 | WIRES-X favorite rooms (N2UGS) | record | u8 version 1, u8 count n, then n times a u24 room number, a u8 name length and the name (`core/ui/ui_wiresx.c`) | none | YSF in the build (`CONFIG_YSF`) |
+| 0x7E06 | DTMF signaling (N2UGS) | record | u8 version 1; the ANI, selective call, stun, kill and revive codes (16 bytes each, NUL padded); u8 tone ms, u8 gap ms; u16 clear token: a new nonzero value clears a stun or kill once ([dtmf-signaling.md](dtmf-signaling.md)) | `settings_t.dtmf_inhibit` and `dtmf_clear_token` hold the stun or kill state and the last clear token taken | DTMF PTT ID in the build (`CONFIG_DTMF_PTTID`) |
+| 0x7E07 | M17 status text (N2UGS) | string | ASCII, up to 52 bytes, no terminator: the text sent in the META of M17 voice (Settings > My radio; [m17.md](m17.md) 10); absent = none | none (the radio writes the key itself) | M17 META text in the build (`CONFIG_M17_META_TEXT`) |
 
 **Radio's own copy** is the setting's field in the settings store ([settings-store.md](settings-store.md) 3). Every
 scalar key has one (3.2).
