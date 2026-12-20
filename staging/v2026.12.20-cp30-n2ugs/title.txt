@@ -1,0 +1,1 @@
+N2UGS Firmware cp30: M17 messaging, DTMF, 700/800/900 MHz receive
