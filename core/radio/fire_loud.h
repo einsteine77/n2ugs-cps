@@ -4,8 +4,8 @@
 // all the way down the alert and the traffic after it play at a fixed alert volume, as a pager does.
 //
 // The second half needs a radio whose firmware sets the speaker level (radio_volume_settable): a knob the MCU reads,
-// or a radio without a knob. Where the knob works in analog hardware only (the DM-32UV), the firmware can't raise the
-// speaker, and only the alert's doubled level applies.
+// or a radio without a knob. Where the knob works in analog hardware only (a volume pot ahead of the amplifier), the
+// firmware can't raise the speaker, and only the alert's doubled level applies.
 #ifndef RADIO_FIRE_LOUD_H
 #define RADIO_FIRE_LOUD_H
 

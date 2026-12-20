@@ -2978,7 +2978,7 @@ static void test_fire_loud(void)
 	CHECK(sm.fire_on && sm.fire_ch == 1);
 	uint8_t beep_level = sm.set.beep_level;
 
-	// The DM-32UV's case: the volume works in analog hardware only. The warble at twice a beep's level, no hold
+	// A radio whose volume works in analog hardware only. The warble at twice a beep's level, no hold
 	beep_reset_stats();
 	pcm.cb = NULL;
 	page_feed();
