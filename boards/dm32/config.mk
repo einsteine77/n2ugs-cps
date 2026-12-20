@@ -83,3 +83,13 @@ CONFIG_LANG_ES ?= n
 CONFIG_ZONE_SHARE ?= n
 CONFIG_GPS_SKY ?= y
 CONFIG_GPS_UTM ?= n
+# Left out of tools/ci.sh's maximal configuration (N2UGS): everything on doesn't fit the DM-32UV's 880 KB of code and
+# 211 KB of RAM, so the maximal build checks what this fork ships, plus everything that fits. Left out: the IP stack
+# over the cable and what rides on it (PPP, TCP, KISS, HTTP, the web and rig control, APRS-IS, USRP, mDNS, TFTP,
+# SNMP, the DMR IP gateway, control station and UDP compression), the MMDVM hotspot and split duplex repeater, the
+# single-frequency repeater, the developer extras (task stack statistics, fault trace, crash reports), the APRS-IS
+# iGate, the second languages, zone sharing and the UTM grid: the owner's release leaves each of them out (above)
+MAXIMAL_SKIP := NET_PPP NET_TCP NET_KISS NET_HTTP NET_HTTP_GZIP NET_WEBCTL NET_RIGCTL NET_APRSIS NET_USRP MDNS TFTP \
+	TFTP_IDDB SNMP DMR_IP_GATEWAY DMR_CONTROL_STATION DMR_UDP_COMPRESS HOTSPOT HOTSPOT_SPLIT SFR SFR_DUALPATH_RX \
+	SFR_CWID TASK_STACKS FAULT_TRACE CRASH_REPORT APRS_IGATE LANG_ES LANG_IT LANG_FR LANG_ZH LANG_DEFAULT_ES \
+	LANG_DEFAULT_IT LANG_DEFAULT_FR LANG_DEFAULT_ZH ZONE_SHARE GPS_UTM
