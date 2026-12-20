@@ -2978,11 +2978,11 @@
   "editor.problem.wx_rooms_too_many": "Więcej niż {max} ulubionych pokojów: radio zachowuje pierwsze {max}.",
   "editor.w2.fn.wiresx": "WIRES-X",
   "editor.ysf.dev_help": "Dla hotspotu Pi-Star lub WPSD dopasuj do ustawienia LowDeviation w MMDVMHost. Większość hotspotów używa 0: szeroka.",
-  "editor.band.ext": "Poza pasmami radia: tylko odbiór, w każdym trybie. W radiu włącz Tools > RX past bands, aby ją słyszeć (240–270 MHz działa i bez tego). Odbiór może być słaby.",
+  "editor.band.ext": "Poza pasmami radia: tylko odbiór, w każdym trybie. Aby ją słyszeć, upewnij się, że w radiu włączone jest Tools > RX past bands (domyślnie włączone w firmware N2UGS; 240–270 MHz działa i bez tego). Odbiór może być słaby.",
   "editor.problem.listen_tx_ext": "Radio nie może nadawać na tej częstotliwości: leży poza jego pasmami. Włącz Tylko RX.",
-  "editor.problem.rx_ext_on.one": "{n} kanał leży poza pasmami radia. Radio odbiera go tylko z włączonym Tools > RX past bands.",
-  "editor.problem.rx_ext_on.few": "{n} kanały leżą poza pasmami radia. Radio odbiera je tylko z włączonym Tools > RX past bands.",
-  "editor.problem.rx_ext_on.many": "{n} kanałów leży poza pasmami radia. Radio odbiera je tylko z włączonym Tools > RX past bands.",
-  "editor.problem.rx_ext_on.other": "{n} kanału leży poza pasmami radia. Radio odbiera je tylko z włączonym Tools > RX past bands."
+  "editor.problem.rx_ext_on.one": "{n} kanał leży poza pasmami radia. Upewnij się, że w radiu włączone jest Tools > RX past bands (domyślnie włączone w firmware N2UGS).",
+  "editor.problem.rx_ext_on.few": "{n} kanały leżą poza pasmami radia. Upewnij się, że w radiu włączone jest Tools > RX past bands (domyślnie włączone w firmware N2UGS).",
+  "editor.problem.rx_ext_on.many": "{n} kanałów leży poza pasmami radia. Upewnij się, że w radiu włączone jest Tools > RX past bands (domyślnie włączone w firmware N2UGS).",
+  "editor.problem.rx_ext_on.other": "{n} kanału leży poza pasmami radia. Upewnij się, że w radiu włączone jest Tools > RX past bands (domyślnie włączone w firmware N2UGS)."
  }
 }

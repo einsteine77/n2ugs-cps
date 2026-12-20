@@ -2913,10 +2913,10 @@
   "editor.problem.wx_rooms_too_many": "Više od {max} omiljenih soba: radio zadržava prvih {max}.",
   "editor.w2.fn.wiresx": "WIRES-X",
   "editor.ysf.dev_help": "Za Pi-Star ili WPSD hotspot, uskladite sa njegovim MMDVMHost podešavanjem LowDeviation. Većina hotspotova koristi 0: Široka.",
-  "editor.band.ext": "Van opsega radija: samo prijem, u svakom režimu. Na radiju uključite Tools > RX past bands da biste je čuli (240–270 MHz radi i bez toga). Prijem može biti slab.",
+  "editor.band.ext": "Van opsega radija: samo prijem, u svakom režimu. Da biste je čuli, proverite da je na radiju uključeno Tools > RX past bands (podrazumevano uključeno u N2UGS firmveru; 240–270 MHz radi i bez toga). Prijem može biti slab.",
   "editor.problem.listen_tx_ext": "Radio ne može da emituje na ovoj frekvenciji: ona je van njegovih opsega. Uključite Samo RX.",
-  "editor.problem.rx_ext_on.one": "{n} kanal je van opsega radija. Radio ga prima samo kada je uključeno Tools > RX past bands.",
-  "editor.problem.rx_ext_on.few": "{n} kanala su van opsega radija. Radio ih prima samo kada je uključeno Tools > RX past bands.",
-  "editor.problem.rx_ext_on.other": "{n} kanala je van opsega radija. Radio ih prima samo kada je uključeno Tools > RX past bands."
+  "editor.problem.rx_ext_on.one": "{n} kanal je van opsega radija. Proverite da je na radiju uključeno Tools > RX past bands (podrazumevano uključeno u N2UGS firmveru).",
+  "editor.problem.rx_ext_on.few": "{n} kanala su van opsega radija. Proverite da je na radiju uključeno Tools > RX past bands (podrazumevano uključeno u N2UGS firmveru).",
+  "editor.problem.rx_ext_on.other": "{n} kanala je van opsega radija. Proverite da je na radiju uključeno Tools > RX past bands (podrazumevano uključeno u N2UGS firmveru)."
  }
 }

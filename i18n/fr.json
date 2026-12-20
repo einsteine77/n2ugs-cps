@@ -2945,10 +2945,10 @@
   "editor.problem.wx_rooms_too_many": "Plus de {max} salons favoris : la radio conserve les {max} premiers.",
   "editor.w2.fn.wiresx": "WIRES-X",
   "editor.ysf.dev_help": "Pour un hotspot Pi-Star ou WPSD, alignez-vous sur son réglage MMDVMHost LowDeviation. La plupart des hotspots utilisent 0 : Large.",
-  "editor.band.ext": "Hors des bandes de la radio : réception seule, dans tous les modes. Sur la radio, activez Tools > RX past bands pour l'entendre (240–270 MHz se reçoit sans). La réception peut être faible.",
+  "editor.band.ext": "Hors des bandes de la radio : réception seule, dans tous les modes. Pour l'entendre, vérifiez que Tools > RX past bands est activé sur la radio (activé par défaut dans le firmware N2UGS ; 240–270 MHz se reçoit sans). La réception peut être faible.",
   "editor.problem.listen_tx_ext": "La radio ne peut pas émettre sur cette fréquence : elle est hors de ses bandes. Activez RX seule.",
-  "editor.problem.rx_ext_on.one": "{n} canal est hors des bandes de la radio. La radio ne le reçoit qu'avec Tools > RX past bands activé.",
-  "editor.problem.rx_ext_on.other": "{n} canaux sont hors des bandes de la radio. La radio ne les reçoit qu'avec Tools > RX past bands activé.",
-  "editor.problem.rx_ext_on.many": "{n} canaux sont hors des bandes de la radio. La radio ne les reçoit qu'avec Tools > RX past bands activé."
+  "editor.problem.rx_ext_on.one": "{n} canal est hors des bandes de la radio. Vérifiez que Tools > RX past bands est activé sur la radio (activé par défaut dans le firmware N2UGS).",
+  "editor.problem.rx_ext_on.other": "{n} canaux sont hors des bandes de la radio. Vérifiez que Tools > RX past bands est activé sur la radio (activé par défaut dans le firmware N2UGS).",
+  "editor.problem.rx_ext_on.many": "{n} canaux sont hors des bandes de la radio. Vérifiez que Tools > RX past bands est activé sur la radio (activé par défaut dans le firmware N2UGS)."
  }
 }
