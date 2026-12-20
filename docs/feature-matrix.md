@@ -102,7 +102,7 @@ is `tools/bringup.py list --radio <id>`.
 | `aprs_rx` | pass (seed) | not recorded | not recorded | not written | not written | not recorded | pass | partial |
 | `aprs_igate` | off | off | not recorded | not written | not written | off | pass, needs re-run | partial, needs re-run |
 | `mdc1200` | off | off | off | off | off | off | off | off |
-| `gps_sky` | off | not recorded | ✕ | not recorded | not recorded | not recorded | not recorded | ✕ |
+| `gps_sky` | not recorded | not recorded | ✕ | not recorded | not recorded | not recorded | not recorded | ✕ |
 | `usb` | ✕ | pass (seed) | ✕ | ✕ | not recorded | not recorded | not recorded | ✕ |
 | `hostlink` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded |
 | `hotspot` | off | pass (seed) | pass (seed) | pass (seed) | not recorded | not recorded | pass, needs re-run | off |
@@ -311,7 +311,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `APRS_DMR` | ● | ● | ● | ● | ● | ● | ● | ● |
 | `APRS_RX` | ● | ● | ● | … | … | ● | ● | ● |
 | `APRS_IGATE` | ○ | ○ | ● | … | … | ○ | ● | ● |
-| `GPS_SKY` | ○ | ● | ✕ | ● | ● | ● | ● | ✕ |
+| `GPS_SKY` | ● | ● | ✕ | ● | ● | ● | ● | ✕ |
 | `GPS_UTM` | ○ | ● | ○ | ● | ● | ● | ● | ○ |
 | `KEY_ASSIGN` | ● | ● | ● | ● | ● | ● | ● | ● |
 | `CHANNEL_LIST` | ● | ● | ● | ● | ● | ● | ● | ✕ |
@@ -491,8 +491,8 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 
 Switches the W2WFP and N2UGS forks added, and the experimental modes. Bytes: the DM-32UV image in the N2UGS
 release configuration (`CONFIG_M17=y CONFIG_MDC1200=y`, LTO on) minus the image with the switch off, or, for a switch
-off by default, the image with it on minus the default; measured 2026-12-20 at a5fe02b (base image 676,400 B). A
-parent's figure includes its children.
+off by default, the image with it on minus the default; measured 2026-12-20 at a5fe02b, before the GPS sky view went back on (base image 676,400 B;
+684,396 B with the sky view). A parent's figure includes its children.
 
 | Feature | Switch | Bytes DM-32UV | Notes |
 |---|---|---:|---|
@@ -512,7 +512,7 @@ parent's figure includes its children.
 | M17 packet mode and SMS in Messages | `M17_PACKET` | 2,732 | N2UGS ([m17.md](spec/m17.md) 9). Needs `M17` and `APRS_RX` |
 | M17 META status text with voice | `M17_META_TEXT` | 1,504 | N2UGS ([m17.md](spec/m17.md) 10) |
 | Codeplug startup image (four-shade) | `SPLASH_IMAGE` | 320 |  |
-| UTM coordinates on the GPS page | `GPS_UTM` | 3,368 | Measured with `GPS_SKY` on (the sky view itself: 7,996 B); both are off in the N2UGS build |
+| UTM coordinates on the GPS page | `GPS_UTM` | 3,368 | Measured with `GPS_SKY` on (the sky view itself: 7,996 B); the N2UGS build has the sky view on and UTM off |
 | W2WFP display styles (Tactical, Future; Bright / Dark) | `W2_STYLES` | 25,776 | Includes `APRS_MAP` |
 | W2WFP audio: EQ styles and the receive sensitivity gate | `W2_AUDIO` | 992 |  |
 | APRS Map: offline street map and radar view | `APRS_MAP` | 8,332 | N2UGS ([aprs-map.md](spec/aprs-map.md)) |
