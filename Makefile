@@ -326,12 +326,13 @@ APP_OBJ := $(APP_SRC:%.c=$(BUILD)/%.o) $(APP_ASM:%.S=$(BUILD)/%.o)
 TP_OBJ := $(patsubst %.c,$(BUILD)/%.o,$(filter %.c,$(PLATFORM_3P_SRC))) $(patsubst %.s,$(BUILD)/%.o,$(filter %.s,$(PLATFORM_3P_SRC)))
 OBJ := $(APP_OBJ) $(TP_OBJ)
 # Codec 2 for M17 voice (core/codec2, vendored LGPL code; its README.md): the third-party flags, only its 3200 bit/s
-# mode, and its allocations sent to the arena of core/m17/m17_voice.c
+# mode, and its allocations sent to the arena of core/m17/m17_voice.c. Its unsuffixed constants (1.0, PI) are float, as
+# its float variables are (-fsingle-precision-constant): no double arithmetic on a CPU without an FPU (gotchas 13.12)
 ifeq ($(CONFIG_M17),y)
 C2_OBJ := $(patsubst %.c,$(BUILD)/%.o,$(sort $(wildcard core/codec2/*.c)))
 OBJ += $(C2_OBJ)
 $(C2_OBJ): CFLAGS_3P += -Icore/codec2 -D__EMBEDDED__ -DNDEBUG -DCODEC2_FIXED_3200=1 -DCODEC2_MODE_EN_DEFAULT=0 \
-	-DCODEC2_MODE_3200_EN=1 -Dmalloc=codec2_malloc -Dcalloc=codec2_calloc -Dfree=codec2_free
+	-DCODEC2_MODE_3200_EN=1 -Dmalloc=codec2_malloc -Dcalloc=codec2_calloc -Dfree=codec2_free -fsingle-precision-constant
 endif
 
 # No built-in suffix rules (the .S -> .s rule deletes sources on case-insensitive file systems, gotchas 13.3)

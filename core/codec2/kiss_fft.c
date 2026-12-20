@@ -327,8 +327,8 @@ static void kf_work(kiss_fft_cpx *Fout, const kiss_fft_cpx *f,
     m0 = n                  */
 static void kf_factor(int n, int *facbuf) {
   int p = 4;
-  double floor_sqrt;
-  floor_sqrt = floorf(sqrtf((double)n));
+  float floor_sqrt;
+  floor_sqrt = floorf(sqrtf((float)n));	/* N2UGS: float, no double arithmetic without an FPU */
 
   /*factor out powers of 4, powers of 2, then any remaining primes */
   do {
@@ -377,9 +377,9 @@ kiss_fft_cfg kiss_fft_alloc(int nfft, int inverse_fft, void *mem,
     st->inverse = inverse_fft;
 
     for (i = 0; i < nfft; ++i) {
-      const double pi =
-          3.141592653589793238462643383279502884197169399375105820974944;
-      double phase = -2 * pi * i / nfft;
+      /* N2UGS: float, no double arithmetic without an FPU (cosf and sinf take a float anyway) */
+      const float pi = 3.14159265358979323846f;
+      float phase = -2.0f * pi * (float)i / (float)nfft;
       if (st->inverse) phase *= -1;
       kf_cexp(st->twiddles + i, phase);
     }

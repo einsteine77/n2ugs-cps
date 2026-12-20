@@ -55,6 +55,15 @@ static inline float imet_float(const uint8_t *p)
     memcpy(&f, &x, sizeof f);
     return f;
 }
+
+/* Degrees as degrees x 10^7 without double arithmetic (no FPU): the whole degrees as an integer, the fraction (below
+ * 1, so 10^7 times it fits float's 24 bits to the unit) in float, truncated toward zero as the cast was */
+static inline int32_t imet_e7(float deg)
+{
+    int32_t whole = (int32_t)deg;
+    return whole * 10000000 + (int32_t)((deg - (float)whole) * 10000000.0f);
+}
+
 static inline uint8_t imet_length(uint8_t id)
 {
     switch (id) {
@@ -83,8 +92,8 @@ static inline bool imet_packet(imet_decoder_t *d, const uint8_t *p, size_t n, ui
             ++v->gps_packets;
         d->gps_crc = crc;
         v->gps_ms = now; v->gps_valid = true;
-        v->lat_e7 = (int32_t)((double)a * 10000000.0);
-        v->lon_e7 = (int32_t)((double)b * 10000000.0);
+        v->lat_e7 = imet_e7(a);
+        v->lon_e7 = imet_e7(b);
         v->altitude_m = (int32_t)imet_u16(p + 10) - 5000;
         v->satellites = p[12]; v->hour = p[t]; v->minute = p[t+1]; v->second = p[t+2];
         v->ascent_valid = false;
