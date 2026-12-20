@@ -90,9 +90,9 @@ test("a new color splash writes through the serial CPS and older radios only rec
 	model.general.bootImage = new Uint8Array(1024).fill(255);
 	model.general.bootColor = testColor();
 	const file = encode(model);
-	const codeplug = { names: ["DM-32UV"], base: 0x700000, end: 0xF00000 };
+	const codeplug = { names: ["Sim-UV"], base: 0x700000, end: 0xF00000 };
 	for (const support of [true, false]) {
-		const radio = new FakeCpsRadio({ ...codeplug, board: "DM-32UV",
+		const radio = new FakeCpsRadio({ ...codeplug, board: "Sim-UV",
 			features: support ? "FM,DMR,SPLASH_COLOR" : "FM,DMR", image: model.base.bytes });
 		const transport = new CpsSerial(radio.stream());
 		await transport.identify([{ codeplug }]);

@@ -196,12 +196,12 @@ static void test_helpers(void)
 	// the measured floor (43) stays shut at the loosest squelch level (opens below 64), a strong carrier (8) opens the
 	// tightest (below 40): core/radio/radio_sm.h RADIO_SQL_*
 	CHECK(fd6818_noise(43) >= 64 && fd6818_noise(8) < 40);
-	CHECK(fd6818_dm32_fm_noise(0xAB2A, 146520000u) == 48);	// raw 42 now opens level 5 on VHF
-	CHECK(fd6818_dm32_fm_noise(34, 446000000u) == 50);	// a weaker UHF signal still opens level 5
-	CHECK(fd6818_dm32_fm_noise(52, 146520000u) > 67);
-	CHECK(fd6818_dm32_fm_noise(43, 446000000u) > 67);		// both idle readings keep level 1 closed
-	CHECK(fd6818_dm32_fm_noise(8, 146520000u) == 0 && fd6818_dm32_fm_noise(255, 446000000u) == 255);
-	CHECK(fd6818_dm32_fm_noise(43, 70000000u) == fd6818_noise(43));
+	CHECK(fd6818_band_fm_noise(0xAB2A, 146520000u) == 48);	// raw 42 now opens level 5 on VHF
+	CHECK(fd6818_band_fm_noise(34, 446000000u) == 50);	// a weaker UHF signal still opens level 5
+	CHECK(fd6818_band_fm_noise(52, 146520000u) > 67);
+	CHECK(fd6818_band_fm_noise(43, 446000000u) > 67);		// both idle readings keep level 1 closed
+	CHECK(fd6818_band_fm_noise(8, 146520000u) == 0 && fd6818_band_fm_noise(255, 446000000u) == 255);
+	CHECK(fd6818_band_fm_noise(43, 70000000u) == fd6818_noise(43));
 }
 
 static void test_frames(void)

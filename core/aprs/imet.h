@@ -3,8 +3,8 @@
  * Packet layout documented in rs1729/RS imet/imet4iq.c. Independent implementation.
  * 8 kHz demodulated FM audio only; no transmitter or AX.25 forwarding.
  */
-#ifndef DM32_IMET_H
-#define DM32_IMET_H
+#ifndef RFOUNDRY_IMET_H
+#define RFOUNDRY_IMET_H
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>

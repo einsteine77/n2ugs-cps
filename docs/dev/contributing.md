@@ -96,7 +96,7 @@ The short version:
   neighbors). `reuse lint` must not report your files (the whole tree doesn't pass yet, [CI](ci.md)).
 - Test vectors come from standards or from your own captures.
 
-The checks, all in `tools/ci.sh`: `tools/license_grep.sh` (markers of foreign code), `reuse lint` (when installed),
+The checks, all in `tools/ci.sh`: `tools/license_grep.sh` (markers of foreign code, and every file's license fit for the fork's GPL-3.0-or-later: [CLEANROOM.md](../CLEANROOM.md)), `reuse lint` (when installed),
 and before a release a similarity scan against the reference trees (only when `RFOUNDRY_SIMILARITY_REFS` is set; run by
 the project lead, never in public CI).
 

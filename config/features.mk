@@ -337,8 +337,8 @@ CONFIG_YSF ?= $(CONFIG_DMR)
 # M17 stream mode voice (core/m17, docs/spec/m17.md): 4FSK 4800 symbols/s frames, their FEC and the engine on the air
 # interface, the M17 channel mode (core/radio/radio_m17.c), and its voice codec, Codec 2 at 3200 bit/s (core/codec2,
 # LGPL-2.1: about 31 KB of state and 20 KB of stack, in the vocoder's lent code window where it has one). Off unless
-# asked for (CONFIG_M17=y): Codec 2 is floating point, and whether it runs in real time on a core without an FPU is
-# not measured. Needs an air-framed mode (P25, NXDN or YSF), whose air interface it runs on
+# asked for (CONFIG_M17=y). The firmware runs Codec 2 in fixed point both ways (core/codec2/codec2_fixed_3200.c;
+# docs/spec/m17.md 6). Needs an air-framed mode (P25, NXDN or YSF), whose air interface it runs on
 CONFIG_M17 ?= n
 # Experimental D-STAR DV (4800 baud GMSK; requires the software MBE voice core).
 CONFIG_DSTAR ?= n
@@ -371,7 +371,8 @@ CONFIG_GPS_UTM ?= $(CONFIG_GPS_SKY)
 
 FEATURES := USB_SERIAL_REQUEST FM SUBTONE TONE_SCAN DMR DMR_PRIVACY DMR_TALKER_ALIAS DMR_GPS DMR_SMS DMR_TMS DMR_ARS DMR_LRRP DMR_SIGNALING DMR_EMERGENCY DMR_ROAMING DMR_TRUNK DMR_TRUNK_TX DMR_TRUNK_SUPL DMR_TRUNK_GW VOICE_CAPTURE DMR_REPLAY DMR_IP_GATEWAY ZONE_SHARE DMR_UDP_COMPRESS NET_TCP NET_KISS NET_HTTP NET_HTTP_GZIP NET_WEBCTL NET_RIGCTL NET_APRSIS NET_USRP MDNS TFTP TFTP_IDDB IDDB_COMPACT DMR_CONTROL_STATION SNMP SFR SFR_DUALPATH_RX SFR_CWID TASK_STACKS \
 	USB HOSTLINK USB_NETWORK NET_PPP HOTSPOT HOTSPOT_SPLIT DEBUGLINK CPS_OPENFW CPS_FAST VFO VFO_FM VFO_DMR DIAG BACKLIGHT_TEST FONT_XL FONT_AA FONT_BIG LANG_ES LANG_IT LANG_FR LANG_ZH LANG_DEFAULT_ES LANG_DEFAULT_IT LANG_DEFAULT_FR LANG_DEFAULT_ZH UI_COLOR UI_SETTINGS STARTUP_PIN SCAN DUAL_WATCH BEEP DIGITAL_RX_TRIM FM_TX_TONES DTMF DTMF_PTTID \
-	RX_EXT RX_EXT_ON AIR_AES VOX REF_TRIM BATTERY_SAVE VIBRATE GPS AUDIO_PROBE STUB_ENTRY NAND_STORAGE CRASH_LOG CRASH_SCREEN CRASH_REPORT WATCHDOG FAULT_TRACE AM_RX BCAST_FM SPLASH_IMAGE APRS APRS_AFSK APRS_DMR APRS_RX APRS_IGATE GPS_SKY GPS_UTM KEY_ASSIGN CHANNEL_LIST CHANNEL_EDIT ZONE_EDIT CONTACT_EDIT VOLUME_BAR P25 P25_TRUNK P25_DES NXDN NXDN_SCRAMBLER YSF M17 DSTAR AIR_RAW MDC1200 FIRE_TONES W2_STYLES W2_AUDIO
+	RX_EXT RX_EXT_ON AIR_AES VOX REF_TRIM BATTERY_SAVE VIBRATE GPS AUDIO_PROBE STUB_ENTRY NAND_STORAGE CRASH_LOG CRASH_SCREEN CRASH_REPORT WATCHDOG FAULT_TRACE AM_RX BCAST_FM SPLASH_IMAGE APRS APRS_AFSK APRS_DMR APRS_RX APRS_IGATE GPS_SKY GPS_UTM KEY_ASSIGN CHANNEL_LIST CHANNEL_EDIT ZONE_EDIT CONTACT_EDIT VOLUME_BAR P25 P25_TRUNK P25_DES NXDN NXDN_SCRAMBLER YSF M17 DSTAR AIR_RAW MDC1200 FIRE_TONES W2_STYLES W2_AUDIO \
+	DTMF_RX M17_PACKET M17_META_TEXT APRS_MAP RSSI_GRAPH MONITOR_SCAN CW
 
 # The panel's width in pixels: the display class the board's board.toml names (hardware.gallery = "160x128", the width
 # first). Empty when it names none, which counts as a narrow panel
@@ -414,7 +415,6 @@ ifneq ($(CONFIG_MDC1200)$(CONFIG_DTMF_PTTID),yy)
 $(error CONFIG_DTMF_RX=y needs $(if $(filter y,$(CONFIG_MDC1200)),CONFIG_DTMF_PTTID=y (its codes),CONFIG_MDC1200=y (its receive audio path)))
 endif
 endif
-FEATURES += DTMF_RX
 
 # M17 Packet Mode (N2UGS): M17 packets received and sent on an M17 channel, their SMS text messages kept in Messages
 # with the APRS ones (core/m17/m17_packet.c, docs/spec/m17.md 9). On with M17 where APRS receive keeps that store
@@ -424,7 +424,6 @@ ifneq ($(CONFIG_M17)$(CONFIG_APRS_RX),yy)
 $(error CONFIG_M17_PACKET=y needs $(if $(filter y,$(CONFIG_M17)),CONFIG_APRS_RX=y (the Messages store it shares),CONFIG_M17=y))
 endif
 endif
-FEATURES += M17_PACKET
 
 # M17 META text (N2UGS): a status text sent in the LSF's META with M17 voice, and the caller's shown on Home
 # (core/m17/m17_meta.c, docs/spec/m17.md 10). On with M17
@@ -434,29 +433,23 @@ ifneq ($(CONFIG_M17),y)
 $(error CONFIG_M17_META_TEXT=y needs CONFIG_M17=y)
 endif
 endif
-FEATURES += M17_META_TEXT
 
 # APRS Map (N2UGS): an offline street map from the data flash (written by the CPS's APRS Map page) with the heard
 # stations on it, or a radar view (core/ui/ui_aprs_map.c). On with the display styles: the N2UGS build's. Needs APRS
 # (the station list it draws, core/aprs/aprs_map.c)
 CONFIG_APRS_MAP ?= $(if $(and $(filter y,$(CONFIG_W2_STYLES)),$(filter y,$(CONFIG_APRS))),y,n)
-FEATURES += APRS_MAP
 
 # Tools > RSSI graph: a time history for the tuned receive frequency.
 CONFIG_RSSI_GRAPH ?= n
-FEATURES += RSSI_GRAPH
-FEATURES += MONITOR_SCAN CW
 
-# Experimental RX-only frequency sweep using DM32's FD6818.
+# Experimental receive-only frequency sweep (Tools > Monitor Scan; core/radio/monitor_session.h, radio_sm.c): needs the board's
+# receive-only hooks (hal_radio_t monitor_rx_only and monitor_tx_blocked); a board without them lists it in
+# BOARD_NOT_WRITTEN. Needs FM and VFO
 CONFIG_MONITOR_SCAN ?= n
-# Experimental carrier-envelope Morse reception and local practice.
+# Experimental carrier-envelope Morse reception and local practice (core/radio/morse.c, monitor_cw.h): takes
+# the receiver through the same receive-only hook, so a board without it lists it in BOARD_NOT_WRITTEN. Needs FM,
+# VFO and BEEP
 CONFIG_CW ?= n
-ifneq ($(BOARD),dm32)
-BOARD_UNSUPPORTED += MONITOR_SCAN CW
-# The registry runs Make for every board and inherits the target's flag assignments.
-override CONFIG_MONITOR_SCAN := n
-override CONFIG_CW := n
-endif
 
 # Dependencies
 feature_on = $(filter y,$(CONFIG_$(1)))

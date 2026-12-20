@@ -19,7 +19,7 @@ The number comes back when you stop the zone scan.
 For a narrower VFO scan, tune the lower frequency and press **OK** on **Tools > Scan low**. Tune the upper frequency
 and press **OK** on **Tools > Scan high**. The radio remembers both. When the limits are in the active band and at least
 one VFO step apart, scanning stays within them. Set the step under **Settings > Talk & listen > VFO step**. Hold **OK**
-on either limit to clear it and scan the full band again. On the DM-32UV, a VHF NXDN VFO scan skips the overlap
+on either limit to clear it and scan the full band again. On a radio whose VHF band reaches below 137 MHz, a VHF NXDN VFO scan skips the overlap
 with the AM airband below 137 MHz, keeping the selected NXDN rate throughout the sweep.
 
 A scan needs at least one other channel to go to. It doesn't run in hotspot mode or while you transmit.

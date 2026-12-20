@@ -13,7 +13,7 @@
 #if CONFIG_APRS_MAP
 #include "aprs/aprs_map.h"
 // N2UGS: the APRS Map's street map (docs/spec/aprs-map.md): the top 2 MiB of the open-firmware flash image, where the
-// CPS's APRS Map page writes it (on the DM-32UV data flash 0xD00000-0xEFFFFF, the ID database kept below it)
+// CPS's APRS Map page writes it (the board's data flash map says where; the ID database is kept below it)
 bool ui_svc_map_read(uint32_t off, void *buf, uint32_t len)
 {
 	if (board.flash == NULL || board.flash->size == 0 || board.flash->map == NULL)

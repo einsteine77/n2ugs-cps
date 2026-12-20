@@ -7,6 +7,7 @@ import { putFreq } from "../static/js/codeplug/fields.js";
 import { decode, empty, encode } from "../static/js/codeplug/model.js";
 import { CodeplugImage } from "../static/js/codeplug/image.js";
 import { DMR_PRIV } from "../static/js/codeplug/records.js";
+import { detectStock } from "../static/js/codeplug/stock_baofeng.js";
 import { fromBytes, openFile, secretFreeBytes, stockAesAreaForWrite } from "../static/js/editor/files.js";
 import { FakeCpsRadio } from "../static/js/codeplug/fakecps.js";
 import { CpsSerial } from "../static/js/codeplug/transport.js";
@@ -49,7 +50,8 @@ function stockFile() {
 
 test("stock .data AES-256 import waits for explicit, unique Encryption IDs", async () => {
 	const f = await openFile("synthetic.data", stockFile());
-	assert.equal(f.from, "baofeng-dm32");
+	assert.ok(detectStock(stockFile()));
+	assert.equal(f.from, detectStock(stockFile()));
 	assert.deepEqual(f.stockAes.rows, [{ slot: 1, name: "Key 1", channels: 1 }, { slot: 6, name: "Key 6", channels: 1 }]);
 	assert.deepEqual(f.model.channels.map((c) => c.rxOnly), [true, true, true, false]);
 	assert.deepEqual(f.model.keyring, []);
@@ -101,9 +103,9 @@ test("direct CPS transfer keeps an unrelated destination key and follows the on-
 	destination.keyring = [{ alg: 0x25, id: 78, key: "AA".repeat(32) }, { alg: 0x25, id: 4, key: "12" + "11".repeat(30) + "34" }];
 	const old = encode(destination);
 	const base = 0x700000, end = 0xF00000;
-	const radio = new FakeCpsRadio({ board: "DM-32UV", base, end, image: old.bytes, cable: true });
+	const radio = new FakeCpsRadio({ board: "Sim-UV", base, end, image: old.bytes, cable: true });
 	const transport = new CpsSerial(radio.stream(), { cable: true });
-	await transport.identify([{ id: "dm32", codeplug: { base, end, names: ["DM-32UV", "dm32"] } }]);
+	await transport.identify([{ id: "sim", codeplug: { base, end, names: ["Sim-UV", "sim"] } }]);
 	const have = await transport.read({ iddb: false });
 	const want = encode(f.model);
 	assert.equal(stockAesAreaForWrite(want.bytes, have.bytes, f.model.base.bytes), null);

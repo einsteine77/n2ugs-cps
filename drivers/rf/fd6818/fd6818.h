@@ -168,7 +168,7 @@ static inline uint8_t fd6818_noise(uint16_t r65) { return fd6818_noise_plus(r65,
 
 // Normalize the two normal FM bands to the core's squelch levels. The no-signal reference maps to 68, above
 // the level-1 close line. A quieter reading gains two core units for each raw unit below that reference.
-static inline uint8_t fd6818_dm32_fm_noise(uint16_t r65, uint32_t hz)
+static inline uint8_t fd6818_band_fm_noise(uint16_t r65, uint32_t hz)
 {
 	int floor;
 	if (hz >= 136000000u && hz <= 174000000u)

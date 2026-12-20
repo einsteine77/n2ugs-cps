@@ -112,11 +112,6 @@ once with the deny tone. On a busy channel there is no tone, and the call you ar
 
 The low and critical battery levels also limit transmitting. See [Battery and power](16-battery-and-power.md).
 
-## Large channel name
-
-On the Pink visual style, turn on **Settings > Display > Large channel name** to make a stored channel’s name
-bigger than its frequency. The radio saves the setting and continues to show the frequency and the rest of Home.
-
 ## Large text
 
 **Settings > Display > Large text** shows only the status line, the channel name and the talk target, each as large as

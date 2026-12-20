@@ -3,7 +3,7 @@
 // Derived from the Codec 2 analysis, LPC/LSP conversion and scalar quantizers.
 // The bitstream is standard Codec 2 3200; the analysis is intentionally not bit-exact.
 // N2UGS: built for speed (-O2) whatever the rest of the image uses: the decoder ran 20-22 ms per 20 ms frame at -Os on
-// the DM-32UV (Diagnostics "dec"), over its 18 ms budget; -O2 runs about a fifth fewer instructions
+// a 168 MHz C-SKY core without an FPU (Diagnostics "dec"), over its 18 ms budget; -O2 runs about a fifth fewer instructions
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC optimize("O2")
 #endif

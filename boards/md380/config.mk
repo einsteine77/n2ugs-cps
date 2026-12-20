@@ -65,3 +65,5 @@ BOARD_UNSUPPORTED += LANG_DEFAULT_ZH	# needs LANG_ZH
 BOARD_NOT_WRITTEN += P25	# receive isn't written (hardware-md380.md 4.11)
 BOARD_NOT_WRITTEN += P25_TRUNK	# needs P25
 BOARD_NOT_WRITTEN += NXDN	# receive isn't written (hardware-md380.md 4.11)
+BOARD_NOT_WRITTEN += MONITOR_SCAN	# the radio glue has no receive-only hooks yet (hal_radio_t monitor_rx_only, monitor_tx_blocked)
+BOARD_NOT_WRITTEN += CW	# its receive takes the radio through the same receive-only hook, not written for this radio yet

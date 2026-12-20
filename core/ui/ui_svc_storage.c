@@ -1933,6 +1933,10 @@ static uint16_t key_slots[KEYASSIGN_SLOTS];
 static uint16_t key_job_slots[KEYASSIGN_SLOTS];	// what the job writes (filled only while no job is pending)
 static uint32_t key_serial;
 static bool key_loaded, key_dirty;
+// W2WFP's keys from their old numbers (codeplug_kv.h CODEPLUG_W2_OLD_*): a codeplug that still holds any is moved
+// once it lands (a job), then the keys are read again
+static bool w2_move_wanted;
+static volatile bool w2_moved;
 
 static void key_apply(void)
 {
@@ -2108,6 +2112,7 @@ static void w2_ui_keys(void)
 static void key_load(void)
 {
 	key_serial = codeplug_serial();
+	w2_move_wanted = codeplug_kv_any(CODEPLUG_W2_OLD_FIRST, CODEPLUG_W2_OLD_LAST);
 	(void)codeplug_quick_keys(key_slots);	// none stored: all 0, no marker, the board's key map
 	key_loaded = true;
 	key_apply();
@@ -2118,6 +2123,14 @@ static void key_load(void)
 static void key_reload(void)
 {
 	key_loaded = false;
+}
+
+static void w2_move_job(void *ctx)
+{
+	(void)ctx;
+	if (codeplug_kv_rekey(CODEPLUG_W2_OLD_FIRST, CODEPLUG_W2_OLD_LAST, CODEPLUG_W2_FIRST) > 0) {
+		w2_moved = true;
+	}
 }
 
 static void key_write_job(void *ctx)
@@ -2143,6 +2156,16 @@ void ui_svc_keys_poll(void)
 {
 	if (!key_loaded) {
 		key_load();
+	}
+	if (w2_moved && !job_busy()) {
+		w2_moved = false;
+		key_load();	// the moved keys under their new numbers
+	}
+	if (w2_move_wanted && !job_busy()) {
+		if (cp_post(w2_move_job)) {
+			w2_move_wanted = false;
+		}
+		return;
 	}
 #if CONFIG_W2_STYLES
 	if (w2_style_dirty && !job_busy()) {

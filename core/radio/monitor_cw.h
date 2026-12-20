@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef DM32_MONITOR_CW_H
-#define DM32_MONITOR_CW_H
+#ifndef RFOUNDRY_MONITOR_CW_H
+#define RFOUNDRY_MONITOR_CW_H
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>

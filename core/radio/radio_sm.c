@@ -572,6 +572,7 @@ static void kv_load(radio_sm_t *sm, uint32_t now_ms)
 		(void)w.nxdn_fm;
 		sm->w2_fm_mode = 0;
 		sm->w2_fm_amp = w.nxdn_fm_amp;
+		sm->mdc_id = w.mdc_id;	// N2UGS: the radio's MDC-1200 unit ID (0 absent)
 		// W2WFP scan resume after transmit (w2wfp.md 19): absent is 5 s, as a Kenwood's
 		sm->w2_resume_ms = (uint16_t)((w.scan_resume_s == 0xFFu ? 5u : w.scan_resume_s) * 1000u);
 		// W2WFP NXDN talk confirmation (w2wfp.md 24, 31): on unless set off; never a tone. Simple mode: the LED only
@@ -2081,12 +2082,13 @@ __attribute__((unused)) static uint32_t permit_hold_max(const radio_sm_t *sm)
 	return PERMIT_HOLD_MAX_MS;
 }
 
-// FM: the start tone set to the speaker plays before the radio keys on a board that can't sound it on air (the
-// DM-32UV mutes its speaker as the transmitter comes up, so a tone at the key was heard only now and then)
+// FM: the start tone set to the speaker plays before the radio keys on a board that can't sound it on air (a
+// radio that mutes its speaker as the transmitter comes up, so a tone at the key was heard only now and then)
 __attribute__((unused)) static bool fm_begin_early(const radio_sm_t *sm)
 {
 	// A board with a sidetone hears a start tone that also goes on air through it (lead_side): only a speaker-only
-	// tone plays early there. The DM-32UV has one, so excluding every sidetone board left it playing at the key
+	// tone plays early there. A board that mutes its speaker can have a sidetone too, so excluding every sidetone
+	// board left its tone at the key
 	uint8_t out = sig_out(sm, SIG_EV_BEGIN);
 	return CONFIG_SIG_TONES && permit_before_key(sm) && out != SIG_OUT_DEFAULT && !sm->host_audio &&
 	       !(board.radio->tx_tone_side != NULL && sig_out_air(out, SIG_EV_BEGIN));
@@ -5946,7 +5948,7 @@ static void scan_start(radio_sm_t *sm, uint8_t kind, uint32_t lo_hz, uint32_t hi
 			hi_hz -= (hi_hz % step + step - offset) % step;
 		}
 #endif
-		// The lower end of the DM-32UV VHF band overlaps the AM airband.
+		// The lower end of a VHF band can overlap the AM airband.
 #if CONFIG_AM_RX && CONFIG_NXDN
 		if (sm->view.ch.mode == RADIO_MODE_NXDN && radio_am_tx_refused(lo_hz)) {
 			uint32_t step = sm->view.vfo_step_hz;
@@ -7464,17 +7466,11 @@ static uint8_t *mdc_tone_buf(void)
 #endif
 }
 
-// The radio's own MDC-1200 ID: the codeplug's (CODEPLUG_KEY_MDC_ID), else the menu's FM roger MDC ID
+// The radio's own MDC-1200 ID: the codeplug's (CODEPLUG_KEY_FORK_MDC_ID, its row in radio_keys.h), else the menu's FM
+// roger MDC ID
 static uint16_t mdc_radio_id(const radio_sm_t *sm)
 {
-	uint8_t b[2];
-	if (codeplug_kv_get(CODEPLUG_KEY_MDC_ID, b, sizeof(b)) >= 2) {
-		uint16_t id = (uint16_t)(b[0] | (b[1] << 8));
-		if (id != 0) {
-			return id;
-		}
-	}
-	return sm->set.fm_roger_mdc_id;
+	return sm->mdc_id != 0 ? sm->mdc_id : sm->set.fm_roger_mdc_id;
 }
 
 // A channel's configured identity takes precedence over the radio's own ID; a channel set to send with no ID of its
@@ -8208,7 +8204,7 @@ static uint16_t air_number(const radio_sm_t *sm)
 // the release frame goes out, then the channel is tuned again. Voice is silence for now: this checks the waveform ---
 #include "nxdn/nxdn_fm.h"
 #include "nxdn/nxdn_codeplug.h"
-#define W2_FM_AMP_DEFAULT	200	// a first guess: the AFSK path gave about 7 Hz of deviation per count at 25 kHz (dm32)
+#define W2_FM_AMP_DEFAULT	200	// a first guess: the AFSK path gave about 7 Hz of deviation per count at 25 kHz (an HR_C7000 radio)
 
 static nxdn_fm_t w2_fm;
 

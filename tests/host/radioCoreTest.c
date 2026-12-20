@@ -726,7 +726,7 @@ int codeplug_kv_get_at(uint16_t key, uint16_t offset, void *buf, uint16_t max)
 }
 
 #if CONFIG_W2_STYLES
-// W2WFP display styles' keys, 0x8029-0x802C (w2wfp.md 30): one stored byte each, -1 absent
+// W2WFP display styles' keys, 0x7D29-0x7D2C (w2wfp.md 30): one stored byte each, -1 absent
 static int16_t kv_w2s[4] = { -1, -1, -1, -1 };
 #endif
 
@@ -899,6 +899,15 @@ bool codeplug_kv_write(const codeplug_kv_op_t *ops, uint8_t n)
 	}
 	return true;
 }
+// W2WFP's old key numbers (ui_svc_storage.c's move): none stored here, so nothing to move
+bool codeplug_kv_any(uint16_t lo, uint16_t hi)
+{
+	codeplug_kv_cursor_t c;
+	uint16_t k;
+	codeplug_kv_begin(&c, lo, hi);
+	return codeplug_kv_next(&c, &k, NULL, 0) >= 0;
+}
+int codeplug_kv_rekey(uint16_t lo, uint16_t hi, uint16_t to) { (void)lo; (void)hi; (void)to; return 0; }
 bool codeplug_set_dmr_id(uint32_t id)
 {
 	own_dmr_id = id;
@@ -1421,14 +1430,14 @@ static void test_dm32_fm_squelch(void)
 		setup_codeplug();
 		chans[1].rx_hz = chans[1].tx_hz = cases[i].hz;
 		start();
-		rx_signal(fd6818_dm32_fm_noise(cases[i].idle, cases[i].hz), true);
+		rx_signal(fd6818_band_fm_noise(cases[i].idle, cases[i].hz), true);
 		poll_for(RADIO_POLL_MS);
 		CHECK(sm.view.state == RS_IDLE && !hw.audio);
 		CHECK(fd6818_noise(cases[i].signal) >= radio_sm_squelch_open_below(sm.view.squelch));
-		rx_signal(fd6818_dm32_fm_noise(cases[i].signal, cases[i].hz), true);
+		rx_signal(fd6818_band_fm_noise(cases[i].signal, cases[i].hz), true);
 		poll_for(RADIO_POLL_MS);
 		CHECK(sm.view.squelch == RADIO_SQUELCH_DEFAULT && sm.view.state == RS_RX && hw.audio);
-		rx_signal(fd6818_dm32_fm_noise(cases[i].idle, cases[i].hz), true);
+		rx_signal(fd6818_band_fm_noise(cases[i].idle, cases[i].hz), true);
 		poll_for(RADIO_SQL_CLOSE_POLLS * RADIO_POLL_MS);
 		CHECK(sm.view.state == RS_IDLE && !hw.audio);
 	}
@@ -7157,7 +7166,7 @@ static void test_volume_step_of(void)
 	}
 }
 
-#if CONFIG_AIR && CONFIG_SCAN
+#if CONFIG_AIR && CONFIG_SCAN && (CONFIG_P25 || CONFIG_NXDN)	// its callers: the P25 and NXDN scan tests
 // Run the scan (or dual watch) for up to ms: the stops it makes on channel number (visits), and whether it holds there.
 // Returns at the hold
 static bool scan_holds_on(uint16_t number, uint32_t ms, uint16_t *visits)

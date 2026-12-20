@@ -218,7 +218,7 @@ even if the squelch is still open. Monitor and manual PTT retain priority. An AP
 Reception still requires the receiver to catch enough of the preamble to acquire the packet.
 
 `aprsRadioTest` and `aprsRadioMdcTest` exercise the radio state machine with Bell 202 PCM in 256-sample blocks and
-compare accepted AX.25 frames and station entries. On a DM-32UV, repeat with a packet source on the configured APRS
+compare accepted AX.25 frames and station entries. On a radio with APRS receive ([feature-matrix.md](../feature-matrix.md)), repeat with a packet source on the configured APRS
 frequency and Dual Watch off, FM + APRS, and DMR + APRS, selecting each slot in turn. Compare
 `aprs.rx_listening`, `aprs.rx_bits`, `aprs.rx_start_fails`, `aprs.rx_fcs_errors`, and `aprs.rx_frames`. Check the
 speaker during bursts, voice reception on the other slot, and PTT on the selected slot. The host tests simulate the

@@ -26,49 +26,55 @@
 #define CODEPLUG_KEY_T3_SUPL	0x0900u		// the supplementary user data the radio offers, 0x0900-0x09FF
 #define CODEPLUG_KEY_SIG_BEGIN	0x0007u		// record: the signaling tone of a transmission's start (radio/sigtone.h SIG_REC_LEN)
 #define CODEPLUG_KEY_SIG_END	0x0008u		// record: ... of its end
-// W2WFP build keys, in the development range (0x8000-0xFFFE, never in an upstream release): docs/spec/w2wfp.md
-#define CODEPLUG_KEY_W2_PTT_DELAY	0x8001u	// uint: PTT held this many ms before the radio keys, 0 = none (max 3000)
-#define CODEPLUG_KEY_W2_UPDOWN	0x8002u	// enum: what Up / Down change on Home: 0 channel, 1 zone, 2 talk target
-#define CODEPLUG_KEY_W2_HOME	0x8004u	// enum: Home's layout, 0 standard, 1 simple (the zone and the channel's name)
-#define CODEPLUG_KEY_W2_HIDE_TG	0x8006u	// bytes: bit n - 1 (byte (n - 1) / 8, bit (n - 1) % 8) set: channel n hides the talkgroup in simple mode
-#define CODEPLUG_KEY_W2_TG_SHOW	0x8007u	// enum: simple mode's talkgroups, 0 the number and the name, 1 the number, 2 the name
-#define CODEPLUG_KEY_W2_SYSTEMS	0x8008u	// bytes: the editor's KPG-style systems (w2wfp.md 7); the radio doesn't read it
-#define CODEPLUG_KEY_W2_SYSMAP	0x8009u	// bytes: byte n - 1 is channel n's system + 1 (the editor's)
-#define CODEPLUG_KEY_W2_NXDN_FM	0x800Cu	// enum: W2WFP NXDN 4800 transmit through the FM path, bit 0 on, 1 inverted, 2 filters off
-#define CODEPLUG_KEY_W2_NXDN_FM_AMP	0x800Du	// uint: W2WFP FM path PCM of an outer symbol, 0 = the build's default
-#define CODEPLUG_KEY_W2_PTT_LOCKED	0x800Fu	// enum: W2WFP PTT while the keys are locked, 0 off, 1 on (absent: the radio's own)
-#define CODEPLUG_KEY_W2_NIGHT_COLOR	0x8010u	// enum: W2WFP night mode's hue, 0 red, 1 green
-#define CODEPLUG_KEY_W2_NIGHT_LEVEL	0x8011u	// uint: W2WFP night mode's backlight percent, 1-100 (absent: 20)
-// W2WFP scan lists (docs/spec/w2wfp.md 18.2): list n is key 0x8012 + n, 16 of them
-#define CODEPLUG_KEY_W2_SCANLIST	0x8012u	// bytes: scan list n (0x8012-0x8021): its channels, priority channels, revert channel and timing
+// W2WFP build keys (docs/spec/w2wfp.md), 0x7D01-0x7D37 (codeplug-settings.md 3). W2WFP first stored them in the
+// development range at 0x8001-0x8037 (the same low byte): CODEPLUG_W2_OLD_* below, moved on load
+#define CODEPLUG_KEY_W2_PTT_DELAY	0x7D01u	// uint: PTT held this many ms before the radio keys, 0 = none (max 3000)
+#define CODEPLUG_KEY_W2_UPDOWN	0x7D02u	// enum: what Up / Down change on Home: 0 channel, 1 zone, 2 talk target
+#define CODEPLUG_KEY_W2_HOME	0x7D04u	// enum: Home's layout, 0 standard, 1 simple (the zone and the channel's name)
+#define CODEPLUG_KEY_W2_HIDE_TG	0x7D06u	// bytes: bit n - 1 (byte (n - 1) / 8, bit (n - 1) % 8) set: channel n hides the talkgroup in simple mode
+#define CODEPLUG_KEY_W2_TG_SHOW	0x7D07u	// enum: simple mode's talkgroups, 0 the number and the name, 1 the number, 2 the name
+#define CODEPLUG_KEY_W2_SYSTEMS	0x7D08u	// bytes: the editor's KPG-style systems (w2wfp.md 7); the radio doesn't read it
+#define CODEPLUG_KEY_W2_SYSMAP	0x7D09u	// bytes: byte n - 1 is channel n's system + 1 (the editor's)
+#define CODEPLUG_KEY_W2_NXDN_FM	0x7D0Cu	// enum: W2WFP NXDN 4800 transmit through the FM path, bit 0 on, 1 inverted, 2 filters off
+#define CODEPLUG_KEY_W2_NXDN_FM_AMP	0x7D0Du	// uint: W2WFP FM path PCM of an outer symbol, 0 = the build's default
+#define CODEPLUG_KEY_W2_PTT_LOCKED	0x7D0Fu	// enum: W2WFP PTT while the keys are locked, 0 off, 1 on (absent: the radio's own)
+#define CODEPLUG_KEY_W2_NIGHT_COLOR	0x7D10u	// enum: W2WFP night mode's hue, 0 red, 1 green
+#define CODEPLUG_KEY_W2_NIGHT_LEVEL	0x7D11u	// uint: W2WFP night mode's backlight percent, 1-100 (absent: 20)
+// W2WFP scan lists (docs/spec/w2wfp.md 18.2): list n is key 0x7D12 + n, 16 of them
+#define CODEPLUG_KEY_W2_SCANLIST	0x7D12u	// bytes: scan list n (0x7D12-0x7D21): its channels, priority channels, revert channel and timing
 #define CODEPLUG_SCANLIST_HDR		17u	// the fields before a scan list's name: the channels follow them (w2wfp.md 18.2)
-#define CODEPLUG_KEY_W2_SCAN_RESUME	0x8023u	// uint: W2WFP scan resume after transmit, s (0 off; absent: 5)
-#define CODEPLUG_KEY_W2_SCAN_SHOW	0x8024u	// enum: W2WFP scan display, 0 static (the start channel), 1 each channel
-#define CODEPLUG_KEY_W2_CONTACT_MODE	0x8025u	// bytes: W2WFP contact n's mode in bits 2(n-1)..+1: 0 any, 1 DMR, 2 NXDN, 3 P25
-#define CODEPLUG_KEY_W2_NXDN_ALIAS	0x8026u	// string: W2WFP NXDN alias sent with our calls, Kenwood format, up to 14 characters
-#define CODEPLUG_KEY_W2_TALK_CONFIRM	0x8027u	// enum: W2WFP NXDN talk confirmation, 0 off, else on: the LED, the screen outside simple mode (absent: on)
-#define CODEPLUG_KEY_W2_STYLE	0x8029u	// enum: W2WFP display style, 0 Standard, 1 Tactical, 2 Modern, 3 WaveX (N2UGS)
-#define CODEPLUG_KEY_W2_MODE	0x802Au	// enum: W2WFP Bright mode / Dark mode, 0 bright (the light theme), 1 dark (absent: the radio's)
-#define CODEPLUG_KEY_W2_UTC_OFF	0x802Bu	// int: W2WFP the clock's hours from UTC, -12..14 (absent: 0)
-#define CODEPLUG_KEY_W2_STYLE_EXTRA	0x802Cu	// enum: W2WFP style extras, bit 0 Modern's LAST line, 1 its protocol line, 2 Tactical simple's LAST line
+#define CODEPLUG_KEY_W2_SCAN_RESUME	0x7D23u	// uint: W2WFP scan resume after transmit, s (0 off; absent: 5)
+#define CODEPLUG_KEY_W2_SCAN_SHOW	0x7D24u	// enum: W2WFP scan display, 0 static (the start channel), 1 each channel
+#define CODEPLUG_KEY_W2_CONTACT_MODE	0x7D25u	// bytes: W2WFP contact n's mode in bits 2(n-1)..+1: 0 any, 1 DMR, 2 NXDN, 3 P25
+#define CODEPLUG_KEY_W2_NXDN_ALIAS	0x7D26u	// string: W2WFP NXDN alias sent with our calls, Kenwood format, up to 14 characters
+#define CODEPLUG_KEY_W2_TALK_CONFIRM	0x7D27u	// enum: W2WFP NXDN talk confirmation, 0 off, else on: the LED, the screen outside simple mode (absent: on)
+#define CODEPLUG_KEY_W2_STYLE	0x7D29u	// enum: W2WFP display style, 0 Standard, 1 Tactical, 2 Modern, 3 WaveX (N2UGS)
+#define CODEPLUG_KEY_W2_MODE	0x7D2Au	// enum: W2WFP Bright mode / Dark mode, 0 bright (the light theme), 1 dark (absent: the radio's)
+#define CODEPLUG_KEY_W2_UTC_OFF	0x7D2Bu	// int: W2WFP the clock's hours from UTC, -12..14 (absent: 0)
+#define CODEPLUG_KEY_W2_STYLE_EXTRA	0x7D2Cu	// enum: W2WFP style extras, bit 0 Modern's LAST line, 1 its protocol line, 2 Tactical simple's LAST line
 // W2WFP audio (w2wfp.md 36), each taken when it changes from the value last seen (absent: the radio's own setting)
-#define CODEPLUG_KEY_W2_MIC_SENS	0x802Du	// enum: Mic sensitivity, 0 Medium, 1 Low, 2 High
-#define CODEPLUG_KEY_W2_MIC_GAIN	0x802Eu	// uint: Mic gain, 0..10 (5 = the board's level)
-#define CODEPLUG_KEY_W2_RX_SENS		0x802Fu	// enum: Receive sensitivity, 0 Normal, 1 Medium, 2 Low, 3 Local
-#define CODEPLUG_KEY_W2_EQ_RX		0x8030u	// enum: the speaker's EQ style, VOICE_EQ_* 0..5
-#define CODEPLUG_KEY_W2_EQ_TX		0x8031u	// enum: the microphone's EQ style, the same
+#define CODEPLUG_KEY_W2_MIC_SENS	0x7D2Du	// enum: Mic sensitivity, 0 Medium, 1 Low, 2 High
+#define CODEPLUG_KEY_W2_MIC_GAIN	0x7D2Eu	// uint: Mic gain, 0..10 (5 = the board's level)
+#define CODEPLUG_KEY_W2_RX_SENS		0x7D2Fu	// enum: Receive sensitivity, 0 Normal, 1 Medium, 2 Low, 3 Local
+#define CODEPLUG_KEY_W2_EQ_RX		0x7D30u	// enum: the speaker's EQ style, VOICE_EQ_* 0..5
+#define CODEPLUG_KEY_W2_EQ_TX		0x7D31u	// enum: the microphone's EQ style, the same
 // W2WFP talkgroup and contact folders (w2wfp.md 37): the editor's; the contact records are unchanged
-#define CODEPLUG_KEY_W2_FOLDERS		0x8034u	// bytes: the folders (the editor's, the radio doesn't read it)
-#define CODEPLUG_KEY_W2_CFOLDER		0x8035u	// bytes: byte n - 1 is contact n's folder + 1 (the editor's)
-#define CODEPLUG_KEY_W2_CZONE		0x8036u	// bytes: byte n - 1 is contact n's zone + 1 (the editor's)
-#define CODEPLUG_KEY_W2_CH_CLIST	0x8037u	// bytes: byte n - 1 is channel n's contact list + 1 in bits 0-6, bit 7 private calls
-#define CODEPLUG_KEY_W2_CONTACT_SYS	0x8028u	// bytes: W2WFP contact n's trunked system, byte n-1: the system's number (1-255), 0 none
-#define CODEPLUG_KEY_W2_ZONE_SCAN	0x8022u	// W2WFP zone list map: no longer read (the list follows the channel)
-#define CODEPLUG_KEY_W2_BW	0x800Eu	// bytes: the editor's per-system analog bandwidth (w2wfp.md 15), the radio doesn't read it
-#define CODEPLUG_KEY_W2_SCANLISTS	0x800Bu	// bytes: the editor's per-system Group ID Scan list, an RX group list number per system
-#define CODEPLUG_KEY_W2_LINKS	0x800Au	// bytes: the editor's linked copies, copy and personality channel numbers (u16 each)
-#define CODEPLUG_KEY_W2_SPLASH	0x8005u	// enum: the start screen, 0 W2WFP RadioWorks (RadioFoundry's on a build without the logo), 1 the owner's (the boot text large, no logo), 2 RadioFoundry
-#define CODEPLUG_KEY_W2_AUTO_LOCK	0x8003u	// uint: lock the keys after this many s without a key press, 0 = never (max 3600)
+#define CODEPLUG_KEY_W2_FOLDERS		0x7D34u	// bytes: the folders (the editor's, the radio doesn't read it)
+#define CODEPLUG_KEY_W2_CFOLDER		0x7D35u	// bytes: byte n - 1 is contact n's folder + 1 (the editor's)
+#define CODEPLUG_KEY_W2_CZONE		0x7D36u	// bytes: byte n - 1 is contact n's zone + 1 (the editor's)
+#define CODEPLUG_KEY_W2_CH_CLIST	0x7D37u	// bytes: byte n - 1 is channel n's contact list + 1 in bits 0-6, bit 7 private calls
+#define CODEPLUG_KEY_W2_CONTACT_SYS	0x7D28u	// bytes: W2WFP contact n's trunked system, byte n-1: the system's number (1-255), 0 none
+#define CODEPLUG_KEY_W2_ZONE_SCAN	0x7D22u	// W2WFP zone list map: no longer read (the list follows the channel)
+#define CODEPLUG_KEY_W2_BW	0x7D0Eu	// bytes: the editor's per-system analog bandwidth (w2wfp.md 15), the radio doesn't read it
+#define CODEPLUG_KEY_W2_SCANLISTS	0x7D0Bu	// bytes: the editor's per-system Group ID Scan list, an RX group list number per system
+#define CODEPLUG_KEY_W2_LINKS	0x7D0Au	// bytes: the editor's linked copies, copy and personality channel numbers (u16 each)
+#define CODEPLUG_KEY_W2_SPLASH	0x7D05u	// enum: the start screen, 0 W2WFP RadioWorks (RadioFoundry's on a build without the logo), 1 the owner's (the boot text large, no logo), 2 RadioFoundry
+#define CODEPLUG_KEY_W2_AUTO_LOCK	0x7D03u	// uint: lock the keys after this many s without a key press, 0 = never (max 3600)
+// Where W2WFP's keys were, and where they are: old key 0x8000 + n is now 0x7D00 + n (codeplug_kv_rekey; the UI's
+// storage service moves them when a codeplug lands, in a build with CONFIG_KEY_ASSIGN; docs/spec/w2wfp.md 1)
+#define CODEPLUG_W2_OLD_FIRST	0x8001u
+#define CODEPLUG_W2_OLD_LAST	0x8037u
+#define CODEPLUG_W2_FIRST		0x7D01u
 #define CODEPLUG_KEY_SIG_IDLE	0x0009u		// record: ... of a reception's end
 
 // Key families (record lists): record n is base + n (docs/spec/channel-modes.md 3). Every range is reserved whole,
@@ -216,6 +222,12 @@ bool codeplug_kv_write(const codeplug_kv_op_t *ops, uint8_t n);
 bool codeplug_kv_set(uint16_t key, const void *value, uint16_t len);
 bool codeplug_kv_set_u32(uint16_t key, uint32_t value);
 bool codeplug_kv_remove(uint16_t key);
+// Move the keys lo..hi to to..to + (hi - lo) in one area rewrite: an entry whose new key the area already has is
+// dropped (the new number wins), any other takes the new number, value unchanged. 0 when the area has none of them
+// (nothing written), 1 when moved, -1 when the write failed or isn't allowed (the reasons of codeplug_kv_write)
+int codeplug_kv_rekey(uint16_t lo, uint16_t hi, uint16_t to);
+// Whether the area holds any key in lo..hi (a walk of the keys, nothing written)
+bool codeplug_kv_any(uint16_t lo, uint16_t hi);
 // The state of an area held whole in RAM (a STORAGE_SECTOR), as a reader would find it in flash. No lock
 codeplug_kv_state_t codeplug_kv_check(const uint8_t *sector);
 // A raw write of sector (STORAGE_SECTOR bytes) at flash address addr, for every path that commits the EEPROM image's

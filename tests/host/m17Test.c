@@ -669,7 +669,7 @@ static void meta_blocks(void)
 {
 	uint8_t m[M17_META_BYTES];
 	m17_meta_rx_t mr;
-	const char *t52 = "N2UGS Buffalo NY - DM-32UV N2UGS firmware - 73 de N2";	// 52
+	const char *t52 = "N2UGS Buffalo NY - the rig N2UGS firmware - 73 de N2";	// 52
 
 	CHECK(strlen(t52) == 52 && m17_meta_text_blocks(t52) == 4 && m17_meta_text_blocks("") == 0 &&
 	      m17_meta_text_blocks(NULL) == 0 && m17_meta_text_blocks("hi") == 1 && m17_meta_text_blocks("1234567890123") == 1 &&
@@ -721,7 +721,7 @@ static void meta_blocks(void)
 // the start, and joined late (LICH only); a wrong LSF (its CRC) loses its block only
 static void engine_meta(void)
 {
-	const char *t = "QTH Williamsville NY, DM-32UV on M17 - 73!";	// 4 blocks
+	const char *t = "QTH Williamsville NY, handheld on M17 - 73!";	// 4 blocks
 
 	begin(0, M17_CAN_ANY, 3);
 	begin(1, 3, 3);

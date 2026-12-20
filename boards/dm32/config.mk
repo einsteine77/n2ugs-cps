@@ -76,9 +76,10 @@ CONFIG_DMR_UDP_COMPRESS ?= n
 CONFIG_TASK_STACKS ?= n
 CONFIG_FAULT_TRACE ?= n
 CONFIG_CRASH_REPORT ?= n
-# APRS-IS iGate, Spanish menus (English stays), zone sharing, the GPS sky view and UTM grid (position stays)
+# APRS-IS iGate, Spanish menus (English stays), zone sharing, the UTM grid (position stays). The GPS sky view stays
+# on (the owner's choice, 2026-12-20): the radio has the receiver, and Tools > Position shows the sky plot
 CONFIG_APRS_IGATE ?= n
 CONFIG_LANG_ES ?= n
 CONFIG_ZONE_SHARE ?= n
-CONFIG_GPS_SKY ?= n
+CONFIG_GPS_SKY ?= y
 CONFIG_GPS_UTM ?= n

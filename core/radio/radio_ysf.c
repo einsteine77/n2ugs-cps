@@ -52,8 +52,8 @@ static ysf_engine_t *eng;		// while running
 static bool tx_ambe_ready;		// radio task publishes it to the provider task
 static radio_ysf_stats_t stats;
 
-// WIRES-X: the request staged or on air, the reply being gathered, and what the UI shows. On the DM-32UV this lives
-// in the spare modem SRAM (YSF_WX_SECTION), outside the start-up BSS clear, so it is cleared here at init
+// WIRES-X: the request staged or on air, the reply being gathered, and what the UI shows. Where the board defines
+// YSF_WX_SECTION it lives in spare SRAM, outside the start-up BSS clear, so it is cleared here at init
 #ifdef YSF_WX_SECTION
 __attribute__((section(YSF_WX_SECTION)))
 #endif
@@ -314,7 +314,7 @@ static void voice_tx(bool on)
 }
 
 #if CONFIG_P25 && CONFIG_IMBE
-// VW and AMBE+2 are exclusive on the DM-32UV: the IMBE voice path borrows the AMBE vocoder's state memory.
+// VW and AMBE+2 are exclusive where the board lends the vocoder's memory: the IMBE voice path borrows the AMBE vocoder's state memory.
 static p25_voice_mem_t *vw_mem_get(void)
 {
 	size_t len = 0;

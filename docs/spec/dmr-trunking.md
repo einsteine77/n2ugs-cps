@@ -1007,7 +1007,7 @@ system until the next load. Built with `CONFIG_DMR_TRUNK_SUPL`; a build without 
 
 The debug link's LOAD (section 11) stages system n with no channel's talkgroups, without starting it.
 
-## 13. Connect Plus (DM-32UV fork, GPL)
+## 13. Connect Plus (N2UGS fork, GPL)
 
 <!-- Connect Plus support: Copyright (c) 2026 Jeremy Medinac N2UGS, GPL-3.0-or-later (core/dmr/trunk/cp_pdu.{h,c}).
      Not part of the MIT RadioFoundry core. -->
@@ -1032,7 +1032,7 @@ code on each entry.
 
 Tests: `tests/host/t3CpTest.c`.
 
-## 14. MDC-1200 unit names (DM-32UV fork, GPL)
+## 14. MDC-1200 unit names (N2UGS fork, GPL)
 
 <!-- Copyright (c) 2026 Jeremy Medinac N2UGS, GPL-3.0-or-later -->
 
@@ -1049,8 +1049,8 @@ uses (N2UGS's: shared 0xA0, zones 0xA1-0xAA, between the DMR IDs and the NYSP P2
 the shared block is 0xFF (`RADIO_MDC_NAME_BASE`).
 
 A burst's data doesn't play: the speaker goes off from its sync word to its end (`mdc1200_dec_busy`), so a burst
-is heard as a short chirp, its preamble and sync word, about 80 ms plus the board's sample delay (up to 32 ms on the
-DM-32UV, which also holds the speaker off that long into what follows). The green LED stays on. The 40-bit sync word
+is heard as a short chirp, its preamble and sync word, about 80 ms plus the board's sample delay (up to 32 ms on a
+board that delivers audio in 32 ms blocks, which also holds the speaker off that long into what follows). The green LED stays on. The 40-bit sync word
 (3 bits may differ) is what starts it, so voice and steady tones don't: none did over 10 minutes of noise, every tone
 from 300 to 3000 Hz and synthetic vowels. Nothing is muted while scanning, when the decoder doesn't run.
 
@@ -1063,7 +1063,7 @@ On a Connect Plus system the caller of a call is named by the codeplug's contact
 (`find_caller`): the database holds other systems' unit IDs (P25, conventional), which on SaiaNet would name the wrong
 radios. A SaiaNet call shows its talkgroup by the contact's name, and its caller as a number unless that radio is a
 contact.
-## 15. Zone border colors (DM-32UV fork, GPL)
+## 15. Zone border colors (N2UGS fork, GPL)
 
 <!-- Copyright (c) 2026 Jeremy Medinac N2UGS, GPL-3.0-or-later -->
 

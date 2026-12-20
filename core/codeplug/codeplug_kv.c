@@ -344,6 +344,8 @@ static bool apply(uint8_t *d, uint16_t *len, uint32_t room, const codeplug_kv_op
 // Apply the ops to the area in b (a whole sector); with *changed, b is the new area: later entries of any key dropped
 // (no reader sees them), the rest 0xFF, the header and CRC made. A sector that isn't a valid area starts a new one.
 // False if an op doesn't fit or the area is a newer version
+static void finish(uint8_t *b, uint16_t hdr, uint16_t len);
+
 static bool edit(uint8_t *b, const codeplug_kv_op_t *ops, uint8_t n, bool *changed)
 {
 	uint16_t hdr = CODEPLUG_KV_HDR, len = 0;
@@ -368,6 +370,16 @@ static bool edit(uint8_t *b, const codeplug_kv_op_t *ops, uint8_t n, bool *chang
 	if (!*changed) {
 		return true;
 	}
+	finish(b, hdr, len);
+	return true;
+}
+
+// A changed area in b made whole: later entries of any key dropped (no reader sees them), the rest of the sector 0xFF,
+// the header and its CRC
+static void finish(uint8_t *b, uint16_t hdr, uint16_t len)
+{
+	uint8_t *d = &b[hdr];
+	uint32_t room = STORAGE_SECTOR - hdr;
 	for (uint32_t at = 0; at < len; ) {
 		uint32_t next = at + ENTRY_HDR + get16(&d[at + 2]);
 		if (seen(d, at, get16(&d[at]))) {
@@ -383,7 +395,6 @@ static bool edit(uint8_t *b, const codeplug_kv_op_t *ops, uint8_t n, bool *chang
 	put16(&b[6], len);
 	put32(&b[8], storage_crc32(0, d, len));
 	// bytes 12 up to hdr stay as found (spec 2.4: the continuation, a later version's header fields); a new area's are 0
-	return true;
 }
 
 bool codeplug_kv_write(const codeplug_kv_op_t *ops, uint8_t n)
@@ -430,4 +441,76 @@ bool codeplug_kv_remove(uint16_t key)
 {
 	codeplug_kv_op_t op = { key, CODEPLUG_KV_REMOVE, NULL };
 	return codeplug_kv_write(&op, 1);
+}
+
+// The keys lo..hi renamed in a valid area in b: *moved when an entry changed. False when b isn't a valid area of ours
+static bool rekey(uint8_t *b, uint16_t lo, uint16_t hi, uint16_t to, bool *moved)
+{
+	uint16_t hdr, len;
+	uint32_t crc;
+	*moved = false;
+	if (codeplug_kv_check(b) != CODEPLUG_KV_VALID) {
+		return false;
+	}
+	header(b, &hdr, &len, &crc);
+	uint8_t *d = &b[hdr];
+	for (uint32_t at = 0; at < len; ) {
+		uint16_t k = get16(&d[at]);
+		uint32_t next = at + ENTRY_HDR + get16(&d[at + 2]);
+		if (k < lo || k > hi) {
+			at = next;
+			continue;
+		}
+		uint16_t nk = (uint16_t)(to + (k - lo));
+		bool have = false;	// the new number already in the area: it wins
+		for (uint32_t i = 0; i < len; i += ENTRY_HDR + get16(&d[i + 2])) {
+			if (get16(&d[i]) == nk) {
+				have = true;
+				break;
+			}
+		}
+		*moved = true;
+		if (have) {
+			len = (uint16_t)cut(d, len, at, next);
+		} else {
+			put16(&d[at], nk);
+			at = next;
+		}
+	}
+	if (*moved) {
+		finish(b, hdr, len);
+	}
+	return true;
+}
+
+int codeplug_kv_rekey(uint16_t lo, uint16_t hi, uint16_t to)
+{
+	uint32_t a;
+	if (lo == 0 || hi < lo || to == 0 || (uint32_t)to + (hi - lo) >= 0xFFFFu || !area_addr(&a)) {
+		return -1;
+	}
+	if (!codeplug_kv_any(lo, hi)) {
+		return 0;
+	}
+	storage_lock();
+	uint8_t *b = storage_buffer_acquire();
+	bool moved = false;
+	bool ok = b != NULL && board.flash->read(a, b, STORAGE_SECTOR) && codeplug_kv_check(b) != CODEPLUG_KV_NEWER &&
+		  rekey(b, lo, hi, to, &moved) && (!moved || storage_sector_write(a, b));
+	if (b != NULL) {
+		storage_buffer_release();
+	}
+	if (ok && moved) {
+		kv_serial++;	// every owner of keyed settings reads them again, under the new numbers
+	}
+	storage_unlock();
+	return ok ? (moved ? 1 : 0) : -1;
+}
+
+bool codeplug_kv_any(uint16_t lo, uint16_t hi)
+{
+	codeplug_kv_cursor_t c;
+	uint16_t k;
+	codeplug_kv_begin(&c, lo, hi);
+	return codeplug_kv_next(&c, &k, NULL, 0) >= 0;
 }
