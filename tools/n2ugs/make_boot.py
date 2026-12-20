@@ -1,4 +1,4 @@
-# The N2UGS startup image: 128 x 128, 16 colors at most (the DM-32UV color splash), and its 64 x 64 shade fallback
+# The N2UGS startup image: 128 x 128, 16 colors at most (the color splash), and its 64 x 64 shade fallback
 from PIL import Image, ImageDraw, ImageFont
 S = 128
 BLACK, PLATE, EDGE = (0, 0, 0), (0x27, 0x32, 0x3E), (0x3D, 0x4B, 0x5B)
