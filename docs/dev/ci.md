@@ -33,17 +33,18 @@ build. The unit tests job's Python step builds the site and runs the flasher's t
 
 ## The fork's boards
 
-The N2UGS fork ships one radio, the DM-32UV, so its CI builds only that board: `tools/ci.sh` with no `--board`
-builds the boards in `RFOUNDRY_CI_BOARDS` (a comma separated list, default `dm32`), and `--toolchain` and `--platform`
-select among them. The workflows' firmware jobs run the C-SKY toolchain only. The other boards' code stays in the tree
+The N2UGS fork ships one radio, so its CI builds only the boards it ships: `tools/ci.sh` with no `--board` builds the
+boards in `RFOUNDRY_CI_BOARDS` (a comma separated list; its default, in `tools/ci.sh`, is the fork's radio), and
+`--toolchain` and `--platform` select among them. The workflows' firmware jobs run only the toolchain those boards
+use. The other boards' code stays in the tree
 as upstream wrote it, but isn't built or size-checked here, so a change to shared code can break them unnoticed.
 `RFOUNDRY_CI_BOARDS=all tools/ci.sh` builds every board, as upstream's CI does, and `--board <id>` builds any one.
 Everything else in CI (the registry, host tests, Python checks, translations, the site, licenses) is unchanged and
 covers the whole tree.
 
-The DM-32UV's maximal configuration leaves out what doesn't fit its code space and RAM with everything on: the
-switches in `boards/dm32/config.mk`'s `MAXIMAL_SKIP`, each one the owner's release leaves out too, with the reason
-there.
+A board whose code space and RAM can't hold every switch at once leaves the rest out of its maximal configuration
+with its `config.mk`'s `MAXIMAL_SKIP`, each switch with the reason there; the fork's radio leaves out what its owner's
+release leaves out ([feature matrix](../feature-matrix.md)).
 
 ## On main: `ci.yml`
 

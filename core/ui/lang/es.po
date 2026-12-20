@@ -1792,6 +1792,11 @@ msgctxt "TITLE_ZONES"
 msgid "Zones"
 msgstr "Zonas"
 
+#: core/ui/ui_menus.c core/ui/ui_screens.c
+msgctxt "WORD_SCAN"
+msgid "Scan"
+msgstr "Escanear"
+
 #: core/ui/ui_menus.c
 msgctxt "HUB_VALUE_NEW"
 msgid " new"
@@ -2576,11 +2581,6 @@ msgstr "Alias TS2"
 msgctxt "CHAN_LABEL_TX_TIMEOUT"
 msgid "TX time-out"
 msgstr "Límite TX"
-
-#: core/ui/ui_menus.c core/ui/ui_screens.c
-msgctxt "WORD_SCAN"
-msgid "Scan"
-msgstr "Escanear"
 
 #: core/ui/ui_menus.c
 msgctxt "LABEL_BATTERY_SAVER"
