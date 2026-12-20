@@ -365,6 +365,7 @@ TESTS   += dtmfSeqTest
 dtmfSeqTest: dtmfSeqTest.c $(DTMFLIB) $(wildcard $(CORE)/dtmf/*.h)
 	$(CC) $(CFLAGS) $(CORE_HAL) -I. -o $@ dtmfSeqTest.c $(CORE)/dtmf/dtmf_seq.c $(CORE)/dtmf/dtmf_cfg.c \
 		sim/dtmf_cfg_host.c
+run: dtmfSeqTest	# the run rule above listed $(TESTS) before this line added it
 RFEAT   := $(DTMFLIB) $(CORE)/radio/scan.c $(CORE)/radio/beep.c $(CORE)/radio/sigtone.c $(CORE)/radio/battery.c $(CORE)/radio/roam.c $(CORE)/radio/radio_am.c $(CORE)/radio/radio_bcast.c \
            $(CORE)/radio/vibe.c $(CORE)/radio/mic_gain.c $(CORE)/radio/ref_trim.c $(CORE)/radio/pa_keyup.c $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/zone_shift.c \
            $(CORE)/codeplug/zone_settle.c \
