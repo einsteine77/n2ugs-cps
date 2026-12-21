@@ -51,6 +51,8 @@ FAQ = {'en': [('Is there free programming software for the Baofeng DM-32UV?',
         ('Where does the AMBE voice codec come from?',
          'From your own radio. The site never hosts or uploads the proprietary AMBE codec: the flasher reads it from '
          "your radio's backup or your Baofeng firmware file and merges it in your browser."),
+        ('How do I make a DMR private call instead of a group call?',
+         "Set it on the contact. In the Codeplug Editor, open the Contacts tab and set Call Type to Group, Private or All Call: each channel transmits the call type of its TX Contact. On BrandMeister, call the Parrot (9990) as a Private call and Disconnect (4000) as a Group call. A private call reaches only the radio whose ID it is addressed to, and private contacts don't go in RX group lists."),
         ('Is it open source?',
          'Yes. The firmware is GPL-3.0-or-later and the site is MIT, with all the source on GitHub. It builds on '
          "RadioFoundry, Open25-DM32, lyra XE1POC's P25 and NXDN work, and RadioWorks (W2WFP)."),
@@ -81,6 +83,8 @@ FAQ = {'en': [('Is there free programming software for the Baofeng DM-32UV?',
         ('¿De dónde viene el códec de voz AMBE?',
          'De tu propia radio. El sitio nunca aloja ni sube el códec AMBE, que es propietario: el flasher lo lee del '
          'respaldo de tu radio o de tu archivo de firmware de Baofeng y lo une en tu navegador.'),
+        ('¿Cómo hago una llamada privada DMR en lugar de una llamada de grupo?',
+         'Se configura en el contacto. En el editor de codeplug, abre la pestaña Contactos y elige el Tipo de llamada: Grupo, Privada o Llamada a todos. Cada canal transmite con el tipo de llamada de su contacto de TX. En BrandMeister, llama al Parrot (9990) como llamada privada y a Disconnect (4000) como llamada de grupo. Una llamada privada solo llega a la radio cuyo ID es el destino, y los contactos privados no van en las listas de grupos de RX.'),
         ('¿Es de código abierto?',
          'Sí. El firmware es GPL-3.0 o posterior y el sitio es MIT, con todo el código en GitHub. Se basa en '
          'RadioFoundry, Open25-DM32, el trabajo de P25 y NXDN de lyra XE1POC y RadioWorks (W2WFP).'),
