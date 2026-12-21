@@ -34,6 +34,8 @@ FAQ = {'en': [('Is there free programming software for the Baofeng DM-32UV?',
         ('Are the DM-32 and the DM-32UV the same radio?',
          'Yes. Baofeng sells the same radio as the DM-32 and the DM-32UV, and both work with this site. The UV-32 '
          'looks similar but is a different, analog-only radio, and this firmware is not for it.'),
+        ('Does N2UGS Firmware work on the newer DM-32UV with stock firmware DM32.NRFB.01.050?',
+         "Yes. Newer DM-32UVs ship with DM32.NRFB.01.050 and a revised RF section whose FD6818 needs a different set-up. The firmware detects which RF section is fitted every time it starts, and the flasher recognizes the 050 build, so DMR voice works too. AM airband receive is not available on the newer section yet. Don't load Baofeng's older firmware files (046 to 049) on these radios: they leave the receiver dead."),
         ('What does N2UGS Firmware add to the DM-32UV?',
          'P25 with trunking, DMR Tier III / Connect Plus trunking, NXDN, D-STAR, M17 and YSF voice, M17 text messages, '
          'DTMF signaling, AM airband receive, receive-only listening up to 1120 MHz, APRS with a street map on the radio, MDC-1200 caller ID, fire tone paging, scan lists and '
@@ -62,6 +64,8 @@ FAQ = {'en': [('Is there free programming software for the Baofeng DM-32UV?',
         ('¿El DM-32 y el DM-32UV son la misma radio?',
          'Sí. Baofeng vende la misma radio como DM-32 y como DM-32UV, y ambas funcionan con este sitio. La UV-32 se '
          'parece pero es otra radio, solo analógica, y este firmware no es para ella.'),
+        ('¿Funciona el firmware N2UGS en el DM-32UV nuevo con el firmware de fábrica DM32.NRFB.01.050?',
+         'Sí. Los DM-32UV nuevos vienen con DM32.NRFB.01.050 y una sección de RF revisada cuyo FD6818 necesita otra configuración. El firmware detecta qué sección de RF tiene la radio cada vez que arranca, y el instalador reconoce la versión 050, así que la voz DMR también funciona. La recepción AM de banda aérea aún no está disponible en la sección nueva. No cargues en estas radios los archivos de firmware antiguos de Baofeng (046 a 049): dejan el receptor sin funcionar.'),
         ('¿Qué añade el firmware N2UGS al DM-32UV?',
          'P25 con troncales, troncales DMR Tier III / Connect Plus, voz NXDN, D-STAR, M17 y YSF, mensajes de texto M17, '
          'señalización DTMF, recepción AM de aviación, escucha solo en recepción hasta 1120 MHz, APRS con un mapa de calles en la radio, identificador MDC-1200, avisos con tonos de bomberos, '
