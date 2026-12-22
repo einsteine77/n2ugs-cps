@@ -1426,8 +1426,8 @@
   "editor.qdmr.note.channel_type.other": "{n} saluran daripada jenis selain FM atau DMR.",
   "editor.qdmr.note.bad_frequency.one": "{n} saluran tanpa frekuensi yang sah.",
   "editor.qdmr.note.bad_frequency.other": "{n} saluran tanpa frekuensi yang sah.",
-  "editor.qdmr.note.list_cut.one": "{n} senarai kumpulan RX mempunyai lebih daripada 32 kenalan; selebihnya dibuang.",
-  "editor.qdmr.note.list_cut.other": "{n} senarai kumpulan RX mempunyai lebih daripada 32 kenalan; selebihnya dibuang.",
+  "editor.qdmr.note.list_cut.one": "{n} senarai kumpulan RX mempunyai lebih daripada 128 kenalan; selebihnya dibuang.",
+  "editor.qdmr.note.list_cut.other": "{n} senarai kumpulan RX mempunyai lebih daripada 128 kenalan; selebihnya dibuang.",
   "editor.qdmr.note.zone_cut.one": "{n} zon mempunyai lebih daripada 80 saluran; selebihnya dibuang.",
   "editor.qdmr.note.zone_cut.other": "{n} zon mempunyai lebih daripada 80 saluran; selebihnya dibuang.",
   "editor.qdmr.note.too_many_channels.one": "{n} saluran melebihi 1024 yang boleh disimpan oleh radio.",
@@ -2932,6 +2932,7 @@
   "editor.problem.dtmf_ani_code": "ANI sama dengan salah satu kod jauh. Radio lain mungkin bertindak balas kepadanya.",
   "editor.problem.dtmf_no_ani": "Sesetengah saluran FM menghantar ANI DTMF, tetapi tiada ANI ditetapkan.",
   "editor.problem.dtmf_no_selcall": "Sesetengah saluran FM menggunakan panggilan terpilih, tetapi tiada kod panggilan terpilih ditetapkan.",
-  "editor.problem.dtmf_and_mdc": "Saluran boleh menghantar isyarat MDC-1200 atau DTMF, bukan kedua-duanya. Matikan salah satu."
+  "editor.problem.dtmf_and_mdc": "Saluran boleh menghantar isyarat MDC-1200 atau DTMF, bukan kedua-duanya. Matikan salah satu.",
+  "editor.problem.rx_list_slots": "Senarai kumpulan RX mengambil {count} slot senarai; codeplug mempunyai {max}. Senarai lebih daripada 32 kumpulan menggunakan satu slot bagi setiap 32. Pendekkan atau buang satu senarai."
  }
 }

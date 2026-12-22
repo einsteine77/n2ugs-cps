@@ -1426,8 +1426,8 @@
   "editor.qdmr.note.channel_type.other": "{n} channel na may type na hindi FM o DMR.",
   "editor.qdmr.note.bad_frequency.one": "{n} channel na walang valid na frequency.",
   "editor.qdmr.note.bad_frequency.other": "{n} channel na walang valid na frequency.",
-  "editor.qdmr.note.list_cut.one": "{n} RX group list ang may higit sa 32 contact; tinanggal ang sobra.",
-  "editor.qdmr.note.list_cut.other": "{n} RX group list ang may higit sa 32 contact; tinanggal ang sobra.",
+  "editor.qdmr.note.list_cut.one": "{n} RX group list ang may higit sa 128 contact; tinanggal ang sobra.",
+  "editor.qdmr.note.list_cut.other": "{n} RX group list ang may higit sa 128 contact; tinanggal ang sobra.",
   "editor.qdmr.note.zone_cut.one": "{n} zone ang may higit sa 80 channel; tinanggal ang sobra.",
   "editor.qdmr.note.zone_cut.other": "{n} zone ang may higit sa 80 channel; tinanggal ang sobra.",
   "editor.qdmr.note.too_many_channels.one": "{n} channel na lampas sa 1024 na kaya ng radyo.",
@@ -2932,6 +2932,7 @@
   "editor.problem.dtmf_ani_code": "Kapareho ng ANI ang isa sa mga remote code. Maaaring tumugon dito ang ibang radyo.",
   "editor.problem.dtmf_no_ani": "May mga FM channel na nagpapadala ng DTMF ANI, pero walang nakatakdang ANI.",
   "editor.problem.dtmf_no_selcall": "May mga FM channel na gumagamit ng selective call, pero walang nakatakdang selective call code.",
-  "editor.problem.dtmf_and_mdc": "MDC-1200 o DTMF signaling lang ang maipapadala ng isang channel, hindi pareho. I-off ang isa."
+  "editor.problem.dtmf_and_mdc": "MDC-1200 o DTMF signaling lang ang maipapadala ng isang channel, hindi pareho. I-off ang isa.",
+  "editor.problem.rx_list_slots": "{count} list slot ang kinukuha ng mga RX group list; {max} ang mayroon ang codeplug. Ang list na higit sa 32 talkgroup ay gumagamit ng isang slot sa bawat 32. Paikliin o alisin ang isang list."
  }
 }

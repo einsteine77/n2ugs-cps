@@ -1434,9 +1434,9 @@
   "editor.qdmr.note.bad_frequency.one": "{n} kanal bez ispravne frekvencije.",
   "editor.qdmr.note.bad_frequency.few": "{n} kanala bez ispravne frekvencije.",
   "editor.qdmr.note.bad_frequency.other": "{n} kanala bez ispravne frekvencije.",
-  "editor.qdmr.note.list_cut.one": "{n} RX grupna lista ima više od 32 kontakta; ostali su odbačeni.",
-  "editor.qdmr.note.list_cut.few": "{n} RX grupne liste imaju više od 32 kontakta; ostali su odbačeni.",
-  "editor.qdmr.note.list_cut.other": "{n} RX grupnih lista ima više od 32 kontakta; ostali su odbačeni.",
+  "editor.qdmr.note.list_cut.one": "{n} RX grupna lista ima više od 128 kontakta; ostali su odbačeni.",
+  "editor.qdmr.note.list_cut.few": "{n} RX grupne liste imaju više od 128 kontakta; ostali su odbačeni.",
+  "editor.qdmr.note.list_cut.other": "{n} RX grupnih lista ima više od 128 kontakta; ostali su odbačeni.",
   "editor.qdmr.note.zone_cut.one": "{n} zona ima više od 80 kanala; ostali su odbačeni.",
   "editor.qdmr.note.zone_cut.few": "{n} zone imaju više od 80 kanala; ostali su odbačeni.",
   "editor.qdmr.note.zone_cut.other": "{n} zona ima više od 80 kanala; ostali su odbačeni.",
@@ -2966,6 +2966,7 @@
   "editor.problem.dtmf_ani_code": "ANI se poklapa sa jednim od daljinskih kodova. Drugi radio-uređaji mogu da reaguju na njega.",
   "editor.problem.dtmf_no_ani": "Neki FM kanali šalju DTMF ANI, ali ANI nije podešen.",
   "editor.problem.dtmf_no_selcall": "Neki FM kanali koriste selektivni poziv, ali kod selektivnog poziva nije podešen.",
-  "editor.problem.dtmf_and_mdc": "Kanal može slati MDC-1200 ili DTMF signalizaciju, ne obe. Isključite jednu."
+  "editor.problem.dtmf_and_mdc": "Kanal može slati MDC-1200 ili DTMF signalizaciju, ne obe. Isključite jednu.",
+  "editor.problem.rx_list_slots": "RX liste grupa zauzimaju {count} mesta za liste; kodplag ima {max}. Lista sa više od 32 grupe zauzima jedno mesto za svake 32. Skratite ili uklonite listu."
  }
 }

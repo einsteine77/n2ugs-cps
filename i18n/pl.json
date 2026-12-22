@@ -1474,10 +1474,10 @@
   "editor.qdmr.note.bad_frequency.few": "{n} kanały bez prawidłowej częstotliwości.",
   "editor.qdmr.note.bad_frequency.many": "{n} kanałów bez prawidłowej częstotliwości.",
   "editor.qdmr.note.bad_frequency.other": "{n} kanału bez prawidłowej częstotliwości.",
-  "editor.qdmr.note.list_cut.one": "{n} lista grup RX ma więcej niż 32 kontakty; resztę pominięto.",
-  "editor.qdmr.note.list_cut.few": "{n} listy grup RX mają więcej niż 32 kontakty; resztę pominięto.",
-  "editor.qdmr.note.list_cut.many": "{n} list grup RX ma więcej niż 32 kontakty; resztę pominięto.",
-  "editor.qdmr.note.list_cut.other": "{n} listy grup RX ma więcej niż 32 kontakty; resztę pominięto.",
+  "editor.qdmr.note.list_cut.one": "{n} lista grup RX ma więcej niż 128 kontakty; resztę pominięto.",
+  "editor.qdmr.note.list_cut.few": "{n} listy grup RX mają więcej niż 128 kontakty; resztę pominięto.",
+  "editor.qdmr.note.list_cut.many": "{n} list grup RX ma więcej niż 128 kontakty; resztę pominięto.",
+  "editor.qdmr.note.list_cut.other": "{n} listy grup RX ma więcej niż 128 kontakty; resztę pominięto.",
   "editor.qdmr.note.zone_cut.one": "{n} strefa ma więcej niż 80 kanałów; resztę pominięto.",
   "editor.qdmr.note.zone_cut.few": "{n} strefy mają więcej niż 80 kanałów; resztę pominięto.",
   "editor.qdmr.note.zone_cut.many": "{n} stref ma więcej niż 80 kanałów; resztę pominięto.",
@@ -3032,6 +3032,7 @@
   "editor.problem.dtmf_ani_code": "ANI jest takie samo jak jeden z kodów zdalnych. Inne radia mogą na nie zareagować.",
   "editor.problem.dtmf_no_ani": "Niektóre kanały FM wysyłają ANI DTMF, ale nie ustawiono żadnego ANI.",
   "editor.problem.dtmf_no_selcall": "Niektóre kanały FM używają wywołania selektywnego, ale nie ustawiono kodu wywołania selektywnego.",
-  "editor.problem.dtmf_and_mdc": "Kanał może wysyłać sygnalizację MDC-1200 albo DTMF, nie obie. Wyłącz jedną."
+  "editor.problem.dtmf_and_mdc": "Kanał może wysyłać sygnalizację MDC-1200 albo DTMF, nie obie. Wyłącz jedną.",
+  "editor.problem.rx_list_slots": "Listy grup RX zajmują {count} miejsc na listy; codeplug ma {max}. Lista z ponad 32 grupami zajmuje jedno miejsce na każde 32. Skróć lub usuń listę."
  }
 }

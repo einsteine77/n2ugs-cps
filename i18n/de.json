@@ -1458,8 +1458,8 @@
   "editor.qdmr.note.channel_type.other": "{n} Kanäle eines anderen Typs als FM oder DMR.",
   "editor.qdmr.note.bad_frequency.one": "{n} Kanal ohne gültige Frequenz.",
   "editor.qdmr.note.bad_frequency.other": "{n} Kanäle ohne gültige Frequenz.",
-  "editor.qdmr.note.list_cut.one": "{n} RX-Gruppenliste hat mehr als 32 Kontakte; der Rest wurde verworfen.",
-  "editor.qdmr.note.list_cut.other": "{n} RX-Gruppenlisten haben mehr als 32 Kontakte; der Rest wurde verworfen.",
+  "editor.qdmr.note.list_cut.one": "{n} RX-Gruppenliste hat mehr als 128 Kontakte; der Rest wurde verworfen.",
+  "editor.qdmr.note.list_cut.other": "{n} RX-Gruppenlisten haben mehr als 128 Kontakte; der Rest wurde verworfen.",
   "editor.qdmr.note.zone_cut.one": "{n} Zone hat mehr als 80 Kanäle; der Rest wurde verworfen.",
   "editor.qdmr.note.zone_cut.other": "{n} Zonen haben mehr als 80 Kanäle; der Rest wurde verworfen.",
   "editor.qdmr.note.too_many_channels.one": "{n} Kanal über die 1024 hinaus, die das Funkgerät aufnimmt.",
@@ -2964,6 +2964,7 @@
   "editor.problem.dtmf_ani_code": "Die ANI entspricht einem der Fernsteuercodes. Andere Funkgeräte könnten darauf reagieren.",
   "editor.problem.dtmf_no_ani": "Einige FM-Kanäle senden die DTMF-ANI, aber es ist keine ANI festgelegt.",
   "editor.problem.dtmf_no_selcall": "Einige FM-Kanäle nutzen den Selektivruf, aber es ist kein Selektivrufcode festgelegt.",
-  "editor.problem.dtmf_and_mdc": "Ein Kanal kann MDC-1200- oder DTMF-Signalisierung senden, nicht beides. Schalten Sie eine aus."
+  "editor.problem.dtmf_and_mdc": "Ein Kanal kann MDC-1200- oder DTMF-Signalisierung senden, nicht beides. Schalten Sie eine aus.",
+  "editor.problem.rx_list_slots": "RX-Gruppenlisten belegen {count} Listenplätze; der Codeplug hat {max}. Eine Liste mit mehr als 32 Gruppen braucht einen Platz je 32. Kürzen oder entfernen Sie eine Liste."
  }
 }

@@ -1426,8 +1426,8 @@
   "editor.qdmr.note.channel_type.other": "{n} canais de um tipo diferente de FM ou DMR.",
   "editor.qdmr.note.bad_frequency.one": "{n} canal sem frequência válida.",
   "editor.qdmr.note.bad_frequency.other": "{n} canais sem frequência válida.",
-  "editor.qdmr.note.list_cut.one": "{n} lista de grupos RX tem mais de 32 contatos; o restante foi descartado.",
-  "editor.qdmr.note.list_cut.other": "{n} listas de grupos RX têm mais de 32 contatos; o restante foi descartado.",
+  "editor.qdmr.note.list_cut.one": "{n} lista de grupos RX tem mais de 128 contatos; o restante foi descartado.",
+  "editor.qdmr.note.list_cut.other": "{n} listas de grupos RX têm mais de 128 contatos; o restante foi descartado.",
   "editor.qdmr.note.zone_cut.one": "{n} zona tem mais de 80 canais; o restante foi descartado.",
   "editor.qdmr.note.zone_cut.other": "{n} zonas têm mais de 80 canais; o restante foi descartado.",
   "editor.qdmr.note.too_many_channels.one": "{n} canal além dos 1024 que o rádio comporta.",
@@ -1598,7 +1598,7 @@
   "editor.qdmr.note.contact_type.many": "{n} contatos de um tipo para o qual este codeplug não tem lugar.",
   "editor.qdmr.note.channel_type.many": "{n} canais de um tipo diferente de FM ou DMR.",
   "editor.qdmr.note.bad_frequency.many": "{n} canais sem frequência válida.",
-  "editor.qdmr.note.list_cut.many": "{n} listas de grupos RX têm mais de 32 contatos; o restante foi descartado.",
+  "editor.qdmr.note.list_cut.many": "{n} listas de grupos RX têm mais de 128 contatos; o restante foi descartado.",
   "editor.qdmr.note.zone_cut.many": "{n} zonas têm mais de 80 canais; o restante foi descartado.",
   "editor.qdmr.note.too_many_channels.many": "{n} canais além dos 1024 que o rádio comporta.",
   "editor.qdmr.note.too_many_contacts.many": "{n} contatos além dos 1024 que o rádio comporta.",
@@ -2966,6 +2966,7 @@
   "editor.problem.dtmf_ani_code": "O ANI coincide com um dos códigos remotos. Outros rádios podem reagir a ele.",
   "editor.problem.dtmf_no_ani": "Alguns canais FM enviam o ANI DTMF, mas nenhum ANI está definido.",
   "editor.problem.dtmf_no_selcall": "Alguns canais FM usam chamada seletiva, mas nenhum código de chamada seletiva está definido.",
-  "editor.problem.dtmf_and_mdc": "Um canal pode enviar sinalização MDC-1200 ou DTMF, não as duas. Desative uma."
+  "editor.problem.dtmf_and_mdc": "Um canal pode enviar sinalização MDC-1200 ou DTMF, não as duas. Desative uma.",
+  "editor.problem.rx_list_slots": "As listas de grupos RX ocupam {count} posições de lista; o codeplug tem {max}. Uma lista com mais de 32 grupos usa uma posição para cada 32. Encurte ou remova uma lista."
  }
 }
