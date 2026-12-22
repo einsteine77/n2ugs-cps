@@ -162,7 +162,10 @@ static bool data_id_post(uint16_t key, uint32_t id);	// a job too: the key's wri
 static uint8_t w2_home;		// W2WFP: UI_SET_W2_HOME, RAM only, the codeplug is its store (w2_ui_keys)
 static uint8_t w2_tg;		// W2WFP: UI_SET_W2_TG, the same
 #if CONFIG_W2_STYLES
-static uint8_t w2_style;	// W2WFP: UI_SET_W2_STYLE and UI_SET_W2_UTC_OFF, the same (w2wfp.md 30)
+// N2UGS: the style a codeplug with no style key (or one out of range) gets: WaveX on color radios, so a new install
+// or an upgrade starts on it; Standard where WaveX can't draw (no color)
+#define W2_STYLE_DEFAULT	(CONFIG_UI_COLOR ? 3u : 0u)
+static uint8_t w2_style = W2_STYLE_DEFAULT;	// W2WFP: UI_SET_W2_STYLE and UI_SET_W2_UTC_OFF, the same (w2wfp.md 30)
 // The display styles' count: Standard, Tactical, Modern, WaveX (N2UGS: ui_screens.h UI_W2_STYLE_*)
 #define W2_STYLE_MAX	3
 static bool w2_style_dirty;	// set on the radio, not yet in the codeplug (style_write_job)
@@ -527,7 +530,7 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 		// power cycle keeps it. A codeplug landing sets the value it holds, which needs no write
 		uint8_t stored = 0;
 		if (codeplug_kv_get(CODEPLUG_KEY_W2_STYLE, &stored, 1) < 1 || stored > W2_STYLE_MAX)
-			stored = 0;	// absent or out of range: Standard, as w2_ui_keys reads it
+			stored = W2_STYLE_DEFAULT;	// absent or out of range: the default, as w2_ui_keys reads it
 		w2_style_dirty = stored != w2_style;
 		return true;
 	}
@@ -1959,7 +1962,7 @@ typedef struct {
 	uint8_t night_level;	// night mode's backlight percent; 0: absent
 	uint8_t scan_show;	// the scan display (w2wfp.md 19): 0 static, 1 each channel
 #if CONFIG_W2_STYLES
-	uint8_t style;		// the display style (w2wfp.md 30); absent: 0, Standard
+	uint8_t style;		// the display style (w2wfp.md 30); absent: W2_STYLE_DEFAULT (WaveX)
 	uint8_t mode;		// Bright mode / Dark mode; 0xFF: absent
 	int8_t utc_off;		// the clock's hours from UTC; absent: 0
 	uint8_t extra;		// the style extras' bits; absent: 0
@@ -2060,7 +2063,7 @@ static void w2_ui_keys(void)
 	(void)codeplug_kv_get(CODEPLUG_KEY_W2_HIDE_TG, w2_hide_tg, sizeof w2_hide_tg);	// shorter: the rest show it
 	w2_ui_keys_t k = { 0xFFu, 0xFFFFu, 0, 0, 0xFFu, 0, 0, 0,
 #if CONFIG_W2_STYLES
-		0, 0xFFu, 0, 0,
+		W2_STYLE_DEFAULT, 0xFFu, 0, 0,
 #endif
 		{ 0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu }
 	};

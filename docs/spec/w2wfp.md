@@ -740,7 +740,7 @@ press or a hold, last in the radio's key menus. It switches the theme between Li
 Night red it goes to Dark), saves it as Settings > Display > Theme does, and shows "Bright mode" or "Dark mode" as a toast
 in the style's look. It works with the keys locked, as night mode does.
 
-**Keys.** 0x7D29 style (enum, 0 Standard, 1 Tactical, 2 Modern; absent Standard) and 0x7D2A mode (enum, 0 Bright mode, 1
+**Keys.** 0x7D29 style (enum, 0 Standard, 1 Tactical, 2 Modern, 3 WaveX (N2UGS); absent or out of range: WaveX on color radios, Standard otherwise) and 0x7D2A mode (enum, 0 Bright mode, 1
 Dark mode; absent: the radio's theme). The style, the offset and the extras are taken whenever a codeplug lands, as
 section 4's keys are. The mode is the theme the key toggles, so it is taken only when it changes from the value last
 seen: the load at power up notes it, a written codeplug with another mode sets the theme, the same codeplug again

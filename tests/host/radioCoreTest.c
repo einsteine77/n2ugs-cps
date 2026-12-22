@@ -5837,7 +5837,8 @@ static void test_w2_style_keys(void)
 	cp_serial++;
 	ui_svc_keys_poll();
 	CHECK(ui_svc_setting_get(UI_SET_THEME) == 0);
-	// Out of range reads as absent: Standard, UTC, no extras; an absent mode leaves the theme
+	// Out of range reads as absent: the default style (N2UGS: WaveX on color builds), UTC, no extras; an absent mode
+	// leaves the theme
 	kv_w2s[0] = 5;
 	kv_w2s[1] = -1;
 	kv_w2s[2] = 20;
@@ -5845,7 +5846,7 @@ static void test_w2_style_keys(void)
 	CHECK(ui_svc_setting_set(UI_SET_THEME, 1));
 	cp_serial++;
 	ui_svc_keys_poll();
-	CHECK(ui_svc_setting_get(UI_SET_W2_STYLE) == 0 && ui_svc_setting_get(UI_SET_W2_UTC_OFF) == 0);
+	CHECK(ui_svc_setting_get(UI_SET_W2_STYLE) == (CONFIG_UI_COLOR ? 3 : 0) && ui_svc_setting_get(UI_SET_W2_UTC_OFF) == 0);
 	CHECK(ui_svc_w2_style_extras() == 0 && ui_svc_setting_get(UI_SET_THEME) == 1);
 	CHECK(kv_style_writes == 0);	// what a codeplug set, out of range included, is never written back
 	// Set on the radio (Settings > Display > Display style): written to the codeplug's key, once
