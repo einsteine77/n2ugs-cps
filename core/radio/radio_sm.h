@@ -259,7 +259,7 @@ typedef struct {
 } radio_req_t;
 
 #if CONFIG_DMR
-#define RADIO_NAMES_MAX		(1 + CODEPLUG_LIST_LEN)	// talk target and the listen list's contacts
+#define RADIO_NAMES_MAX		(1 + CODEPLUG_LIST_MEMBERS)	// talk target and the listen list's contacts (N2UGS: chained)
 #define RADIO_LOOKUPS		4	// IDs looked up in all contacts / the DMR ID database, most recent kept
 
 // A contact name the screens show for a talkgroup or an ID
@@ -603,7 +603,7 @@ typedef struct {
 	uint32_t talk_id;		// the channel's talk target
 	bool talk_private;
 	uint8_t talk_ts;		// the contact's timeslot override, 0 = none
-	uint32_t listen[CODEPLUG_LIST_LEN];	// the channel's listen list (talkgroup IDs)
+	uint32_t listen[CODEPLUG_LIST_MEMBERS];	// the channel's listen list (talkgroup IDs), N2UGS: its whole chain
 	uint16_t listen_count;
 	radio_name_t names[RADIO_NAMES_MAX];
 	uint8_t name_count;

@@ -382,6 +382,18 @@ static bool trunk_send(uint32_t hz, const uint8_t blk[P25_TSBK_BYTES], void *ctx
 
 static const p25_follow_hooks_t follow_hooks = { trunk_tune, NULL, trunk_send };	// no fallback yet (p25-trunking.md 7)
 
+// One contact of the channel's RX group list (codeplug_listen_list_each): a group's talk group (P25's are 16 bits)
+static bool trunk_group_add(uint16_t idx, void *ctx)
+{
+	p25_trunk_t *t = ctx;
+	contact_t k;
+	if (t->nbase >= RADIO_P25_TRUNK_GROUPS)
+		return false;
+	if (codeplug_contact(idx, &k) && k.type != CONTACT_PRIVATE && k.id != 0 && k.id <= 0xFFFFu)
+		t->groups[t->nbase++] = (uint16_t)k.id;
+	return true;
+}
+
 // The follower's configuration from the codeplug's (p25-trunking.md 6), and the engine's: the system's NAC, our unit
 // ID, trunking signaling on, what PTT calls. tx: the channel allows transmitting (its tag); the system's listen only
 // and a missing unit ID or talk group keep the transmit side off. rx_list: the channel's RX group list (W2WFP)
@@ -392,16 +404,8 @@ static void trunk_params(p25_trunk_t *t, const p25_trunk_cfg_t *l, bool tx, uint
 	memset(c, 0, sizeof(*c));
 	// W2WFP (w2wfp.md 26): the channel's RX group list, its group contacts' talk groups (P25's are 16 bits)
 	t->nbase = 0;
-	if (rx_list != 0) {
-		static listen_list_t list;	// the radio task's
-		contact_t k;
-		if (codeplug_listen_list(rx_list, &list)) {
-			for (uint8_t i = 0; i < list.count && t->nbase < RADIO_P25_TRUNK_GROUPS; i++) {
-				if (codeplug_contact(list.contacts[i], &k) && k.type != CONTACT_PRIVATE && k.id != 0 && k.id <= 0xFFFFu)
-					t->groups[t->nbase++] = (uint16_t)k.id;
-			}
-		}
-	}
+	if (rx_list != 0)
+		(void)codeplug_listen_list_each(rx_list, trunk_group_add, t);	// N2UGS: the whole chain
 	c->groups = t->groups;
 	c->ngroups = t->nbase;
 	c->wacn = l->sys.wacn;		// the codeplug's "any" values are the follower's

@@ -212,6 +212,22 @@ static t3_tg_t *tg_add(t3_cfg_t *c, uint32_t id, uint8_t flags)
 	return &c->tg[c->ntg++];
 }
 
+// One contact of the channel's RX group list (codeplug_listen_list_each): a group followed (the table holds
+// T3_TG_MAX: the rest of a longer list is left out), an all-call contact follows all-calls
+static bool t3_list_add(uint16_t idx, void *ctx)
+{
+	t3_cfg_t *c = ctx;
+	contact_t ct;
+	if (codeplug_contact(idx, &ct)) {
+		if (ct.type == CONTACT_GROUP) {
+			(void)tg_add(c, ct.id, T3_TG_LISTEN);
+		} else if (ct.type == CONTACT_ALL_CALL) {
+			c->opts |= T3_OPT_ALLCALL;
+		}
+	}
+	return true;
+}
+
 void radio_t3_talk(const channel_t *ch, radio_t3_setup_t *s)
 {
 	t3_cfg_t *c = &s->cfg;
@@ -221,19 +237,9 @@ void radio_t3_talk(const channel_t *ch, radio_t3_setup_t *s)
 	c->opts = (uint16_t)((c->opts & ~T3_OPT_ALLCALL) | (s->allcall ? T3_OPT_ALLCALL : 0u));	// the last channel's goes
 	// The RX group list's groups are followed (an all-call contact there follows all-calls); the contact is what PTT
 	// calls, else the first group
-	listen_list_t l;
 	contact_t ct;
-	if (ch->listen_list != 0 && codeplug_listen_list(ch->listen_list, &l)) {
-		for (uint8_t i = 0; i < l.count && i < CODEPLUG_LIST_LEN; i++) {
-			if (!codeplug_contact(l.contacts[i], &ct)) {
-				continue;
-			}
-			if (ct.type == CONTACT_GROUP) {
-				(void)tg_add(c, ct.id, T3_TG_LISTEN);
-			} else if (ct.type == CONTACT_ALL_CALL) {
-				c->opts |= T3_OPT_ALLCALL;
-			}
-		}
+	if (ch->listen_list != 0) {
+		(void)codeplug_listen_list_each(ch->listen_list, t3_list_add, c);	// N2UGS: the whole chain
 	}
 	if (ch->contact != 0 && codeplug_contact(ch->contact, &ct)) {
 		if (ct.type == CONTACT_GROUP) {

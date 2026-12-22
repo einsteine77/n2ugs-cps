@@ -154,7 +154,7 @@ void radio_p25_end(void);
 bool radio_p25_running(void);
 // The engine runs a trunked channel (P25T, CONFIG_P25_TRUNK): the follower tunes
 // W2WFP (w2wfp.md 26): the talk groups a scan adds on a trunked channel (n 0: none). Radio task
-#define RADIO_P25_TRUNK_GROUPS	64u
+#define RADIO_P25_TRUNK_GROUPS	128u	// N2UGS: a chained RX group list's (CODEPLUG_LIST_MEMBERS) and a scan's
 void radio_p25_trunk_scan(const uint16_t *ids, uint8_t n);
 bool radio_p25_trunked(void);
 void radio_p25_retuned(void);
