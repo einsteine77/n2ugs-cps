@@ -1356,6 +1356,8 @@ static const flow_t flows_mono[] = {
 	LONG_MESSAGE_FLOWS
 	{ "2 Right steps to the next zone on Home", "", "right", "zone=1 screen=home", 1, false },
 	{ "2 Left steps back a zone", "right", "left", "zone=0 screen=home", 1, false },
+	{ "2 Right past the last zone wraps to the first", "right right", "right", "zone=0 screen=home", 1, false },
+	{ "2 Left on the first zone wraps to the last", "", "left", "zone=2 screen=home", 1, false },
 	// The talk line on the smallest display (#336): an icon, not "PTT->" or "Reply->", so the label keeps its room
 	{ "2 the talk line: an arrow, no PTT word", "", "", "screen=home shows=TG_3100_USA hides=PTT", 0, false },
 	{ "4 reply window: a long label is cut, not dropped", "call:3101234,201,g", "", "shows=TG_201_Main_O hides=Reply", 0, false },
@@ -1712,6 +1714,14 @@ static const flow_t flows_w2[] = {
 	{ "W2 Bright / Dark mode key works locked", W2_DARK "long:quick " W2_P25, "brightdarkkey", "toast=Bright_mode set7=1", 1,
 	  false },
 	// N2UGS: WaveX's menus: Hub an app grid (its captions in capitals, the digit keys still open), lists in a card
+	// N2UGS: zones go round like a carousel: P2 (Right) past the last zone comes back to the first, P1 (Left) from the
+	// first goes to the last, on the WaveX Home and with the Next / Prev zone keys
+	{ "W2 WaveX Home: P2 past the last zone wraps to the first", W2_DARK "style:wavex", "user4 user4 user4",
+	  "zone=0 screen=home", 3, false },
+	{ "W2 WaveX Home: P1 on the first zone wraps to the last", W2_DARK "style:wavex", "user1", "zone=2 screen=home", 1,
+	  false },
+	{ "W2 WaveX Home: Next zone key wraps", W2_DARK "style:wavex zone+ zone+", "zone+", "zone=0", 1, false },
+	{ "W2 WaveX Home: Prev zone key wraps", W2_DARK "style:wavex", "zone-", "zone=2", 1, false },
 	{ "W2 WaveX menus: Hub is an app grid", "theme:light style:wavex", "ok", "screen=hub shows=CONTACTS shows=SETTINGS",
 	  1, false },
 	{ "W2 WaveX menus: a digit opens a tile", "theme:light style:wavex", "ok 6", "screen=tools shows=Tools", 2, false },
