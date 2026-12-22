@@ -5877,7 +5877,8 @@ static void test_w2_style_keys(void)
 	cp_serial++;
 	ui_svc_keys_poll();
 	(void)ui_svc_w2_take();
-	CHECK(ui_svc_setting_get(UI_SET_W2_STYLE) == 0 && kv_style_writes == 2);
+	// The keys gone: the default style (N2UGS: WaveX on color builds, cp31)
+	CHECK(ui_svc_setting_get(UI_SET_W2_STYLE) == (CONFIG_UI_COLOR ? 3 : 0) && kv_style_writes == 2);
 }
 #endif
 
