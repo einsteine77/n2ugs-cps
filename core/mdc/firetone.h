@@ -14,9 +14,14 @@
 //            of the rest, u32 the rest's length
 //   then     16 bytes a department: u16 tone A in 0.1 Hz, u16 tone B in 0.1 Hz (0: a single tone), u8 A length in
 //            0.1 s, u8 B length in 0.1 s, the name, FIRETONE_NAME_LEN bytes, NUL padded (Latin-1)
+//            A DTMF page (N2UGS, cp33) is a department too: tone A FIRETONE_DTMF_MARK | n (n = 1..FIRETONE_DTMF_MAX
+//            digits), then the code in the next 4 bytes (tone B, both lengths), a digit a nibble, the first digit in
+//            the low nibble of the first byte ("0123456789ABCD*#" = 0..15), unused nibbles 0. Firmware from before
+//            reads its tone A as out of range and ignores the department
 //   then     a record a watching channel: u16 channel number (1-based), u8 n (1..FIRETONE_MAX), u8 0, then n bytes,
 //            each a department's index in the table (0-based)
-// A channel listens for at most FIRETONE_MAX departments; the table holds up to FIRETONE_TABLE_MAX.
+// A channel listens for at most FIRETONE_MAX departments, two-tone and DTMF together; the table holds up to
+// FIRETONE_TABLE_MAX.
 #ifndef FIRETONE_H
 #define FIRETONE_H
 
@@ -35,6 +40,8 @@
 #define FIRETONE_WATCH_BYTES	4u
 #define FIRETONE_MIN_DHZ	2500u	// 250 Hz
 #define FIRETONE_MAX_DHZ	32000u	// 3200 Hz
+#define FIRETONE_DTMF_MARK	0xFF00u	// tone A of a DTMF page: the mark, the digit count in the low byte
+#define FIRETONE_DTMF_MAX	8u	// digits a DTMF page code holds
 
 typedef struct {
 	uint16_t a_dhz, b_dhz;		// b_dhz 0: a single tone
@@ -45,7 +52,8 @@ typedef struct {
 typedef struct {
 	firetone_entry_t e[FIRETONE_MAX];
 	uint8_t count;
-	uint32_t mask;			// the departments this channel listens for
+	uint32_t mask;			// the two-tone departments this channel listens for
+	uint32_t dtmf_mask;		// N2UGS: its DTMF pages (the receive audio's DTMF strings: firetone_dtmf_match)
 	// the pitch measurement
 	uint32_t rate;
 	int32_t dc;			// the DC estimate, Q8
@@ -87,5 +95,11 @@ uint32_t firetone_crc32(uint32_t crc, const uint8_t *p, uint32_t n);
 uint8_t firetone_feed(firetone_t *f, const int16_t *pcm, size_t n);
 // Forget a tone in progress (the receiver moved, TX), keep the departments
 void firetone_reset(firetone_t *f);
+// N2UGS DTMF pages: whether the channel listens for any, and the department a whole received string pages (its index
+// + 1, 0 none). A string matches a code exactly: "123" doesn't page "1234", "12345" doesn't page "1234"
+static inline bool firetone_has_dtmf(const firetone_t *f) { return f->dtmf_mask != 0; }
+uint8_t firetone_dtmf_match(const firetone_t *f, const char *s);
+// A DTMF page's code as text (FIRETONE_DTMF_MAX + 1 bytes), "" for a two-tone department
+void firetone_dtmf_code(const firetone_entry_t *e, char out[FIRETONE_DTMF_MAX + 1]);
 
 #endif

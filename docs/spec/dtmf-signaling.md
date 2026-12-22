@@ -82,7 +82,26 @@ Tests: `tests/host/dtmfRxTest.c` (all 16 digits clean, noisy, weak, ±4 dB twist
 talk-off with a voice-like signal, music-like chords, single tones, noise and full-scale square waves; the matching,
 inhibit and gate logic).
 
-## 6. Not verified
+## 6. DTMF pages (N2UGS, cp33)
+
+A DTMF page is a fire tone department paged by a DTMF code instead of two tones. It lives in the fire tone table
+(`core/mdc/firetone.h`, EEPROM image `0xB000`), in the same 16-byte entry and the same per-channel watch lists, so a
+channel listens for at most 32 departments, two-tone and DTMF together:
+
+| Offset | Size | Field |
+| --- | --- | --- |
+| 0 | 2 | `0xFF00` plus the digit count, 1 to 8 (little endian: the count, then `0xFF`) |
+| 2 | 4 | The code, a digit a nibble, the first digit in the low nibble of byte 2; `0123456789ABCD*#` are 0 to 15, unused nibbles 0 |
+| 6 | 10 | The department's name, as for a two-tone entry |
+
+Firmware from before cp33 reads the first field as a tone out of range and ignores the department. On an FM channel
+that listens for a DTMF page, the receiver in section 5 runs even when the channel neither shows DTMF nor has a
+selective call. When a string ends (600 ms after its last digit) and equals a code exactly, the radio raises the fire
+page: the "Fire/EMS PAGE" banner with the department's name and the pager alert, as a two-tone page does. "123" doesn't
+page a "1234" department, "12345" doesn't either, and a pause of over 600 ms splits the code into two strings. The same
+string still goes to the selective call and the remote codes, and it shows only on a channel that shows DTMF.
+
+## 7. Not verified
 
 Host tested only (`tests/host/radioFeaturesTest.c` `test_dtmf_pttid`, `dtmfSeqTest`, `dtmfRxTest`). The decode rate of
 the ANI at another maker's decoder, the levels on air, and receive talk-off and sensitivity on the radio's real FM

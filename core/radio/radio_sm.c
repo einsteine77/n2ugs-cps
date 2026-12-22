@@ -7734,6 +7734,15 @@ static void dtmf_heard(radio_sm_t *sm, uint32_t now_ms)
 {
 	radio_dtmf_rx_view_t *v = &sm->view.dtmf_rx;
 	const char *s = sm->dtmfr.done;
+#if CONFIG_FIRE_TONES
+	// N2UGS: a DTMF page (mdc/firetone.h) for the channel's departments: the fire page's banner and alert
+	if (fire_watching(sm)) {
+		uint8_t page = firetone_dtmf_match(&sm->fire, s);
+		if (page != 0) {
+			fire_paged(sm, page, now_ms);
+		}
+	}
+#endif
 	uint8_t act = dtmf_sel_match(dtmf_cfg(), s, sm->view.ch.dtmf_selcall);
 	if (!sm->view.ch.dtmf_decode && act == DTMF_ACT_NONE) {
 		return;		// a selective call channel only: other strings aren't shown
@@ -7799,7 +7808,12 @@ static void dtmf_sel_req(radio_sm_t *sm, int32_t cmd)
 		changed(sm);
 	}
 }
+#if CONFIG_FIRE_TONES
+// N2UGS: the decoder runs for the channel's DTMF features, and for its DTMF pages (fire tone departments)
+#define DTMFR_ON(sm)	(dtmf_watching(sm) || (fire_watching(sm) && firetone_has_dtmf(&(sm)->fire)))
+#else
 #define DTMFR_ON(sm)	dtmf_watching(sm)
+#endif
 #else
 #define DTMFR_ON(sm)	false
 #endif

@@ -363,8 +363,26 @@ int codeplug_kv_get_at(uint16_t key, uint16_t offset, void *buf, uint16_t max)
 }
 
 static int32_t kv_mdc_id = -1;		// the codeplug's radio MDC-1200 ID (CODEPLUG_KEY_MDC_ID), -1 absent
+#if CONFIG_DTMF_RX
+bool codeplug_dtmf_contact_find(const char *digits, char out[CODEPLUG_NAME_LEN + 1])
+{
+	(void)digits;
+	out[0] = '\0';
+	return false;		// no DTMF contacts in this codeplug
+}
+static uint8_t kv_dtmf[1 + 5 * 16 + 4];	// N2UGS: the DTMF signaling record (CODEPLUG_KEY_FORK_DTMF), [0] 0 absent
+#endif
 int codeplug_kv_get(uint16_t key, void *buf, uint16_t max)
 {
+#if CONFIG_DTMF_RX
+	if (key == CODEPLUG_KEY_FORK_DTMF) {
+		if (kv_dtmf[0] == 0)
+			return -1;
+		uint16_t n = max < sizeof kv_dtmf ? max : (uint16_t)sizeof kv_dtmf;
+		memcpy(buf, kv_dtmf, n);
+		return (int)sizeof kv_dtmf;
+	}
+#endif
 #if CONFIG_MDC1200
 	if (key != CODEPLUG_KEY_MDC_ID || kv_mdc_id < 0) {
 		return -1;
@@ -3069,11 +3087,139 @@ static void test_fire_loud(void)
 }
 #endif
 
+#if CONFIG_FIRE_TONES && CONFIG_DTMF_RX
+// N2UGS DTMF pages (mdc/firetone.h): channel 1 listens for a two-tone department and two DTMF pages whose codes share
+// a prefix ("1234", "123")
+static void fire_area_dtmf(void)
+{
+	memset(flash_mem, 0xFF, sizeof flash_mem);
+	uint8_t *t = flash_mem + FIRETONE_AREA + FIRETONE_HEADER_BYTES;
+	memset(t, 0, 3 * FIRETONE_ENTRY_BYTES);
+	t[0] = 3490 & 0xFF; t[1] = 3490 >> 8; t[2] = 6009 & 0xFF; t[3] = 6009 >> 8; t[4] = 10; t[5] = 30;
+	memcpy(t + 6, "ENGINE 1", 8);
+	uint8_t *d = t + FIRETONE_ENTRY_BYTES;
+	d[0] = 4; d[1] = 0xFF; d[2] = 0x21; d[3] = 0x43;	// "1234": a digit a nibble, the first low
+	memcpy(d + 6, "STATION 4", 9);
+	d += FIRETONE_ENTRY_BYTES;
+	d[0] = 3; d[1] = 0xFF; d[2] = 0x21; d[3] = 0x03;	// "123"
+	memcpy(d + 6, "STATION 3", 9);
+	const uint8_t recs[] = { 1, 0, 3, 0, 0, 1, 2 };		// channel 1: all three
+	memcpy(t + 3 * FIRETONE_ENTRY_BYTES, recs, sizeof recs);
+	uint32_t len = 3 * FIRETONE_ENTRY_BYTES + sizeof recs;
+	uint32_t crc = firetone_crc32(0, t, len);
+	uint8_t h[FIRETONE_HEADER_BYTES] = { 'F', 'T', 'N', '1', 3, 0, 1, 0, (uint8_t)crc, (uint8_t)(crc >> 8),
+		(uint8_t)(crc >> 16), (uint8_t)(crc >> 24), (uint8_t)len, (uint8_t)(len >> 8), 0, 0 };
+	memcpy(flash_mem + FIRETONE_AREA, h, sizeof h);
+}
+
+static int16_t dtmf_pcm[8000 * 4];
+
+// digits sent 100 ms on, 100 ms off; gap_ms more silence where the string has a space; then a second of silence (the
+// decoder ends a string 600 ms after its last digit)
+static void dtmf_feed(const char *digits, unsigned gap_ms)
+{
+	static const char keys[] = "123A456B789C*0#D";
+	static const double row[4] = { 697, 770, 852, 941 }, col[4] = { 1209, 1336, 1477, 1633 };
+	size_t at = 0;
+	memset(dtmf_pcm, 0, sizeof dtmf_pcm);
+	for (const char *c = digits; *c != '\0'; c++) {
+		if (*c == ' ') {
+			at += (size_t)gap_ms * 8u;
+			continue;
+		}
+		const char *k = strchr(keys, *c);
+		int i = (int)(k - keys);
+		for (size_t n = 0; n < 800 && at + n < sizeof dtmf_pcm / sizeof dtmf_pcm[0]; n++) {
+			double v = 5000.0 * sin(2.0 * M_PI * row[i / 4] * (double)n / 8000.0) +
+				   5000.0 * sin(2.0 * M_PI * col[i % 4] * (double)n / 8000.0);
+			dtmf_pcm[at + n] = (int16_t)v;
+		}
+		at += 1600;
+	}
+	brx.s = dtmf_pcm;
+	brx.n = sizeof dtmf_pcm / sizeof dtmf_pcm[0];
+	brx.pos = 0;
+}
+
+static void test_dtmf_page(void)
+{
+	hal_afsk_t saved = fake_afsk;
+	fake_afsk.rx_rate_hz = 8000;
+	fake_afsk.rx_start = b_rx_start;
+	fake_afsk.rx_read = b_rx_read;
+	fake_afsk.rx_stop = b_rx_stop;
+	memset(&brx, 0, sizeof(brx));
+	reset();
+	fire_area_dtmf();
+	memset(kv_dtmf, 0, sizeof kv_dtmf);
+	cp_serial++;
+	radio_sm_init(&sm, now);
+	run(200);
+	CHECK(sm.fire_on && sm.fire_ch == 1 && firetone_has_dtmf(&sm.fire));
+	char code[FIRETONE_DTMF_MAX + 1];
+	firetone_dtmf_code(&sm.fire.e[1], code);
+	CHECK(strcmp(code, "1234") == 0);
+	firetone_dtmf_code(&sm.fire.e[0], code);
+	CHECK(code[0] == '\0');		// a two-tone department has no code
+
+	// A DTMF-only channel decodes for its pages: the code pages its department, with the fire page's banner
+	uint16_t seq = sm.view.fire.seq;
+	dtmf_feed("1234", 0);
+	hw.noise_on_ch = 30;
+	CHECK(paged(seq) && strcmp(sm.view.fire.name, "STATION 4") == 0 && sm.view.fire.channel == 1);
+	CHECK(sm.view.dtmf_rx.text[0] == '\0');	// the channel doesn't show DTMF: the page doesn't either
+	// The shorter code sharing the prefix pages its own department
+	seq = sm.view.fire.seq;
+	dtmf_feed("123", 0);
+	CHECK(paged(seq) && strcmp(sm.view.fire.name, "STATION 3") == 0);
+	// A wrong digit, a longer string and a string cut by a long pause page nothing
+	seq = sm.view.fire.seq;
+	dtmf_feed("1235", 0);
+	CHECK(!paged(seq));
+	dtmf_feed("12345", 0);
+	CHECK(!paged(seq));
+	dtmf_feed("12 34", 800);		// over 600 ms between digits: two strings, "12" and "34"
+	CHECK(!paged(seq));
+	// The two-tone department on the same channel still pages
+	page_feed();
+	CHECK(paged(seq) && strcmp(sm.view.fire.name, "ENGINE 1") == 0);
+
+	// With the channel's selective call: the page still alerts, and the selective call code still opens the speaker
+	kv_dtmf[0] = 1;
+	memcpy(kv_dtmf + 1 + 16, "555", 3);		// the selective call code
+	chan.dtmf_selcall = true;
+	cp_serial++;
+	run(200);
+	CHECK(sm.view.dtmf_rx.selcall && !sm.view.dtmf_rx.selcall_open);
+	seq = sm.view.fire.seq;
+	dtmf_feed("1234", 0);
+	CHECK(paged(seq) && strcmp(sm.view.fire.name, "STATION 4") == 0);
+	CHECK(!sm.view.dtmf_rx.selcall_open);	// a page isn't our selective call
+	uint16_t dseq = sm.view.dtmf_rx.seq;
+	dtmf_feed("555", 0);
+	for (int i = 0; i < 300 && sm.view.dtmf_rx.seq == dseq; i++)
+		run(RADIO_POLL_MS);
+	run(RADIO_POLL_MS);			// the view follows the gate at the next poll
+	CHECK(sm.view.dtmf_rx.selcall_open);
+	chan.dtmf_selcall = false;
+	memset(kv_dtmf, 0, sizeof kv_dtmf);
+	hw.noise_on_ch = 0;
+	run(2000);
+	memset(flash_mem, 0xFF, sizeof flash_mem);
+	cp_serial++;
+	run(200);
+	fake_afsk = saved;
+}
+#endif
+
 int main(void)
 {
 #if CONFIG_FIRE_TONES
 	test_fire_scan();
 	test_fire_loud();
+#endif
+#if CONFIG_FIRE_TONES && CONFIG_DTMF_RX
+	test_dtmf_page();
 #endif
 #if CONFIG_MDC1200
 	test_mdc_ptt_id();

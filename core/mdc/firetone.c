@@ -55,6 +55,43 @@ void firetone_clear(firetone_t *f, uint32_t mask)
 {
 	f->count = 0;
 	f->mask = mask;
+	f->dtmf_mask = 0;
+}
+
+static const char dtmf_digits[16] = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', '*', '#' };
+
+static bool dtmf_entry(const firetone_entry_t *e)
+{
+	uint8_t n = (uint8_t)(e->a_dhz & 0xFFu);
+	return (e->a_dhz & 0xFF00u) == FIRETONE_DTMF_MARK && n >= 1u && n <= FIRETONE_DTMF_MAX;
+}
+
+void firetone_dtmf_code(const firetone_entry_t *e, char out[FIRETONE_DTMF_MAX + 1])
+{
+	uint8_t n = dtmf_entry(e) ? (uint8_t)(e->a_dhz & 0xFFu) : 0u;
+	const uint8_t b[4] = { (uint8_t)e->b_dhz, (uint8_t)(e->b_dhz >> 8), e->a_ds, e->b_ds };
+	for (uint8_t i = 0; i < n; i++) {
+		out[i] = dtmf_digits[(b[i / 2u] >> ((i & 1u) * 4u)) & 0x0Fu];
+	}
+	out[n] = '\0';
+}
+
+uint8_t firetone_dtmf_match(const firetone_t *f, const char *s)
+{
+	if (f->dtmf_mask == 0 || s == NULL || s[0] == '\0') {
+		return 0;
+	}
+	char code[FIRETONE_DTMF_MAX + 1];
+	for (uint8_t i = 0; i < f->count; i++) {
+		if ((f->dtmf_mask >> i & 1ul) == 0) {
+			continue;
+		}
+		firetone_dtmf_code(&f->e[i], code);
+		if (strcmp(code, s) == 0) {
+			return (uint8_t)(i + 1u);
+		}
+	}
+	return 0;
 }
 
 bool firetone_add(firetone_t *f, const uint8_t *p)
@@ -69,19 +106,29 @@ bool firetone_add(firetone_t *f, const uint8_t *p)
 	e->b_ds = p[5];
 	memcpy(e->name, p + 6, FIRETONE_NAME_LEN);
 	e->name[FIRETONE_NAME_LEN] = '\0';
+	uint32_t bit = 1ul << (f->count - 1u);
+	if (dtmf_entry(e)) {	// N2UGS: a DTMF page, matched on the strings the DTMF decoder hears, not by pitch
+		if ((f->mask & bit) != 0) {
+			f->dtmf_mask |= bit;
+		}
+		f->mask &= ~bit;
+		return true;
+	}
 	bool ok = e->a_dhz >= FIRETONE_MIN_DHZ && e->a_dhz <= FIRETONE_MAX_DHZ && e->a_ds != 0 &&
 		  (e->b_dhz == 0 || (e->b_dhz >= FIRETONE_MIN_DHZ && e->b_dhz <= FIRETONE_MAX_DHZ && e->b_ds != 0));
 	if (!ok) {
 		e->a_dhz = 0;	// kept in place, so the bits of the channels' selection still name the right department
-		f->mask &= ~(1ul << (f->count - 1u));
+		f->mask &= ~bit;
 	}
 	return true;
 }
 
 uint8_t firetone_ready(firetone_t *f)
 {
-	f->mask &= f->count >= 32u ? 0xFFFFFFFFul : (uint32_t)((1ul << f->count) - 1u);
-	return f->mask != 0 ? f->count : 0;
+	uint32_t in = f->count >= 32u ? 0xFFFFFFFFul : (uint32_t)((1ul << f->count) - 1u);
+	f->mask &= in;
+	f->dtmf_mask &= in;
+	return (f->mask | f->dtmf_mask) != 0 ? f->count : 0;
 }
 
 uint32_t firetone_crc32(uint32_t crc, const uint8_t *p, uint32_t n)

@@ -91,6 +91,24 @@ static void add(double a, double b, double a_s, double b_s, const char *name)
 	table_len += FIRETONE_ENTRY_BYTES;
 }
 
+
+// N2UGS: a DTMF page department (firetone.h): the mark with the digit count, the code a nibble a digit
+static void add_dtmf(const char *code, const char *name)
+{
+	static const char keys[] = "0123456789ABCD*#";
+	uint8_t *p = table + table_len;
+	memset(p, 0, FIRETONE_ENTRY_BYTES);
+	size_t n = strlen(code);
+	p[0] = (uint8_t)n;
+	p[1] = 0xFF;
+	for (size_t i = 0; i < n; i++) {
+		uint8_t v = (uint8_t)(strchr(keys, code[i]) - keys);
+		p[2 + i / 2] |= (uint8_t)(v << ((i & 1u) * 4u));
+	}
+	memcpy(p + 6, name, strlen(name) < FIRETONE_NAME_LEN ? strlen(name) : FIRETONE_NAME_LEN);
+	table_len += FIRETONE_ENTRY_BYTES;
+}
+
 static firetone_t ft;
 
 // The buffer through the decoder in the board's chunks: the departments paged, as a bit set; *times the hits
@@ -265,6 +283,48 @@ int main(void)
 	reset_buf(); tone(349.0, 1.0, 9000, 0); tone(368.5, 3.0, 9000, 0);
 	CHECK(run(0x3, NULL) == 1u << 1);
 	CHECK(strcmp(ft.e[1].name, "Amherst FD") == 0);
+
+
+	// N2UGS DTMF pages: matched on whole strings, beside two-tone departments in the same table
+	table_len = 0;
+	add(349.0, 368.5, 1.0, 3.0, "Amherst FD");
+	add_dtmf("1234", "Sta 4");
+	add_dtmf("123", "Sta 3");
+	add_dtmf("A*#D9", "Sta X");
+	reset_buf(); tone(349.0, 1.0, 9000, 0); tone(368.5, 3.0, 9000, 0);
+	CHECK(run(0xFu, NULL) == 1u << 0);		// the two-tone department still pages by pitch
+	CHECK(firetone_has_dtmf(&ft) && ft.mask == 0x1u && ft.dtmf_mask == 0xEu);
+	CHECK(firetone_dtmf_match(&ft, "1234") == 2 && firetone_dtmf_match(&ft, "123") == 3);
+	CHECK(firetone_dtmf_match(&ft, "A*#D9") == 4);
+	CHECK(firetone_dtmf_match(&ft, "12") == 0 && firetone_dtmf_match(&ft, "12345") == 0);
+	CHECK(firetone_dtmf_match(&ft, "1235") == 0 && firetone_dtmf_match(&ft, "") == 0);
+	{
+		char code[FIRETONE_DTMF_MAX + 1];
+		firetone_dtmf_code(&ft.e[3], code);
+		CHECK(strcmp(code, "A*#D9") == 0);
+		firetone_dtmf_code(&ft.e[0], code);
+		CHECK(code[0] == '\0');
+	}
+	// The channel's selection: a page it doesn't listen for never matches
+	(void)run(0x5u, NULL);
+	CHECK(firetone_dtmf_match(&ft, "123") == 3 && firetone_dtmf_match(&ft, "1234") == 0);
+	// DTMF pages alone: the channel listens (firetone_ready counts it), no pitch work
+	table_len = 0;
+	add_dtmf("4321", "Only");
+	reset_buf(); hiss(1.0, 300);
+	CHECK(run(0x1u, NULL) == 0 && firetone_dtmf_match(&ft, "4321") == 1);
+	firetone_init(&ft, RATE);
+	firetone_clear(&ft, 0x1u);
+	(void)firetone_add(&ft, table);
+	CHECK(firetone_ready(&ft) == 1);
+	// A digit count of 0 or over FIRETONE_DTMF_MAX isn't a page (and its tone A is out of range: never a tone)
+	table_len = 0;
+	add_dtmf("", "Zero");
+	table[0] = 0;
+	add_dtmf("1", "Nine");
+	table[FIRETONE_ENTRY_BYTES] = 9;
+	(void)run(0x3u, NULL);
+	CHECK(ft.mask == 0 && ft.dtmf_mask == 0 && firetone_dtmf_match(&ft, "1") == 0);
 
 	printf("fireToneTest: %d checks, %d failures\n", checks, failures);
 	return failures != 0;

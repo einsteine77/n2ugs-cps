@@ -437,6 +437,7 @@ also appears in the startup screen preview. Diagnostics and firmware update
 screens retain their own banners. The editor stores or removes it with the
 rest of the settings area, preserving unrelated entries.
 
-N2UGS: there is no 16-color startup image. Its area (EEPROM image `0xB000`) holds the fire tone table, the radio
+N2UGS: there is no 16-color startup image. Its area (EEPROM image `0xB000`) holds the fire tone table (two-tone and,
+since cp33, DTMF pages: [DTMF signaling](dtmf-signaling.md) 6), the radio
 draws only the four-shade record, it no longer advertises `SPLASH_COLOR`, and the CPS removes an old `RFB1` record
 on the next write.

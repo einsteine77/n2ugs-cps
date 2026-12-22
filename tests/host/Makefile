@@ -596,6 +596,14 @@ aprsRadioFireTest: $(APRSRT) $(CORE)/mdc/mdc1200.c $(CORE)/mdc/firetone.c $(wild
 	$(CC) $(CFLAGS) $(CORE_HAL) -I. $(FMONLY) -DCONFIG_MDC1200=1 -DCONFIG_FIRE_TONES=1 -o $@ $(APRSRT) \
 		$(CORE)/mdc/mdc1200.c $(CORE)/mdc/firetone.c -lm
 
+# N2UGS: DTMF pages through the radio core: the fire tone departments matched on the DTMF decoder's strings, beside a
+# two-tone department and the channel's selective call
+TESTS   += aprsRadioFireDtmfTest
+aprsRadioFireDtmfTest: $(APRSRT) $(CORE)/mdc/mdc1200.c $(CORE)/mdc/firetone.c $(CORE)/dtmf/dtmf_rx.c $(CORE)/dtmf/dtmf_sel.c \
+		       $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/aprs/*.h) $(wildcard $(CORE)/mdc/*.h) $(wildcard $(CORE)/dtmf/*.h)
+	$(CC) $(CFLAGS) $(CORE_HAL) -I. $(FMONLY) -DCONFIG_MDC1200=1 -DCONFIG_FIRE_TONES=1 -DCONFIG_DTMF_RX=1 -o $@ $(APRSRT) \
+		$(CORE)/mdc/mdc1200.c $(CORE)/mdc/firetone.c $(CORE)/dtmf/dtmf_rx.c $(CORE)/dtmf/dtmf_sel.c -lm
+
 # Air band AM receive through the radio core (docs/spec/airband-and-broadcast.md 3), a fake board with CAP_AM_RX
 TESTS   += radioListenBandsTest
 AMTEST  := radioListenBandsTest.c $(filter-out radioFeaturesTest.c,$(RFTEST))
@@ -662,7 +670,7 @@ run: run-core
 run-core: radioCoreTest radioCoreTestNoVfoDmr radioCoreTestP25 radioCoreTestP25T radioCoreTestNxdn radioCoreTestNxdnScrambler radioCoreTestP25Nxdn radioCoreTestYsf radioCoreTestM17 radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest aprsRadioMdcTest quadratureTest serialmicTest miclevelTest resampleTest \
           rx2LinkTest keyassignTest powerSwitchTest powerKeyTest boardBandTest batteryTest aesTest voiceCipherTest \
           radioCoreTestMonitor radioCoreTestW2 radioCoreTestCw radioCoreTestMonitorCw radioCoreTestDstar \
-          radioCoreTestAirInterop radioFeaturesReplayTest aprsRadioFireTest
+          radioCoreTestAirInterop radioFeaturesReplayTest aprsRadioFireTest aprsRadioFireDtmfTest
 	./aprsRadioTest
 	./aprsRadioMdcTest
 	./radioCoreTest
@@ -702,6 +710,7 @@ run-core: radioCoreTest radioCoreTestNoVfoDmr radioCoreTestP25 radioCoreTestP25T
 	./radioCoreTestAirInterop
 	./radioFeaturesReplayTest
 	./aprsRadioFireTest
+	./aprsRadioFireDtmfTest
 .PHONY: run-core
 
 # The read-only codeplug (open-firmware layout and built-in channels), on fake flash images
