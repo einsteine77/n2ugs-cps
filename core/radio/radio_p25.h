@@ -70,9 +70,15 @@ typedef struct {
 	uint8_t treg, treq;	// a trunked channel's registration and voice request (P25_REG_*, P25_REQ_* of p25_follow.h)
 	uint8_t twhy;		// RADIO_P25T_WHY_* of the last PTT refused or request failed
 	uint16_t tx_nac;	// the NAC configured for transmission
+	// N2UGS: the NAC actually heard on this channel, for a channel set to any (F7E): the call's (now or the last one
+	// since the channel came up), or on a trunked channel the control channel's held; P25_NAC_ANY until one is
+	uint16_t heard_nac;
 	uint32_t src;		// the caller's unit ID, 0 not known yet
 	uint32_t dst;		// the talk group or the unit called
 	uint32_t talk;		// what PTT calls (the settings' tx_dst): a talk group, or a unit with RADIO_P25_TALK_UNIT
+	// N2UGS: a trunked channel's receiver, where the follower has it: the control channel held or tried, or the voice
+	// channel (trunk RADIO_P25_TRUNK_VOICE); 0 when not trunked or not known
+	uint32_t tuned_hz;
 } radio_p25_view_t;
 
 // Counters for the debug link (any task reads them; the radio task writes them while P25 runs)

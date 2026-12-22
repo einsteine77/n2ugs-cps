@@ -62,6 +62,7 @@ typedef struct {
 	uint16_t talk;		// what PTT calls (the settings' tx_dst): a group, or a unit with RADIO_NXDN_TALK_UNIT
 	uint8_t trunk;		// RADIO_NXDN_TRUNK_* in force (the VFO's setting when the engine is off)
 	uint8_t tstate;		// trunked: RADIO_NXDN_TS_*
+	uint32_t voice_hz;	// N2UGS: trunked, on a voice channel: its frequency, else 0 (the control channel is the channel's)
 	// W2WFP (w2wfp.md 10): what the receiver drops, for simple mode's diagnosis line
 	uint16_t rejects;	// frames of another RAN (the engine's count, wrapping)
 	uint8_t rej_ran;	// ... the last one's RAN

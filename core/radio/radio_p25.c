@@ -854,6 +854,8 @@ bool radio_p25_poll(radio_p25_view_t *v)
 		n.flags = 0;
 		n.tx = AIR_TX_IDLE;
 		n.trunk = RADIO_P25_TRUNK_OFF;
+		n.heard_nac = P25_NAC_ANY;	// the next channel's NAC is its own
+		n.tuned_hz = 0;
 		settings_view(&n);
 		bool changed = memcmp(&n, v, sizeof(n)) != 0;
 		*v = n;
@@ -886,6 +888,8 @@ bool radio_p25_poll(radio_p25_view_t *v)
 		n.flags |= RADIO_P25_UNIT;
 	n.tx = ev.tx;
 	n.nac = ev.rx.nac;
+	// The engine starts each channel afresh: a call counted since is one heard on this channel
+	n.heard_nac = ev.rx_active || ev.rx_calls != 0 ? ev.rx.nac : P25_NAC_ANY;
 	n.src = ev.rx.have_lc ? ev.rx.lc.src : 0;
 	n.dst = unit ? ev.rx.lc.dst : ev.rx.lc.tgid;
 #if CONFIG_P25_TRUNK
@@ -896,6 +900,10 @@ bool radio_p25_poll(radio_p25_view_t *v)
 		n.treg = tview.v.reg;
 		n.treq = tview.v.req;
 		n.twhy = twhy;
+		// Where the follower has the receiver, and the NAC: a call's on the voice channel, else the control channel's
+		n.tuned_hz = n.trunk == RADIO_P25_TRUNK_VOICE ? tview.v.voice_hz : tview.v.cc_hz;
+		if (n.trunk != RADIO_P25_TRUNK_VOICE || !ev.rx_active)
+			n.heard_nac = n.trunk == RADIO_P25_TRUNK_HUNT || tview.v.nac == 0 ? P25_NAC_ANY : tview.v.nac;
 		// On the voice channel before the call's fields are in: the grant's
 		if (n.trunk == RADIO_P25_TRUNK_VOICE && !ev.rx_active) {
 			n.dst = tview.v.unit_call ? tview.v.dst : tview.v.tg;

@@ -707,6 +707,7 @@ static void settings_view(radio_nxdn_view_t *n)
 		trunk.req == NXDN_REQ_TALK ? RADIO_NXDN_TS_TALK :
 		trunk.state == NXDN_TRUNK_VOICE ? RADIO_NXDN_TS_VOICE :
 		trunk.reg != NXDN_REG_OFF && trunk.reg != NXDN_REG_READY ? RADIO_NXDN_TS_UNREG : RADIO_NXDN_TS_CONTROL;
+	n->voice_hz = trunked && eng != NULL && trunk.state == NXDN_TRUNK_VOICE ? trunk.voice_hz : 0;
 	if (s.unit_call)
 		n->flags |= RADIO_NXDN_TALK_UNIT;
 	if (s.rate9600)
