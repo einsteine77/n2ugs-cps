@@ -2967,6 +2967,11 @@
   "editor.problem.dtmf_no_ani": "Alguns canais FM enviam o ANI DTMF, mas nenhum ANI está definido.",
   "editor.problem.dtmf_no_selcall": "Alguns canais FM usam chamada seletiva, mas nenhum código de chamada seletiva está definido.",
   "editor.problem.dtmf_and_mdc": "Um canal pode enviar sinalização MDC-1200 ou DTMF, não as duas. Desative uma.",
-  "editor.problem.rx_list_slots": "As listas de grupos RX ocupam {count} posições de lista; o codeplug tem {max}. Uma lista com mais de 32 grupos usa uma posição para cada 32. Encurte ou remova uma lista."
+  "editor.problem.rx_list_slots": "As listas de grupos RX ocupam {count} posições de lista; o codeplug tem {max}. Uma lista com mais de 32 grupos usa uma posição para cada 32. Encurte ou remova uma lista.",
+  "editor.col.fire_dtmf": "Código DTMF",
+  "editor.fire.dtmf_type": "DTMF",
+  "editor.err.fire_dtmf": "Digite de {min} a {max} dígitos DTMF: 0-9, A-D, * ou #.",
+  "editor.problem.fire_dtmf": "Digite de 3 a 8 dígitos DTMF: 0-9, A-D, * ou #.",
+  "editor.problem.fire_dtmf_dup": "Outro departamento tem este código DTMF."
  }
 }

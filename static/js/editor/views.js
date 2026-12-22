@@ -6,7 +6,7 @@
 
 import { unitHex } from "../codeplug/mdcunits.js?v=d5595761ae";
 import { mdcHex, parseMdcId } from "../codeplug/mdctx.js?v=ff86c20cf0";
-import { FIRE_NAME, FIRE_HZ_MIN, FIRE_HZ_MAX, FIRE_S_MAX, FIRE_PER_CHANNEL } from "../codeplug/firetones.js?v=73789276e1";
+import { FIRE_NAME, FIRE_HZ_MIN, FIRE_HZ_MAX, FIRE_S_MAX, FIRE_PER_CHANNEL, fireDtmfOk, FIRE_DTMF_MIN, FIRE_DTMF_MAX } from "../codeplug/firetones.js?v=73789276e1";
 import { ID_RANGE_NAME, ID_MAX, idRangeSize } from "../codeplug/idranges.js?v=5f671cb9c8";
 import { WX_ROOM_NAME, WX_ID_MAX } from "../codeplug/wxrooms.js?v=04d1fd2a58";
 import { h, button } from "../flasher/dom.js?v=e2c534bcab";
@@ -302,16 +302,29 @@ export function columns(table, m, t, { features = null } = {}) {
 			r[k] = n;
 		};
 		const fix = (v) => (v ? Number(v).toFixed(1) : "");
+		// a DTMF page's code: 3 to 8 of 0-9, A-D, * and #; blank makes it a tone department again
+		const dtmf = (r, k, v) => {
+			v = String(v ?? "").trim().toUpperCase().replace(/\s+/g, "");
+			if (v === "") {
+				r[k] = "";
+				if (!(r.a > 0)) Object.assign(r, { a: 349.0, b: 600.9, aS: 1.0, bS: 3.0 });
+				return;
+			}
+			if (!fireDtmfOk(v)) return t("editor.err.fire_dtmf", { min: FIRE_DTMF_MIN, max: FIRE_DTMF_MAX });
+			r[k] = v;
+		};
 		return [
 			{ ...num, get: (r) => m.fireTones.indexOf(r) + 1 },	// the radio's department number is the order
 			col("name", "editor.col.name", "text", (r, k, v) => name(FIRE_NAME)(t)(r, k, String(v ?? "").toUpperCase())),
 			col("group", "editor.col.fire_group", "text", (r, k, v) => { r[k] = String(v ?? "").trim().slice(0, 40); }),
-			col("a", "editor.col.fire_a", "text", hz(false), { format: fix, numeric: true }),
-			col("b", "editor.col.fire_b", "text", hz(true), { format: fix, numeric: true }),
-			col("aS", "editor.col.fire_as", "text", secs, { format: fix, numeric: true }),
-			col("bS", "editor.col.fire_bs", "text", secs, { format: (v, r) => (r.b ? fix(v) : ""), numeric: true, readOnly: (r) => !r.b }),
+			// N2UGS: a DTMF code makes the department a DTMF page (cp33 firmware): its tones go unused
+			col("dtmf", "editor.col.fire_dtmf", "text", dtmf, { mono: true }),
+			col("a", "editor.col.fire_a", "text", hz(false), { format: (v, r) => (r.dtmf ? "" : fix(v)), numeric: true, readOnly: (r) => !!r.dtmf }),
+			col("b", "editor.col.fire_b", "text", hz(true), { format: (v, r) => (r.dtmf ? "" : fix(v)), numeric: true, readOnly: (r) => !!r.dtmf }),
+			col("aS", "editor.col.fire_as", "text", secs, { format: (v, r) => (r.dtmf ? "" : fix(v)), numeric: true, readOnly: (r) => !!r.dtmf }),
+			col("bS", "editor.col.fire_bs", "text", secs, { format: (v, r) => (r.b && !r.dtmf ? fix(v) : ""), numeric: true, readOnly: (r) => !r.b || !!r.dtmf }),
 			{ key: "type", label: t("editor.col.fire_type"), type: "text", readOnly: true,
-				get: (r) => (r.b ? t("editor.fire.two") : t("editor.fire.long_type")) },
+				get: (r) => (r.dtmf ? t("editor.fire.dtmf_type") : r.b ? t("editor.fire.two") : t("editor.fire.long_type")) },
 			{ key: "watch", label: t("editor.col.fire_watch"), type: "number", readOnly: true, width: "7rem",
 				get: (r) => m.channels.filter((c) => c.mode === "fm" && !c.kind && c.fire?.includes(r)).length },
 		];

@@ -2965,6 +2965,11 @@
   "editor.problem.dtmf_no_ani": "Einige FM-Kanäle senden die DTMF-ANI, aber es ist keine ANI festgelegt.",
   "editor.problem.dtmf_no_selcall": "Einige FM-Kanäle nutzen den Selektivruf, aber es ist kein Selektivrufcode festgelegt.",
   "editor.problem.dtmf_and_mdc": "Ein Kanal kann MDC-1200- oder DTMF-Signalisierung senden, nicht beides. Schalten Sie eine aus.",
-  "editor.problem.rx_list_slots": "RX-Gruppenlisten belegen {count} Listenplätze; der Codeplug hat {max}. Eine Liste mit mehr als 32 Gruppen braucht einen Platz je 32. Kürzen oder entfernen Sie eine Liste."
+  "editor.problem.rx_list_slots": "RX-Gruppenlisten belegen {count} Listenplätze; der Codeplug hat {max}. Eine Liste mit mehr als 32 Gruppen braucht einen Platz je 32. Kürzen oder entfernen Sie eine Liste.",
+  "editor.col.fire_dtmf": "DTMF-Code",
+  "editor.fire.dtmf_type": "DTMF",
+  "editor.err.fire_dtmf": "Geben Sie {min} bis {max} DTMF-Ziffern ein: 0-9, A-D, * oder #.",
+  "editor.problem.fire_dtmf": "Geben Sie 3 bis 8 DTMF-Ziffern ein: 0-9, A-D, * oder #.",
+  "editor.problem.fire_dtmf_dup": "Eine andere Alarmierung hat diesen DTMF-Code."
  }
 }

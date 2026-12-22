@@ -2933,6 +2933,11 @@
   "editor.problem.dtmf_no_ani": "May mga FM channel na nagpapadala ng DTMF ANI, pero walang nakatakdang ANI.",
   "editor.problem.dtmf_no_selcall": "May mga FM channel na gumagamit ng selective call, pero walang nakatakdang selective call code.",
   "editor.problem.dtmf_and_mdc": "MDC-1200 o DTMF signaling lang ang maipapadala ng isang channel, hindi pareho. I-off ang isa.",
-  "editor.problem.rx_list_slots": "{count} list slot ang kinukuha ng mga RX group list; {max} ang mayroon ang codeplug. Ang list na higit sa 32 talkgroup ay gumagamit ng isang slot sa bawat 32. Paikliin o alisin ang isang list."
+  "editor.problem.rx_list_slots": "{count} list slot ang kinukuha ng mga RX group list; {max} ang mayroon ang codeplug. Ang list na higit sa 32 talkgroup ay gumagamit ng isang slot sa bawat 32. Paikliin o alisin ang isang list.",
+  "editor.col.fire_dtmf": "DTMF code",
+  "editor.fire.dtmf_type": "DTMF",
+  "editor.err.fire_dtmf": "Maglagay ng {min} hanggang {max} DTMF digit: 0-9, A-D, * o #.",
+  "editor.problem.fire_dtmf": "Maglagay ng 3 hanggang 8 DTMF digit: 0-9, A-D, * o #.",
+  "editor.problem.fire_dtmf_dup": "May ibang department na may ganitong DTMF code."
  }
 }

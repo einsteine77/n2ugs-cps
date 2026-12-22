@@ -3033,6 +3033,11 @@
   "editor.problem.dtmf_no_ani": "Некоторые FM-каналы передают ANI DTMF, но ANI не задан.",
   "editor.problem.dtmf_no_selcall": "Некоторые FM-каналы используют селективный вызов, но код селективного вызова не задан.",
   "editor.problem.dtmf_and_mdc": "Канал может передавать сигнализацию MDC-1200 или DTMF, но не обе. Отключите одну.",
-  "editor.problem.rx_list_slots": "Списки групп приёма занимают {count} мест для списков; в кодплаге их {max}. Список из более чем 32 групп занимает одно место на каждые 32. Сократите или удалите список."
+  "editor.problem.rx_list_slots": "Списки групп приёма занимают {count} мест для списков; в кодплаге их {max}. Список из более чем 32 групп занимает одно место на каждые 32. Сократите или удалите список.",
+  "editor.col.fire_dtmf": "Код DTMF",
+  "editor.fire.dtmf_type": "DTMF",
+  "editor.err.fire_dtmf": "Введите от {min} до {max} цифр DTMF: 0-9, A-D, * или #.",
+  "editor.problem.fire_dtmf": "Введите от 3 до 8 цифр DTMF: 0-9, A-D, * или #.",
+  "editor.problem.fire_dtmf_dup": "У другого подразделения такой же код DTMF."
  }
 }

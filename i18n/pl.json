@@ -3033,6 +3033,11 @@
   "editor.problem.dtmf_no_ani": "Niektóre kanały FM wysyłają ANI DTMF, ale nie ustawiono żadnego ANI.",
   "editor.problem.dtmf_no_selcall": "Niektóre kanały FM używają wywołania selektywnego, ale nie ustawiono kodu wywołania selektywnego.",
   "editor.problem.dtmf_and_mdc": "Kanał może wysyłać sygnalizację MDC-1200 albo DTMF, nie obie. Wyłącz jedną.",
-  "editor.problem.rx_list_slots": "Listy grup RX zajmują {count} miejsc na listy; codeplug ma {max}. Lista z ponad 32 grupami zajmuje jedno miejsce na każde 32. Skróć lub usuń listę."
+  "editor.problem.rx_list_slots": "Listy grup RX zajmują {count} miejsc na listy; codeplug ma {max}. Lista z ponad 32 grupami zajmuje jedno miejsce na każde 32. Skróć lub usuń listę.",
+  "editor.col.fire_dtmf": "Kod DTMF",
+  "editor.fire.dtmf_type": "DTMF",
+  "editor.err.fire_dtmf": "Wpisz od {min} do {max} cyfr DTMF: 0-9, A-D, * lub #.",
+  "editor.problem.fire_dtmf": "Wpisz od 3 do 8 cyfr DTMF: 0-9, A-D, * lub #.",
+  "editor.problem.fire_dtmf_dup": "Inna jednostka ma ten kod DTMF."
  }
 }

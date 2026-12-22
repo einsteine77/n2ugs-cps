@@ -2933,6 +2933,11 @@
   "editor.problem.dtmf_no_ani": "Sesetengah saluran FM menghantar ANI DTMF, tetapi tiada ANI ditetapkan.",
   "editor.problem.dtmf_no_selcall": "Sesetengah saluran FM menggunakan panggilan terpilih, tetapi tiada kod panggilan terpilih ditetapkan.",
   "editor.problem.dtmf_and_mdc": "Saluran boleh menghantar isyarat MDC-1200 atau DTMF, bukan kedua-duanya. Matikan salah satu.",
-  "editor.problem.rx_list_slots": "Senarai kumpulan RX mengambil {count} slot senarai; codeplug mempunyai {max}. Senarai lebih daripada 32 kumpulan menggunakan satu slot bagi setiap 32. Pendekkan atau buang satu senarai."
+  "editor.problem.rx_list_slots": "Senarai kumpulan RX mengambil {count} slot senarai; codeplug mempunyai {max}. Senarai lebih daripada 32 kumpulan menggunakan satu slot bagi setiap 32. Pendekkan atau buang satu senarai.",
+  "editor.col.fire_dtmf": "Kod DTMF",
+  "editor.fire.dtmf_type": "DTMF",
+  "editor.err.fire_dtmf": "Masukkan {min} hingga {max} digit DTMF: 0-9, A-D, * atau #.",
+  "editor.problem.fire_dtmf": "Masukkan 3 hingga 8 digit DTMF: 0-9, A-D, * atau #.",
+  "editor.problem.fire_dtmf_dup": "Jabatan lain mempunyai kod DTMF ini."
  }
 }

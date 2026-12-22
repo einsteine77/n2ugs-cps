@@ -2933,6 +2933,11 @@
   "editor.problem.dtmf_no_ani": "Ορισμένα κανάλια FM στέλνουν το ANI DTMF, αλλά δεν έχει οριστεί ANI.",
   "editor.problem.dtmf_no_selcall": "Ορισμένα κανάλια FM χρησιμοποιούν επιλεκτική κλήση, αλλά δεν έχει οριστεί κωδικός επιλεκτικής κλήσης.",
   "editor.problem.dtmf_and_mdc": "Ένα κανάλι μπορεί να στέλνει σηματοδοσία MDC-1200 ή DTMF, όχι και τις δύο. Απενεργοποιήστε τη μία.",
-  "editor.problem.rx_list_slots": "Οι λίστες ομάδων RX πιάνουν {count} θέσεις λιστών· το codeplug έχει {max}. Μια λίστα με πάνω από 32 ομάδες πιάνει μία θέση για κάθε 32. Συντομεύστε ή αφαιρέστε μια λίστα."
+  "editor.problem.rx_list_slots": "Οι λίστες ομάδων RX πιάνουν {count} θέσεις λιστών· το codeplug έχει {max}. Μια λίστα με πάνω από 32 ομάδες πιάνει μία θέση για κάθε 32. Συντομεύστε ή αφαιρέστε μια λίστα.",
+  "editor.col.fire_dtmf": "Κωδικός DTMF",
+  "editor.fire.dtmf_type": "DTMF",
+  "editor.err.fire_dtmf": "Εισαγάγετε {min} έως {max} ψηφία DTMF: 0-9, A-D, * ή #.",
+  "editor.problem.fire_dtmf": "Εισαγάγετε 3 έως 8 ψηφία DTMF: 0-9, A-D, * ή #.",
+  "editor.problem.fire_dtmf_dup": "Άλλη υπηρεσία έχει αυτόν τον κωδικό DTMF."
  }
 }

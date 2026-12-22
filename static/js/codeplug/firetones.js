@@ -9,8 +9,12 @@
 //   then    a record a watching channel: u16 channel number, u8 n (1-32), u8 0, n department indexes (0-based)
 //   then    the editor's dispatch names (the radio stops before them): u8 count, then each u8 first department,
 //           u8 length, the name
-// In the model: m.fireTones = [{ name, group, a, b, aS, bS }] (Hz and seconds; b 0 for a long tone), and each
-// channel's c.fire, the departments it listens for (references into m.fireTones, so a reorder keeps them).
+//           A DTMF page (cp33 firmware): tone A 0xFF00 + the digit count (1-8), then the code in the next 4 bytes, a
+//           digit a nibble, the first digit in the low nibble ("0123456789ABCD*#" = 0-15, unused nibbles 0). Older
+//           firmware reads the tone as out of range and ignores the department
+// In the model: m.fireTones = [{ name, group, a, b, aS, bS, dtmf }] (Hz and seconds; b 0 for a long tone; dtmf the
+// code of a DTMF page, "" for a tone department), and each channel's c.fire, the departments it listens for
+// (references into m.fireTones, so a reorder keeps them).
 
 import { EE } from "./image.js?v=703fd88836";
 import { decodeArea, getValue, deleteValue, dedupe, putArea } from "./kv.js?v=a246801c71";
@@ -25,6 +29,12 @@ export const FIRE_NAME = 10;
 export const FIRE_HZ_MIN = 250;
 export const FIRE_HZ_MAX = 3200;
 export const FIRE_S_MAX = 25.5;
+// N2UGS DTMF pages: the code's digits and length
+export const FIRE_DTMF_DIGITS = "0123456789ABCD*#";
+export const FIRE_DTMF_MIN = 3;
+export const FIRE_DTMF_MAX = 8;
+const DTMF_MARK = 0xFF00;
+export const fireDtmfOk = (code) => new RegExp(`^[0-9A-D*#]{${FIRE_DTMF_MIN},${FIRE_DTMF_MAX}}$`).test(String(code || ""));
 // Keys the settings area no longer needs: the zone colors of the removed zone border, and fire tones' first home
 const OLD_KEYS = [0x7E01, 0x7E02, 0x7E03];
 
@@ -61,7 +71,7 @@ export function crc32(bytes) {
 const latin1 = (s) => Array.from(String(s), (ch) => { const c = ch.charCodeAt(0); return c < 256 ? c : 0x3F; });
 
 export function newFireTone(name, group = "") {
-	return { name, group, a: 349.0, b: 600.9, aS: 1.0, bS: 3.0 };
+	return { name, group, a: 349.0, b: 600.9, aS: 1.0, bS: 3.0, dtmf: "" };
 }
 
 export function decodeFire(m, bytes) {
@@ -76,7 +86,14 @@ export function decodeFire(m, bytes) {
 		const o = HEADER + 16 * i;
 		let name = "";
 		for (let k = 0; k < FIRE_NAME && area[o + 6 + k]; k++) name += String.fromCharCode(area[o + 6 + k]);
-		m.fireTones.push({ name, group: "", a: u16(area, o) / 10, b: u16(area, o + 2) / 10, aS: area[o + 4] / 10, bS: area[o + 5] / 10 });
+		const a = u16(area, o), n = a & 0xFF;
+		if ((a & 0xFF00) === DTMF_MARK && n >= 1 && n <= FIRE_DTMF_MAX) {
+			let dtmf = "";
+			for (let k = 0; k < n; k++) dtmf += FIRE_DTMF_DIGITS[(area[o + 2 + (k >> 1)] >> ((k & 1) * 4)) & 0x0F];
+			m.fireTones.push({ name, group: "", a: 0, b: 0, aS: 0, bS: 0, dtmf });
+			continue;
+		}
+		m.fireTones.push({ name, group: "", a: a / 10, b: u16(area, o + 2) / 10, aS: area[o + 4] / 10, bS: area[o + 5] / 10, dtmf: "" });
 	}
 	const byNumber = new Map(m.channels.filter((c) => c.number).map((c) => [c.number, c]));
 	let at = HEADER + 16 * tones;
@@ -109,10 +126,17 @@ export function fireArea(m) {
 	const out = [];
 	for (const d of tones) {
 		const e = new Uint8Array(16);
-		put16(e, 0, Math.round((d.a || 0) * 10));
-		put16(e, 2, Math.round((d.b || 0) * 10));
-		e[4] = Math.min(255, Math.round((d.aS || 0) * 10));
-		e[5] = d.b ? Math.min(255, Math.round((d.bS || 0) * 10)) : 0;
+		if (d.dtmf) {		// a DTMF page: the mark and the digit count, then the code a nibble a digit
+			const code = String(d.dtmf).toUpperCase().slice(0, FIRE_DTMF_MAX);
+			put16(e, 0, DTMF_MARK | code.length);
+			for (let k = 0; k < code.length; k++)
+				e[2 + (k >> 1)] |= (Math.max(0, FIRE_DTMF_DIGITS.indexOf(code[k])) & 0x0F) << ((k & 1) * 4);
+		} else {
+			put16(e, 0, Math.round((d.a || 0) * 10));
+			put16(e, 2, Math.round((d.b || 0) * 10));
+			e[4] = Math.min(255, Math.round((d.aS || 0) * 10));
+			e[5] = d.b ? Math.min(255, Math.round((d.bS || 0) * 10)) : 0;
+		}
 		e.set(latin1(String(d.name || "").slice(0, FIRE_NAME)), 6);
 		out.push(...e);
 	}
@@ -182,6 +206,11 @@ export function validateFire(m, err, warn) {
 		if (!d.name) err("fireTones", d, "name", "no_name");
 		else if (names.has(key)) warn("fireTones", d, "name", "fire_dup_name");
 		names.add(key);
+		if (d.dtmf) {		// a DTMF page: its code, no tones
+			if (!fireDtmfOk(d.dtmf)) err("fireTones", d, "dtmf", "fire_dtmf");
+			else if (tones.some((o) => o !== d && o.dtmf === d.dtmf)) warn("fireTones", d, "dtmf", "fire_dtmf_dup");
+			continue;
+		}
 		if (!(d.a >= FIRE_HZ_MIN && d.a <= FIRE_HZ_MAX)) err("fireTones", d, "a", "fire_hz");
 		if (d.b && !(d.b >= FIRE_HZ_MIN && d.b <= FIRE_HZ_MAX)) err("fireTones", d, "b", "fire_hz");
 		if (!(d.aS > 0)) err("fireTones", d, "aS", "fire_len");
@@ -205,6 +234,24 @@ export function playFire(d) {
 	const gain = ctx.createGain();
 	gain.gain.value = 0.18;
 	gain.connect(ctx.destination);
+	if (d.dtmf) {		// a DTMF page: each digit 100 ms, 100 ms apart, as a paging encoder sends it
+		const rows = [697, 770, 852, 941], cols = [1209, 1336, 1477, 1633], keys = "123A456B789C*0#D";
+		let at = t0;
+		for (const ch of String(d.dtmf).toUpperCase()) {
+			const i = keys.indexOf(ch);
+			if (i < 0) continue;
+			for (const f of [rows[i >> 2], cols[i & 3]]) {
+				const o = ctx.createOscillator();
+				o.type = "sine";
+				o.frequency.value = f;
+				o.connect(gain);
+				o.start(at);
+				o.stop(at + 0.1);
+			}
+			at += 0.2;
+		}
+		return at - ctx.currentTime;
+	}
 	const osc = ctx.createOscillator();
 	osc.type = "sine";
 	osc.frequency.setValueAtTime(d.a, t0);

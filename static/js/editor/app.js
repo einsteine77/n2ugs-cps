@@ -330,8 +330,8 @@ function tableActions(tab, g) {
 	if (tab === "mdcUnits") return out;	// no renumbering: a unit is known by its ID
 	if (tab === "fireTones") {
 		const one = g.targets().length === 1 ? g.targets()[0] : null;
-		out.push(button(t("editor.fire.play"), () => playFire(one), { disabled: !one || !(one.a > 0), quiet: true }),
-			button(t("editor.fire.chart"), () => toneChart(g), { disabled: !one, quiet: true }));
+		out.push(button(t("editor.fire.play"), () => playFire(one), { disabled: !one || !(one.dtmf || one.a > 0), quiet: true }),
+			button(t("editor.fire.chart"), () => toneChart(g), { disabled: !one || !!one.dtmf, quiet: true }));
 		return out;
 	}
 	if (numbered) out.push(button(t("editor.renumber"), () => renumber(tab), { quiet: true }));

@@ -2967,6 +2967,11 @@
   "editor.problem.dtmf_no_ani": "Neki FM kanali šalju DTMF ANI, ali ANI nije podešen.",
   "editor.problem.dtmf_no_selcall": "Neki FM kanali koriste selektivni poziv, ali kod selektivnog poziva nije podešen.",
   "editor.problem.dtmf_and_mdc": "Kanal može slati MDC-1200 ili DTMF signalizaciju, ne obe. Isključite jednu.",
-  "editor.problem.rx_list_slots": "RX liste grupa zauzimaju {count} mesta za liste; kodplag ima {max}. Lista sa više od 32 grupe zauzima jedno mesto za svake 32. Skratite ili uklonite listu."
+  "editor.problem.rx_list_slots": "RX liste grupa zauzimaju {count} mesta za liste; kodplag ima {max}. Lista sa više od 32 grupe zauzima jedno mesto za svake 32. Skratite ili uklonite listu.",
+  "editor.col.fire_dtmf": "DTMF kod",
+  "editor.fire.dtmf_type": "DTMF",
+  "editor.err.fire_dtmf": "Unesite od {min} do {max} DTMF cifara: 0-9, A-D, * ili #.",
+  "editor.problem.fire_dtmf": "Unesite od 3 do 8 DTMF cifara: 0-9, A-D, * ili #.",
+  "editor.problem.fire_dtmf_dup": "Druga jedinica ima ovaj DTMF kod."
  }
 }
