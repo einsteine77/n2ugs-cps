@@ -159,6 +159,7 @@ continuation keeps the reserved bytes and the header length as it found them.
 | 0x7E05 | WIRES-X favorite rooms (N2UGS) | record | u8 version 1, u8 count n, then n times a u24 room number, a u8 name length and the name (`core/ui/ui_wiresx.c`) | none | YSF in the build (`CONFIG_YSF`) |
 | 0x7E06 | DTMF signaling (N2UGS) | record | u8 version 1; the ANI, selective call, stun, kill and revive codes (16 bytes each, NUL padded); u8 tone ms, u8 gap ms; u16 clear token: a new nonzero value clears a stun or kill once ([dtmf-signaling.md](dtmf-signaling.md)) | `settings_t.dtmf_inhibit` and `dtmf_clear_token` hold the stun or kill state and the last clear token taken | DTMF PTT ID in the build (`CONFIG_DTMF_PTTID`) |
 | 0x7E07 | M17 status text (N2UGS) | string | ASCII, up to 52 bytes, no terminator: the text sent in the META of M17 voice (Settings > My radio; [m17.md](m17.md) 10); absent = none | none (the radio writes the key itself) | M17 META text in the build (`CONFIG_M17_META_TEXT`) |
+| 0x7E08 | RX group list links (N2UGS) | bytes | Byte n - 1 is the list slot RX group list n continues in (1-76), 0 none; up to 76 bytes, a shorter value leaves the rest 0. A list is its first slot and up to 3 continuation slots, 128 contacts ([open-firmware-cps.md](open-firmware-cps.md) 7.3.6.1) | `codeplug.c` keeps a copy, read again when the codeplug or the settings area changes | RX group lists in the build (`CONFIG_DMR`) |
 
 **Radio's own copy** is the setting's field in the settings store ([settings-store.md](settings-store.md) 3). Every
 scalar key has one (3.2).

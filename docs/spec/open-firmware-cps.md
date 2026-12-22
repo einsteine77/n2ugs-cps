@@ -532,6 +532,25 @@ Channels" zone after the real ones.
 | Flash image 0x8D620 | 76 bytes, padded to 0x80 | Per list: 0 = unused, otherwise the member count plus 1 |
 | Flash image 0x8D6A0 + 80 x (n-1) | 80 bytes each, 76 lists, to 0x8EE60 | Name 16 bytes (0xFF padded), then 32 contact indices (LE, 1-based; the first 0 ends the list) |
 
+#### 7.3.6.1 Lists longer than 32 contacts (N2UGS)
+
+A record holds 32 contacts and the 76 records fill the area, so a longer list continues in other list slots. Codeplug
+settings key `0x7E08` (`CODEPLUG_KEY_FORK_LIST_NEXT`, [codeplug-settings.md](codeplug-settings.md)) holds one byte per
+list: byte n - 1 is the slot list n continues in (1-76), 0 none.
+
+| Rule | |
+| --- | --- |
+| A list | Its first slot (the one channels name) and up to 3 continuation slots: 4 records, 128 contacts (`CODEPLUG_LIST_CHAIN`, `CODEPLUG_LIST_MEMBERS`) |
+| A continuation slot | An ordinary record (name, count, contacts) that another list's byte points at. Its name is the list's again. No channel names it; the radio's RX group list picker hides it |
+| Order | The first slot's contacts, then each continuation's, in link order |
+| Links ignored | To an unused slot, to the slot itself, back to the list's first slot, past the fourth slot: the list ends there |
+| Other software | qdmr and firmware without the key read the slots as separate lists: the first 32 contacts stay on the channel's list |
+
+The radio reads a list one record at a time (`codeplug_listen_list_each`), never the whole list at once. It hears
+every group contact of the chain (DMR, the second receiver's groups up to its 16, P25 trunked up to 128 groups, DMR
+Tier III up to its table's 32) and steps through all of them with Up / Down set to Talk target. The radio doesn't
+edit RX group lists; the editor writes the slots and the key (`static/js/codeplug`).
+
 #### 7.3.7 DTMF contact (EEPROM 0x2F88 + 32 x (n-1), n = 1..63)
 
 The record is a name (16 bytes, 0xFF padded; a first byte of 0xFF or 0x00 means empty) followed by a code of 16 bytes:

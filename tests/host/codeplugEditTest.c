@@ -12,6 +12,7 @@
 #include "codeplug/codeplug_tag.h"
 #include "dstar/dstar_codeplug.h"
 #endif
+#include "codeplug/codeplug_kv.h"
 #include "storage/storage.h"
 #include "sim/sim_flash.h"
 
@@ -894,6 +895,108 @@ static void test_dstar_memory(void)
 }
 #endif
 
+
+#if CONFIG_DMR
+// N2UGS: RX group lists of more than 32 contacts, continued in other slots (CODEPLUG_KEY_FORK_LIST_NEXT)
+typedef struct {
+	uint16_t got[CODEPLUG_LIST_MEMBERS + 8];
+	uint16_t n;
+} collect_t;
+
+static bool collect(uint16_t c, void *ctx)
+{
+	collect_t *k = ctx;
+	if (k->n < sizeof k->got / sizeof k->got[0])
+		k->got[k->n++] = c;
+	return true;
+}
+
+static void put_slot(uint16_t index, const char *name, uint16_t first, uint8_t count)
+{
+	listen_list_t l;
+	memset(&l, 0, sizeof l);
+	strcpy(l.name, name);
+	l.count = count;
+	for (uint8_t i = 0; i < count; i++)
+		l.contacts[i] = (uint16_t)(first + i);
+	CHECK(codeplug_set_listen_list(index, &l));
+}
+
+static void test_list_chain(void)
+{
+	contact_t c;
+	collect_t k;
+	uint8_t links[CODEPLUG_LISTS_MAX];
+
+	fresh();
+	memset(&c, 0, sizeof c);
+	c.type = CONTACT_GROUP;
+	for (uint16_t i = 1; i <= 150; i++) {
+		snprintf(c.name, sizeof c.name, "TG %u", 1000u + i);
+		c.id = 1000u + i;
+		CHECK(codeplug_set_contact(i, &c));
+	}
+	put_slot(1, "Long", 1, 32);		// 1-32
+	put_slot(5, "Long", 33, 32);		// 33-64
+	put_slot(9, "Long", 65, 6);		// 65-70
+	put_slot(20, "Short", 100, 3);		// a list of its own, <= 32
+	// No links yet: three lists of their own, as before
+	CHECK(codeplug_list_next(1) == 0 && !codeplug_list_continues(5));
+	memset(&k, 0, sizeof k);
+	CHECK(codeplug_listen_list_each(1, collect, &k) && k.n == 32);
+
+	memset(links, 0, sizeof links);
+	links[0] = 5;
+	links[4] = 9;
+	CHECK(codeplug_kv_set(CODEPLUG_KEY_FORK_LIST_NEXT, links, sizeof links));
+	CHECK(codeplug_list_next(1) == 5 && codeplug_list_next(5) == 9 && codeplug_list_next(9) == 0);
+	CHECK(!codeplug_list_continues(1) && codeplug_list_continues(5) && codeplug_list_continues(9));
+	CHECK(!codeplug_list_continues(20) && codeplug_list_next(20) == 0);
+	memset(&k, 0, sizeof k);
+	CHECK(codeplug_listen_list_each(1, collect, &k) && k.n == 70);
+	bool order = true;
+	for (uint16_t i = 0; i < k.n; i++)
+		order = order && k.got[i] == i + 1u;
+	CHECK(order);
+	memset(&k, 0, sizeof k);
+	CHECK(codeplug_listen_list_each(20, collect, &k) && k.n == 3 && k.got[0] == 100 && k.got[2] == 102);
+	CHECK(!codeplug_listen_list_each(2, collect, &k));	// unused
+
+	// The default talk target of a channel with no TX contact: the chain's first group
+	channel_t ch;
+	memset(&ch, 0, sizeof ch);
+	ch.listen_list = 1;
+	CHECK(codeplug_channel_talk_contact(&ch) == 1);
+
+	// A loop back to the first slot, a link to itself or to an unused slot: ignored, the walk ends
+	links[8] = 1;
+	links[19] = 20;
+	links[10] = 30;
+	CHECK(codeplug_kv_set(CODEPLUG_KEY_FORK_LIST_NEXT, links, sizeof links));
+	memset(&k, 0, sizeof k);
+	CHECK(codeplug_listen_list_each(1, collect, &k) && k.n == 70);
+	CHECK(codeplug_list_next(20) == 0 && codeplug_list_next(11) == 0);
+	CHECK(!codeplug_list_continues(30));
+
+	// At most CODEPLUG_LIST_CHAIN slots: a fifth is never read
+	put_slot(12, "Long", 71, 32);
+	put_slot(15, "Long", 103, 32);
+	memset(links, 0, sizeof links);
+	links[0] = 5;
+	links[4] = 9;
+	links[8] = 12;
+	links[11] = 15;
+	CHECK(codeplug_kv_set(CODEPLUG_KEY_FORK_LIST_NEXT, links, sizeof links));
+	memset(&k, 0, sizeof k);
+	CHECK(codeplug_listen_list_each(1, collect, &k) && k.n == 32 + 32 + 6 + 32);
+	CHECK(k.n <= CODEPLUG_LIST_MEMBERS);
+
+	// The links go with the codeplug: removing the key makes every slot a list of its own again
+	CHECK(codeplug_kv_remove(CODEPLUG_KEY_FORK_LIST_NEXT));
+	CHECK(codeplug_list_next(1) == 0 && !codeplug_list_continues(5));
+}
+#endif
+
 int main(void)
 {
 #if CONFIG_DSTAR
@@ -906,6 +1009,7 @@ int main(void)
 	test_zones();
 #if CONFIG_DMR
 	test_dmr();
+	test_list_chain();
 #endif
 #if CONFIG_APRS
 	test_aprs_path();
