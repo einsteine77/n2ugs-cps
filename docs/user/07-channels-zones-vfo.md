@@ -379,7 +379,9 @@ on a computer ([P25 and NXDN in the editor](04-programming.md#p25-and-nxdn)). A 
 - Home shows where the receiver really is: the control channel in use (the system's alternates included) or, during
   a call, "VC" and the voice channel, on the chips row and at the top of the WaveX card. A channel set to receive
   every NAC (F7E) shows the control channel's NAC.
-- Calls to other talkgroups are followed only when the channel is set to follow every group of the system.
+- Calls to other talkgroups are followed only when the channel is set to follow every group of the system. Set it in
+  the CPS, or on the radio: open the channel's settings and press **OK** on **Follow every group** (On, Off), then
+  **Save**. The radio takes it at once, without leaving the channel.
 - Calls to one unit, emergency and Phase 2 (TDMA) voice channels are not there yet.
 - Scan skips these channels and dual watch doesn't take them: a trunked channel follows its system instead.
 - This has run against a test control channel only, not yet on a working system.

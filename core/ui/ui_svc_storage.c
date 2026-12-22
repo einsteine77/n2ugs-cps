@@ -1534,6 +1534,20 @@ bool ui_svc_save_channel(void)
 static bool air_conv_save(uint16_t number, uint16_t from, const channel_t *ch, const ui_air_conv_t *conv, bool own, bool *ok)
 {
 	bool plain = ch->kind == CODEPLUG_KIND_NONE;
+#if CONFIG_P25_TRUNK
+	// N2UGS: a P25 trunked channel from the channel editor: its record (the tag follows it, or a copy takes the
+	// source's), then "follow every group" in the tag's block. Only the tag changes for that: the radio core is asked
+	// to load the channel again so the follower takes it now
+	if (ch->kind == CODEPLUG_KIND_P25_TRUNK) {
+		*ok = codeplug_set_channel(number, ch) &&
+		      (from == 0 || from == number || codeplug_tag_copy(from, number, ch)) &&
+		      p25_trunk_follow_save(number, ch, conv->p25t.follow_all);
+		if (*ok)
+			radio_req_reload();
+		(void)own;
+		return true;
+	}
+#endif
 #if CONFIG_DSTAR
 	if (plain ? ch->mode == RADIO_MODE_DSTAR : ch->kind == CODEPLUG_KIND_DSTAR) {
 		*ok = dstar_channel_save(number, from, ch, &conv->dstar);

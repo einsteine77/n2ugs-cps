@@ -137,6 +137,12 @@ typedef struct {
 // Channel number's set-up from its tag, its system and its record ch; false when it isn't a live P25 trunked channel
 // or its system is missing
 bool p25_trunk_load(uint16_t number, const channel_t *ch, p25_trunk_cfg_t *out);
+// N2UGS: the trunked channel's "follow every group" (P25_TCH_FOLLOW_ALL in its block), for the radio's channel editor.
+// read: false when number isn't a live P25 trunked channel under ch's name. save: sets or clears that bit only; the
+// block's other bits and bytes, the tag's flags, system and fallback stay as stored. false as read, or the area can't
+// be written
+bool p25_trunk_follow_read(uint16_t number, const channel_t *ch, bool *on);
+bool p25_trunk_follow_save(uint16_t number, const channel_t *ch, bool on);
 #endif
 
 #endif

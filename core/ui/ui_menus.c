@@ -1423,6 +1423,13 @@ static bool ced_is_p25(const channel_t *ch)
 	return CONFIG_P25 && (ch->kind == CODEPLUG_KIND_P25 || (ch->kind == CODEPLUG_KIND_NONE && ch->mode == RADIO_MODE_P25));
 }
 
+// N2UGS: a stored P25 trunked channel (its system and control channels come from the CPS; the editor sets only its
+// "follow every group")
+static bool ced_is_p25t(const channel_t *ch)
+{
+	return CONFIG_P25_TRUNK && ch->kind == CODEPLUG_KIND_P25_TRUNK;
+}
+
 #if CONFIG_CHANNEL_LIST
 // The same for NXDN
 static bool ced_is_nxdn(const channel_t *ch)
@@ -2650,7 +2657,7 @@ static const ui_scr_def_t chlist_screen = {
 // ======================= One channel's settings, edited in place (ui.md 2.1) =======================
 // Without CONFIG_CHANNEL_EDIT the rows are read only and OK goes to the channel
 
-enum { CE_NAME, CE_NUMBER, CE_MODE, CE_CODE, CE_RATE, CE_DEST, CE_TRUNK, CE_URCALL, CE_RPT1, CE_RPT2,
+enum { CE_NAME, CE_NUMBER, CE_MODE, CE_CODE, CE_RATE, CE_DEST, CE_TRUNK, CE_FOLLOW_ALL, CE_URCALL, CE_RPT1, CE_RPT2,
        CE_RX, CE_TX, CE_POWER, CE_RX_ONLY, CE_BW, CE_RX_TONE, CE_TX_TONE, CE_VOX,
        CE_BURST,
        CE_ANI, CE_ANI_SEND, CE_ANI_ID, CE_ANI_DECODE,	// an FM channel's signaling ID (MDC-1200): its type, when it is sent, the ID, decode
@@ -2795,6 +2802,10 @@ static bool ced_air_changed(uint8_t r)
 		return strcmp(a->dstar.call[i], ced_is_dstar(&ced_orig) ? b->dstar.call[i] : "") != 0;
 	}
 #endif
+#if CONFIG_P25_TRUNK
+	if (ced_is_p25t(&ced_ch))
+		return r == CE_FOLLOW_ALL && a->p25t.follow_all != b->p25t.follow_all;
+#endif
 #if CONFIG_P25
 	if (ced_is_p25(&ced_ch))
 		return r == CE_AES ? a->p25.aes != b->p25.aes || a->p25.kid != b->p25.kid :
@@ -2840,7 +2851,7 @@ static bool ced_changed(uint8_t r)
 	if (r >= CE_ZONES)
 		return false;
 #if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF || CONFIG_DSTAR
-	if (r == CE_CODE || r == CE_RATE || r == CE_DEST || r == CE_TRUNK || r == CE_NXDN_SCRAMBLER ||
+	if (r == CE_CODE || r == CE_RATE || r == CE_DEST || r == CE_TRUNK || r == CE_FOLLOW_ALL || r == CE_NXDN_SCRAMBLER ||
 	    (r >= CE_URCALL && r <= CE_RPT2) ||
 	    (r == CE_AES && (ced_is_p25(&ced_ch) || ced_is_nxdn(&ced_ch))))
 		return ced_air_changed(r);
@@ -2911,6 +2922,10 @@ static void ced_air_read(uint16_t number, const channel_t *ch)
 	bool here = ch->kind == CODEPLUG_KIND_NONE && (v->vfo ? number == 0 : v->channel_number == number);
 #endif
 	memset(&ced_air, 0, sizeof ced_air);
+#if CONFIG_P25_TRUNK
+	if (ced_is_p25t(ch) && !p25_trunk_follow_read(number, ch, &ced_air.p25t.follow_all))
+		ced_air.p25t.follow_all = false;
+#endif
 #if CONFIG_P25
 	if (ced_is_p25(ch)) {
 		p25_conv_t *c = &ced_air.p25;
@@ -3236,6 +3251,11 @@ static void ced_build(void)
 	bool nfm = board_nfm_rx_only(ced_ch.rx_hz);
 	ced_n = 0;
 	for (uint8_t r = 0; r < CE_COUNT; r++) {
+		if (r == CE_FOLLOW_ALL) {
+			if (ced_is_p25t(&ced_ch) && !into)
+				ced_rows[ced_n++] = r;
+			continue;
+		}
 		if (r == CE_AES && (!CONFIG_AIR_AES || into || !(p25 || nxdn)))
 			continue;
 #if CONFIG_P25
@@ -3502,6 +3522,7 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
 	static const tr_id_t labels[CE_COUNT] = { TRN(LABEL_NAME, "Name"), TRN(CHAN_LABEL_NUMBER, "Number"),
 		TRN(LABEL_MODE, "Mode"), TRX(CHAN_LABEL_NAC, "NAC"), TRN(CHAN_LABEL_RATE, "Rate"),
 		TRN(CHAN_LABEL_DEST, "Destination"), TRN(CHAN_LABEL_TRUNK, "Trunk"),
+		TRN(CHAN_LABEL_FOLLOW_ALL, "Follow every group"),
 		TRX(CHAN_LABEL_URCALL, "URCALL"), TRX(CHAN_LABEL_RPT1, "RPT1"), TRX(CHAN_LABEL_RPT2, "RPT2"),
 		TRX(CHAN_LABEL_RX, "RX"), TRX(CHAN_LABEL_TX, "TX"), TRN(LABEL_POWER, "Power"),
 		TRN(WORD_RX_ONLY, "RX only"), TRN(CHAN_LABEL_BANDWIDTH, "Bandwidth"),
@@ -3623,6 +3644,12 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
 		// Type-C trunking (nxdn-trunking.md): the RX frequency is the control channel
 		sb_str(&b, !ced_air.nxdn.trunk ? TR(VALUE_OFF, "Off") : ced_air.nxdn.trunk_all ?
 			TR(CHAN_VALUE_TRUNK_ALL, "All groups") : TR(CHAN_VALUE_TRUNK_GROUP, "Group"));
+		break;
+#endif
+#if CONFIG_P25_TRUNK
+	case CE_FOLLOW_ALL:
+		// N2UGS: calls to every talk group of the system, not just the channel's
+		sb_str(&b, ced_air.p25t.follow_all ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
 		break;
 #endif
 #if CONFIG_YSF || CONFIG_M17
@@ -3897,6 +3924,11 @@ static bool ced_write(uint16_t num, bool as_new)
 	(void)as_new;
 #if CONFIG_DSTAR
 	if (ced_is_dstar(&ced_ch) && ced_dstar_route_changed())
+		return ui_svc_write_channel_air(num, &ced_ch, ced_src, &ced_air);
+#endif
+#if CONFIG_P25_TRUNK
+	// N2UGS: a P25 trunked channel's "follow every group" goes with it (a copy takes its source's tag first)
+	if (ced_is_p25t(&ced_ch) && ced_air_changed(CE_FOLLOW_ALL))
 		return ui_svc_write_channel_air(num, &ced_ch, ced_src, &ced_air);
 #endif
 #if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF
@@ -4526,6 +4558,11 @@ static void chinfo_select(uint16_t i, bool hold)
 		// Off, our group, every group
 		ced_air.nxdn.trunk_all = ced_air.nxdn.trunk && !ced_air.nxdn.trunk_all;
 		ced_air.nxdn.trunk = !ced_air.nxdn.trunk || ced_air.nxdn.trunk_all;
+		break;
+#endif
+#if CONFIG_P25_TRUNK
+	case CE_FOLLOW_ALL:
+		ced_air.p25t.follow_all = !ced_air.p25t.follow_all;
 		break;
 #endif
 #endif

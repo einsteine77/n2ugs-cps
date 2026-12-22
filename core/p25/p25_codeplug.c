@@ -270,5 +270,37 @@ bool p25_trunk_load(uint16_t number, const channel_t *ch, p25_trunk_cfg_t *out)
 	}
 	return true;
 }
+
+bool p25_trunk_follow_read(uint16_t number, const channel_t *ch, bool *on)
+{
+	uint8_t p[1 + CODEPLUG_TAG_HEAD_MAX];
+	if (ch->kind != CODEPLUG_KIND_P25_TRUNK) {
+		return false;
+	}
+	int n = codeplug_tag_params(number, ch, p, 1);
+	if (n < 0) {
+		return false;
+	}
+	*on = n >= 1 && (p[0] & P25_TCH_FOLLOW_ALL) != 0;
+	return true;
+}
+
+bool p25_trunk_follow_save(uint16_t number, const channel_t *ch, bool on)
+{
+	uint8_t p[1 + CODEPLUG_TAG_HEAD_MAX];
+	codeplug_tag_t t;
+	if (ch->kind != CODEPLUG_KIND_P25_TRUNK || !codeplug_tag_read(number, &t) || t.kind != ch->kind) {
+		return false;
+	}
+	int n = codeplug_tag_params(number, ch, p, 1);
+	if (n < 0) {
+		return false;
+	}
+	uint8_t b = n >= 1 ? p[0] : 0u;
+	b = on ? (uint8_t)(b | P25_TCH_FOLLOW_ALL) : (uint8_t)(b & ~P25_TCH_FOLLOW_ALL);
+	// The rewrite takes the system and transmit allowed from t (as stored) and keeps the other flags, the fallback and
+	// what the block holds after its first byte
+	return codeplug_tag_rewrite(number, ch->name, &t, &b, 1);
+}
 #endif
 #endif

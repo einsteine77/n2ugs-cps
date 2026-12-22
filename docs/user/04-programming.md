@@ -195,7 +195,8 @@ transmit.
 plan entry the radio uses the plan the control channel sends.
 
 **P25 trunked channel:** pick the **System** and the talk group (**TX contact**). **Follow every group of the system**
-follows calls to every talk group, not just the channel's. **Fallback channel** is kept in the codeplug; the radio
+follows calls to every talk group, not just the channel's (the radio's channel settings have it too, as **Follow
+every group**). **Fallback channel** is kept in the codeplug; the radio
 doesn't use it yet and keeps hunting for a control channel. A trunked channel has no frequencies of its own.
 
 ### Files
