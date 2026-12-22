@@ -892,12 +892,20 @@ static void wx_home(const radio_view_t *v, const ui_state_t *s, const wx_pal_t *
 	// The frequency, large, with MHz after it (transmitting: the TX frequency in red), and a dot: green while a
 	// signal is heard, red transmitting
 	uint32_t hz = tx ? v->ch.tx_hz : v->ch.rx_hz;
+	// N2UGS: a trunked channel where its receiver really is: the control channel held, or "VC" and the voice channel
+	bool vc = false;
+	uint32_t thz;
+	if (ui_trunk_hz(v, &thz, &vc))
+		hz = thz;
 	sb_init(&b, buf, sizeof buf);
 	sb_u32(&b, hz / 1000000u, 1);
 	sb_chr(&b, '.');
 	sb_u32(&b, (hz % 1000000u) / 100u, 4);
 	int fy = y + 10;
-	int fx = gfx_text_bg(L->medium, x0, fy, buf, tx ? WX_RED : p->text, p->card);
+	int fx = x0;
+	if (vc)	// small, on the frequency's baseline, so the frequency keeps its size
+		fx = gfx_text_bg(L->small, fx, fy + L->medium->h - L->small->h - 1, "VC", WX_GREEN, p->card) + 4;
+	fx = gfx_text_bg(L->medium, fx, fy, buf, tx ? WX_RED : p->text, p->card);
 	if (fx + 4 + gfx_text_width(L->small, "MHz") <= cx + cw - 26)
 		gfx_text_bg(L->small, fx + 4, fy + L->medium->h - L->small->h - 1, "MHz", p->dim, p->card);
 	if (f.rx || tx)

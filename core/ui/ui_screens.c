@@ -1392,6 +1392,57 @@ void ui_draw_splash(const char *board_name, const char *version, const char *lin
 
 // --- Home ---
 
+bool ui_trunk_hz(const radio_view_t *v, uint32_t *hz, bool *vc)
+{
+	*vc = false;
+	if (v->vfo)
+		return false;
+#if CONFIG_P25_TRUNK
+	if (v->ch.mode == RADIO_MODE_P25 && v->ch.kind == CODEPLUG_KIND_P25_TRUNK && v->p25.trunk != RADIO_P25_TRUNK_OFF &&
+	    v->p25.tuned_hz != 0) {
+		*hz = v->p25.tuned_hz;
+		*vc = v->p25.trunk == RADIO_P25_TRUNK_VOICE;
+		return true;
+	}
+#endif
+#if CONFIG_NXDN
+	if (v->ch.mode == RADIO_MODE_NXDN && v->nxdn.tstate != RADIO_NXDN_TS_OFF) {
+		*vc = v->nxdn.voice_hz != 0;
+		*hz = *vc ? v->nxdn.voice_hz : v->ch.rx_hz;	// the control channel is the channel's frequency
+		return true;
+	}
+#endif
+#if CONFIG_DMR_TRUNK
+	if (v->t3.on && v->ch.mode == RADIO_MODE_DMR) {
+		*hz = v->ch.rx_hz;	// the engine retunes the channel: the TSCC held or tried, or the payload channel
+		*vc = v->t3.state == T3_FOLLOW;
+		return true;
+	}
+#endif
+	return false;
+}
+
+uint16_t ui_p25_nac(const radio_view_t *v)
+{
+#if CONFIG_P25
+	if (v->p25.rx_nac == P25_NAC_ANY && v->p25.heard_nac != P25_NAC_ANY)
+		return v->p25.heard_nac;
+	return v->p25.rx_nac;
+#else
+	(void)v;
+	return 0;
+#endif
+}
+
+// A trunked channel's receiver: the control channel's frequency bare ("453.6250": DMR's chips already say CC for the
+// color code), the voice channel's marked "VC 451.2500"
+static void sb_trunk_hz(sbuf_t *b, uint32_t hz, bool vc)
+{
+	if (vc)
+		sb_str(b, "VC ");
+	sb_freq(b, hz);
+}
+
 // W2WFP (w2wfp.md 32): the channel's title. In a trunked talk group scan, while another of the scan's groups is heard,
 // that group's channel, so the title says what is heard (the scan runs on one channel)
 const char *ui_title(const radio_view_t *v)
@@ -1699,6 +1750,23 @@ static const char *m17_codec_time(const radio_view_t *v)
 static void draw_chips_t3(const radio_view_t *v);
 #endif
 
+// N2UGS: a trunked channel's receiver after the chips, "453.6250" or "VC 451.2500" (ui_trunk_hz), when it fits
+// whole (a frequency is never cut short). Returns the x after it
+static int draw_chip_trunk_hz(const font_t *f, int x, int y, int w, const radio_view_t *v)
+{
+	uint32_t hz;
+	bool vc;
+	if (!ui_trunk_hz(v, &hz, &vc))
+		return x;
+	char buf[20];
+	sbuf_t b;
+	sb_init(&b, buf, sizeof buf);
+	sb_trunk_hz(&b, hz, vc);
+	if (x + gfx_text_width(f, buf) > w)
+		return x;
+	return gfx_text(f, x, y, buf, vc ? ui_col.rx : ui_col.fg) + f->w;
+}
+
 // P25, NXDN and YSF: the digital monitor chip, as DMR's chips draw it (the hear all latch is one view field for every mode).
 // Drawn before the NAC or RAN, which a narrow panel has no room for: the monitor is the state the user must see.
 // Returns the x after it
@@ -1824,10 +1892,11 @@ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
 #if CONFIG_P25
 		sb_init(&b, buf, sizeof buf);
 		sb_str(&b, "NAC ");
-		sb_hex(&b, v->p25.rx_nac, 3);
+		sb_hex(&b, ui_p25_nac(v), 3);
 		if (x + gfx_text_width(f, buf) <= w)
-			gfx_text(f, x, y, buf, ui_col.fg);
+			x = gfx_text(f, x, y, buf, ui_col.fg) + f->w;
 #endif
+		x = draw_chip_trunk_hz(f, x, y, w, v);
 		return;
 	}
 	if (v->ch.mode == RADIO_MODE_NXDN) {
@@ -1842,8 +1911,9 @@ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
 		sb_u32(&b, v->nxdn.tx_ran, 1);
 		sb_str(&b, (v->nxdn.flags & RADIO_NXDN_9600) != 0 ? " 9600" : " 4800");
 		if (x + gfx_text_width(f, buf) <= w)
-			gfx_text(f, x, y, buf, ui_col.fg);
+			x = gfx_text(f, x, y, buf, ui_col.fg) + f->w;
 #endif
+		x = draw_chip_trunk_hz(f, x, y, w, v);
 		return;
 	}
 	if (v->ch.mode == RADIO_MODE_YSF) {
@@ -2381,16 +2451,28 @@ static void draw_chips_t3(const radio_view_t *v)
 	bool warn;
 	const char *st = t3_state_word(v, &warn);
 	const char *pw = ui_power_name(v->power, v->ch.tx_hz);
-	int room = gfx_width() - gfx_text_width(f, st) - gfx_text_width(f, pw) - 2 * f->w;
+	// N2UGS: where the receiver is, the TSCC or "VC" and the payload channel, last: the system's name gives way to it
+	char hzs[20] = "";
+	uint32_t hz;
+	bool vc = false;
+	if (ui_trunk_hz(v, &hz, &vc)) {
+		sbuf_t b;
+		sb_init(&b, hzs, sizeof hzs);
+		sb_trunk_hz(&b, hz, vc);
+	}
+	int hz_w = hzs[0] ? gfx_text_width(f, hzs) + f->w : 0;
+	int room = gfx_width() - gfx_text_width(f, st) - gfx_text_width(f, pw) - 2 * f->w - hz_w;
 	char fit[CODEPLUG_NAME_LEN + 4];
 	int x = 0;
-	if (room > 0) {
+	if (room > 3 * f->w) {	// a name cut to less than a few letters says nothing: leave it out
 		gfx_text_fit(f, name, room, fit, sizeof fit);
 		x = gfx_text(f, x, L->chips_y, fit, ui_col.fg) + f->w;
 	}
 	x = gfx_text(f, x, L->chips_y, st, warn ? ui_col.warn : ui_col.fg) + f->w;
 	if (x + gfx_text_width(f, pw) <= gfx_width())
-		gfx_text(f, x, L->chips_y, pw, ui_col.fg);
+		x = gfx_text(f, x, L->chips_y, pw, ui_col.fg) + f->w;
+	if (hzs[0] && x + gfx_text_width(f, hzs) <= gfx_width())
+		gfx_text(f, x, L->chips_y, hzs, vc ? ui_col.rx : ui_col.fg);
 }
 #endif
 
@@ -5925,7 +6007,7 @@ void ui_w2_facts(const radio_view_t *v, const ui_state_t *s, ui_w2_facts_t *f)
 	if (v->ch.mode == RADIO_MODE_P25) {
 		sb_init(&b, l, sizeof f->info_l);
 		sb_str(&b, "NAC ");
-		sb_hex(&b, v->p25.rx_nac, 3);	// as the standard Home's chip (F7E: any)
+		sb_hex(&b, ui_p25_nac(v), 3);	// as the standard Home's chip (F7E: the one heard)
 		talk = v->p25.talk;
 		talk_group = (v->p25.flags & RADIO_P25_TALK_UNIT) == 0;
 	}

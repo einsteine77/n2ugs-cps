@@ -313,6 +313,12 @@ void ui_draw_emergency(const radio_view_t *v, const ui_state_t *s, uint32_t id, 
 // W2WFP (w2wfp.md 32): the channel's title as Home shows it: in a trunked talk group scan, the scan's channel of the
 // group heard while it is heard, else the channel's name
 const char *ui_title(const radio_view_t *v);
+// N2UGS: on a trunked channel that is running (P25, NXDN Type-C, DMR Tier III), where its receiver really is: *hz the
+// control channel held or tried (shown bare), or the voice channel (*vc true, shown "VC ..."); false on any other channel
+bool ui_trunk_hz(const radio_view_t *v, uint32_t *hz, bool *vc);
+// N2UGS: a P25 channel's NAC as Home shows it: the one set, or for a channel set to any (F7E) the NAC actually heard
+// (a call's, now or since the channel came up, or a trunked channel's control channel), F7E until one is
+uint16_t ui_p25_nac(const radio_view_t *v);
 #if CONFIG_W2_STYLES
 // W2WFP display styles (docs/spec/w2wfp.md 30): Home drawn as a one-channel radio of another kind, in the light
 // (Bright mode) or dark (Dark mode) theme. Standard is the Home above, untouched

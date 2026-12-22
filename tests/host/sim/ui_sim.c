@@ -36,10 +36,13 @@
 //   chkind:<n>,p25|nxdn|ysf|dstar|m17 sets the kind of stored channel n (as enabled in the build)
 //   t3solo              (after t3) the channel on view: listen-only trunked, RX list 1; Up / Down step the talk target
 //   gpson               the GPS setting on (wait a second for Home to read the fix)
-//   t3call:<tg>         a group call followed on talkgroup tg (0: back on the TSCC); t3alone: the target picked alone;
+//   t3call:<tg>[,<hz>]  a group call followed on talkgroup tg (0: back on the TSCC), the channel retuned to hz;
+//                       t3alone: the target picked alone;
 //                       t3one: the channel on view without an RX group list
-//   p25t:<state>[,<tg>] the channel on view is a trunked P25 one (CONFIG_P25_TRUNK builds), its follower in state
-//                       1 finding the system, 2 on the control channel, 3 following talk group tg
+//   p25t:<state>[,<tg>[,<hz>]] the channel on view is a trunked P25 one (CONFIG_P25_TRUNK builds), its follower in
+//                       state 1 finding the system, 2 on the control channel, 3 following talk group tg; hz where the
+//                       follower has the receiver (the control or voice channel). p25heard:<hex> the NAC heard
+//   nxdnt:<hz>          a running NXDN Type-C trunked channel: 0 on its control channel, else on the voice channel hz
 //   rx:<src>,<dst>,g|p[,name]   a DMR call starts (g = group, p = private to us); rxend ends it
 //   call:<src>,<dst>,g|p        a 2 s call, then 1 s of quiet
 //   msg:<src>,<text>    a text message arrives (_ = space); alert:<src>; emergency:<src>; privcall:<src>
@@ -3070,6 +3073,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 #if CONFIG_P25
 	memset(&view.p25, 0, sizeof view.p25);
 	view.p25.tx_nac = view.p25.rx_nac = 0x293;	// the P25 settings' defaults (radio_p25.c): NAC 293, talk group 1
+	view.p25.heard_nac = 0xF7Eu;			// none heard yet (P25_NAC_ANY)
 	view.p25.talk = 1;
 #endif
 #if CONFIG_YSF
@@ -3837,8 +3841,11 @@ static bool run_token(char *t, char *err, size_t len)
 		return true;
 	}
 	if (strcmp(t, "t3call") == 0 && arg != NULL) {	// N2UGS: a group call followed on talkgroup n (0: back on the TSCC)
-		view.t3.call_tg = (uint32_t)strtoul(arg, NULL, 10);
+		char *end;
+		view.t3.call_tg = (uint32_t)strtoul(arg, &end, 10);
 		view.t3.state = view.t3.call_tg ? T3_FOLLOW : T3_CAMPED;
+		if (*end == ',')	// N2UGS: t3call:<tg>,<hz>: the engine retunes the channel (the payload, or the TSCC)
+			view.ch.rx_hz = (uint32_t)strtoul(end + 1, NULL, 10);
 		changed();
 		advance(200);
 		return true;
@@ -4101,6 +4108,7 @@ static bool run_token(char *t, char *err, size_t len)
 			return false;
 		}
 		view.p25.nac = view.p25.rx_nac = (uint16_t)nac;
+		view.p25.heard_nac = 0xF7Eu;	// another channel: nothing heard on it yet
 		view.p25.talk = tg;
 		changed();
 		return true;
@@ -4198,7 +4206,7 @@ static bool run_token(char *t, char *err, size_t len)
 			(kind == 'e' || kind == 'o' ? 0 : RADIO_P25_PLAYED));
 		view.p25.src = src;
 		view.p25.dst = dst;
-		view.p25.nac = 0x2a7;
+		view.p25.nac = view.p25.heard_nac = 0x2a7;	// as radio_p25_poll: the NAC heard stays after the call
 		view.state = RS_RX;
 		view.rssi_dbm = -84;
 		changed();
@@ -4207,8 +4215,8 @@ static bool run_token(char *t, char *err, size_t len)
 	}
 #if CONFIG_P25_TRUNK
 	if (strcmp(t, "p25t") == 0) {
-		unsigned st = 0, tg = 0;
-		if (arg == NULL || sscanf(arg, "%u,%u", &st, &tg) < 1 || st > RADIO_P25_TRUNK_VOICE) {
+		unsigned st = 0, tg = 0, hz = 0;
+		if (arg == NULL || sscanf(arg, "%u,%u,%u", &st, &tg, &hz) < 1 || st > RADIO_P25_TRUNK_VOICE) {
 			snprintf(err, len, "bad %s", t);
 			return false;
 		}
@@ -4218,11 +4226,18 @@ static bool run_token(char *t, char *err, size_t len)
 		view.p25.flags = RADIO_P25_ON;
 		view.p25.trunk = (uint8_t)st;
 		view.p25.dst = tg;
+		view.p25.tuned_hz = hz;		// N2UGS: where the follower has the receiver (0: not known)
 		changed();
 		advance(100);
 		return true;
 	}
 #endif
+	if (strcmp(t, "p25heard") == 0 && arg != NULL) {	// N2UGS: the NAC heard (hex), as a trunked control channel's
+		view.p25.heard_nac = (uint16_t)strtoul(arg, NULL, 16);
+		changed();
+		advance(100);
+		return true;
+	}
 	if (strcmp(t, "p25rxend") == 0) {
 		view.p25.flags &= (uint8_t)~(RADIO_P25_RX | RADIO_P25_PLAYED | RADIO_P25_ENC);
 		view.state = RS_IDLE;
@@ -4233,6 +4248,19 @@ static bool run_token(char *t, char *err, size_t len)
 	}
 #endif
 #if CONFIG_NXDN
+	if (strcmp(t, "nxdnt") == 0 && arg != NULL) {	// N2UGS: a running Type-C trunked channel; hz 0 on the control
+		unsigned hz = 0;				// channel, else on the voice channel at hz
+		if (sscanf(arg, "%u", &hz) != 1)
+			return false;
+		view.ch.mode = RADIO_MODE_NXDN;
+		view.nxdn.flags |= RADIO_NXDN_ON;
+		view.nxdn.trunk = RADIO_NXDN_TRUNK_ALL;
+		view.nxdn.tstate = hz ? RADIO_NXDN_TS_VOICE : RADIO_NXDN_TS_CONTROL;
+		view.nxdn.voice_hz = hz;
+		changed();
+		advance(100);
+		return true;
+	}
 	if (strcmp(t, "nxdnrx") == 0 && arg != NULL) {
 		unsigned ran, dst;
 		if (sscanf(arg, "%u,%u", &ran, &dst) != 2 || ran > 63)
