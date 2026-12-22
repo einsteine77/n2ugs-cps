@@ -2,6 +2,156 @@
  "about": "What's new, newest first. The site shows the first entry once to each visitor (static/js/whatsnew.js); the What's new button shows it again. Add an entry with each firmware or CPS release.",
  "releases": [
   {
+   "id": "2026.12.22-cp33",
+   "date": "2026-12-22",
+   "firmware": "2026.12.22-cp33-n2ugs",
+   "cps": "2026.12.22",
+   "en": {
+    "title": "N2UGS Firmware cp33: DTMF paging, Default power, zone carousel fix",
+    "firmware": [
+     "DTMF paging: a fire tone department can be paged by a DTMF code (3-8 digits) instead of two tones. A match on a channel watching it gives the same Fire/EMS PAGE banner and alert.",
+     "New setting Settings > Talk & listen > Default power: the power of every channel set to Radio Default (L-, L, M, M+, H). Before, those channels always used L.",
+     "P1 / P2 zone changes now skip a zone the radio can't use (for example a 6 m zone with RX past bands off), so the zones go all the way round; the pop-up names the zone you land on."
+    ],
+    "cps": [
+     "Fire tones: a DTMF code column for DTMF pages, with checks; Play sounds the code."
+    ],
+    "note": "Enter DTMF pages in the Codeplug editor's fire tone list and write the radio after updating the firmware."
+   },
+   "es": {
+    "title": "Firmware N2UGS cp33: aviso DTMF, potencia predeterminada, carrusel de zonas corregido",
+    "firmware": [
+     "Aviso por DTMF: un departamento de tonos de bomberos puede avisarse con un código DTMF (3 a 8 dígitos) en lugar de dos tonos. Al coincidir en un canal que lo vigila, aparece el mismo aviso Fire/EMS PAGE con su alerta.",
+     "Nuevo ajuste Settings > Talk & listen > Default power: la potencia de los canales con potencia Radio Default (L-, L, M, M+, H). Antes esos canales usaban siempre L.",
+     "Cambiar de zona con P1 / P2 ahora salta una zona que la radio no puede usar (por ejemplo una zona de 6 m con RX past bands desactivado), así las zonas dan la vuelta completa; el aviso nombra la zona a la que llegas."
+    ],
+    "cps": [
+     "Tonos de bomberos: columna de código DTMF para avisos DTMF, con comprobaciones; Reproducir hace sonar el código."
+    ],
+    "note": "Introduce los avisos DTMF en la lista de tonos de bomberos del editor de codeplug y escribe la radio después de actualizar el firmware."
+   },
+   "pl": {
+    "title": "N2UGS Firmware cp33: alarmowanie DTMF, domyślna moc, poprawione przełączanie stref",
+    "firmware": [
+     "Alarmowanie DTMF: jednostkę z listy tonów straży można alarmować kodem DTMF (3–8 cyfr) zamiast dwóch tonów. Trafienie na kanale, który ją nasłuchuje, daje ten sam baner Fire/EMS PAGE i alarm.",
+     "Nowe ustawienie Settings > Talk & listen > Default power: moc kanałów ustawionych na Radio Default (L-, L, M, M+, H). Wcześniej te kanały zawsze używały L.",
+     "Zmiana strefy przyciskami P1 / P2 pomija teraz strefę, której radiotelefon nie może użyć (np. strefę 6 m przy wyłączonym RX past bands), więc strefy przechodzą w kółko; komunikat podaje strefę docelową."
+    ],
+    "cps": [
+     "Tony straży: kolumna kodu DTMF dla alarmowania DTMF, ze sprawdzaniem; Odtwórz gra kod."
+    ],
+    "note": "Wpisz alarmowania DTMF na liście tonów straży w edytorze codeplugu i zapisz radiotelefon po aktualizacji firmware."
+   },
+   "fr": {
+    "title": "Firmware N2UGS cp33 : appel DTMF, puissance par défaut, carrousel des zones corrigé",
+    "firmware": [
+     "Appel par DTMF : un service des tonalités pompiers peut être appelé par un code DTMF (3 à 8 chiffres) au lieu de deux tonalités. Une correspondance sur un canal qui le surveille affiche la même bannière Fire/EMS PAGE avec l'alerte.",
+     "Nouveau réglage Settings > Talk & listen > Default power : la puissance des canaux réglés sur Radio Default (L-, L, M, M+, H). Avant, ces canaux utilisaient toujours L.",
+     "Le changement de zone avec P1 / P2 saute désormais une zone que la radio ne peut pas utiliser (par exemple une zone 6 m avec RX past bands désactivé), les zones font donc tout le tour ; le message indique la zone atteinte."
+    ],
+    "cps": [
+     "Tonalités pompiers : colonne de code DTMF pour les appels DTMF, avec vérifications ; Lire joue le code."
+    ],
+    "note": "Saisissez les appels DTMF dans la liste des tonalités pompiers de l'éditeur de codeplug et écrivez la radio après la mise à jour du firmware."
+   },
+   "ru": {
+    "title": "N2UGS Firmware cp33: вызов DTMF, мощность по умолчанию, исправлена прокрутка зон",
+    "firmware": [
+     "Вызов DTMF: подразделение в списке пожарных тонов можно вызывать кодом DTMF (3–8 цифр) вместо двух тонов. Совпадение на канале, который его слушает, даёт тот же баннер Fire/EMS PAGE и сигнал.",
+     "Новая настройка Settings > Talk & listen > Default power: мощность каналов с мощностью Radio Default (L-, L, M, M+, H). Раньше такие каналы всегда работали на L.",
+     "Смена зоны кнопками P1 / P2 теперь пропускает зону, которую радиостанция не может использовать (например зону 6 м при выключенном RX past bands), и зоны идут по кругу; сообщение называет зону, на которую вы попали."
+    ],
+    "cps": [
+     "Пожарные тоны: столбец кода DTMF для вызовов DTMF, с проверками; «Воспроизвести» проигрывает код."
+    ],
+    "note": "Введите вызовы DTMF в списке пожарных тонов в редакторе кодплага и запишите радиостанцию после обновления прошивки."
+   },
+   "de": {
+    "title": "N2UGS Firmware cp33: DTMF-Alarmierung, Standardleistung, Zonenkarussell behoben",
+    "firmware": [
+     "DTMF-Alarmierung: eine Abteilung der Feuerwehr-Alarmierung kann statt mit zwei Tönen mit einem DTMF-Code (3 bis 8 Ziffern) alarmiert werden. Ein Treffer auf einem Kanal, der sie überwacht, zeigt dasselbe Fire/EMS-PAGE-Banner mit Alarm.",
+     "Neue Einstellung Settings > Talk & listen > Default power: die Leistung aller Kanäle mit Radio Default (L-, L, M, M+, H). Bisher nutzten diese Kanäle immer L.",
+     "Der Zonenwechsel mit P1 / P2 überspringt jetzt eine Zone, die das Funkgerät nicht nutzen kann (etwa eine 6-m-Zone bei ausgeschaltetem RX past bands), so laufen die Zonen ganz herum; die Meldung nennt die erreichte Zone."
+    ],
+    "cps": [
+     "Feuerwehr-Alarmierung: Spalte für den DTMF-Code mit Prüfungen; Abspielen spielt den Code."
+    ],
+    "note": "Tragen Sie DTMF-Alarmierungen in der Feuerwehrton-Liste des Codeplug-Editors ein und schreiben Sie das Funkgerät nach dem Firmware-Update."
+   },
+   "it": {
+    "title": "Firmware N2UGS cp33: chiamata DTMF, potenza predefinita, carosello delle zone corretto",
+    "firmware": [
+     "Chiamata DTMF: un reparto dei toni dei vigili del fuoco può essere chiamato con un codice DTMF (da 3 a 8 cifre) invece di due toni. Una corrispondenza su un canale che lo ascolta mostra lo stesso avviso Fire/EMS PAGE con l'allarme.",
+     "Nuova impostazione Settings > Talk & listen > Default power: la potenza dei canali impostati su Radio Default (L-, L, M, M+, H). Prima quei canali usavano sempre L.",
+     "Il cambio di zona con P1 / P2 ora salta una zona che la radio non può usare (per esempio una zona dei 6 m con RX past bands spento), così le zone fanno il giro completo; il messaggio indica la zona raggiunta."
+    ],
+    "cps": [
+     "Toni dei vigili del fuoco: colonna del codice DTMF per le chiamate DTMF, con controlli; Riproduci suona il codice."
+    ],
+    "note": "Inserisci le chiamate DTMF nella lista dei toni dei vigili del fuoco dell'editor del codeplug e scrivi la radio dopo aver aggiornato il firmware."
+   },
+   "pt": {
+    "title": "N2UGS Firmware cp33: acionamento DTMF, potência padrão, carrossel de zonas corrigido",
+    "firmware": [
+     "Acionamento por DTMF: um departamento dos tons de bombeiros pode ser acionado por um código DTMF (3 a 8 dígitos) em vez de dois tons. Uma correspondência num canal que o monitora mostra o mesmo aviso Fire/EMS PAGE com o alerta.",
+     "Nova configuração Settings > Talk & listen > Default power: a potência dos canais com potência Radio Default (L-, L, M, M+, H). Antes esses canais usavam sempre L.",
+     "Trocar de zona com P1 / P2 agora pula uma zona que o rádio não pode usar (por exemplo uma zona de 6 m com RX past bands desligado), então as zonas dão a volta completa; o aviso mostra a zona em que você chegou."
+    ],
+    "cps": [
+     "Tons de bombeiros: coluna de código DTMF para acionamentos DTMF, com verificações; Tocar reproduz o código."
+    ],
+    "note": "Cadastre os acionamentos DTMF na lista de tons de bombeiros do editor de codeplug e grave o rádio depois de atualizar o firmware."
+   },
+   "sr": {
+    "title": "N2UGS Firmware cp33: DTMF pozivanje, podrazumevana snaga, ispravljen karusel zona",
+    "firmware": [
+     "DTMF pozivanje: jedinica sa liste vatrogasnih tonova može da se pozove DTMF kodom (3 do 8 cifara) umesto dva tona. Poklapanje na kanalu koji je prati daje isti Fire/EMS PAGE baner i alarm.",
+     "Novo podešavanje Settings > Talk & listen > Default power: snaga svih kanala podešenih na Radio Default (L-, L, M, M+, H). Ranije su ti kanali uvek koristili L.",
+     "Promena zone tasterima P1 / P2 sada preskače zonu koju radio-stanica ne može da koristi (na primer zonu od 6 m kada je RX past bands isključen), pa zone idu ukrug; poruka navodi zonu u koju ste stigli."
+    ],
+    "cps": [
+     "Vatrogasni tonovi: kolona za DTMF kod za DTMF pozive, sa proverama; Pusti reprodukuje kod."
+    ],
+    "note": "Unesite DTMF pozive u listu vatrogasnih tonova u editoru kodpluga i upišite radio-stanicu posle ažuriranja firmvera."
+   },
+   "el": {
+    "title": "N2UGS Firmware cp33: κλήση DTMF, προεπιλεγμένη ισχύς, διορθωμένη εναλλαγή ζωνών",
+    "firmware": [
+     "Κλήση DTMF: ένα τμήμα των πυροσβεστικών τόνων μπορεί να καλείται με κωδικό DTMF (3 έως 8 ψηφία) αντί για δύο τόνους. Ένα ταίριασμα σε κανάλι που το παρακολουθεί δίνει το ίδιο banner Fire/EMS PAGE και ειδοποίηση.",
+     "Νέα ρύθμιση Settings > Talk & listen > Default power: η ισχύς των καναλιών με ισχύ Radio Default (L-, L, M, M+, H). Πριν, αυτά τα κανάλια χρησιμοποιούσαν πάντα L.",
+     "Η αλλαγή ζώνης με P1 / P2 παραλείπει πλέον μια ζώνη που ο ασύρματος δεν μπορεί να χρησιμοποιήσει (π.χ. ζώνη 6 m με το RX past bands κλειστό), έτσι οι ζώνες κάνουν πλήρη κύκλο· το μήνυμα δείχνει τη ζώνη όπου φτάσατε."
+    ],
+    "cps": [
+     "Πυροσβεστικοί τόνοι: στήλη κωδικού DTMF για κλήσεις DTMF, με ελέγχους· η Αναπαραγωγή παίζει τον κωδικό."
+    ],
+    "note": "Καταχωρίστε τις κλήσεις DTMF στη λίστα πυροσβεστικών τόνων του επεξεργαστή codeplug και γράψτε τον ασύρματο μετά την ενημέρωση του firmware."
+   },
+   "fil": {
+    "title": "N2UGS Firmware cp33: DTMF paging, Default power, ayos na zone carousel",
+    "firmware": [
+     "DTMF paging: ang isang department sa fire tone list ay puwedeng i-page gamit ang DTMF code (3 hanggang 8 digit) sa halip na dalawang tono. Kapag tumugma sa channel na nagbabantay nito, lalabas ang parehong Fire/EMS PAGE banner at alerto.",
+     "Bagong setting Settings > Talk & listen > Default power: ang power ng lahat ng channel na naka-Radio Default (L-, L, M, M+, H). Dati, laging L ang gamit ng mga channel na ito.",
+     "Nilalaktawan na ng pagpalit ng zone gamit ang P1 / P2 ang zone na hindi magagamit ng radyo (halimbawa, 6 m zone kapag naka-off ang RX past bands), kaya umiikot nang buo ang mga zone; ipinapakita ng pop-up ang zone na napuntahan."
+    ],
+    "cps": [
+     "Fire tones: column para sa DTMF code ng DTMF pages, may mga check; pinapatugtog ng Play ang code."
+    ],
+    "note": "Ilagay ang DTMF pages sa fire tone list ng Codeplug editor at isulat sa radyo pagkatapos i-update ang firmware."
+   },
+   "ms": {
+    "title": "N2UGS Firmware cp33: panggilan DTMF, kuasa lalai, karusel zon dibaiki",
+    "firmware": [
+     "Panggilan DTMF: jabatan dalam senarai ton bomba boleh dipanggil dengan kod DTMF (3 hingga 8 digit) dan bukan dua ton. Padanan pada saluran yang memantaunya memaparkan sepanduk Fire/EMS PAGE dan amaran yang sama.",
+     "Tetapan baharu Settings > Talk & listen > Default power: kuasa semua saluran yang ditetapkan kepada Radio Default (L-, L, M, M+, H). Sebelum ini saluran tersebut sentiasa menggunakan L.",
+     "Pertukaran zon dengan P1 / P2 kini melangkau zon yang tidak boleh digunakan oleh radio (contohnya zon 6 m apabila RX past bands dimatikan), jadi zon berpusing sepenuhnya; mesej menamakan zon yang dicapai."
+    ],
+    "cps": [
+     "Ton bomba: lajur kod DTMF untuk panggilan DTMF, dengan semakan; Main membunyikan kod."
+    ],
+    "note": "Masukkan panggilan DTMF dalam senarai ton bomba editor codeplug dan tulis ke radio selepas mengemas kini perisian tegar."
+   }
+  },
+  {
    "id": "2026.12.21-cp32",
    "date": "2026-12-21",
    "firmware": "2026.12.21-cp32-n2ugs",
