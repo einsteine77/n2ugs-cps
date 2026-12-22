@@ -7355,6 +7355,7 @@ static void test_p25_rx(void)
 	CHECK(strstr(buf, "p25.tx=0\np25.rx_work_us=1000\np25.rx_span_us=20000\n") != NULL);	// the provider's load
 	run(300);				// noise: no call
 	CHECK(sm.view.state == RS_IDLE && !hw.led[LED_GREEN] && !aud.started);
+	CHECK(v->heard_nac == P25_NAC_ANY && v->tuned_hz == 0);	// N2UGS: no NAC heard yet, not trunked
 
 	// A group call on our NAC: received and played (rx_tgid 0: every call of the NAC)
 	far_begin(P25_NAC_DEFAULT, 1001, false, 77);
@@ -7395,9 +7396,11 @@ static void test_p25_rx(void)
 	far_tx = true;
 	run(600);
 	CHECK(sm.view.state == RS_RX && v->nac == 0x123 && v->src == 1002);
+	CHECK(v->heard_nac == 0x123);		// N2UGS: Home shows the NAC heard on an any-NAC channel
 	p25_engine_tx_stop(&far_eng);
 	run(600);
 	CHECK(sm.view.state == RS_IDLE);
+	CHECK(v->heard_nac == 0x123);		// ... and keeps it after the call
 
 	// The selective squelch: only talk group 5 and calls to us. A call to 77 is shown, not played
 	s.rx_nac = P25_NAC_DEFAULT;
@@ -8687,6 +8690,8 @@ static void test_p25_trunk(void)
 	CHECK(hw.rx_hz == TS_CC1 && hw.rx_bw == RADIO_BW_12K5);
 	run(1500);
 	CHECK(v->trunk == RADIO_P25_TRUNK_CONTROL && hw.rx_hz == TS_CC1 && sm.view.state == RS_IDLE);
+	// N2UGS: Home's facts: the control channel held, and its NAC (the channel's own record names neither)
+	CHECK(v->tuned_hz == TS_CC1 && v->heard_nac == TS_NAC);
 	p25t_view_text(buf, sizeof buf);
 	CHECK(strstr(buf, "p25t.built=1\np25t.on=1\np25t.state=2\np25t.cc=0\n") != NULL);
 	CHECK(strstr(buf, "p25t.nac=659\np25t.wacn=781824\np25t.sysid=755\np25t.rfss=1\np25t.site=7\n") != NULL);
@@ -8734,9 +8739,11 @@ static void test_p25_trunk(void)
 	far_tx = true;
 	run(600);
 	CHECK(hw.rx_hz == TS_VOICE && v->trunk == RADIO_P25_TRUNK_VOICE && (v->flags & RADIO_P25_PLAYED) && v->dst == 201);
+	CHECK(v->tuned_hz == TS_VOICE);		// N2UGS: Home shows "VC" and the voice channel
 	p25_engine_tx_stop(&far_eng);
 	run(2100);	// no reply this time: back after the wait
 	CHECK(!far_tx && hw.rx_hz == TS_CC1 && v->trunk == RADIO_P25_TRUNK_CONTROL && sm.view.state == RS_IDLE);
+	CHECK(v->tuned_hz == TS_CC1 && v->heard_nac == TS_NAC);	// N2UGS: back on the control channel
 	p25VoiceGetStats(&vs);
 	radio_p25_stats(&st);
 	CHECK(vs.rx_calls == 2 && vs.rx_in > 0 && st.trunk_retunes >= 2 && st.trunk_untuned == 0 && st.tx_calls == 0);
@@ -10527,6 +10534,7 @@ static void test_nxdn_trunk_rx_only(void)
 	CHECK(sm.view.ch.rx_hz == 851000000 && sm.view.ch.tx_hz == 851000000);
 	CHECK(radio_nxdn_trunked() && !radio_nxdn_trunk_tx());
 	CHECK(sm.view.nxdn.tstate == RADIO_NXDN_TS_CONTROL);
+	CHECK(sm.view.nxdn.voice_hz == 0);	// N2UGS: on the control channel: Home shows no "VC"
 	int before = hw.tx_calls;
 	req(RREQ_PTT, 1);
 	CHECK(sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_RX_ONLY);
