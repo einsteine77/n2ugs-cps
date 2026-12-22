@@ -2,6 +2,168 @@
  "about": "What's new, newest first. The site shows the first entry once to each visitor (static/js/whatsnew.js); the What's new button shows it again. Add an entry with each firmware or CPS release.",
  "releases": [
   {
+   "id": "2026.12.21-cp32",
+   "date": "2026-12-21",
+   "firmware": "2026.12.21-cp32-n2ugs",
+   "cps": "2026.12.21",
+   "en": {
+    "title": "N2UGS Firmware cp32: RX lists of 128 talkgroups, real CC/VC frequency and NAC",
+    "firmware": [
+     "RX group lists hold up to 128 talkgroups (was 32).",
+     "Trunked channels show where the radio is really tuned: the control channel in use (alternates included) and, during a call, \"VC\" and the voice channel frequency. P25, NXDN and DMR Tier III.",
+     "P25 channels set to NAC F7E (any) show the NAC actually heard, and trunked channels show the control channel's NAC.",
+     "P25 trunked channels have a Follow every group On/Off row in the radio's channel editor."
+    ],
+    "cps": [
+     "RX group lists of up to 128 talkgroups. A long list uses up to 4 of the 76 list slots; qdmr and older firmware see the extra slots as separate lists."
+    ],
+    "note": "Build long RX lists in the Codeplug editor and write the radio after updating the firmware. DMR Tier III follows up to 32 talkgroups of a list."
+   },
+   "es": {
+    "title": "Firmware N2UGS cp32: listas RX de 128 grupos, frecuencia real de CC/VC y NAC",
+    "firmware": [
+     "Las listas de grupos RX admiten hasta 128 grupos de conversación (antes 32).",
+     "Los canales troncales muestran dónde está sintonizada la radio de verdad: el canal de control en uso (incluidos los alternativos) y, durante una llamada, \"VC\" y la frecuencia del canal de voz. P25, NXDN y DMR Tier III.",
+     "Los canales P25 con NAC F7E (cualquiera) muestran el NAC recibido de verdad, y los troncales muestran el NAC del canal de control.",
+     "Los canales troncales P25 tienen una fila Follow every group (activado/desactivado) en el editor de canales de la radio."
+    ],
+    "cps": [
+     "Listas de grupos RX de hasta 128 grupos. Una lista larga usa hasta 4 de las 76 posiciones de lista; qdmr y el firmware anterior ven las posiciones extra como listas separadas."
+    ],
+    "note": "Crea las listas RX largas en el editor de codeplug y escribe la radio después de actualizar el firmware. DMR Tier III sigue hasta 32 grupos de una lista."
+   },
+   "pl": {
+    "title": "N2UGS Firmware cp32: listy RX do 128 grup, rzeczywista częstotliwość CC/VC i NAC",
+    "firmware": [
+     "Listy grup RX mieszczą do 128 grup rozmównych (wcześniej 32).",
+     "Kanały trankingowe pokazują, gdzie radiotelefon jest naprawdę dostrojony: używany kanał kontrolny (także zapasowe), a podczas połączenia \"VC\" i częstotliwość kanału głosowego. P25, NXDN i DMR Tier III.",
+     "Kanały P25 z NAC F7E (dowolny) pokazują faktycznie odebrany NAC, a trankingowe NAC kanału kontrolnego.",
+     "Kanały trankingowe P25 mają w edytorze kanałów radiotelefonu wiersz Follow every group (wł./wył.)."
+    ],
+    "cps": [
+     "Listy grup RX do 128 grup. Długa lista zajmuje do 4 z 76 miejsc na listy; qdmr i starsze firmware widzą dodatkowe miejsca jako osobne listy."
+    ],
+    "note": "Twórz długie listy RX w edytorze codeplugu i zapisz radiotelefon po aktualizacji firmware. DMR Tier III śledzi do 32 grup z listy."
+   },
+   "fr": {
+    "title": "Firmware N2UGS cp32 : listes RX de 128 groupes, fréquence réelle CC/VC et NAC",
+    "firmware": [
+     "Les listes de groupes RX contiennent jusqu'à 128 groupes de conversation (32 auparavant).",
+     "Les canaux à ressources partagées affichent où la radio est vraiment calée : le canal de contrôle utilisé (alternatifs compris) et, pendant un appel, « VC » et la fréquence du canal vocal. P25, NXDN et DMR Tier III.",
+     "Les canaux P25 réglés sur le NAC F7E (tous) affichent le NAC réellement reçu, et les canaux à ressources partagées le NAC du canal de contrôle.",
+     "Les canaux P25 à ressources partagées ont une ligne Follow every group (activé/désactivé) dans l'éditeur de canaux de la radio."
+    ],
+    "cps": [
+     "Listes de groupes RX jusqu'à 128 groupes. Une longue liste occupe jusqu'à 4 des 76 emplacements de liste ; qdmr et les anciens firmwares voient les emplacements supplémentaires comme des listes distinctes."
+    ],
+    "note": "Créez les longues listes RX dans l'éditeur de codeplug et écrivez la radio après la mise à jour du firmware. Le DMR Tier III suit jusqu'à 32 groupes d'une liste."
+   },
+   "ru": {
+    "title": "N2UGS Firmware cp32: списки RX до 128 групп, реальная частота CC/VC и NAC",
+    "firmware": [
+     "Списки групп приёма вмещают до 128 разговорных групп (было 32).",
+     "Транковые каналы показывают, где радиостанция на самом деле настроена: используемый канал управления (включая резервные), а во время вызова — «VC» и частоту речевого канала. P25, NXDN и DMR Tier III.",
+     "Каналы P25 с NAC F7E (любой) показывают реально принятый NAC, а транковые — NAC канала управления.",
+     "У транковых каналов P25 в редакторе каналов радиостанции есть строка Follow every group (вкл./выкл.)."
+    ],
+    "cps": [
+     "Списки групп приёма до 128 групп. Длинный список занимает до 4 из 76 позиций списков; qdmr и старые прошивки видят дополнительные позиции как отдельные списки."
+    ],
+    "note": "Создавайте длинные списки RX в редакторе кодплага и записывайте радиостанцию после обновления прошивки. DMR Tier III следует не более чем за 32 группами списка."
+   },
+   "de": {
+    "title": "N2UGS Firmware cp32: RX-Listen mit 128 Sprechgruppen, echte CC/VC-Frequenz und NAC",
+    "firmware": [
+     "RX-Gruppenlisten fassen bis zu 128 Sprechgruppen (bisher 32).",
+     "Bündelfunkkanäle zeigen, wo das Funkgerät wirklich abgestimmt ist: den genutzten Kontrollkanal (Ausweichkanäle eingeschlossen) und während eines Rufs \"VC\" und die Frequenz des Sprachkanals. P25, NXDN und DMR Tier III.",
+     "P25-Kanäle mit NAC F7E (beliebig) zeigen den tatsächlich empfangenen NAC, Bündelfunkkanäle den NAC des Kontrollkanals.",
+     "P25-Bündelfunkkanäle haben im Kanaleditor des Funkgeräts eine Zeile Follow every group (Ein/Aus)."
+    ],
+    "cps": [
+     "RX-Gruppenlisten mit bis zu 128 Sprechgruppen. Eine lange Liste belegt bis zu 4 der 76 Listenplätze; qdmr und ältere Firmware sehen die zusätzlichen Plätze als eigene Listen."
+    ],
+    "note": "Legen Sie lange RX-Listen im Codeplug-Editor an und schreiben Sie das Funkgerät nach dem Firmware-Update. DMR Tier III folgt bis zu 32 Sprechgruppen einer Liste."
+   },
+   "it": {
+    "title": "Firmware N2UGS cp32: liste RX da 128 gruppi, frequenza reale CC/VC e NAC",
+    "firmware": [
+     "Le liste di gruppi RX contengono fino a 128 gruppi di conversazione (prima 32).",
+     "I canali trunking mostrano dove la radio è davvero sintonizzata: il canale di controllo in uso (alternativi compresi) e, durante una chiamata, \"VC\" e la frequenza del canale voce. P25, NXDN e DMR Tier III.",
+     "I canali P25 con NAC F7E (qualsiasi) mostrano il NAC realmente ricevuto, e quelli trunking il NAC del canale di controllo.",
+     "I canali P25 trunking hanno una riga Follow every group (attivo/disattivo) nell'editor dei canali della radio."
+    ],
+    "cps": [
+     "Liste di gruppi RX fino a 128 gruppi. Una lista lunga usa fino a 4 delle 76 posizioni di lista; qdmr e i firmware precedenti vedono le posizioni in più come liste separate."
+    ],
+    "note": "Crea le liste RX lunghe nell'editor del codeplug e scrivi la radio dopo aver aggiornato il firmware. Il DMR Tier III segue fino a 32 gruppi di una lista."
+   },
+   "pt": {
+    "title": "N2UGS Firmware cp32: listas RX de 128 grupos, frequência real de CC/VC e NAC",
+    "firmware": [
+     "As listas de grupos RX aceitam até 128 grupos de conversa (antes 32).",
+     "Canais troncalizados mostram onde o rádio está realmente sintonizado: o canal de controle em uso (incluindo os alternativos) e, durante uma chamada, \"VC\" e a frequência do canal de voz. P25, NXDN e DMR Tier III.",
+     "Canais P25 com NAC F7E (qualquer) mostram o NAC realmente recebido, e os troncalizados mostram o NAC do canal de controle.",
+     "Canais P25 troncalizados têm uma linha Follow every group (ligado/desligado) no editor de canais do rádio."
+    ],
+    "cps": [
+     "Listas de grupos RX de até 128 grupos. Uma lista longa usa até 4 das 76 posições de lista; o qdmr e firmwares antigos veem as posições extras como listas separadas."
+    ],
+    "note": "Monte as listas RX longas no editor de codeplug e grave o rádio depois de atualizar o firmware. O DMR Tier III segue até 32 grupos de uma lista."
+   },
+   "sr": {
+    "title": "N2UGS Firmware cp32: RX liste do 128 grupa, stvarna CC/VC frekvencija i NAC",
+    "firmware": [
+     "RX liste grupa primaju do 128 grupa za razgovor (ranije 32).",
+     "Trunking kanali pokazuju gde je radio-stanica stvarno podešena: kontrolni kanal u upotrebi (uključujući rezervne) i, tokom poziva, \"VC\" i frekvenciju govornog kanala. P25, NXDN i DMR Tier III.",
+     "P25 kanali sa NAC F7E (bilo koji) pokazuju stvarno primljeni NAC, a trunking kanali NAC kontrolnog kanala.",
+     "P25 trunking kanali imaju red Follow every group (uključeno/isključeno) u editoru kanala na radio-stanici."
+    ],
+    "cps": [
+     "RX liste grupa do 128 grupa. Duga lista koristi do 4 od 76 mesta za liste; qdmr i stariji firmver vide dodatna mesta kao posebne liste."
+    ],
+    "note": "Napravite duge RX liste u editoru kodpluga i upišite radio-stanicu posle ažuriranja firmvera. DMR Tier III prati do 32 grupe sa liste."
+   },
+   "el": {
+    "title": "N2UGS Firmware cp32: λίστες RX 128 ομάδων, πραγματική συχνότητα CC/VC και NAC",
+    "firmware": [
+     "Οι λίστες ομάδων RX χωράνε έως 128 ομάδες ομιλίας (πριν 32).",
+     "Τα κανάλια trunking δείχνουν πού είναι πραγματικά συντονισμένος ο ασύρματος: το κανάλι ελέγχου σε χρήση (μαζί με τα εναλλακτικά) και, κατά τη διάρκεια κλήσης, \"VC\" και τη συχνότητα του καναλιού φωνής. P25, NXDN και DMR Tier III.",
+     "Τα κανάλια P25 με NAC F7E (οποιοδήποτε) δείχνουν το NAC που πραγματικά λήφθηκε, και τα κανάλια trunking το NAC του καναλιού ελέγχου.",
+     "Τα κανάλια P25 trunking έχουν γραμμή Follow every group (ναι/όχι) στον επεξεργαστή καναλιών του ασυρμάτου."
+    ],
+    "cps": [
+     "Λίστες ομάδων RX έως 128 ομάδων. Μια μεγάλη λίστα χρησιμοποιεί έως 4 από τις 76 θέσεις λιστών· το qdmr και παλαιότερα firmware βλέπουν τις επιπλέον θέσεις ως ξεχωριστές λίστες."
+    ],
+    "note": "Φτιάξτε μεγάλες λίστες RX στον επεξεργαστή codeplug και γράψτε τον ασύρματο μετά την ενημέρωση του firmware. Το DMR Tier III ακολουθεί έως 32 ομάδες μιας λίστας."
+   },
+   "fil": {
+    "title": "N2UGS Firmware cp32: RX list na 128 talkgroup, totoong CC/VC frequency at NAC",
+    "firmware": [
+     "Ang mga RX group list ay kayang maglaman ng hanggang 128 talkgroup (dati ay 32).",
+     "Ipinapakita ng mga trunked channel kung saan talaga naka-tune ang radyo: ang control channel na ginagamit (kasama ang mga alternate) at, habang may tawag, \"VC\" at ang frequency ng voice channel. P25, NXDN at DMR Tier III.",
+     "Ang mga P25 channel na naka-NAC F7E (kahit ano) ay nagpapakita ng NAC na talagang narinig, at ang mga trunked channel ay ang NAC ng control channel.",
+     "May Follow every group (On/Off) na row ang mga P25 trunked channel sa channel editor ng radyo."
+    ],
+    "cps": [
+     "RX group list na hanggang 128 talkgroup. Ang mahabang list ay gumagamit ng hanggang 4 sa 76 na list slot; nakikita ng qdmr at lumang firmware ang mga dagdag na slot bilang hiwalay na list."
+    ],
+    "note": "Gumawa ng mahahabang RX list sa Codeplug editor at isulat sa radyo pagkatapos i-update ang firmware. Hanggang 32 talkgroup ng isang list ang sinusundan ng DMR Tier III."
+   },
+   "ms": {
+    "title": "N2UGS Firmware cp32: senarai RX 128 kumpulan, frekuensi CC/VC sebenar dan NAC",
+    "firmware": [
+     "Senarai kumpulan RX boleh memuatkan sehingga 128 kumpulan bual (dahulu 32).",
+     "Saluran trunking menunjukkan di mana radio benar-benar ditala: saluran kawalan yang digunakan (termasuk alternatif) dan, semasa panggilan, \"VC\" dan frekuensi saluran suara. P25, NXDN dan DMR Tier III.",
+     "Saluran P25 dengan NAC F7E (mana-mana) menunjukkan NAC yang benar-benar diterima, dan saluran trunking menunjukkan NAC saluran kawalan.",
+     "Saluran trunking P25 mempunyai baris Follow every group (Hidup/Mati) dalam editor saluran radio."
+    ],
+    "cps": [
+     "Senarai kumpulan RX sehingga 128 kumpulan. Senarai panjang menggunakan sehingga 4 daripada 76 slot senarai; qdmr dan perisian tegar lama melihat slot tambahan sebagai senarai berasingan."
+    ],
+    "note": "Bina senarai RX yang panjang dalam editor codeplug dan tulis ke radio selepas mengemas kini perisian tegar. DMR Tier III mengikut sehingga 32 kumpulan dalam sesuatu senarai."
+   }
+  },
+  {
    "id": "2026.12.21-cp31",
    "date": "2026-12-21",
    "firmware": "2026.12.21-cp31-n2ugs",

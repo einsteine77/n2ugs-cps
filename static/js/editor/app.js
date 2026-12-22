@@ -5,26 +5,26 @@
 // written back to the radio. Everything runs in the page; the codeplug never leaves it unless the user puts it in a
 // bug report (report.js). The working codeplug is kept in this browser (IndexedDB) so a reload doesn't lose edits.
 
-import { openRrImport } from "./rrpart.js?v=af34297a92";
-import { w2RadioPart } from "./w2radio.js?v=16b7e5e0b3";
-import { personalityTab } from "./kpg.js?v=6ba3d99776";
-import { scanTab } from "./scan.js?v=36daf65977";
-import { talkgroupsTab } from "./talkgroups.js?v=b382691b5f";
+import { openRrImport } from "./rrpart.js?v=33f13150fc";
+import { w2RadioPart } from "./w2radio.js?v=047dc77568";
+import { personalityTab } from "./kpg.js?v=d5944ef6a2";
+import { scanTab } from "./scan.js?v=eac23e24b6";
+import { talkgroupsTab } from "./talkgroups.js?v=ddb8d55bb1";
 import { isTalkgroup } from "../codeplug/contactfolders.js?v=d191f8a229";
 import { supportAfterSuccess } from "../support.js?v=10ba9525e4";
 import { h, t, ROOT, HOME, button, notice, download, progressBar, num as fmtNum, date as fmtDate } from "../flasher/dom.js?v=e2c534bcab";
 import { equal } from "../flasher/bytes.js?v=b13dcbcbc9";
 import { SerialStream, serialSupported, serialApi, N2UGS_USB, browserErrorKey, knownRadioPort } from "../flasher/link.js?v=133367856f";
 import { CodeplugImage, IDDB_HEADER, EDITOR_REGIONS } from "../codeplug/image.js?v=703fd88836";
-import { decode, encode, empty, remove, validate, newChannel, newContact, numberAll, assignNumbers } from "../codeplug/model.js?v=6f33ddce0e";
-import { LIMITS, decodeGeneral } from "../codeplug/records.js?v=db53846d01";
+import { decode, encode, empty, remove, validate, newChannel, newContact, numberAll, assignNumbers } from "../codeplug/model.js?v=1d0de24fe3";
+import { LIMITS, decodeGeneral } from "../codeplug/records.js?v=a1dcdc05fa";
 import { BOOT_IMAGE_EDGE, packBootImage } from "../codeplug/bootimage.js?v=5a5454a96c";
-import { CpsSerial, TransportError, estimate, keepIdentity, IDENTITY, iddbRanges } from "../codeplug/transport.js?v=4e52b928c0";
+import { CpsSerial, TransportError, estimate, keepIdentity, IDENTITY, iddbRanges } from "../codeplug/transport.js?v=a7d3cc5dfe";
 import { FastError } from "../codeplug/fastlink.js?v=4a17f375e3";
 import { areaForWrite, KEYS, RECORD_KEYS, SIG_STEPS, SIG_HZ_MAX, SIG_HZ_UNIT, SIG_MS_MAX, recordValid, sameRecord } from "../codeplug/kv.js?v=a246801c71";
 import { toSerial, CLICK_WAIT_MS } from "../flasher/netmode.js?v=ebc3e0e00a";
 import { convert as convertDb, readHeader as dbHeader } from "../codeplug/iddb.js?v=b839c43e04";
-import { convertIddb, iddbEnd } from "../codeplug/sources/output.js?v=e092114e20";
+import { convertIddb, iddbEnd } from "../codeplug/sources/output.js?v=728fd4883c";
 import { FakeCpsRadio } from "../codeplug/fakecps.js?v=15dc15e7a8";
 import { Grid } from "./grid.js?v=d5a9ab286c";
 import { History } from "./undo.js?v=9a46b10591";
@@ -34,13 +34,13 @@ import { FIRE_MAX, QC2_GROUPS, newFireTone, playFire } from "../codeplug/fireton
 import { ID_RANGE_MAX, newIdRange } from "../codeplug/idranges.js?v=5f671cb9c8";
 import { WX_ROOM_MAX, newWxRoom } from "../codeplug/wxrooms.js?v=04d1fd2a58";
 import { DTMF_DIGITS, DTMF_MS_MIN, DTMF_MS_MAX, emptyDtmf, dtmfDigitsOk, normDigits, newClearToken } from "../codeplug/dtmfsig.js";
-import { bulkColumns, columns, channelForm, formDialog, membersDialog, refLabel, parseAreaKey } from "./views.js?v=d347fe8e02";
-import { systemsTab, systemsShown, modeSettingsPart, keyringPart } from "./modesview.js?v=b4d29e909a";
+import { bulkColumns, columns, channelForm, formDialog, membersDialog, refLabel, parseAreaKey } from "./views.js?v=3736431854";
+import { systemsTab, systemsShown, modeSettingsPart, keyringPart } from "./modesview.js?v=2a55a901f5";
 import { drawBootPreview, BOOT_PREVIEW_WIDTH, BOOT_PREVIEW_HEIGHT } from "./bootpreview.js?v=c3488d51c2";
-import { syncModes, withoutSecrets, MODE_KEY } from "../codeplug/channelmodes.js?v=cd095621ec";
-import { openFile, saveBytes, secretFreeBytes, stockAesAreaForWrite, tftpBytes, datedName, FileError, imageFrom, saveDraft, loadDraft, clearDraft } from "./files.js?v=857c33faa8";
+import { syncModes, withoutSecrets, MODE_KEY } from "../codeplug/channelmodes.js?v=2baba3f0ea";
+import { openFile, saveBytes, secretFreeBytes, stockAesAreaForWrite, tftpBytes, datedName, FileError, imageFrom, saveDraft, loadDraft, clearDraft } from "./files.js?v=1cbbb850af";
 import { extensions } from "./extensions.js?v=f1b127df20";
-import "./parts.js?v=5998eba4c0";
+import "./parts.js?v=87469bd992";
 import { aprsMapTab } from "./aprsmappart.js?v=be7784c691";
 import * as diag from "../diag.js?v=0363cffb3c";
 import { initReporting, reportedLine } from "../report.js?v=f731d27c9a";

@@ -11,11 +11,11 @@ import { ID_RANGE_NAME, ID_MAX, idRangeSize } from "../codeplug/idranges.js?v=5f
 import { WX_ROOM_NAME, WX_ID_MAX } from "../codeplug/wxrooms.js?v=04d1fd2a58";
 import { h, button } from "../flasher/dom.js?v=e2c534bcab";
 import { parseFreq, parseTone, mhz, CHANNEL_MAX_HZ } from "../codeplug/fields.js?v=2d61ba04a4";
-import { LIMITS, POWER_NAMES, DMR_PRIV, FM_SQUELCH_OPEN } from "../codeplug/records.js?v=db53846d01";
-import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=6f33ddce0e";
+import { LIMITS, POWER_NAMES, DMR_PRIV, FM_SQUELCH_OPEN } from "../codeplug/records.js?v=a1dcdc05fa";
+import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=1d0de24fe3";
 import { keyValid } from "../codeplug/kv.js?v=a246801c71";
 import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js?v=7001f20df9";
-import { KEY_ALGS, validKeyHex, setKind } from "../codeplug/channelmodes.js?v=cd095621ec";
+import { KEY_ALGS, validKeyHex, setKind } from "../codeplug/channelmodes.js?v=2baba3f0ea";
 import { specField } from "./modefields.js?v=43704414d0";
 
 // --- Parsers shared by the columns and the forms ---

@@ -1401,8 +1401,8 @@ async function bringChannels(c, status, left) {
 	let m, tr, conv;
 	const from = c.calArea ? "backup" : "radio";
 	try {
-		m = await import("./migrate.js?v=9a9891b8b5");
-		const { CpsSerial } = await import("../codeplug/transport.js?v=4e52b928c0");
+		m = await import("./migrate.js?v=6e29093273");
+		const { CpsSerial } = await import("../codeplug/transport.js?v=a7d3cc5dfe");
 		tr = new CpsSerial(c.stream, { cable: true });
 		let stock = c.calArea;
 		if (!stock) {
