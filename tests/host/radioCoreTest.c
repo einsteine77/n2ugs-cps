@@ -8641,6 +8641,18 @@ bool p25_trunk_load(uint16_t number, const channel_t *ch, p25_trunk_cfg_t *out)
 	return true;
 }
 
+// N2UGS: the channel editor's "follow every group" (p25_codeplug.c, tested in p25CodeplugTest): what the next load reads
+static int follow_saves;
+bool p25_trunk_follow_save(uint16_t number, const channel_t *ch, bool on)
+{
+	if (ch->kind != CODEPLUG_KIND_P25_TRUNK || number != 3) {
+		return false;
+	}
+	follow_saves++;
+	stored_trunk.follow_all = on;
+	return true;
+}
+
 static void p25t_view_text(char *buf, size_t cap)
 {
 	dl_text_t t;
@@ -8843,6 +8855,66 @@ static void p25t_call(uint16_t tg, bool want_followed)
 	site.grant_tg = 0;
 	run(2100);	// the reply wait (w2wfp.md 27), then back
 	CHECK(!far_tx && hw.rx_hz == TS_CC1 && v->trunk == RADIO_P25_TRUNK_CONTROL);
+}
+
+// N2UGS: "follow every group" set in the radio's channel editor: the write job stores it and asks for a reload, so the
+// follower running on the channel takes it without leaving it
+static void test_p25_trunk_follow_all_edit(void)
+{
+	setup_codeplug_p25();
+	add(3, "P25T sys", TS_CC1, RADIO_MODE_DMR, true, 2);
+	chans[3].kind = CODEPLUG_KIND_P25_TRUNK;
+	chans[3].system = 0;
+	// another talk group channel of the system in the zone: contact 3, talk group 9
+	add(5, "P25T TG9", TS_CC1, RADIO_MODE_DMR, true, 2);
+	chans[5].kind = CODEPLUG_KIND_P25_TRUNK;
+	chans[5].system = 0;
+	chans[5].contact = 3;
+	memset(&stored_trunk, 0, sizeof stored_trunk);
+	stored_trunk.sys = (p25_tsys_t){ .wacn = TS_WACN, .sysid = TS_SYSID, .cc_nac = TS_NAC };
+	stored_trunk.unit_id = 4321;
+	stored_trunk.ctl_count = 1;
+	stored_trunk.ctl[0] = (p25_ctl_t){ .chan = 0x1001, .rx_hz = TS_CC1 };
+	stored_trunk.iden_set = 1u << 1;
+	stored_trunk.iden[1] = (p25_iden_t){ .base_hz = TS_BASE, .spacing_hz = 12500, .type = P25_IDEN_FDMA };
+	stored_trunk.talk_group = 201;
+	memset(&site, 0, sizeof site);
+	site.cc_hz = TS_CC1;
+	site.voice_hz = TS_VOICE;
+	site.on = true;
+	start();
+	p25_defaults();
+	aud.feed = true;
+	req(RREQ_ZONE_POS, 2);
+	run(1500);
+	CHECK(radio_p25_trunked() && sm.view.p25.trunk == RADIO_P25_TRUNK_CONTROL);
+
+	p25t_call(300, false);		// a talk group of no channel: not followed
+	int loads = trunk_loads;
+	ui_air_conv_t conv;
+	memset(&conv, 0, sizeof conv);
+	conv.p25t.follow_all = true;
+	channel_t ch;
+	CHECK(codeplug_channel(3, &ch) && ch.kind == CODEPLUG_KIND_P25_TRUNK);
+	CHECK(ui_svc_write_channel_air(3, &ch, 3, &conv));
+	storage_job_poll();
+	run(1500);
+	CHECK(follow_saves == 1 && stored_trunk.follow_all && trunk_loads > loads);
+	CHECK(radio_p25_trunked() && sm.view.p25.trunk == RADIO_P25_TRUNK_CONTROL && sm.view.channel_number == 3);
+	p25t_call(300, true);		// now every group of the system
+	p25t_call(201, true);
+	// And off again
+	conv.p25t.follow_all = false;
+	CHECK(ui_svc_write_channel_air(3, &ch, 3, &conv));
+	storage_job_poll();
+	run(1500);
+	CHECK(follow_saves == 2 && !stored_trunk.follow_all);
+	p25t_call(300, false);
+	p25t_call(201, true);
+	stored_trunk.follow_all = false;
+	req(RREQ_ZONE_POS, 0);
+	far_stop();
+	site.on = false;
 }
 
 static void test_p25_trunk_scan(void)
@@ -9061,6 +9133,7 @@ static void test_p25(void)
 	test_p25_trunk_tx();
 #if CONFIG_SCAN
 	test_p25_trunk_scan();
+	test_p25_trunk_follow_all_edit();
 #endif
 #endif
 	test_p25_rx();

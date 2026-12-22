@@ -393,6 +393,35 @@ static void test_trunk_load(void)
 	      cfg.iden[3].slots == 2);
 	CHECK(cfg.follow_all && cfg.talk_group == P25_CP_TG_DEFAULT && cfg.fallback == 20);
 
+	// N2UGS: the radio's channel editor sets and clears "follow every group" alone: the block's later bytes, the
+	// tag's system, flags and fallback stay, and the follower's set-up follows it
+	codeplug_tag_t t2 = { .kind = CODEPLUG_KIND_P25_TRUNK, .system = 2, .flags = CODEPLUG_TAG_FALLBACK, .fb_chan = 20,
+			      .fb_check = codeplug_name_check("Fallback") };
+	uint8_t p3[3] = { P25_TCH_FOLLOW_ALL | 0x40u, 0xA5, 0x5A };	// a later editor's bit and bytes
+	CHECK(codeplug_tag_write(21, "County TG", &t2, p3, sizeof p3));
+	bool on = false;
+	CHECK(p25_trunk_follow_read(21, &c, &on) && on);
+	CHECK(p25_trunk_follow_save(21, &c, false));
+	CHECK(p25_trunk_follow_read(21, &c, &on) && !on);
+	CHECK(p25_trunk_load(21, &c, &cfg) && !cfg.follow_all && cfg.fallback == 20);
+	uint8_t back[8 + CODEPLUG_TAG_HEAD_MAX];
+	CHECK(codeplug_tag_params(21, &c, back, 8) == 3 && back[0] == 0x40u && back[1] == 0xA5 && back[2] == 0x5A);
+	codeplug_tag_t t3;
+	CHECK(codeplug_tag_read(21, &t3) && t3.system == 2 && (t3.flags & CODEPLUG_TAG_FALLBACK) != 0 && t3.fb_chan == 20);
+	CHECK(p25_trunk_follow_save(21, &c, true));
+	CHECK(p25_trunk_load(21, &c, &cfg) && cfg.follow_all);
+	CHECK(codeplug_tag_params(21, &c, back, 8) == 3 && back[0] == (P25_TCH_FOLLOW_ALL | 0x40u) && back[1] == 0xA5);
+	// A block with no bytes yet gains its first; another kind's channel or a channel without the tag is refused
+	CHECK(codeplug_tag_write(21, "County TG", &t, NULL, 0));
+	CHECK(p25_trunk_follow_read(21, &c, &on) && !on);
+	CHECK(p25_trunk_follow_save(21, &c, true));
+	CHECK(p25_trunk_follow_read(21, &c, &on) && on);
+	channel_t plain = c;
+	plain.kind = CODEPLUG_KIND_P25;
+	CHECK(!p25_trunk_follow_read(21, &plain, &on) && !p25_trunk_follow_save(21, &plain, true));
+	CHECK(!p25_trunk_follow_save(20, &c, true));
+	CHECK(codeplug_tag_write(21, "County TG", &t, &p, 1));
+
 	// The channel's own "no fallback"; a fallback renamed under the system: none
 	t.flags = P25_TAG_NO_FALLBACK;
 	CHECK(codeplug_tag_write(21, "County TG", &t, NULL, 0));

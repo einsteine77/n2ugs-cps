@@ -194,6 +194,25 @@ static const flow_t flows[] = {
 	// Save as new channel takes nothing from the stored one: not asked
 	{ "stored P25 channel as FM: a new channel isn't asked", "chkind:3,p25 ok 5 ok down down ok", "up up up ok",
 	  "screen=channel writes=1 toast=Saved_as_channel_41", 4, true },
+#if CONFIG_P25_TRUNK
+	// N2UGS: a P25 trunked channel's "follow every group", set on the radio (its system stays the CPS's)
+	{ "P25 trunked: Follow every group under Mode, off", "chkind:3,p25t ok 5 ok", "down down down",
+	  "focus=Follow_every_group shows=Off shows=P25T", 3, false },
+	{ "P25 trunked: Follow every group as the CPS stored it", "chkind:3,p25t p25tfollow:3 ok 5 ok down down down", "",
+	  "focus=Follow_every_group shows=On", 0, false },
+	{ "P25 trunked: Follow every group turned on and saved", "chkind:3,p25t ok 5 ok down down down", "ok long:ok",
+	  "screen=channel writes=1 saved_follow_all=1 toast=Saved_channel_3 shows=On", 2, true },
+	{ "P25 trunked: Follow every group turned off and saved", "chkind:3,p25t p25tfollow:3 ok 5 ok down down down",
+	  "ok long:ok", "screen=channel writes=1 saved_follow_all=0 toast=Saved_channel_3 shows=Off", 2, true },
+	{ "P25 trunked: Follow every group back as it was, nothing to save", "chkind:3,p25t ok 5 ok down down down", "ok ok long:ok",
+	  "toast=No_changes_to_save writes=0", 3, false },
+	{ "P25 trunked: Follow every group changed, Back asks", "chkind:3,p25t ok 5 ok down down down", "ok back",
+	  "screen=discard shows=Discard_the_changes", 2, false },
+	{ "P25 trunked: Follow every group saved as a new channel", "chkind:3,p25t ok 5 ok down down down", "ok up up up up ok",
+	  "writes=1 toast=Saved_as_channel_41 saved41_follow_all=1", 6, true },
+	{ "conventional P25 channel: no Follow every group row", "chkind:3,p25 ok 5 ok", "down down down",
+	  "hides=Follow_every_group", 3, false },
+#endif
 #if CONFIG_NXDN
 	// The same from NXDN: its RAN and rate, no color code or timeslot; an ID past NXDN's range is refused
 	{ "NXDN new from current: RAN", "dlmode:nxdn", "ok 5 up up up ok down down down",

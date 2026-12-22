@@ -998,6 +998,18 @@ bool p25_conv_params(uint16_t number, const channel_t *ch, p25_conv_t *out)
 		*out = sim_air(number)->p25;	// as the editor saved it
 	return true;
 }
+
+#if CONFIG_P25_TRUNK
+// N2UGS: a stored P25 trunked channel's "follow every group": off until the editor saves it (p25t:<n>,1 sets it)
+static uint16_t sim_p25t_follow;	// a channel number stored with it on, 0 = none
+bool p25_trunk_follow_read(uint16_t number, const channel_t *ch, bool *on)
+{
+	if (ch->kind != CODEPLUG_KIND_P25_TRUNK)
+		return false;
+	*on = sim_air(number) != NULL ? sim_air(number)->p25t.follow_all : sim_p25t_follow == number;
+	return true;
+}
+#endif
 bool p25_conv_load(uint16_t number, const channel_t *ch, p25_conv_cfg_t *out)
 {
 	memset(out, 0, sizeof *out);
@@ -3036,6 +3048,9 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 	t3_dial_digits[0] = t3_cli_digits[0] = 0;
 #endif
 	n_edits = 0;
+#if CONFIG_P25_TRUNK
+	sim_p25t_follow = 0;
+#endif
 	n_ct_edits = 0;
 	sim_names_reset();
 	sim_cp_serial = 0;
@@ -3344,6 +3359,13 @@ static bool check(const char *kv, char *err, size_t len)
 	}
 	else if (strcmp(key, "temporary") == 0) snprintf(got, sizeof got, "%u", view.temporary);
 	else if (strcmp(key, "writes") == 0) snprintf(got, sizeof got, "%u", (unsigned)sim_rec.codeplug_writes);
+#if CONFIG_P25_TRUNK
+	else if (strcmp(key, "saved_follow_all") == 0 || strcmp(key, "saved41_follow_all") == 0) {
+		// N2UGS: channel 3's (or the new channel 41's) "follow every group" as last saved
+		const ui_air_conv_t *a = sim_air(key[5] == '4' ? 41 : 3);
+		snprintf(got, sizeof got, "%s", a == NULL ? "none" : a->p25t.follow_all ? "1" : "0");
+	}
+#endif
 #if CONFIG_NXDN_SCRAMBLER
 	else if (strcmp(key, "saved_scrambler_id") == 0) {
 		const ui_air_conv_t *saved = sim_air(41);
@@ -4160,6 +4182,9 @@ static bool run_token(char *t, char *err, size_t len)
 					*ch = ' ';
 		}
 		c.kind = strcmp(k, "nxdn") == 0 ? CODEPLUG_KIND_NXDN :
+#if CONFIG_P25_TRUNK
+			strcmp(k, "p25t") == 0 ? CODEPLUG_KIND_P25_TRUNK :
+#endif
 #if CONFIG_YSF
 			strcmp(k, "ysf") == 0 ? CODEPLUG_KIND_YSF :
 #endif
@@ -4173,6 +4198,12 @@ static bool run_token(char *t, char *err, size_t len)
 		c.mode = RADIO_MODE_DMR;
 		if (c.kind == CODEPLUG_KIND_YSF || c.kind == CODEPLUG_KIND_M17)
 			c.contact = 0;
+#if CONFIG_P25_TRUNK
+		if (c.kind == CODEPLUG_KIND_P25_TRUNK) {	// N2UGS: a trunked channel of system 0, receive only
+			c.system = 0;
+			c.rx_only = true;
+		}
+#endif
 #if CONFIG_DSTAR
 		if (c.kind == CODEPLUG_KIND_DSTAR)
 			c.contact = 0;
@@ -4182,6 +4213,17 @@ static bool run_token(char *t, char *err, size_t len)
 			return false;
 		}
 		sim_rec.codeplug_writes--;	// the codeplug as found, not a write of the UI's
+		return true;
+	}
+#endif
+#if CONFIG_P25_TRUNK
+	if (strcmp(t, "p25tfollow") == 0) {	// N2UGS: stored channel n's "follow every group" on, as the CPS writes it
+		unsigned n = 0;
+		if (arg == NULL || sscanf(arg, "%u", &n) != 1) {
+			snprintf(err, len, "bad %s", t);
+			return false;
+		}
+		sim_p25t_follow = (uint16_t)n;
 		return true;
 	}
 #endif

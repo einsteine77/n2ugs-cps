@@ -2494,6 +2494,11 @@ msgctxt "CHAN_LABEL_TRUNK"
 msgid "Trunk"
 msgstr "集群"
 
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_FOLLOW_ALL"
+msgid "Follow every group"
+msgstr "接收全部通话组"
+
 #: core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "WORD_RX_ONLY"
 msgid "RX only"

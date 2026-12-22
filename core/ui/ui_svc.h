@@ -140,6 +140,11 @@ typedef union {
 #if CONFIG_P25
 	p25_conv_t p25;
 #endif
+#if CONFIG_P25_TRUNK
+	struct {
+		bool follow_all;	// N2UGS: a P25 trunked channel's "follow every group" (P25_TCH_FOLLOW_ALL)
+	} p25t;
+#endif
 #if CONFIG_NXDN
 	nxdn_conv_t nxdn;
 #endif
