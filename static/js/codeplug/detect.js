@@ -67,7 +67,7 @@ export function openfwEvidence(b) {
 		if (!has(a, LIST_SIZE)) break;
 		const count = b[LIST_COUNTS + n - 1];
 		if (count === 0 || count === 0xFF) continue;
-		if (count > LIMITS.rxListContacts + 1) bad++;
+		if (count > 32 + 1) bad++;	// one record's 32 (a longer list continues in other slots)
 		else named(latinName(b, a, 16));
 	}
 	return { good, bad };

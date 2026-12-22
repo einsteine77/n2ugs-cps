@@ -13,7 +13,8 @@ import { decodeArea, getKey, getValue, getRecord, KEYS, RECORD_KEYS } from "./kv
 import { BOOT_IMAGE_KEY, bootImageValid } from "./bootimage.js?v=5a5454a96c";
 
 export const LIMITS = {
-	channels: 1024, zones: 68, zoneChannels: 80, contacts: 1024, rxLists: 76, rxListContacts: 32,
+	// N2UGS: rxListContacts is a whole list's, 32 a slot and up to 4 slots (rxchain.js)
+	channels: 1024, zones: 68, zoneChannels: 80, contacts: 1024, rxLists: 76, rxListContacts: 128,
 	dtmfContacts: 63, aprs: 8, name: 16, radioName: 8, bootText: 16, aprsName: 8, aprsComment: 23, dtmfCode: 16,
 };
 

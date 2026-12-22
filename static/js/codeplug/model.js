@@ -22,6 +22,7 @@ import { decodeFire, encodeFire, OLD_FIRE_KEYS, validateFire } from "./firetones
 import { decodeIdRanges, encodeIdRanges, validateIdRanges } from "./idranges.js?v=5f671cb9c8";
 import { decodeWxRooms, encodeWxRooms, validateWxRooms } from "./wxrooms.js?v=04d1fd2a58";
 import { decodeDtmfSig, encodeDtmfSig, validateDtmfSig } from "./dtmfsig.js";
+import { readLinks, chainOf, listStarts, placeLists, writeLinks, LIST_RECORD, LIST_SLOTS } from "./rxchain.js";
 import { decodeArea, keyValid, KEYS, RECORD_KEYS, recordValid, getValue, setValue, deleteValue, dedupe, putArea, moveArea } from "./kv.js?v=a246801c71";
 import { decodeModes, encodeModes, syncModes, setKind, removeModes, validateModes, modeAreaUse, MODE_LIMITS } from "./channelmodes.js?v=cd095621ec";
 
@@ -45,11 +46,17 @@ export function decode(image) {
 		const c = decodeContact(b.subarray(CONTACTS + (n - 1) * CONTACT_SIZE, CONTACTS + n * CONTACT_SIZE));
 		if (c) m.contacts.push({ number: n, ...c });
 	}
-	for (let n = 1; n <= LIMITS.rxLists; n++) {
-		const count = b[LIST_COUNTS + n - 1];
-		if (count === 0 || count === 0xFF) continue;
-		const l = decodeList(b.subarray(LISTS + (n - 1) * LIST_SIZE, LISTS + n * LIST_SIZE), count);
-		m.rxLists.push({ number: n, name: l.name, contacts: l.contacts.map((x) => find(m.contacts, x)) });
+	// N2UGS: a list of more than 32 continues in other slots (rxchain.js, key 0x7E08): one entry, its slots' contacts
+	const listUsed = (n) => n >= 1 && n <= LIMITS.rxLists && b[LIST_COUNTS + n - 1] !== 0 && b[LIST_COUNTS + n - 1] !== 0xFF;
+	const listSlot = (n) => decodeList(b.subarray(LISTS + (n - 1) * LIST_SIZE, LISTS + n * LIST_SIZE), b[LIST_COUNTS + n - 1]);
+	const links = readLinks(b);
+	for (const n of listStarts(links, listUsed)) {
+		const slots = chainOf(links, listUsed, n);
+		const l = listSlot(n);
+		const ids = slots.flatMap((s, i) => (i ? listSlot(s).contacts : l.contacts));
+		const x = { number: n, name: l.name, contacts: ids.map((id) => find(m.contacts, id)) };
+		if (slots.length > 1) x.cont = slots.slice(1);
+		m.rxLists.push(x);
 	}
 	for (let n = 1; n <= LIMITS.aprs; n++) {
 		const a = decodeAprs(b.subarray(APRS_BASE + (n - 1) * APRS_SIZE, APRS_BASE + n * APRS_SIZE));
@@ -131,7 +138,8 @@ export function refNumber(x) {
 }
 
 // Every record of a table without a number, or with one another record already has, gets the lowest free number
-export function assignNumbers(list, max) {
+// (avoid: numbers to leave for last, N2UGS: a long RX group list's continuation slots, so it keeps them)
+export function assignNumbers(list, max, avoid = null) {
 	const taken = new Set();
 	const todo = [];
 	for (const x of list) {
@@ -140,7 +148,11 @@ export function assignNumbers(list, max) {
 	}
 	let n = 1;
 	for (const x of todo) {
-		while (taken.has(n)) n++;
+		while (taken.has(n) || (avoid && avoid.has(n) && n <= max)) n++;
+		if (n > max && avoid) {
+			// only the avoided ones left: take the lowest of those
+			n = [...avoid].filter((a) => !taken.has(a)).sort((a, b) => a - b)[0] ?? max + 1;
+		}
 		x.number = n <= max ? n : null;
 		taken.add(n);
 	}
@@ -149,7 +161,7 @@ export function assignNumbers(list, max) {
 export function numberAll(m) {
 	assignNumbers(m.channels, LIMITS.channels);
 	assignNumbers(m.contacts, LIMITS.contacts);
-	assignNumbers(m.rxLists, LIMITS.rxLists);
+	assignNumbers(m.rxLists, LIMITS.rxLists, new Set(m.rxLists.flatMap((l) => (l.number ? l.cont ?? [] : []))));
 	assignNumbers(m.dtmfContacts, LIMITS.dtmfContacts);
 	assignNumbers(m.aprs, LIMITS.aprs);
 	assignNumbers(m.systems ??= [], MODE_LIMITS.systems);
@@ -242,8 +254,18 @@ function encodeAll(m) {
 		else if (!c && have) r.fill(0xFF);
 	}
 
-	// RX group lists: the record, then the count that makes it visible
-	const lists = new Map(m.rxLists.filter((l) => l.number).map((l) => [l.number, l]));
+	// RX group lists: the record, then the count that makes it visible. N2UGS: a list of more than 32 takes
+	// continuation slots (rxchain.js), the ones it had when still free, and the links say where it goes on
+	const placed = m.rxLists.filter((l) => l.number).map((l) => ({ l, number: l.number, cont: l.cont,
+		ids: l.contacts.map(refNumber).filter((x) => x).slice(0, LIMITS.rxListContacts) }));
+	const { plan } = placeLists(placed);
+	const lists = new Map();
+	for (const p of placed) {
+		const slots = plan.get(p.number);
+		slots.forEach((s, i) => lists.set(s, { name: p.l.name, ids: p.ids.slice(i * LIST_RECORD, (i + 1) * LIST_RECORD) }));
+		if (slots.length > 1) p.l.cont = slots.slice(1);
+		else delete p.l.cont;
+	}
 	for (let n = 1; n <= LIMITS.rxLists; n++) {
 		const r = b.subarray(LISTS + (n - 1) * LIST_SIZE, LISTS + n * LIST_SIZE);
 		const l = lists.get(n), count = b[LIST_COUNTS + n - 1];
@@ -251,13 +273,15 @@ function encodeAll(m) {
 			if (count !== 0 && count !== 0xFF) b[LIST_COUNTS + n - 1] = 0;
 			continue;
 		}
-		const want = { name: l.name, contacts: l.contacts.map(refNumber).filter((x) => x).slice(0, 32) };
+		const want = { name: l.name, contacts: l.ids };
 		const have = count !== 0 && count !== 0xFF ? decodeList(r, count) : null;
 		if (!have || have.name !== want.name || have.contacts.join() !== want.contacts.join()) {
 			encodeList(want, r);
 			b[LIST_COUNTS + n - 1] = want.contacts.length + 1;
 		}
 	}
+
+	writeLinks(b, plan);	// N2UGS: settings area key 0x7E08, only when the links changed
 
 	const dtmf = new Map(m.dtmfContacts.filter((d) => d.number).map((d) => [d.number, d]));
 	for (let n = 1; n <= LIMITS.dtmfContacts; n++) {
@@ -449,6 +473,12 @@ export function validate(m, { bands = null, features = null } = {}) {
 	for (const l of m.rxLists) {
 		if (!l.name) err("rxLists", l, "name", "no_name");
 		if (l.contacts.length > LIMITS.rxListContacts) err("rxLists", l, "contacts", "too_many", { max: LIMITS.rxListContacts, count: l.contacts.length });
+	}
+	// N2UGS: lists of more than 32 take extra list slots; every list's slots together must fit the 76
+	const listSlots = m.rxLists.reduce((n, l) => n + Math.max(1, Math.ceil(Math.min(l.contacts.length, LIMITS.rxListContacts) / LIST_RECORD)), 0);
+	if (listSlots > LIST_SLOTS) {
+		const long = m.rxLists.find((l) => l.contacts.length > LIST_RECORD) ?? null;
+		err("rxLists", long, "contacts", "rx_list_slots", { max: LIST_SLOTS, count: listSlots });
 	}
 	for (const d of m.dtmfContacts) {
 		if (!d.name) err("dtmfContacts", d, "name", "no_name");
