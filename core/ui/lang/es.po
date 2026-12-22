@@ -307,6 +307,11 @@ msgctxt "ZONE_TOAST_ONLY_ONE"
 msgid "Only one zone"
 msgstr "Solo una zona"
 
+#: core/ui/ui_app.c core/ui/ui_dual.c
+msgctxt "DUAL_TOAST_NO_OTHER_ZONE"
+msgid "No other zone"
+msgstr "No hay otra zona"
+
 #: core/ui/ui_app.c
 msgctxt "VFO_TOAST_COPIED"
 msgid "Copied to VFO"
@@ -1416,11 +1421,6 @@ msgstr "Zona B: "
 msgctxt "DUAL_TOAST_A_ZONE"
 msgid "A zone: "
 msgstr "Zona A: "
-
-#: core/ui/ui_dual.c
-msgctxt "DUAL_TOAST_NO_OTHER_ZONE"
-msgid "No other zone"
-msgstr "No hay otra zona"
 
 #: core/ui/ui_dual.c
 msgctxt "DUAL_TOAST_NO_OTHER_CHANNEL"
@@ -4736,6 +4736,11 @@ msgstr "Tiempo límite TX"
 msgctxt "SET_LABEL_DEFAULT_SQUELCH"
 msgid "Default squelch"
 msgstr "Squelch predet."
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_DEFAULT_POWER"
+msgid "Default power"
+msgstr "Potencia predet."
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_VFO_STEP"

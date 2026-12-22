@@ -931,8 +931,7 @@ static bool channel_read(uint16_t number, channel_t *ch)
 	if (radio_apply_nfm_rx(ch))
 		return true;
 	// A saved broadcast preset outside the active FM bands must not leave the receiver on its previous channel.
-	if (board.nfm_rx_band != NULL && ch->mode == RADIO_MODE_FM && ch->kind == CODEPLUG_KIND_NONE &&
-	    !board_in_band(ch->rx_hz, false))
+	if (!radio_channel_usable(ch))
 		return false;
 #if CONFIG_P25
 	radio_p25_take(ch);

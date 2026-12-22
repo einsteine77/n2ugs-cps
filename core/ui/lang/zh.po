@@ -309,6 +309,11 @@ msgctxt "ZONE_TOAST_ONLY_ONE"
 msgid "Only one zone"
 msgstr "只有一个区域"
 
+#: core/ui/ui_app.c core/ui/ui_dual.c
+msgctxt "DUAL_TOAST_NO_OTHER_ZONE"
+msgid "No other zone"
+msgstr "无其他区域"
+
 #: core/ui/ui_app.c
 msgctxt "VFO_TOAST_COPIED"
 msgid "Copied to VFO"
@@ -1418,11 +1423,6 @@ msgstr "B 区域： "
 msgctxt "DUAL_TOAST_A_ZONE"
 msgid "A zone: "
 msgstr "A 区域： "
-
-#: core/ui/ui_dual.c
-msgctxt "DUAL_TOAST_NO_OTHER_ZONE"
-msgid "No other zone"
-msgstr "无其他区域"
 
 #: core/ui/ui_dual.c
 msgctxt "DUAL_TOAST_NO_OTHER_CHANNEL"
@@ -4738,6 +4738,11 @@ msgstr "发射超时"
 msgctxt "SET_LABEL_DEFAULT_SQUELCH"
 msgid "Default squelch"
 msgstr "默认静噪"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_DEFAULT_POWER"
+msgid "Default power"
+msgstr "默认功率"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_VFO_STEP"

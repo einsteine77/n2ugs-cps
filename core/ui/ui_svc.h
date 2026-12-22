@@ -522,6 +522,7 @@ typedef enum {
 	UI_SET_W2_MIC_SENS, UI_SET_W2_RX_SENS, UI_SET_W2_EQ_RX, UI_SET_W2_EQ_TX,
 	UI_SET_MDC_TX,	// N2UGS: MDC-1200 transmit on (1) or off (radio_settings_t.mdc_tx_off)
 	UI_SET_MDC_LEVEL,	// N2UGS: the burst's level, 1-20
+	UI_SET_DEFAULT_POWER,	// N2UGS: the power level of channels set to Radio Default (settings master_power)
 	UI_SET_COUNT
 } ui_setting_t;
 

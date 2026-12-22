@@ -31,6 +31,17 @@ static inline bool radio_listen_band(uint32_t hz)
 }
 
 // Apply the receive-only FM profile to the working channel. A stored digital or AM tag stays on disk until edited.
+// N2UGS: whether the radio can use a stored channel as it is set now (the radio core's channel_read): on a board with a
+// narrow-FM receive band, a plain FM channel outside every band it hears (RX past bands off included) is refused. The
+// zone carousel skips a zone with no such channel, so P1 / P2 don't stop on it
+static inline bool radio_channel_usable(const channel_t *ch)
+{
+	if (board_nfm_rx_only(ch->rx_hz))
+		return true;
+	return !(board.nfm_rx_band != NULL && ch->mode == RADIO_MODE_FM && ch->kind == CODEPLUG_KIND_NONE &&
+		 !board_in_band(ch->rx_hz, false));
+}
+
 static inline bool radio_apply_nfm_rx(channel_t *ch)
 {
 	if (!board_nfm_rx_only(ch->rx_hz))

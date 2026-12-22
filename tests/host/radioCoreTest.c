@@ -3384,6 +3384,20 @@ static void test_persist(void)
 	CHECK(sm.view.power == 0);
 	boot();
 	CHECK(sm.view.squelch == 2 && sm.view.power == 0 && sm.view.dmr.own_id == 9996543);
+	// N2UGS: Settings > Default power, while on a Radio Default channel: in force at once (the reload), no channel change
+	CHECK(sm.view.zone_pos == 0);
+	st = settings_begin();
+	st->master_power = 2;
+	settings_end(now);
+	req(RREQ_RELOAD, 0);
+	CHECK(sm.view.power == 2 && !sm.view.temporary);
+	boot();					// kept over a restart
+	CHECK(sm.view.zone_pos == 0 && sm.view.power == 2);
+	st = settings_begin();
+	st->master_power = 0;
+	settings_end(now);
+	req(RREQ_RELOAD, 0);
+	CHECK(sm.view.power == 0);
 
 	// The codeplug changes underneath: the channel is deleted, the radio moves on to the next one in the zone
 	req(RREQ_ZONE_POS, 3);

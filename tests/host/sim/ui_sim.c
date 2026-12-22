@@ -889,7 +889,22 @@ uint16_t codeplug_channel_count(void)
 	return top;
 }
 
+static bool codeplug_channel_sim(uint16_t number, channel_t *out);
+static int sim_zone_6m = -1;	// zone6m:Z: zone Z's channels are 6 m FM (53.17 MHz), for the zone carousel's skip
+static bool sim_zone_has(int z, uint16_t number);
+
 bool codeplug_channel(uint16_t number, channel_t *out)
+{
+	bool ok = codeplug_channel_sim(number, out);
+	if (ok && sim_zone_6m >= 0 && sim_zone_has(sim_zone_6m, number)) {
+		out->rx_hz = out->tx_hz = 53170000;
+		out->mode = RADIO_MODE_FM;
+		out->kind = CODEPLUG_KIND_NONE;
+	}
+	return ok;
+}
+
+static bool codeplug_channel_sim(uint16_t number, channel_t *out)
 {
 	const channel_t *e = sim_edit(number);
 	if (e != NULL) {
@@ -1082,6 +1097,17 @@ bool codeplug_zone(uint16_t index, zone_t *out)
 		return true;
 	}
 	return sim_zone_builtin(index, out);
+}
+
+static bool sim_zone_has(int z, uint16_t number)
+{
+	static zone_t t;
+	if (!codeplug_zone((uint16_t)z, &t))
+		return false;
+	for (uint16_t i = 0; i < t.count; i++)
+		if (t.channels[i] == number)
+			return true;
+	return false;
 }
 
 static bool sim_zone_builtin(uint16_t index, zone_t *out)
@@ -3015,6 +3041,8 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 	board.bands = bands;
 	board.band_count = sizeof bands / sizeof bands[0];
 	board.rx_ext_count = 0;
+	board.nfm_rx_band = NULL;
+	sim_zone_6m = -1;
 	rx_ext_on = false;
 	power.supply_mv = NULL;
 	// The MD-9600's panel names its QUICK and CONTEXT keys in the hints
@@ -4486,6 +4514,14 @@ static bool run_token(char *t, char *err, size_t len)
 		return true;
 	}
 #endif
+	if (strcmp(t, "nfmband") == 0) {	// the DM-32's narrow-FM receive band: plain FM outside every band is refused
+		board.nfm_rx_band = &extended_bands[3];
+		return true;
+	}
+	if (strcmp(t, "zone6m") == 0 && arg != NULL) {
+		sim_zone_6m = atoi(arg);
+		return true;
+	}
 	if (strcmp(t, "extended-bands") == 0) {
 		board.bands = extended_bands;
 		board.band_count = sizeof extended_bands / sizeof extended_bands[0];

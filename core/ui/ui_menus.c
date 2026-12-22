@@ -8902,6 +8902,9 @@ static const set_item_t s_talk[] = {
 #if CONFIG_DMR_REPLAY
 	TOGGLE(TRN(SET_LABEL_DMR_RECORDING, "Record calls"), "record replay voice this session", UI_SET_DMR_REPLAY),
 #endif
+	// N2UGS: the level of channels whose power is Radio Default; OK steps through the radio's levels
+	NUMBER(TRN(SET_LABEL_DEFAULT_POWER, "Default power"), "transmit power radio default low high", UI_SET_DEFAULT_POWER,
+	       0, 0, 1, NULL),
 };
 // W2WFP (w2wfp.md 36): the microphone and the speaker. Mic gain, AGC and noise reduction came from Talk & listen
 static const int16_t v_mic_sens[] = { MIC_SENS_LOW, MIC_SENS_MEDIUM, MIC_SENS_HIGH };
@@ -9291,6 +9294,13 @@ static void set_value_text(const set_item_t *s, int32_t v, char *out, size_t len
 		sb_i32(&b, v);
 		break;
 	case ST_NUMBER:
+		if (s->id == UI_SET_DEFAULT_POWER) {	// N2UGS: the level's name (L-, L, M, M+, H on the DM-32)
+			if (v >= 0 && v < board.power_count && board.power_names != NULL)
+				sb_str(&b, board.power_names[v]);
+			else
+				sb_i32(&b, v);
+			break;
+		}
 #if CONFIG_REF_TRIM
 		if (s->id == UI_SET_REF_TRIM) {
 			sb_ppm(&b, v);
@@ -9493,6 +9503,11 @@ static void group_select(uint16_t i, bool hold)
 		break;
 	}
 	case ST_NUMBER:
+		if (s->id == UI_SET_DEFAULT_POWER) {	// N2UGS: OK steps to the next level, as a list does
+			if (board.power_count != 0)
+				set_store(s, (v + 1) % board.power_count);
+			break;
+		}
 		if (set_editing) {
 			set_editing = false;
 			set_store(s, set_value);

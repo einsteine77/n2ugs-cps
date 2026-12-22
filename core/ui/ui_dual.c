@@ -16,6 +16,7 @@
 #include "i18n.h"
 #include "codeplug/codeplug.h"
 #include "codeplug/codeplug_modes.h"
+#include "radio/radio_bands.h"
 #if CONFIG_NXDN
 #include "codeplug/codeplug_records.h"
 #endif
@@ -782,6 +783,13 @@ void ui_dual_ab_key(void)
 
 // The zone keys while it runs: the selected channel goes to the next or previous zone (from the VFO, the zone the
 // radio was last on), on its first channel that isn't the other one. A zone with no such channel is passed over
+// N2UGS: the radio can use this channel now (radio_channel_usable): the zone step passes over the rest
+static bool pos_usable(uint16_t number)
+{
+	static channel_t ch;	// static: not on the UI task's stack
+	return codeplug_channel(number, &ch) && radio_channel_usable(&ch);
+}
+
 static void zone_to(uint16_t zi, int dir)
 {
 	ui_dual_t *d = dual();
@@ -792,7 +800,7 @@ static void zone_to(uint16_t zi, int dir)
 		if (!codeplug_zone(zi, &z))
 			continue;
 		ui_dual_ref_t r = { false, zi, 0 };
-		while (r.pos < z.count && ref_same(&r, &ref[!d->sel]))
+		while (r.pos < z.count && (ref_same(&r, &ref[!d->sel]) || !pos_usable(z.channels[r.pos])))
 			r.pos++;
 		if (r.pos >= z.count)
 			continue;

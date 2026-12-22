@@ -25,6 +25,7 @@
 #include "i18n.h"
 #include "input/input.h"
 #include "radio/radio_am.h"
+#include "radio/radio_bands.h"
 #include "radio/scan.h"
 #include "radio/tones.h"
 #include "config.h"
@@ -1032,9 +1033,25 @@ static bool target_manual(void)
 }
 
 // Go to zone zi (leaving the VFO) and say so: "Zone: <name>", or "Home zone: <name>" for the Home zone side key
+static zone_t zone_buf;	// large (80 channels): not on the task's stack; zone_go and zone_usable share it
+
+// N2UGS: a zone the radio can switch to: one of its channels is usable as the radio is set now (radio_channel_usable).
+// Without this the carousel stopped on a zone the radio refused (RX past bands off and a 6 m zone)
+static bool zone_usable(uint16_t zi)
+{
+	static channel_t ch;
+	if (!codeplug_zone(zi, &zone_buf))
+		return false;
+	for (uint16_t k = 0; k < zone_buf.count; k++) {
+		if (codeplug_channel(zone_buf.channels[k], &ch) && radio_channel_usable(&ch))
+			return true;
+	}
+	return false;
+}
+
 static void zone_go(uint16_t zi, bool home)
 {
-	static zone_t z;	// large (80 channels): not on the task's stack
+	zone_t *const zp = &zone_buf;
 	static char msg[CODEPLUG_NAME_LEN + 12];
 	if (view->vfo)
 		radio_req_vfo(false);
@@ -1042,8 +1059,8 @@ static void zone_go(uint16_t zi, bool home)
 	sbuf_t b;
 	sb_init(&b, msg, sizeof msg);
 	sb_str(&b, home ? TR(ZONE_TOAST_HOME_ZONE, "Home zone: ") : TR(ZONE_TOAST_ZONE, "Zone: "));
-	if (codeplug_zone(zi, &z))
-		sb_str(&b, z.name);
+	if (codeplug_zone(zi, zp))
+		sb_str(&b, zp->name);
 	ui_toast(msg);
 }
 
@@ -1058,7 +1075,16 @@ static void zone_step(int dir)
 		ui_toast(TR(ZONE_TOAST_ONLY_ONE, "Only one zone"));
 		return;
 	}
-	zone_go((uint16_t)((view->zone_index + n + dir) % n), false);
+	// A carousel: round past either end, over any zone the radio can't use now
+	uint16_t zi = view->zone_index;
+	for (uint16_t k = 1; k < n; k++) {
+		zi = (uint16_t)((zi + n + dir) % n);
+		if (zone_usable(zi)) {
+			zone_go(zi, false);
+			return;
+		}
+	}
+	ui_toast(TR(DUAL_TOAST_NO_OTHER_ZONE, "No other zone"));
 }
 
 // Copy to VFO (quick tile 4 on a channel, the Copy to VFO key): what is in effect on the channel becomes the VFO's

@@ -225,6 +225,10 @@ int32_t ui_svc_setting_get(uint8_t id)
 	case UI_SET_SQUELCH:
 		settings_read(&st);
 		return st.squelch <= 9 ? st.squelch : ui_svc_ram_get(id);
+	case UI_SET_DEFAULT_POWER:	// N2UGS: unset reads as the board's default, the level those channels use now
+		settings_read(&st);
+		return st.master_power < board.power_count ? st.master_power :
+		       board.power_default < board.power_count ? board.power_default : 0;
 #if CONFIG_RX_EXT
 	case UI_SET_RX_EXT:
 		settings_read(&st);
@@ -748,6 +752,14 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 		st->squelch = (uint8_t)(value < 0 ? 0 : value > 9 ? 9 : value);
 		settings_end(hal_millis());
 		radio_req_reload();	// the default squelch is a preference the radio core reads on reload
+		return true;
+	case UI_SET_DEFAULT_POWER:
+		if (board.power_count == 0 || value < 0 || value >= board.power_count)
+			return false;
+		st = settings_begin();
+		st->master_power = (uint8_t)value;
+		settings_end(hal_millis());
+		radio_req_reload();	// read with the other preferences: a channel on Radio Default takes it at once
 		return true;
 #if CONFIG_RX_EXT
 	case UI_SET_RX_EXT:

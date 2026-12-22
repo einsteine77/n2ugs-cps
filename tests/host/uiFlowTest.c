@@ -1377,6 +1377,15 @@ static const flow_t flows_mono[] = {
 	{ "2 Left steps back a zone", "right", "left", "zone=0 screen=home", 1, false },
 	{ "2 Right past the last zone wraps to the first", "right right", "right", "zone=0 screen=home", 1, false },
 	{ "2 Left on the first zone wraps to the last", "", "left", "zone=2 screen=home", 1, false },
+	{ "Settings: Talk & listen has Default power, last", "", "ok 7 3 up", "shows=Default_power", 4, false },
+	{ "Settings: OK steps Default power to the next level", "ok 7 3 up", "ok", "shows=Default_power", 1, false },
+	// N2UGS: a zone the radio can't use now (6 m FM with RX past bands off) is passed over, both ways, the toast naming
+	// the zone it lands on; with RX past bands on, or on a board without the narrow-FM band, it is a stop like any other
+	{ "2 Right passes over a zone the radio can't use", "nfmband zone6m:1", "right", "zone=2 toast=Zone:_Hotspots screen=home",
+	  1, false },
+	{ "2 Left passes over a zone the radio can't use", "nfmband zone6m:1 right", "left", "zone=0 screen=home", 1, false },
+	{ "2 The 6 m zone is a stop with RX past bands on", "extended-bands nfmband zone6m:1", "right", "zone=1", 1, false },
+	{ "2 The 6 m zone is a stop without the narrow-FM band", "zone6m:1", "right", "zone=1", 1, false },
 	// The talk line on the smallest display (#336): an icon, not "PTT->" or "Reply->", so the label keeps its room
 	{ "2 the talk line: an arrow, no PTT word", "", "", "screen=home shows=TG_3100_USA hides=PTT", 0, false },
 	{ "4 reply window: a long label is cut, not dropped", "call:3101234,201,g", "", "shows=TG_201_Main_O hides=Reply", 0, false },
