@@ -280,6 +280,14 @@ typedef struct {
 	uint16_t contacts[CODEPLUG_LIST_LEN];	// contact indices, 1-based
 } listen_list_t;
 
+// N2UGS (GPL fork): an RX group list longer than one record's 32 contacts continues in other list slots, linked by
+// CODEPLUG_KEY_FORK_LIST_NEXT (codeplug_kv.h, docs/spec/open-firmware-cps.md 7.3.6.1). A list is its first slot and
+// up to CODEPLUG_LIST_CHAIN - 1 continuation slots; a continuation slot isn't a list of its own (no channel names it
+// and the pickers hide it). Readers that want the whole list walk it with codeplug_listen_list_each: one record on
+// the caller's stack at a time, never the whole list
+#define CODEPLUG_LIST_CHAIN	4	// slots per list, the first included
+#define CODEPLUG_LIST_MEMBERS	(CODEPLUG_LIST_LEN * CODEPLUG_LIST_CHAIN)	// contacts per list, 128
+
 // The radio's own DMR ID from the general settings, 0 if none is stored
 uint32_t codeplug_dmr_id(void);
 // Contacts 1..CODEPLUG_CONTACTS_MAX; false if empty or unreadable
@@ -290,8 +298,18 @@ bool codeplug_contact(uint16_t index, contact_t *out);
 // nested scan included (that one reads slot by slot). False when the codeplug can't be read
 typedef bool (*codeplug_contact_fn)(uint16_t index, const contact_t *c, void *ctx);
 bool codeplug_contacts_each(codeplug_contact_fn fn, void *ctx);
-// RX group lists 1..CODEPLUG_LISTS_MAX; false if unused or unreadable
+// RX group lists 1..CODEPLUG_LISTS_MAX; false if unused or unreadable. One slot: its name and its own (up to 32)
+// contacts, not a continuation's (codeplug_listen_list_each walks those)
 bool codeplug_listen_list(uint16_t index, listen_list_t *out);
+// N2UGS: the slot list index continues in, 0 if none (or a link that is out of range, to itself or to an unused slot)
+uint16_t codeplug_list_next(uint16_t index);
+// N2UGS: true when slot index is another list's continuation, not a list of its own
+bool codeplug_list_continues(uint16_t index);
+// N2UGS: every contact of list index in order, its continuation slots' included (at most CODEPLUG_LIST_MEMBERS);
+// fn returns false to stop. False if the list is unused or unreadable. codeplug_talk.c, on codeplug_listen_list and
+// codeplug_list_next only
+typedef bool (*codeplug_member_fn)(uint16_t contact, void *ctx);
+bool codeplug_listen_list_each(uint16_t index, codeplug_member_fn fn, void *ctx);
 // The contact a channel talks to by default: its TX contact, else the first talkgroup of its RX group list; 0 when
 // it has neither (then talkgroup 9). codeplug_talk.c, docs/spec/dmr-voice.md 2
 uint16_t codeplug_channel_talk_contact(const channel_t *ch);

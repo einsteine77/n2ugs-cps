@@ -5351,7 +5351,8 @@ static bool chpick_raw_label(uint16_t raw, char *buf, uint8_t len)
 	static listen_list_t l;
 	const char *name = TR(VALUE_NONE, "None");
 	if (raw != 0) {
-		if (ui_frame()->arg == 0 ? !codeplug_contact(raw, &chpick_c) : !codeplug_listen_list(raw, &l))
+		if (ui_frame()->arg == 0 ? !codeplug_contact(raw, &chpick_c) : !codeplug_listen_list(raw, &l) ||
+		    codeplug_list_continues(raw))	// N2UGS: a chained list's continuation slot isn't a list of its own
 			return false;
 		name = ui_frame()->arg == 0 ? chpick_c.name : l.name;
 	}
@@ -9949,7 +9950,7 @@ static const ui_scr_def_t picker_screen = {
 // (dmr-trunking-codeplug.md 4); "All talkgroups" goes back to the whole list. The row in use is marked
 
 #if CONFIG_DMR_TRUNK
-static uint16_t tgl_idx[CODEPLUG_LIST_LEN + 2];	// contact indices; 0: all talkgroups
+static uint16_t tgl_idx[CODEPLUG_LIST_MEMBERS + 2];	// contact indices; 0: all talkgroups (N2UGS: a chained list's whole)
 static uint8_t tgl_n;
 
 static void tgl_add(uint16_t idx)
@@ -9974,9 +9975,18 @@ static uint8_t tgl_now(void)
 	return 0;
 }
 
+// One contact of the channel's RX group list (codeplug_listen_list_each): a group's row
+static bool tgl_list_add(uint16_t idx, void *ctx)
+{
+	contact_t c;
+	(void)ctx;
+	if (codeplug_contact(idx, &c) && c.type == CONTACT_GROUP)
+		tgl_add(idx);
+	return tgl_n < sizeof tgl_idx / sizeof tgl_idx[0];
+}
+
 static void tgl_enter(void)
 {
-	static listen_list_t l;		// static: not on the task's stack
 	const radio_view_t *v = ui_view();
 	contact_t c;
 	tgl_n = 0;
@@ -9984,10 +9994,8 @@ static void tgl_enter(void)
 	uint16_t def = codeplug_channel_talk_contact(&v->ch);
 	if (def && codeplug_contact(def, &c) && c.type == CONTACT_GROUP)
 		tgl_add(def);
-	if (v->ch.listen_list && codeplug_listen_list(v->ch.listen_list, &l))
-		for (uint8_t i = 0; i < l.count; i++)
-			if (codeplug_contact(l.contacts[i], &c) && c.type == CONTACT_GROUP)
-				tgl_add(l.contacts[i]);
+	if (v->ch.listen_list)
+		(void)codeplug_listen_list_each(v->ch.listen_list, tgl_list_add, NULL);	// N2UGS: the whole chain
 	ui_frame()->focus = tgl_now();
 }
 

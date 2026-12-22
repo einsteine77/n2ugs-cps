@@ -1405,6 +1405,9 @@ bool codeplug_listen_list(uint16_t index, listen_list_t *out)
 	memcpy(out->contacts, l1, sizeof l1);
 	return true;
 }
+// N2UGS: no chained RX group lists in this fake codeplug
+uint16_t codeplug_list_next(uint16_t index) { (void)index; return 0; }
+bool codeplug_list_continues(uint16_t index) { (void)index; return false; }
 
 static const char *contact_name(uint32_t id, bool group)
 {

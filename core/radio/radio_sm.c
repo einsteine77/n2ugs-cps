@@ -2168,6 +2168,20 @@ static void find_name_in(radio_sm_t *sm, uint32_t id, bool group, bool no_db, ch
 	memcpy(out, n->name, CODEPLUG_NAME_LEN + 1);
 }
 
+// One contact of the channel's RX group list (codeplug_listen_list_each): its talkgroup heard, its name shown
+static bool listen_add(uint16_t idx, void *ctx)
+{
+	radio_sm_t *sm = ctx;
+	contact_t c;
+	if (codeplug_contact(idx, &c)) {
+		if (c.type != CONTACT_PRIVATE && sm->listen_count < CODEPLUG_LIST_MEMBERS) {
+			sm->listen[sm->listen_count++] = c.id;
+		}
+		add_name(sm, &c);
+	}
+	return true;
+}
+
 // The channel's talk target and listen list from the codeplug contacts, with their names for the screens
 static void dmr_load_channel(radio_sm_t *sm)
 {
@@ -2200,17 +2214,8 @@ static void dmr_load_channel(radio_sm_t *sm)
 		sm->talk_ts = c.timeslot;
 		add_name(sm, &c);
 	}
-	static listen_list_t list;	// only the radio task uses it
-	if (ch->listen_list != 0 && codeplug_listen_list(ch->listen_list, &list)) {
-		for (uint8_t i = 0; i < list.count; i++) {
-			if (!codeplug_contact(list.contacts[i], &c)) {
-				continue;
-			}
-			if (c.type != CONTACT_PRIVATE && sm->listen_count < CODEPLUG_LIST_LEN) {
-				sm->listen[sm->listen_count++] = c.id;
-			}
-			add_name(sm, &c);
-		}
+	if (ch->listen_list != 0) {
+		(void)codeplug_listen_list_each(ch->listen_list, listen_add, sm);	// N2UGS: the whole chain
 	}
 }
 
@@ -5349,6 +5354,22 @@ static bool dual_tune(radio_sm_t *sm, uint8_t i, uint32_t now_ms)
 // other, so dual watch hears both at once. While the second one is down or refuses the channel, the main receiver
 // alternates as on any radio, and the second is tried again after RADIO_RX2_RETRY_MS
 
+#if CONFIG_DMR
+// One contact of the second receiver's channel's RX group list (codeplug_listen_list_each)
+static bool rx2_group_add(uint16_t idx, void *ctx)
+{
+	rx2_tune_t *t = ctx;
+	contact_t c;
+	if (t->group_count >= RX2_GROUPS) {
+		return false;
+	}
+	if (codeplug_contact(idx, &c) && c.type != CONTACT_PRIVATE) {
+		t->groups[t->group_count++] = c.id;
+	}
+	return true;
+}
+#endif
+
 // Channel i's settings for the second receiver. False: it can't be read now
 static bool rx2_settings(radio_sm_t *sm, uint8_t i, rx2_tune_t *t)
 {
@@ -5374,7 +5395,6 @@ static bool rx2_settings(radio_sm_t *sm, uint8_t i, rx2_tune_t *t)
 	t->rx_tone = ch.rx_tone;
 #if CONFIG_DMR
 	if (ch.mode == RADIO_MODE_DMR) {
-		static listen_list_t list;	// only the radio task uses it
 		contact_t c;
 		t->color_code = ch.color_code & 0x0Fu;
 		t->timeslot = ch.timeslot == 2 ? 2 : 1;
@@ -5391,12 +5411,8 @@ static bool rx2_settings(radio_sm_t *sm, uint8_t i, rx2_tune_t *t)
 			if (talk != 0 && codeplug_contact(talk, &c)) {
 				t->talk_group = c.type == CONTACT_PRIVATE ? 0 : c.id;
 			}
-			if (ch.listen_list != 0 && codeplug_listen_list(ch.listen_list, &list)) {
-				for (uint8_t k = 0; k < list.count && t->group_count < RX2_GROUPS; k++) {
-					if (codeplug_contact(list.contacts[k], &c) && c.type != CONTACT_PRIVATE) {
-						t->groups[t->group_count++] = c.id;
-					}
-				}
+			if (ch.listen_list != 0) {
+				(void)codeplug_listen_list_each(ch.listen_list, rx2_group_add, t);	// N2UGS: the whole chain
 			}
 		}
 	}

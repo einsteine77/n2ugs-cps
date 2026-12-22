@@ -1001,6 +1001,14 @@ bool dmr_iddb_lookup(uint32_t id, char *out, size_t len)
 }
 bool codeplug_listen_list(uint16_t index, listen_list_t *out)
 {
+	if (index == 4 || index == 5) {	// N2UGS: a chained list, 32 x Main Ops in slot 4, then Joe and Local in slot 5
+		memset(out, 0, sizeof(*out));
+		strcpy(out->name, index == 4 ? "Long" : "Long 2");
+		out->count = index == 4 ? 32 : 2;
+		for (uint8_t i = 0; i < out->count; i++)
+			out->contacts[i] = index == 4 ? 1 : (uint16_t)(i + 2);
+		return true;
+	}
 	if (index != 1 && index != 2) {
 		return false;
 	}
@@ -1019,6 +1027,9 @@ bool codeplug_listen_list(uint16_t index, listen_list_t *out)
 	out->contacts[2] = 3;
 	return true;
 }
+// N2UGS: list 4 continues in slot 5
+uint16_t codeplug_list_next(uint16_t index) { return index == 4 ? 5 : 0; }
+bool codeplug_list_continues(uint16_t index) { return index == 5; }
 
 static void add(uint16_t n, const char *name, uint32_t hz, uint8_t mode, bool rx_only, uint8_t power)
 {
@@ -2406,6 +2417,11 @@ static void test_dmr_list_talk_target(void)
 	run(50);
 	CHECK(d->target_id == 201 && !d->target_private);
 
+	// N2UGS: a chained RX group list: every slot's talkgroups heard (Local, 9, only in the second slot), the names known
+	chans[4].listen_list = 4;
+	reload_channel();
+	CHECK(sm.listen_count == 33 && sm.listen[0] == 201 && sm.listen[32] == 9);
+	CHECK(sm.name_count >= 3);
 	chans[4].listen_list = 0;	// neither: talkgroup 9
 	req(RREQ_ZONE_POS, 0);
 	req(RREQ_ZONE_POS, 3);

@@ -1682,12 +1682,12 @@ CPEDIT  := $(CORE)/codeplug/codeplug.c $(CORE)/codeplug/codeplug_kv.c $(CORE)/co
 TESTS   += codeplugEditTest
 
 codeplugEditTest: codeplugEditTest.c $(CPEDIT) $(wildcard $(CORE)/codeplug/*.h $(CORE)/storage/*.h sim/sim_flash.h)
-	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -o $@ codeplugEditTest.c $(CPEDIT)
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -o $@ codeplugEditTest.c $(CPEDIT) $(CORE)/codeplug/codeplug_talk.c
 
 ifneq ($(wildcard $(CORE)/dstar/dstar_codeplug.c),)
 TESTS += codeplugEditTestDstar
 codeplugEditTestDstar: codeplugEditTest.c $(CPEDIT) $(CORE)/dstar/dstar_codeplug.c $(CORE)/dstar/dstar_codeplug.h
-	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_DSTAR=1 -o $@ codeplugEditTest.c $(CPEDIT) $(CORE)/dstar/dstar_codeplug.c
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_DSTAR=1 -o $@ codeplugEditTest.c $(CPEDIT) $(CORE)/dstar/dstar_codeplug.c $(CORE)/codeplug/codeplug_talk.c
 endif
 
 run: run-cpedit
@@ -1866,7 +1866,7 @@ run-t3pdu: t3PduTest
 TESTS   += t3MsTest
 TESTS   += t3CpTest
 # Tier III systems from the codeplug (core/radio/radio_trunk_cp.c) and DL_CMD_CPKV, on a simulated flash
-T3CP    := t3CodeplugTest.c $(CORE)/radio/radio_trunk.c $(CORE)/radio/radio_trunk_cp.c $(CORE)/codeplug/codeplug_records.c \
+T3CP    := t3CodeplugTest.c $(CORE)/radio/radio_trunk.c $(CORE)/radio/radio_trunk_cp.c $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/codeplug_records.c \
 	   $(CORE)/debuglink/debuglink_cpkv.c $(CPEDIT)
 TESTS   += t3CodeplugTest
 

@@ -254,6 +254,9 @@ int codeplug_kv_next(codeplug_kv_cursor_t *c, uint16_t *key, void *buf, uint16_t
 uint8_t codeplug_kv_serial(void) { return 0; }
 bool codeplug_contact(uint16_t index, contact_t *out) { (void)index; (void)out; return false; }
 bool codeplug_listen_list(uint16_t index, listen_list_t *out) { (void)index; (void)out; return false; }
+// N2UGS: no chained RX group lists in this fake codeplug
+uint16_t codeplug_list_next(uint16_t index) { (void)index; return 0; }
+bool codeplug_list_continues(uint16_t index) { (void)index; return false; }
 // W2WFP mode-aware contacts walk the list only when a mode is set (w2wfp.md 20): none here
 bool codeplug_contacts_each(codeplug_contact_fn fn, void *ctx) { (void)fn; (void)ctx; return false; }
 bool codeplug_contact_find(uint32_t id, bool group, contact_t *out) { (void)id; (void)group; (void)out; return false; }

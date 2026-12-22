@@ -1205,13 +1205,29 @@ static void scan_mode_key(void)
 }
 
 #if CONFIG_DMR
+// N2UGS: talk_step's list, filled from the channel's RX group list (codeplug_listen_list_each)
+typedef struct {
+	uint16_t *idx;
+	uint8_t *n;
+	uint16_t def;
+} talk_list_t;
+
+static bool talk_list_add(uint16_t c, void *ctx)
+{
+	talk_list_t *t = ctx;
+	if (*t->n >= CODEPLUG_LIST_MEMBERS + 1)
+		return false;
+	if (c != t->def)
+		t->idx[(*t->n)++] = c;
+	return true;
+}
+
 // Up / Down on Home set to "Talk target" (Settings > Keys): the channel's default talkgroup, then its listen list,
 // each a temporary talk target (the default ends it). False when there is nothing to step through.
 // N2UGS: a trunked channel opens the list of the talkgroups it monitors instead, to pick the one heard (SCR_TALKGROUPS)
 static bool talk_step(int dir)
 {
-	static listen_list_t l;		// static: not on the task's stack
-	static uint16_t idx[CODEPLUG_LIST_LEN + 1];
+	static uint16_t idx[CODEPLUG_LIST_MEMBERS + 1];	// N2UGS: a chained list's whole
 	static char msg[48];
 	contact_t c;
 	uint8_t n = 0;
@@ -1224,11 +1240,9 @@ static bool talk_step(int dir)
 	uint16_t def = codeplug_channel_talk_contact(&view->ch);
 	if (def)
 		idx[n++] = def;
-	if (view->ch.listen_list && codeplug_listen_list(view->ch.listen_list, &l)) {
-		for (uint8_t i = 0; i < l.count && n < CODEPLUG_LIST_LEN + 1; i++)
-			if (l.contacts[i] != def)
-				idx[n++] = l.contacts[i];
-	}
+	talk_list_t tl = { idx, &n, def };
+	if (view->ch.listen_list)
+		(void)codeplug_listen_list_each(view->ch.listen_list, talk_list_add, &tl);
 	if (n < 2)
 		return false;
 	uint8_t cur = 0;

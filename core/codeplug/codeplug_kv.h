@@ -97,6 +97,8 @@
 					// NUL padded), u8 tone ms, u8 gap ms, u16 clear token (dtmf/dtmf_cfg.c)
 #define CODEPLUG_KEY_FORK_M17_TEXT 0x7E07u	// GPL fork: string, the M17 status text sent in the META of M17 voice,
 					// ASCII, up to 52 bytes, no terminator (radio/radio_m17.c, docs/spec/m17.md 10)
+#define CODEPLUG_KEY_FORK_LIST_NEXT 0x7E08u	// GPL fork: bytes, byte n - 1 is the RX group list slot list n continues
+					// in (1-76), 0 none: lists of more than 32 contacts (codeplug.h CODEPLUG_LIST_CHAIN)
 
 // How a key's value is encoded (docs/spec/codeplug-settings.md 3.1): the encoding, never a width. A type is never
 // redefined, only grown by appending bytes

@@ -1799,6 +1799,66 @@ bool codeplug_listen_list(uint16_t index, listen_list_t *out)
 	return true;
 }
 
+// N2UGS: the list links (CODEPLUG_KEY_FORK_LIST_NEXT), read again when the codeplug or its settings area changes. The
+// storage lock (recursive) keeps the two tasks off a half-read copy
+static uint8_t list_links[CODEPLUG_LISTS_MAX];
+static uint32_t links_serial;
+static uint8_t links_kv;
+static bool links_read;
+
+static const uint8_t *links(void)
+{
+	if (!links_read || links_serial != serial || links_kv != codeplug_kv_serial()) {
+		memset(list_links, 0, sizeof list_links);
+		int n = source == CODEPLUG_OPENFW ? codeplug_kv_get(CODEPLUG_KEY_FORK_LIST_NEXT, list_links,
+								    sizeof list_links) : -1;
+		if (n < 0) {
+			memset(list_links, 0, sizeof list_links);
+		}
+		links_serial = serial;
+		links_kv = codeplug_kv_serial();
+		links_read = true;
+	}
+	return list_links;
+}
+
+// A slot that is in use (its count byte set)
+static bool list_used(uint16_t index)
+{
+	uint8_t n;
+	return index >= 1 && index <= CODEPLUG_LISTS_MAX && flash_read(LIST_COUNTS + (index - 1u), &n, 1) && n != 0 &&
+	       n != 0xFF;
+}
+
+uint16_t codeplug_list_next(uint16_t index)
+{
+	if (index < 1 || index > CODEPLUG_LISTS_MAX) {
+		return 0;
+	}
+	storage_lock();
+	uint16_t next = links()[index - 1u];
+	if (next == index || next > CODEPLUG_LISTS_MAX || !list_used(next)) {
+		next = 0;
+	}
+	storage_unlock();
+	return next;
+}
+
+bool codeplug_list_continues(uint16_t index)
+{
+	bool cont = false;
+	if (index < 1 || index > CODEPLUG_LISTS_MAX) {
+		return false;
+	}
+	storage_lock();
+	const uint8_t *l = links();
+	for (uint16_t i = 0; i < CODEPLUG_LISTS_MAX && !cont; i++) {
+		cont = l[i] == index && i + 1u != index && list_used((uint16_t)(i + 1u));
+	}
+	storage_unlock();
+	return cont;
+}
+
 bool codeplug_set_listen_list(uint16_t index, const listen_list_t *l)
 {
 	uint8_t r[LIST_SIZE];
