@@ -2780,7 +2780,7 @@
   "editor.w2.style0": "Standardowy",
   "editor.w2.style1": "Taktyczny",
   "editor.w2.style2": "Nowoczesny",
-  "editor.w2.style_help": "Wygląd ekranu głównego. Taktyczny: jeden kolor na jednym tle, krótkie etykiety, duży kanał. Nowoczesny: wyśrodkowany i pogrubiony, z kolorowym paskiem podczas odbierania lub nadawania połączenia. Każdy ma układ pełny i prosty. WaveX: zaokrąglone karty na czarnym tle (jasnoszarym w trybie jasnym) z częstotliwością, dużym kanałem, znacznikami kanału, blokady szumów i emisji, miernikiem sygnału, wywołującym (ID i grupa rozmówców DMR, P25 lub NXDN, jednostka MDC-1200) lub wywołaniem tonami straży oraz kartą stanu; pozostałe ekrany pozostają standardowe.",
+  "editor.w2.style_help": "Wygląd ekranu głównego. Taktyczny: jeden kolor na jednym tle, krótkie etykiety, duży kanał. Nowoczesny: wyśrodkowany i pogrubiony, z kolorowym paskiem podczas odbierania lub nadawania połączenia. Każdy ma układ pełny i prosty. WaveX: zaokrąglone karty na czarnym tle (jasnoszarym w trybie jasnym) z częstotliwością, dużym kanałem, znacznikami kanału, blokady szumów i emisji, miernikiem sygnału, wywołującym (ID i grupa rozmówców DMR, P25 lub NXDN, jednostka MDC-1200) lub wywołaniem tonami straży oraz kartą stanu; pozostałe ekrany pozostają standardowe. Nieustawione: WaveX.",
   "editor.w2.mode": "Tryb",
   "editor.w2.mode0": "Tryb jasny",
   "editor.w2.mode1": "Tryb ciemny",

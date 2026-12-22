@@ -2682,7 +2682,7 @@
   "editor.w2.style0": "Standard",
   "editor.w2.style1": "Tactical",
   "editor.w2.style2": "Modern",
-  "editor.w2.style_help": "Kung paano ang hitsura ng Home. Tactical: isang kulay ng tinta sa isang background, maiikling label, malaki ang channel. Modern: nakagitna at bold, may makulay na banner habang may naririnig o ipinapadalang call. May full at simple mode layout ang bawat isa. WaveX: mga bilugang card sa itim (light gray sa Bright mode) na nagpapakita ng frequency, malaking channel, mga chip para sa channel, squelch at mode, signal meter, ang tumatawag (DMR, P25 o NXDN ID at talk group, MDC-1200 unit) o fire tone page, at status card; nananatiling Standard ang iba pa nitong screen.",
+  "editor.w2.style_help": "Kung paano ang hitsura ng Home. Tactical: isang kulay ng tinta sa isang background, maiikling label, malaki ang channel. Modern: nakagitna at bold, may makulay na banner habang may naririnig o ipinapadalang call. May full at simple mode layout ang bawat isa. WaveX: mga bilugang card sa itim (light gray sa Bright mode) na nagpapakita ng frequency, malaking channel, mga chip para sa channel, squelch at mode, signal meter, ang tumatawag (DMR, P25 o NXDN ID at talk group, MDC-1200 unit) o fire tone page, at status card; nananatiling Standard ang iba pa nitong screen. Hindi naka-set: WaveX.",
   "editor.w2.mode": "Mode",
   "editor.w2.mode0": "Bright mode",
   "editor.w2.mode1": "Dark mode",

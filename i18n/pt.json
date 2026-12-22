@@ -2715,7 +2715,7 @@
   "editor.w2.style0": "Padrão",
   "editor.w2.style1": "Tático",
   "editor.w2.style2": "Moderno",
-  "editor.w2.style_help": "A aparência da tela inicial. Tático: uma cor de tinta sobre um fundo, rótulos curtos, o canal em tamanho grande. Moderno: centralizado e em negrito, com uma faixa colorida enquanto uma chamada é ouvida ou enviada. Cada um tem um layout completo e um de modo simples. WaveX: cartões arredondados sobre preto (cinza-claro no modo claro) mostrando a frequência, o canal em tamanho grande, indicadores de canal, squelch e modo, um medidor de sinal, quem chama (ID DMR, P25 ou NXDN e TG, unidade MDC-1200) ou um acionamento por tons de incêndio, e um cartão de status; as outras telas continuam no Padrão.",
+  "editor.w2.style_help": "A aparência da tela inicial. Tático: uma cor de tinta sobre um fundo, rótulos curtos, o canal em tamanho grande. Moderno: centralizado e em negrito, com uma faixa colorida enquanto uma chamada é ouvida ou enviada. Cada um tem um layout completo e um de modo simples. WaveX: cartões arredondados sobre preto (cinza-claro no modo claro) mostrando a frequência, o canal em tamanho grande, indicadores de canal, squelch e modo, um medidor de sinal, quem chama (ID DMR, P25 ou NXDN e TG, unidade MDC-1200) ou um acionamento por tons de incêndio, e um cartão de status; as outras telas continuam no Padrão. Não definido: WaveX.",
   "editor.w2.mode": "Modo",
   "editor.w2.mode0": "Modo claro",
   "editor.w2.mode1": "Modo escuro",

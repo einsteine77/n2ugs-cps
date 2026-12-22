@@ -2715,7 +2715,7 @@
   "editor.w2.style0": "Standardni",
   "editor.w2.style1": "Taktički",
   "editor.w2.style2": "Moderni",
-  "editor.w2.style_help": "Izgled početnog ekrana. Taktički: jedna boja na jednoj pozadini, kratke oznake, krupan kanal. Moderni: centrirano i podebljano, sa obojenim banerom dok se poziv čuje ili šalje. Svaki ima pun i jednostavan raspored. WaveX: zaobljene kartice na crnoj pozadini (svetlosiva u svetlom režimu) koje prikazuju frekvenciju, krupan kanal, oznake za kanal, skvelč i režim, merač signala, pozivaoca (DMR, P25 ili NXDN ID i grupu za razgovor, MDC-1200 jedinicu) ili vatrogasni poziv, i karticu statusa; ostali ekrani ostaju Standardni.",
+  "editor.w2.style_help": "Izgled početnog ekrana. Taktički: jedna boja na jednoj pozadini, kratke oznake, krupan kanal. Moderni: centrirano i podebljano, sa obojenim banerom dok se poziv čuje ili šalje. Svaki ima pun i jednostavan raspored. WaveX: zaobljene kartice na crnoj pozadini (svetlosiva u svetlom režimu) koje prikazuju frekvenciju, krupan kanal, oznake za kanal, skvelč i režim, merač signala, pozivaoca (DMR, P25 ili NXDN ID i grupu za razgovor, MDC-1200 jedinicu) ili vatrogasni poziv, i karticu statusa; ostali ekrani ostaju Standardni. Nije podešeno: WaveX.",
   "editor.w2.mode": "Režim",
   "editor.w2.mode0": "Svetli režim",
   "editor.w2.mode1": "Tamni režim",

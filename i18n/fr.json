@@ -2747,7 +2747,7 @@
   "editor.w2.style0": "Standard",
   "editor.w2.style1": "Tactique",
   "editor.w2.style2": "Moderne",
-  "editor.w2.style_help": "L'apparence de l'accueil. Tactique : une seule encre sur un seul fond, libellés courts, canal en grand. Moderne : centré et en gras, avec un bandeau coloré pendant qu'un appel est reçu ou émis. Chacun a une disposition complète et une en mode simple. WaveX : cartes arrondies sur fond noir (gris clair en mode clair) affichant la fréquence, le canal en grand, des pastilles pour le canal, le squelch et le mode, un S-mètre, l'appelant (ID DMR, P25 ou NXDN et groupe de discussion, unité MDC-1200) ou un appel par tonalités pompiers, et une carte d'état ; ses autres écrans restent en Standard.",
+  "editor.w2.style_help": "L'apparence de l'accueil. Tactique : une seule encre sur un seul fond, libellés courts, canal en grand. Moderne : centré et en gras, avec un bandeau coloré pendant qu'un appel est reçu ou émis. Chacun a une disposition complète et une en mode simple. WaveX : cartes arrondies sur fond noir (gris clair en mode clair) affichant la fréquence, le canal en grand, des pastilles pour le canal, le squelch et le mode, un S-mètre, l'appelant (ID DMR, P25 ou NXDN et groupe de discussion, unité MDC-1200) ou un appel par tonalités pompiers, et une carte d'état ; ses autres écrans restent en Standard. Non défini : WaveX.",
   "editor.w2.mode": "Mode",
   "editor.w2.mode0": "Mode clair",
   "editor.w2.mode1": "Mode sombre",

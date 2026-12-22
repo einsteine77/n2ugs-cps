@@ -2715,7 +2715,7 @@
   "editor.w2.style0": "Standard",
   "editor.w2.style1": "Tattico",
   "editor.w2.style2": "Moderno",
-  "editor.w2.style_help": "L'aspetto della Home. Tattico: un solo colore su un solo sfondo, etichette brevi, il canale in grande. Moderno: centrato e in grassetto, con un banner colorato mentre una chiamata viene ricevuta o trasmessa. Ognuno ha un layout completo e uno in modalità semplice. WaveX: schede arrotondate su nero (grigio chiaro in modalità chiara) che mostrano la frequenza, il canale in grande, indicatori per canale, squelch e modo, un S-meter, il chiamante (ID e gruppo di conversazione DMR, P25 o NXDN, unità MDC-1200) o una chiamata a toni antincendio, e una scheda di stato; le altre schermate restano Standard.",
+  "editor.w2.style_help": "L'aspetto della Home. Tattico: un solo colore su un solo sfondo, etichette brevi, il canale in grande. Moderno: centrato e in grassetto, con un banner colorato mentre una chiamata viene ricevuta o trasmessa. Ognuno ha un layout completo e uno in modalità semplice. WaveX: schede arrotondate su nero (grigio chiaro in modalità chiara) che mostrano la frequenza, il canale in grande, indicatori per canale, squelch e modo, un S-meter, il chiamante (ID e gruppo di conversazione DMR, P25 o NXDN, unità MDC-1200) o una chiamata a toni antincendio, e una scheda di stato; le altre schermate restano Standard. Non impostato: WaveX.",
   "editor.w2.mode": "Modalità",
   "editor.w2.mode0": "Modalità chiara",
   "editor.w2.mode1": "Modalità scura",

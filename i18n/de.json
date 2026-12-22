@@ -2714,7 +2714,7 @@
   "editor.w2.style0": "Standard",
   "editor.w2.style1": "Taktisch",
   "editor.w2.style2": "Modern",
-  "editor.w2.style_help": "Wie der Startbildschirm aussieht. Taktisch: eine Schriftfarbe auf einem Hintergrund, kurze Beschriftungen, der Kanal groß. Modern: zentriert und fett, mit farbigem Banner, während ein Ruf gehört oder gesendet wird. Jeder hat ein vollständiges und ein einfaches Layout. WaveX: abgerundete Karten auf Schwarz (Hellgrau im Hellmodus) mit Frequenz, großem Kanal, Chips für Kanal, Rauschsperre und Betriebsart, S-Meter, Anrufer (DMR-, P25- oder NXDN-ID und Sprechgruppe, MDC-1200-Einheit) oder Feuerwehr-Alarmierung sowie einer Statuskarte; die übrigen Bildschirme bleiben Standard.",
+  "editor.w2.style_help": "Wie der Startbildschirm aussieht. Taktisch: eine Schriftfarbe auf einem Hintergrund, kurze Beschriftungen, der Kanal groß. Modern: zentriert und fett, mit farbigem Banner, während ein Ruf gehört oder gesendet wird. Jeder hat ein vollständiges und ein einfaches Layout. WaveX: abgerundete Karten auf Schwarz (Hellgrau im Hellmodus) mit Frequenz, großem Kanal, Chips für Kanal, Rauschsperre und Betriebsart, S-Meter, Anrufer (DMR-, P25- oder NXDN-ID und Sprechgruppe, MDC-1200-Einheit) oder Feuerwehr-Alarmierung sowie einer Statuskarte; die übrigen Bildschirme bleiben Standard. Nicht gesetzt: WaveX.",
   "editor.w2.mode": "Modus",
   "editor.w2.mode0": "Hellmodus",
   "editor.w2.mode1": "Dunkelmodus",

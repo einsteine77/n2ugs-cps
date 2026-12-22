@@ -2682,7 +2682,7 @@
   "editor.w2.style0": "Standard",
   "editor.w2.style1": "Taktikal",
   "editor.w2.style2": "Moden",
-  "editor.w2.style_help": "Rupa skrin utama. Taktikal: satu warna dakwat pada satu latar, label pendek, saluran dalam saiz besar. Moden: di tengah dan tebal, dengan sepanduk berwarna semasa panggilan didengar atau dihantar. Setiap satu mempunyai susun atur mod penuh dan mod ringkas. WaveX: kad bulat pada latar hitam (kelabu cerah dalam mod Cerah) yang menunjukkan frekuensi, saluran dalam saiz besar, cip untuk saluran, squelch dan mod, meter isyarat, pemanggil (ID DMR, P25 atau NXDN dan kumpulan bual, unit MDC-1200) atau halaman ton kebakaran, dan kad status; skrin lain kekal Standard.",
+  "editor.w2.style_help": "Rupa skrin utama. Taktikal: satu warna dakwat pada satu latar, label pendek, saluran dalam saiz besar. Moden: di tengah dan tebal, dengan sepanduk berwarna semasa panggilan didengar atau dihantar. Setiap satu mempunyai susun atur mod penuh dan mod ringkas. WaveX: kad bulat pada latar hitam (kelabu cerah dalam mod Cerah) yang menunjukkan frekuensi, saluran dalam saiz besar, cip untuk saluran, squelch dan mod, meter isyarat, pemanggil (ID DMR, P25 atau NXDN dan kumpulan bual, unit MDC-1200) atau halaman ton kebakaran, dan kad status; skrin lain kekal Standard. Tidak ditetapkan: WaveX.",
   "editor.w2.mode": "Mod",
   "editor.w2.mode0": "Mod cerah",
   "editor.w2.mode1": "Mod gelap",
