@@ -2,6 +2,144 @@
  "about": "What's new, newest first. The site shows the first entry once to each visitor (static/js/whatsnew.js); the What's new button shows it again. Add an entry with each firmware or CPS release.",
  "releases": [
   {
+   "id": "2026.12.21-cp31",
+   "date": "2026-12-21",
+   "firmware": "2026.12.21-cp31-n2ugs",
+   "cps": "2026.12.21",
+   "en": {
+    "title": "N2UGS Firmware cp31: WaveX by default",
+    "firmware": [
+     "New installs and upgrades start on the WaveX Home and menus when the codeplug has no display style set. A style you already picked, in the Codeplug editor or on the radio, stays.",
+     "A new install starts in Dark mode. A Bright or Dark mode choice you already made stays."
+    ],
+    "cps": [
+     "Display style: Not set now means WaveX."
+    ],
+    "note": "Prefer another look? Pick it on the radio under Settings > Display > Display style, or in the Codeplug editor."
+   },
+   "es": {
+    "title": "Firmware N2UGS cp31: WaveX por defecto",
+    "firmware": [
+     "Las instalaciones nuevas y las actualizaciones empiezan con el Inicio y los menús WaveX cuando el codeplug no tiene un estilo de pantalla definido. El estilo que ya elegiste, en el editor de codeplug o en la radio, se mantiene.",
+     "Una instalación nueva empieza en modo oscuro. La elección de modo claro u oscuro que ya hiciste se mantiene."
+    ],
+    "cps": [
+     "Estilo de pantalla: Sin definir ahora significa WaveX."
+    ],
+    "note": "¿Prefieres otro aspecto? Elígelo en la radio en Settings > Display > Display style, o en el editor de codeplug."
+   },
+   "pl": {
+    "title": "N2UGS Firmware cp31: domyślnie WaveX",
+    "firmware": [
+     "Nowe instalacje i aktualizacje startują z ekranem głównym i menu WaveX, gdy w codeplugu nie ustawiono stylu wyświetlania. Styl już wybrany, w edytorze codeplugu lub w radiotelefonie, zostaje.",
+     "Nowa instalacja startuje w trybie ciemnym. Wybór trybu jasnego lub ciemnego, którego już dokonano, zostaje."
+    ],
+    "cps": [
+     "Styl wyświetlania: Nieustawione oznacza teraz WaveX."
+    ],
+    "note": "Wolisz inny wygląd? Wybierz go w radiotelefonie w Settings > Display > Display style albo w edytorze codeplugu."
+   },
+   "fr": {
+    "title": "Firmware N2UGS cp31 : WaveX par défaut",
+    "firmware": [
+     "Les nouvelles installations et les mises à jour démarrent sur l'accueil et les menus WaveX quand le codeplug n'a pas de style d'affichage défini. Un style déjà choisi, dans l'éditeur de codeplug ou sur la radio, est conservé.",
+     "Une nouvelle installation démarre en mode sombre. Un choix de mode clair ou sombre déjà fait est conservé."
+    ],
+    "cps": [
+     "Style d'affichage : Non défini signifie désormais WaveX."
+    ],
+    "note": "Vous préférez un autre style ? Choisissez-le sur la radio dans Settings > Display > Display style, ou dans l'éditeur de codeplug."
+   },
+   "ru": {
+    "title": "N2UGS Firmware cp31: WaveX по умолчанию",
+    "firmware": [
+     "Новые установки и обновления запускаются с главным экраном и меню WaveX, если в кодплаге не задан стиль отображения. Уже выбранный стиль, в редакторе кодплага или на радиостанции, сохраняется.",
+     "Новая установка запускается в тёмном режиме. Уже сделанный выбор светлого или тёмного режима сохраняется."
+    ],
+    "cps": [
+     "Стиль отображения: «Не задано» теперь означает WaveX."
+    ],
+    "note": "Хотите другой вид? Выберите его на радиостанции в Settings > Display > Display style или в редакторе кодплага."
+   },
+   "de": {
+    "title": "N2UGS Firmware cp31: WaveX als Standard",
+    "firmware": [
+     "Neuinstallationen und Updates starten mit dem WaveX-Startbildschirm und den WaveX-Menüs, wenn im Codeplug kein Anzeigestil gesetzt ist. Ein bereits gewählter Stil, im Codeplug-Editor oder am Funkgerät, bleibt erhalten.",
+     "Eine Neuinstallation startet im Dunkelmodus. Eine bereits getroffene Wahl von Hell- oder Dunkelmodus bleibt erhalten."
+    ],
+    "cps": [
+     "Anzeigestil: Nicht gesetzt bedeutet jetzt WaveX."
+    ],
+    "note": "Lieber ein anderes Aussehen? Wählen Sie es am Funkgerät unter Settings > Display > Display style oder im Codeplug-Editor."
+   },
+   "it": {
+    "title": "Firmware N2UGS cp31: WaveX predefinito",
+    "firmware": [
+     "Le nuove installazioni e gli aggiornamenti partono con la Home e i menu WaveX quando il codeplug non ha uno stile di visualizzazione impostato. Lo stile già scelto, nell'editor del codeplug o sulla radio, resta.",
+     "Una nuova installazione parte in modalità scura. La scelta di modalità chiara o scura già fatta resta."
+    ],
+    "cps": [
+     "Stile di visualizzazione: Non impostato ora significa WaveX."
+    ],
+    "note": "Preferisci un altro aspetto? Sceglilo sulla radio in Settings > Display > Display style, oppure nell'editor del codeplug."
+   },
+   "pt": {
+    "title": "N2UGS Firmware cp31: WaveX por padrão",
+    "firmware": [
+     "Instalações novas e atualizações começam no Início e nos menus WaveX quando o codeplug não tem estilo de exibição definido. O estilo que você já escolheu, no editor de codeplug ou no rádio, continua.",
+     "Uma instalação nova começa no modo escuro. A escolha de modo claro ou escuro que você já fez continua."
+    ],
+    "cps": [
+     "Estilo de exibição: Não definido agora significa WaveX."
+    ],
+    "note": "Prefere outro visual? Escolha no rádio em Settings > Display > Display style, ou no editor de codeplug."
+   },
+   "sr": {
+    "title": "N2UGS Firmware cp31: WaveX podrazumevano",
+    "firmware": [
+     "Nove instalacije i nadogradnje počinju sa WaveX početnim ekranom i menijima kada kodplug nema podešen stil prikaza. Stil koji ste već izabrali, u editoru kodpluga ili na radio-stanici, ostaje.",
+     "Nova instalacija počinje u tamnom režimu. Izbor svetlog ili tamnog režima koji ste već napravili ostaje."
+    ],
+    "cps": [
+     "Stil prikaza: Nije podešeno sada znači WaveX."
+    ],
+    "note": "Želite drugačiji izgled? Izaberite ga na radio-stanici u Settings > Display > Display style ili u editoru kodpluga."
+   },
+   "el": {
+    "title": "N2UGS Firmware cp31: WaveX από προεπιλογή",
+    "firmware": [
+     "Οι νέες εγκαταστάσεις και οι αναβαθμίσεις ξεκινούν με την αρχική οθόνη και τα μενού WaveX όταν το codeplug δεν έχει ορισμένο στυλ εμφάνισης. Ένα στυλ που έχετε ήδη επιλέξει, στον επεξεργαστή codeplug ή στον ασύρματο, παραμένει.",
+     "Μια νέα εγκατάσταση ξεκινά σε σκοτεινή λειτουργία. Μια επιλογή φωτεινής ή σκοτεινής λειτουργίας που έχετε ήδη κάνει παραμένει."
+    ],
+    "cps": [
+     "Στυλ εμφάνισης: το «Μη ορισμένο» σημαίνει πλέον WaveX."
+    ],
+    "note": "Προτιμάτε άλλη εμφάνιση; Επιλέξτε την στον ασύρματο στο Settings > Display > Display style ή στον επεξεργαστή codeplug."
+   },
+   "fil": {
+    "title": "N2UGS Firmware cp31: WaveX bilang default",
+    "firmware": [
+     "Ang mga bagong install at upgrade ay nagsisimula sa WaveX Home at mga menu kapag walang naka-set na display style ang codeplug. Nananatili ang style na napili na ninyo, sa Codeplug editor man o sa radyo.",
+     "Ang bagong install ay nagsisimula sa Dark mode. Nananatili ang napili na ninyong Bright o Dark mode."
+    ],
+    "cps": [
+     "Display style: ang Hindi naka-set ay WaveX na ngayon."
+    ],
+    "note": "Mas gusto ang ibang itsura? Piliin ito sa radyo sa Settings > Display > Display style, o sa Codeplug editor."
+   },
+   "ms": {
+    "title": "N2UGS Firmware cp31: WaveX secara lalai",
+    "firmware": [
+     "Pemasangan baharu dan naik taraf bermula dengan Skrin Utama dan menu WaveX apabila codeplug tiada gaya paparan yang ditetapkan. Gaya yang telah anda pilih, dalam editor codeplug atau pada radio, dikekalkan.",
+     "Pemasangan baharu bermula dalam mod gelap. Pilihan mod cerah atau gelap yang telah anda buat dikekalkan."
+    ],
+    "cps": [
+     "Gaya paparan: Tidak ditetapkan kini bermaksud WaveX."
+    ],
+    "note": "Mahu rupa lain? Pilih pada radio di Settings > Display > Display style, atau dalam editor codeplug."
+   }
+  },
+  {
    "id": "2026.12.20-cp30",
    "date": "2026-12-20",
    "firmware": "2026.12.20-cp30-n2ugs",
