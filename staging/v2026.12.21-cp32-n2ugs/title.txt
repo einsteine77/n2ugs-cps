@@ -1,0 +1,1 @@
+N2UGS Firmware cp32: RX lists of 128 talkgroups, real CC/VC frequency and NAC
