@@ -3,15 +3,15 @@
 // N2UGS DTMF pages in the Codeplug Editor (static/js/codeplug/firetones.js; firmware docs/spec/dtmf-signaling.md
 // section 6): a fire tone department paged by a DTMF code. Untouched codeplugs round-trip byte for byte, a DTMF
 // department is written as the firmware reads it (tone A 0xFF00 | digit count, the code a nibble a digit in bytes
-// 2 to 5) and reads back, two-tone departments beside it are unchanged, and validation. Also "Mute until paged"
-// (cp34 firmware): bit 0 of the 4th byte of a watching channel's record.
+// 2 to 5) and reads back, two-tone departments beside it are unchanged, and validation. Also the
+// speaker's mode, mute until paged (cp34 firmware): bits 0-1 of the 4th byte of a watching channel's record.
 // Run from the repository root:
 //
 //     node tools/check_dtmfpages.mjs [codeplug.bin]
 import fs from "node:fs";
 import { CodeplugImage } from "../static/js/codeplug/image.js";
 import { decode, encode, empty, newChannel, remove, validate } from "../static/js/codeplug/model.js";
-import { FIRE_AREA, FIRE_PER_CHANNEL, fireDtmfOk, newFireTone } from "../static/js/codeplug/firetones.js";
+import { FIRE_AREA, FIRE_PER_CHANNEL, crc32, fireDtmfOk, newFireTone } from "../static/js/codeplug/firetones.js";
 
 let failed = 0;
 const check = (name, ok) => {
@@ -133,9 +133,9 @@ const reload = (m) => decode(CodeplugImage.from(encode(m).bytes.slice()));
 	check("no departments: the area stays blank", area(encode(empty()).bytes).every((x, i) => x === area(blank)[i]));
 }
 
-// 6. Mute until paged: bit 0 of the record's 4th byte
+// 6. The speaker's mode (Mute until paged): bits 0-1 of the record's 4th byte
 {
-	check("a new channel doesn't mute until paged", newChannel().fireMute === false);
+	check("a new channel's speaker is always on", newChannel().fireMute === 0);
 	const m = empty();
 	const fm = (name) => newChannel({ name, rxHz: 154430000, txHz: 154430000, mode: "fm" });
 	const muted = fm("MUTED"), open = fm("OPEN"), idle = fm("IDLE");
@@ -146,32 +146,45 @@ const reload = (m) => decode(CodeplugImage.from(encode(m).bytes.slice()));
 	open.fire = [pg];
 	const off = encode(m).bytes.slice();
 	const at = HEADER + 16 * 2;		// MUTED's record (4 + 2 bytes), then OPEN's (4 + 1)
-	check("off: both records' 4th byte is 0", area(off)[at + 3] === 0 && area(off)[at + 9] === 0);
-	muted.fireMute = true;
-	const on = encode(m).bytes.slice();
-	check("on: only that channel's 4th byte is 1", area(on)[at + 3] === 1 && area(on)[at + 9] === 0);
-	check("on: the count and the list are as before, the flag between them", [...area(on).subarray(at + 2, at + 6)].join() === "2,1,0,1");
-	check("on: only the flag and the CRC change", (() => {
-		const changed = [...on.keys()].filter((i) => on[i] !== off[i]).map((i) => i - FIRE_AREA[0]);
-		return changed.includes(at + 3) && changed.every((i) => i === at + 3 || (i >= 8 && i < 12));
-	})());
-	const back = decode(CodeplugImage.from(on.slice()));
-	const by = (name) => back.channels.find((c) => c.name === name);
-	check("the flag reads back", by("MUTED").fireMute === true);
-	check("the other channels read back false", by("OPEN").fireMute === false && by("IDLE").fireMute === false);
-	check("a codeplug with the flag round-trips unchanged", roundTrip(on) === 0);
-	check("a codeplug without it round-trips unchanged", roundTrip(off) === 0);
-	by("MUTED").fireMute = false;
-	check("turning it off gives the codeplug from before", diffCount(off, encode(back).bytes) === 0);
-	check("a blank codeplug's channels read false", reload((() => { const b = empty(); b.channels.push(fm("A")); return b; })()).channels.every((c) => c.fireMute === false));
+	const of = (x, name) => x.channels.find((c) => c.name === name);
+	const read = (bytes) => decode(CodeplugImage.from(bytes.slice()));
+	check("mode 0: both records' 4th byte is 0", area(off)[at + 3] === 0 && area(off)[at + 9] === 0);
+	check("mode 0 round-trips unchanged and reads 0", roundTrip(off) === 0 && of(read(off), "MUTED").fireMute === 0);
+	for (const mode of [1, 2]) {
+		muted.fireMute = mode;
+		const on = encode(m).bytes.slice();
+		check(`mode ${mode}: only that channel's 4th byte is ${mode}`, area(on)[at + 3] === mode && area(on)[at + 9] === 0);
+		check(`mode ${mode}: only the flags and the CRC change`, [...on.keys()].filter((i) => on[i] !== off[i])
+			.map((i) => i - FIRE_AREA[0]).every((i) => i === at + 3 || (i >= 8 && i < 12)));
+		const back = read(on);
+		check(`mode ${mode} reads back, the other channels 0`, of(back, "MUTED").fireMute === mode && of(back, "OPEN").fireMute === 0 && of(back, "IDLE").fireMute === 0);
+		check(`mode ${mode} round-trips unchanged`, roundTrip(on) === 0);
+		of(back, "MUTED").fireMute = 0;
+		check(`mode ${mode} back to 0 gives the codeplug from before`, diffCount(off, encode(back).bytes) === 0);
+	}
+	// a flags byte as another writer could leave it: 3 reads as 2, bits 2-7 aren't kept
+	const raw = (flags) => {
+		const b = off.slice(), a = area(b);
+		a[at + 3] = flags;
+		const len = new DataView(a.buffer, a.byteOffset).getUint32(12, true);
+		new DataView(a.buffer, a.byteOffset).setUint32(8, crc32(a.subarray(HEADER, HEADER + len)), true);
+		return b;
+	};
+	for (const [flags, mode] of [[3, 2], [0xFC, 0], [0xFD, 1], [0xFF, 2]]) {
+		const back = read(raw(flags));
+		check(`flags ${flags} read as mode ${mode} and are written ${mode}`, of(back, "MUTED").fireMute === mode && area(encode(back).bytes)[at + 3] === mode);
+	}
+	check("a codeplug without departments reads 0", reload((() => { const b = empty(); b.channels.push(fm("A")); return b; })()).channels.every((c) => c.fireMute === 0));
 
 	const none = (c) => validate(m).filter((p) => p.code === "fire_mute_none" && p.item === c);
 	check("with departments: no warning", none(muted).length === 0);
 	remove(m, "fireTones", [eng]);
 	check("one of two departments deleted: no warning", none(muted).length === 0);
 	remove(m, "fireTones", [pg]);
-	check("the last department deleted: a warning", none(muted).length === 1 && none(muted)[0].level === "warning");
-	check("no warning on a channel without the option", none(open).length === 0);
+	for (const [mode, n] of [[0, 0], [1, 1], [2, 1]]) {
+		muted.fireMute = mode;
+		check(`no department left, mode ${mode}: ${n ? "a" : "no"} warning`, none(muted).length === n && none(muted).every((p) => p.level === "warning"));
+	}
 	muted.mode = "dmr";
 	check("no warning on a DMR channel", none(muted).length === 0);
 	muted.mode = "fm";

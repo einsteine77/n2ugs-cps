@@ -7,7 +7,8 @@
 //   then    16 bytes a department: u16 tone A in 0.1 Hz, u16 tone B in 0.1 Hz (0: one long tone), u8 A length in
 //           0.1 s, u8 B length in 0.1 s, the name in 10 bytes, NUL padded (Latin-1)
 //   then    a record a watching channel: u16 channel number, u8 n (1-32), u8 flags, n department indexes
-//           (0-based). Flags: bit 0 = mute until paged (cp34 firmware; older firmware ignores the byte), the rest 0
+//           (0-based). Flags: bits 0-1 = the speaker (cp34 firmware; older firmware ignores the byte): 0 always on, 1 muted
+//           until paged, then on for 30 s, 2 muted until paged, then on until reset (3 reads as 2); the rest 0
 //   then    the editor's dispatch names (the radio stops before them): u8 count, then each u8 first department,
 //           u8 length, the name
 //           A DTMF page (cp33 firmware): tone A 0xFF00 + the digit count (1-8), then the code in the next 4 bytes, a
@@ -15,7 +16,8 @@
 //           firmware reads the tone as out of range and ignores the department
 // In the model: m.fireTones = [{ name, group, a, b, aS, bS, dtmf }] (Hz and seconds; b 0 for a long tone; dtmf the
 // code of a DTMF page, "" for a tone department), and each channel's c.fire, the departments it listens for
-// (references into m.fireTones, so a reorder keeps them), and c.fireMute, its speaker shut until one is paged.
+// (references into m.fireTones, so a reorder keeps them), and c.fireMute, its speaker's mode (0-2, as in
+// the flags).
 
 import { EE } from "./image.js?v=703fd88836";
 import { decodeArea, getValue, deleteValue, dedupe, putArea } from "./kv.js?v=a246801c71";
@@ -35,7 +37,8 @@ export const FIRE_DTMF_DIGITS = "0123456789ABCD*#";
 export const FIRE_DTMF_MIN = 3;
 export const FIRE_DTMF_MAX = 8;
 const DTMF_MARK = 0xFF00;
-const WATCH_MUTE = 0x01;	// a watching channel's flags: mute until paged
+const WATCH_MUTE = 0x03;	// a watching channel's flags: the speaker's mode
+const fireMuteMode = (v) => Math.min(2, (v || 0) & WATCH_MUTE);
 export const fireDtmfOk = (code) => new RegExp(`^[0-9A-D*#]{${FIRE_DTMF_MIN},${FIRE_DTMF_MAX}}$`).test(String(code || ""));
 // Keys the settings area no longer needs: the zone colors of the removed zone border, and fire tones' first home
 const OLD_KEYS = [0x7E01, 0x7E02, 0x7E03];
@@ -80,7 +83,7 @@ export function decodeFire(m, bytes) {
 	m.fireTones = [];
 	for (const c of m.channels) {
 		c.fire = [];
-		c.fireMute = false;
+		c.fireMute = 0;
 	}
 	const area = bytes.subarray(FIRE_AREA[0], FIRE_AREA[1]);
 	if (area.length < HEADER || u32(area, 0) !== MAGIC) return;
@@ -107,7 +110,7 @@ export function decodeFire(m, bytes) {
 		const c = byNumber.get(u16(area, at));
 		if (c) {
 			c.fire = [...area.subarray(at + 4, at + 4 + n)].map((i) => m.fireTones[i]).filter(Boolean);
-			c.fireMute = (area[at + 3] & WATCH_MUTE) !== 0;
+			c.fireMute = fireMuteMode(area[at + 3]);
 		}
 		at += 4 + n;
 	}
@@ -153,7 +156,7 @@ export function fireArea(m) {
 		if (c.mode !== "fm" || c.kind || !c.fire?.length) continue;
 		const idx = [...new Set(c.fire.map((d) => tones.indexOf(d)).filter((i) => i >= 0))].slice(0, FIRE_PER_CHANNEL);
 		if (!idx.length) continue;
-		out.push(c.number & 0xFF, c.number >> 8, idx.length, c.fireMute ? WATCH_MUTE : 0, ...idx);
+		out.push(c.number & 0xFF, c.number >> 8, idx.length, fireMuteMode(c.fireMute), ...idx);
 		watching++;
 	}
 	const runs = [];

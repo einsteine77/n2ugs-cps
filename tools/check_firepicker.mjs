@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 N2UGS
 // The channel editor's fire tone picker (static/js/editor/views.js): a DTMF page shows its code, a two-tone or
-// long-tone department its tones in Hz, and the search finds a department by its DTMF code; and its "Mute until
-// paged" checkbox. A minimal DOM stands in
+// long-tone department its tones in Hz, and the search finds a department by its DTMF code; and its Speaker
+// list (mute until paged). A minimal DOM stands in
 // for the browser. Run from the repository root:
 //
 //     node tools/check_firepicker.mjs
@@ -50,12 +50,18 @@ search.value = "a*#9";
 (search.on.input ?? search.oninput)({ target: search });
 check("searching a DTMF code finds its department", rows.map((r) => r.hidden).join() === "true,true,true,false", rows.map((r) => r.hidden).join());
 const mute = form.find((f) => f.key === "fireMute");
-check("an FM channel has the Mute until paged checkbox", mute?.type === "bool" && mute.label === "editor.col.fire_mute", JSON.stringify(mute));
+check("an FM channel has the Speaker list", mute?.type === "select" && mute.label === "editor.col.fire_mute", JSON.stringify(mute));
+const opts = JSON.stringify(mute?.options?.(ch));
+check("it offers the three modes", opts === '[[0,"editor.fire.mute0"],[1,"editor.fire.mute1"],[2,"editor.fire.mute2"]]', opts);
 check("it has its help text", mute?.help === "editor.fire.mute_help", mute?.help);
 check("it shows on an FM channel and not on a DMR one", !!mute?.show(ch, () => undefined) && !mute.show(newChannel({ mode: "dmr" }), () => undefined), "show()");
 check("it is in the Fire tones group", form.slice(0, form.indexOf(mute)).filter((f) => f.group).pop()?.group === "editor.form.fire", "group");
+// no departments in the codeplug: nothing to pick, and the list only where it is still set, so it can be turned off
 const bare = empty();
-bare.channels.push(ch);
-check("no departments: no picker, no checkbox", !channelForm(bare, (k) => k, { record: ch }).some((f) => f.key === "fire" || f.key === "fireMute"), "shown");
+const keysOf = (r) => channelForm(bare, (k) => k, { record: r }).filter((f) => ["fire", "fireMute"].includes(f.key) || f.group === "editor.form.fire").map((f) => f.key ?? "group").join();
+for (const [mode, want] of [[0, ""], [1, "group,fireMute"], [2, "group,fireMute"]]) {
+	const got = keysOf(newChannel({ mode: "fm", fireMute: mode }));
+	check(`no departments, mode ${mode}: ${want || "no fire tones group"}`, got === want, got);
+}
 console.log(failed ? `${failed} FAILED` : "all passed");
 process.exit(failed ? 1 : 0);

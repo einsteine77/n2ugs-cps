@@ -18,8 +18,8 @@ import { parseTone, nameBytes, CHANNEL_MAX_HZ } from "./fields.js?v=2d61ba04a4";
 import { readHeader } from "./iddb.js?v=b839c43e04";
 import { decodeChannelMdc, mdcDmrId, validateChannelMdc } from "./mdctx.js?v=ff86c20cf0";
 import { decodeMdc, withMdcContacts, encodeMdcTable, encodeMdcIddb, validateMdc } from "./mdcunits.js?v=d5595761ae";
-import { decodeFire, encodeFire, OLD_FIRE_KEYS, validateFire } from "./firetones.js?v=2c81654531";
-import { decodeIdRanges, encodeIdRanges, validateIdRanges } from "./idranges.js?v=e48ae11e2f";
+import { decodeFire, encodeFire, OLD_FIRE_KEYS, validateFire } from "./firetones.js?v=e99a48d3cb";
+import { decodeIdRanges, encodeIdRanges, validateIdRanges } from "./idranges.js?v=8682bc2c6b";
 import { decodeWxRooms, encodeWxRooms, validateWxRooms } from "./wxrooms.js?v=04d1fd2a58";
 import { decodeDtmfSig, encodeDtmfSig, validateDtmfSig } from "./dtmfsig.js";
 import { readLinks, chainOf, listStarts, placeLists, writeLinks, LIST_RECORD, LIST_SLOTS } from "./rxchain.js";
@@ -333,7 +333,7 @@ export function newChannel(fields = {}) {
 		txTone: "", bw: 12.5, rxOnly: false, allSkip: false, zoneSkip: false, hideTg: false, vox: false, squelch: 0, colorCode: 1,
 		timeslot: 1, contact: null, rxList: null, aprs: null, dmrId: 0, noBeep: false, noEco: false, dmo: false,
 		roam: false, aliasTs1: 0, aliasTs2: 0, useLocation: false, lat: 0, lon: 0, sfr: false, sfrA: 0, sfrB: 0,
-		toneBurst: false, acceptBadCrc: false, mdcTx: 0, mdcDecode: false, mdcId: 0, dtmfTx: 0, dtmfDecode: false, dtmfSelcall: false, fireMute: false, kind: 0, w2sys: -1, w2link: null, ...fields,
+		toneBurst: false, acceptBadCrc: false, mdcTx: 0, mdcDecode: false, mdcId: 0, dtmfTx: 0, dtmfDecode: false, dtmfSelcall: false, fireMute: 0, kind: 0, w2sys: -1, w2link: null, ...fields,
 	};
 }
 

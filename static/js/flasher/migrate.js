@@ -12,9 +12,9 @@ import { CODEPLUG_SPAN } from "./backup.js?v=e584bd0a0f";
 import { codeplugSectors } from "./restore.js?v=8ff0ea6401";
 import { classify } from "../codeplug/detect.js?v=b542a06ee0";
 import { STOCK, detectStock, importStock } from "../codeplug/stock_tyt.js?v=c24f0b1684";
-import { empty, encode, decode } from "../codeplug/model.js?v=ba0fc684bf";
+import { empty, encode, decode } from "../codeplug/model.js?v=90c753a3d8";
 import { CodeplugImage } from "../codeplug/image.js?v=703fd88836";
-import { writeRanges, VFOS } from "../codeplug/transport.js?v=0ccef6422c";
+import { writeRanges, VFOS } from "../codeplug/transport.js?v=a9ad1039b2";
 import { DM32_STOCK, detectStock as detectPaged, importStock as importPaged } from "../codeplug/stock_baofeng.js?v=54b05a4c25";
 
 // The stock family a memory chip read holds, or null (a N2UGS Firmware codeplug, a blank one, or one not read here)
