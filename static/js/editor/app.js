@@ -7,7 +7,7 @@
 
 import { openRrImport } from "./rrpart.js?v=e5909186f5";
 import { w2RadioPart } from "./w2radio.js?v=047dc77568";
-import { personalityTab } from "./kpg.js?v=e14c7a85c0";
+import { personalityTab } from "./kpg.js?v=7fc6f177f6";
 import { scanTab } from "./scan.js?v=eac23e24b6";
 import { talkgroupsTab } from "./talkgroups.js?v=9debb1bf3f";
 import { isTalkgroup } from "../codeplug/contactfolders.js?v=d191f8a229";
@@ -34,8 +34,8 @@ import { FIRE_MAX, QC2_GROUPS, newFireTone, playFire } from "../codeplug/fireton
 import { ID_RANGE_MAX, newIdRange } from "../codeplug/idranges.js?v=8c289000bc";
 import { WX_ROOM_MAX, newWxRoom } from "../codeplug/wxrooms.js?v=04d1fd2a58";
 import { DTMF_DIGITS, DTMF_MS_MIN, DTMF_MS_MAX, emptyDtmf, dtmfDigitsOk, normDigits, newClearToken } from "../codeplug/dtmfsig.js";
-import { bulkColumns, columns, channelForm, formDialog, membersDialog, refLabel, parseAreaKey } from "./views.js?v=863d00f98a";
-import { systemsTab, systemsShown, modeSettingsPart, keyringPart } from "./modesview.js?v=67d1b1ce9f";
+import { bulkColumns, columns, channelForm, formDialog, membersDialog, refLabel, parseAreaKey } from "./views.js?v=693aeaf31a";
+import { systemsTab, systemsShown, modeSettingsPart, keyringPart } from "./modesview.js?v=9684af232c";
 import { drawBootPreview, BOOT_PREVIEW_WIDTH, BOOT_PREVIEW_HEIGHT } from "./bootpreview.js?v=c3488d51c2";
 import { syncModes, withoutSecrets, MODE_KEY } from "../codeplug/channelmodes.js?v=2baba3f0ea";
 import { openFile, saveBytes, secretFreeBytes, stockAesAreaForWrite, tftpBytes, datedName, FileError, imageFrom, saveDraft, loadDraft, clearDraft } from "./files.js?v=1fb06b8bd4";

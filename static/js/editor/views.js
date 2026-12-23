@@ -691,7 +691,8 @@ function firePicker(m, t, record) {
 		}
 		for (const s of sections) s.sync();
 	};
-	const tones = (d) => `${d.a ? d.a.toFixed(1) : "–"}${d.b ? ` / ${d.b.toFixed(1)}` : ""}`;
+	// a DTMF page: its code (its tones go unused, and may still hold a new department's defaults)
+	const tones = (d) => d.dtmf ? `DTMF ${d.dtmf}` : `${d.a ? d.a.toFixed(1) : "–"}${d.b ? ` / ${d.b.toFixed(1)}` : ""}`;
 	const sections = [...groups].map(([g, list]) => {
 		const mark = h("span", { class: "fire-grp-n" });
 		const all = h("button", { type: "button", class: "btn btn-quiet fire-grp-all", onclick: (e) => {
@@ -710,7 +711,7 @@ function firePicker(m, t, record) {
 			} });
 			boxes.push([box, d]);
 			const row = h("label", { class: "fire-pick" }, box, h("span", { class: "fire-pick-name" }, d.name), h("span", { class: "fire-pick-hz" }, tones(d)));
-			row._text = `${g} ${d.name}`.toLowerCase();
+			row._text = `${g} ${d.name} ${d.dtmf || ""}`.toLowerCase();
 			return row;
 		});
 		const sec = h("details", { class: "fire-grp" }, h("summary", {}, h("span", { class: "fire-grp-name" }, g), mark, all), h("div", { class: "fire-picks" }, ...rows));
