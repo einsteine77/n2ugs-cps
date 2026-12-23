@@ -1863,6 +1863,10 @@ static const flow_t flows_w2[] = {
 	  "screen=home hides=MUTED", 1, false },
 #endif
 #endif
+#if CONFIG_DSTAR
+	{ "W2 WaveX Home: a D-STAR channel says D-STAR, not FM", "theme:light style:wavex dstar dlmode:dstar", "",
+	  "mode=dstar screen=home shows=D-STAR hides=CSQ", 0, false },
+#endif
 	{ "W2 WaveX card: a DMR channel's last caller", "theme:light style:wavex " CALLER, "",
 	  "screen=home shows=Last_ hides=MONITORING", 0, false },
 	{ "W2 WaveX card: a trunked channel's last caller before a talkgroup", "theme:light style:wavex t3 dlpos:3 t3solo "

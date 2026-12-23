@@ -5992,12 +5992,8 @@ void ui_w2_facts(const radio_view_t *v, const ui_state_t *s, ui_w2_facts_t *f)
 {
 	sbuf_t b;
 	memset(f, 0, sizeof *f);
-	f->proto = v->ch.mode == RADIO_MODE_P25 ? "P25" : v->ch.mode == RADIO_MODE_NXDN ? "NXDN" :
-		v->ch.mode == RADIO_MODE_DMR ? "DMR" : "FM";
-#if CONFIG_M17
-	if (v->ch.mode == RADIO_MODE_M17)
-		f->proto = "M17";	// N2UGS: was shown as FM
-#endif
+	// N2UGS: every mode by its own name. A list of its own here showed YSF, M17 and D-STAR channels as FM
+	f->proto = ui_mode_name(v->ch.mode);
 	sb_init(&b, f->power, sizeof f->power);
 	sb_str(&b, ui_w2_power_word(v->power, board.power_count, v->ch.power, v->temp));
 	f->bars = rssi_bars(v->rssi_dbm);
@@ -6123,6 +6119,19 @@ void ui_w2_facts(const radio_view_t *v, const ui_state_t *s, ui_w2_facts_t *f)
 #if CONFIG_M17
 	if (v->ch.mode == RADIO_MODE_M17)
 		w2_m17(v, f);
+#endif
+
+#if CONFIG_DSTAR
+	// D-STAR (N2UGS): the call sign heard is the caller, and stays as the last one
+	if (v->ch.mode == RADIO_MODE_DSTAR && v->dstar.source[0] != '\0') {
+		if (!f->tx && v->state == RS_RX && v->dstar.rx) {
+			f->rx = true;
+			sb_init(&b, f->who, sizeof f->who);
+			sb_str(&b, v->dstar.source);
+		}
+		sb_init(&b, f->last, sizeof f->last);
+		sb_str(&b, v->dstar.source);
+	}
 #endif
 
 #if CONFIG_MDC1200

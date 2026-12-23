@@ -927,7 +927,8 @@ uiFlowTestNxdnScrambler: uiFlowTest.c $(UIDEPS)
 TESTS   += uiFlowTestMdc
 uiFlowTestMdc: uiFlowTest.c $(UIDEPS)
 	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_MDC1200=1 \
-		-DCONFIG_FIRE_TONES=1 -DCONFIG_DTMF_RX=1 -DCONFIG_W2_STYLES=1 -DCONFIG_W2_AUDIO=1 -DCONFIG_APRS_MAP=1 -o $@ uiFlowTest.c $(UIAPP) -lz -lm
+		-DCONFIG_FIRE_TONES=1 -DCONFIG_DTMF_RX=1 -DCONFIG_DSTAR=1 -DCONFIG_W2_STYLES=1 -DCONFIG_W2_AUDIO=1 -DCONFIG_APRS_MAP=1 -o $@ uiFlowTest.c \
+		$(UIAPP) $(CORE)/dstar/dstar_codeplug.c -lz -lm
 
 # The same flows built as a radio with only a monochrome screen builds them (CONFIG_UI_COLOR=n): no color rows;
 # without a translation (CONFIG_LANG_ES=n): the Language screen dims Spanish; and with the backlight tests

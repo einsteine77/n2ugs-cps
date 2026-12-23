@@ -9386,6 +9386,32 @@ static void nxdn_defaults(void)
 	radio_req_nxdn_settings(&nxdn_default_set);
 }
 
+// N2UGS: the zone keys off an NXDN channel at any moment of a call: the engine stops, the FM zone comes up
+static void test_nxdn_zone_stress(void)
+{
+	setup_codeplug_nxdn();
+	start();
+	nxdn_defaults();
+	aud.feed = true;
+	unsigned bad = 0, live = 0;
+	for (int i = 0; i < 120; i++) {
+		req(RREQ_ZONE, 0);
+		req(RREQ_ZONE_POS, 2);
+		bad += sm.view.ch.mode != RADIO_MODE_NXDN || !radio_nxdn_running();
+		nfar_begin(true, 1, 2001, false, 20);
+		if (nxdn_engine_tx_prepare(&nfar) && nxdn_engine_tx_go(&nfar)) nfar_tx = true;
+		run(20 + (i * 37) % 900);
+		live += sm.view.state == RS_RX;
+		req(RREQ_ZONE, 1 + i % 2);		// P1 / P2, in the middle of the call
+		bad += radio_nxdn_running() || sm.view.ch.mode != RADIO_MODE_FM;
+		run(i % 60);
+		nfar_tx = false;
+		run(5);
+	}
+	nfar_stop();
+	CHECK(bad == 0 && live > 60);
+}
+
 static void test_nxdn_rx(void)
 {
 	static char buf[4096];
@@ -10849,6 +10875,7 @@ static void test_w2_talk_confirm(void)
 
 static void test_nxdn(void)
 {
+	test_nxdn_zone_stress();
 	test_nxdn_rx();
 	test_w2_ptt_gate();
 	test_w2_talk_confirm();

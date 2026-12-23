@@ -946,8 +946,10 @@ static void wx_home(const radio_view_t *v, const ui_state_t *s, const wx_pal_t *
 		sb_u32(&b, v->squelch, 1);
 	}
 	x = wx_chip(cf, x, cy, chip_h, buf, WX_ORANGE);
-	if (x + gfx_text_width(cf, f.proto) + 16 <= cx + cw - 6)
-		x = wx_chip(cf, x, cy, chip_h, f.proto, wx_mode_color(f.proto));
+	// N2UGS: the mode always shows; a name too long for the row ("D-STAR") in the tiny font
+	const font_t *mf = x + gfx_text_width(cf, f.proto) + 16 <= cx + cw - 6 ? cf : L->tiny;
+	if (x + gfx_text_width(mf, f.proto) + 16 <= cx + cw - 6)
+		x = wx_chip(mf, x, cy, chip_h, f.proto, wx_mode_color(f.proto));
 #if CONFIG_DUAL_WATCH
 	if (s->dual.on && x + gfx_text_width(cf, "DW") + 16 <= cx + cw - 6)
 		wx_chip(cf, x, cy, chip_h, "DW", WX_TEAL);
@@ -1129,7 +1131,8 @@ static void wx_home(const radio_view_t *v, const ui_state_t *s, const wx_pal_t *
 		line = f.scan && f.scan_name != NULL ? f.scan_name : v->zone_name;
 		sub = f.info_r[0] && f.info_l[0] ? f.info_r : NULL;
 	}
-	gfx_text_bg(L->small, x0, by + 5, label, lc, p->card);
+	// N2UGS: a label too long for the card ("MUTED: waiting for page") in the tiny font, not off its edge
+	gfx_text_bg(gfx_text_width(L->small, label) <= iw ? L->small : L->tiny, x0, by + 5, label, lc, p->card);
 	if (line != NULL && line[0]) {
 		gfx_text_fit(L->medium, line, iw, fit, sizeof fit);
 		gfx_text_bg(L->medium, x0, by + 5 + L->small->h + 1, fit, p->text, p->card);
