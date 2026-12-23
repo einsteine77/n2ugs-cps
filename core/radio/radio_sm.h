@@ -234,6 +234,7 @@ typedef enum {
 	RREQ_MONITOR_SCAN,	// arg: RADIO_MONITOR_*
 #endif
 	RREQ_FIRE_QUIET,	// N2UGS: a key after a fire tone page: the volume set is in force again (radio/fire_loud.h)
+	RREQ_FIRE_RESET,	// N2UGS: shut the speaker a page opened until reset
 } radio_req_type_t;
 
 // RREQ_TONE's argument: which (RADIO_TONE_*) in bits 25:24, the tone type in 23:16, the value in 15:0
@@ -541,6 +542,13 @@ typedef struct {
 	firetone_t fire;		// fire tones (N2UGS): this channel's departments and the decoder
 	uint16_t fire_ch;		// the channel fire was loaded for, 0xFFFF: not loaded
 	bool fire_on;			// the channel watches departments
+	uint8_t fire_mutes[CODEPLUG_CHANNELS_MAX / 4];	// the channels that mute until paged: FIRETONE_MUTE_*, two bits each
+	uint32_t fire_mutes_serial;	// the codeplug they were read from
+	bool fire_mutes_read;
+	bool fire_open;			// a page opened channel fire_open_ch's speaker
+	uint16_t fire_open_ch;
+	uint32_t fire_open_ms;		// the page (FIRETONE_MUTE_TIMED: RADIO_FIRE_OPEN_MS after it the speaker shuts)
+	uint8_t fire_open_mute;		// the channel's FIRETONE_MUTE_*
 	fire_loud_t fire_loud;		// a page heard with the volume all the way down: the alert volume held
 #endif
 #if CONFIG_DTMF_RX

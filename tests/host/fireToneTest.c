@@ -248,6 +248,27 @@ int main(void)
 		CHECK(strcmp(g.e[0].name, "THREE") == 0 && strcmp(g.e[1].name, "ONE") == 0 && g.e[1].a_dhz == 3490);
 		CHECK(firetone_area_load(&g, area_read, area, 300, false) == 1 && strcmp(g.e[0].name, "TWO") == 0);
 		CHECK(firetone_area_load(&g, area_read, area, 13, false) == 0);
+		// Mute until paged: the watch records' flags, a bit a channel; the departments load the same
+		{
+			uint8_t mutes[256], was = w[9];
+			memset(mutes, 0xFF, sizeof mutes);
+			firetone_area_mutes(area_read, area, mutes, sizeof mutes);
+			unsigned any = 0;
+			for (unsigned i = 0; i < sizeof mutes; i++)
+				any |= mutes[i];
+			CHECK(any == 0);
+			w[9] = FIRETONE_MUTE_TIMED;		// channel 300's flags
+			firetone_area_mutes(area_read, area, mutes, sizeof mutes);
+			CHECK(mutes[299 / 4] == 1u << (299 % 4 * 2) && mutes[11 / 4] == 0);
+			w[9] = FIRETONE_MUTE_LATCH;
+			firetone_area_mutes(area_read, area, mutes, sizeof mutes);
+			CHECK(mutes[299 / 4] == 2u << (299 % 4 * 2));
+			w[9] = 3;				// reads as until reset
+			firetone_area_mutes(area_read, area, mutes, sizeof mutes);
+			CHECK(mutes[299 / 4] == 2u << (299 % 4 * 2));
+			firetone_area_mutes(area_read, area, mutes, 16);	// a map too short for it
+			w[9] = was;
+		}
 		// checked (the CRC passed once for this codeplug): the same departments without reading the area through
 		area_reads = 0;
 		CHECK(firetone_area_load(&g, area_read, area, 12, true) == 2 && strcmp(g.e[0].name, "THREE") == 0);

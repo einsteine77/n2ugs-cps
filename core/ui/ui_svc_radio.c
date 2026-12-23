@@ -689,6 +689,16 @@ bool ui_svc_fire_loud(void)
 	return radio_fire_loud();
 }
 
+bool ui_svc_fire_latched(void)
+{
+	return radio_fire_latched();
+}
+
+void ui_svc_fire_reset(void)
+{
+	radio_req_fire_reset();
+}
+
 void ui_svc_fire_quiet(void)
 {
 	radio_req_fire_quiet();

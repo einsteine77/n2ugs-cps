@@ -1054,10 +1054,50 @@ static bool dtmf_killed(void)
 	return dtmf_cfg()->inhibit == DTMF_INHIBIT_KILL;
 }
 
-// The speaker stays shut: a remote kill, or a selective call channel whose code hasn't come
-static bool dtmf_shut(const radio_sm_t *sm)
+#endif
+
+#if CONFIG_FIRE_TONES
+#define RADIO_FIRE_OPEN_MS	30000u	// FIRETONE_MUTE_TIMED: a page opens the speaker this long (a call then going on ends first)
+
+// Whether the channel mutes until one of its departments is paged (N2UGS, mdc/firetone.h): FIRETONE_MUTE_*. By the
+// channel's number alone, so a scan that stops on it is mute from the first moment, before its departments are loaded
+static uint8_t fire_mutes(const radio_sm_t *sm)
 {
-	return dtmf_killed() || (dtmf_watching(sm) && sm->view.ch.dtmf_selcall && !sm->dtmf_gate.open);
+	uint32_t ch = (uint32_t)sm->view.channel_number - 1u;
+	if (sm->view.ch.mode != RADIO_MODE_FM || sm->view.vfo || ch >= CODEPLUG_CHANNELS_MAX) {
+		return FIRETONE_MUTE_OFF;
+	}
+	return sm->fire_mutes[ch / 4u] >> ((ch & 3u) * 2u) & 3u;
+}
+
+static bool fire_opened(const radio_sm_t *sm)
+{
+	return sm->fire_open && sm->fire_open_ch == sm->view.channel_number;
+}
+#endif
+
+#if RADIO_DTMF_RX || CONFIG_FIRE_TONES
+// The speaker stays shut: a remote kill, a selective call channel whose code hasn't come, or a channel that mutes until
+// paged with no page. On a channel with both, either opens it; the monitor key opens one that mutes until paged
+static bool code_shut(const radio_sm_t *sm)
+{
+	bool wait = false, open = false;
+#if RADIO_DTMF_RX
+	if (dtmf_killed()) {
+		return true;
+	}
+	if (dtmf_watching(sm) && sm->view.ch.dtmf_selcall) {
+		wait = true;
+		open = sm->dtmf_gate.open;
+	}
+#endif
+#if CONFIG_FIRE_TONES
+	if (fire_mutes(sm) != FIRETONE_MUTE_OFF) {
+		wait = true;
+		open = open || fire_opened(sm) || sm->view.monitor;
+	}
+#endif
+	return wait && !open;
 }
 #endif
 
@@ -1079,10 +1119,12 @@ static void outputs(radio_sm_t *sm)
 		open = false;	// an MDC-1200 burst's data: the speaker off, the call still shown (GPL fork, N2UGS)
 	}
 #endif
-#if RADIO_DTMF_RX
-	if (dtmf_shut(sm)) {
-		open = false;	// N2UGS: the carrier is still shown (green), the speaker waits for the code
+#if RADIO_DTMF_RX || CONFIG_FIRE_TONES
+	if (code_shut(sm)) {
+		open = false;	// N2UGS: the carrier is still shown (green), the speaker waits for the code or the page
 	}
+#endif
+#if RADIO_DTMF_RX
 	if (dtmf_killed()) {
 		voice_audio_gate(false);	// a kill mutes digital voice too (a revive opens it again: dtmf_act)
 	}
@@ -7654,6 +7696,15 @@ static void fire_paged(radio_sm_t *sm, uint8_t entry, uint32_t now_ms)
 	sm->view.fire.last_ms = now_ms != 0 ? now_ms : 1;
 	sm->view.fire.channel = sm->fire_ch;
 	sm->view.fire.seq++;
+	if (fire_mutes(sm) != FIRETONE_MUTE_OFF) {	// the page opens the speaker of a channel that mutes until paged
+		sm->fire_open = true;
+		sm->fire_open_ch = sm->fire_ch;
+		sm->fire_open_ms = now_ms;
+		sm->fire_open_mute = fire_mutes(sm);
+		sm->view.fire.mute = RADIO_FIRE_MUTE_OPEN;
+		sm->view.fire.latched = sm->fire_open_mute == FIRETONE_MUTE_LATCH;
+		outputs(sm);
+	}
 	// With the volume all the way down, the alert volume takes over for the alert and the traffic after it
 	// (radio/fire_loud.h): the speaker goes up before the alert sounds
 	if (fire_loud_page(&sm->fire_loud, radio_volume_settable(), sm->volume_sent, now_ms) && !sm->view.fire.loud) {
@@ -7665,6 +7716,44 @@ static void fire_paged(radio_sm_t *sm, uint8_t entry, uint32_t now_ms)
 	beep_play(BEEP_FIRE_ALERT, fire_alert_level(beep_level_now(sm)), beep_shared_now());
 #endif
 	changed(sm);
+}
+
+// Every poll: the channels that mute until paged, read once per codeplug, and the speaker a page opened. It shuts when its
+// time is over (a call then going on ends first), or for one open until reset at the user's key (RREQ_FIRE_RESET); both
+// at another channel, but not while dual watch or a scan looks elsewhere
+static void fire_mute_poll(radio_sm_t *sm, uint32_t now_ms)
+{
+	uint32_t serial = codeplug_serial();
+	bool touched = false;
+	if (!sm->fire_mutes_read || serial != sm->fire_mutes_serial) {
+		sm->fire_mutes_read = true;
+		sm->fire_mutes_serial = serial;
+		memset(sm->fire_mutes, 0, sizeof sm->fire_mutes);
+		const hal_flash_map_t *map = storage_map();
+		uint32_t base = map != NULL ? map->openfw_eeprom + FIRETONE_AREA : 0;
+		if (map != NULL && base + FIRETONE_AREA_BYTES <= board.flash->size && firetone_area_ok(fire_read, &base)) {
+			firetone_area_mutes(fire_read, &base, sm->fire_mutes, sizeof sm->fire_mutes);
+		}
+		touched = true;
+	}
+	if (sm->fire_open) {
+		bool here = fire_opened(sm) && !sm->view.vfo, away = !here;
+#if CONFIG_SCAN
+		away = away && !scan_on(&sm->scan);
+#endif
+		bool busy = here && (sm->view.state == RS_RX || sm->view.state == RS_TX);
+		if (away || (sm->fire_open_mute == FIRETONE_MUTE_TIMED && !busy && now_ms - sm->fire_open_ms >= RADIO_FIRE_OPEN_MS)) {
+			sm->fire_open = false;
+			touched = true;
+		}
+	}
+	uint8_t mute = fire_mutes(sm) == FIRETONE_MUTE_OFF ? RADIO_FIRE_MUTE_OFF : fire_opened(sm) ? RADIO_FIRE_MUTE_OPEN : RADIO_FIRE_MUTE_WAIT;
+	if (touched || mute != sm->view.fire.mute) {
+		sm->view.fire.mute = mute;
+		sm->view.fire.latched = sm->fire_open && sm->fire_open_mute == FIRETONE_MUTE_LATCH;
+		outputs(sm);
+		changed(sm);
+	}
 }
 
 // The alert volume held after a page (radio/fire_loud.h): let go once the traffic has ended, or by the user
@@ -7902,6 +7991,7 @@ static void mdc_name(const radio_sm_t *sm, uint16_t unit, char out[CODEPLUG_NAME
 static void mdc_rx_service(radio_sm_t *sm, uint32_t now_ms)
 {
 #if CONFIG_FIRE_TONES
+	fire_mute_poll(sm, now_ms);
 	if (scan_settled(sm)) {
 		fire_refresh(sm);	// not at every stop of a moving scan: each would read flash
 	}
@@ -12661,6 +12751,17 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 		break;
 #endif
 #if RADIO_DTMF_RX
+#if CONFIG_FIRE_TONES
+	case RREQ_FIRE_RESET:
+		if (sm->fire_open) {
+			sm->fire_open = false;
+			sm->view.fire.latched = false;
+			sm->view.fire.mute = fire_mutes(sm) != FIRETONE_MUTE_OFF ? RADIO_FIRE_MUTE_WAIT : RADIO_FIRE_MUTE_OFF;
+			outputs(sm);
+			changed(sm);
+		}
+		break;
+#endif
 	case RREQ_DTMF_SEL:
 		dtmf_sel_req(sm, req->arg);
 		break;

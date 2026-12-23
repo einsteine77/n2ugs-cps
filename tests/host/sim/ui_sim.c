@@ -3574,6 +3574,16 @@ bool ui_svc_w2_hide_tg(uint16_t channel) { (void)channel; return sim_w2_hide_tg;
 uint8_t ui_svc_w2_style_extras(void) { return sim_w2_extras; }
 #endif
 
+#if CONFIG_FIRE_TONES
+bool ui_svc_fire_latched(void) { return view.fire.latched; }
+void ui_svc_fire_reset(void)
+{
+	view.fire.latched = false;
+	view.fire.mute = RADIO_FIRE_MUTE_WAIT;
+	ui_dirty();
+}
+#endif
+
 static bool run_token(char *t, char *err, size_t len)
 {
 	char *arg = strchr(t, ':');
@@ -3704,7 +3714,8 @@ static bool run_token(char *t, char *err, size_t len)
 #endif
 #if CONFIG_FIRE_TONES
 	// fire tones (N2UGS) on a watched FM channel: page (ENGINE 1 paged now: the banner), idle (paged 3 min ago, the
-	// banner gone), quiet (nothing heard)
+	// banner gone), quiet (nothing heard), mute (muted until paged, a carrier heard), latch (page, the speaker open
+	// until reset, a carrier heard)
 	if (strcmp(t, "fire") == 0 && arg != NULL) {
 		view.ch.mode = RADIO_MODE_FM;
 		strcpy(view.ch.name, "Fire Disp");
@@ -3714,7 +3725,12 @@ static bool run_token(char *t, char *err, size_t len)
 			view.channel_number = 1;
 		view.state = RS_IDLE;
 		memset(&view.fire, 0, sizeof(view.fire));
-		if (strcmp(arg, "quiet") != 0) {
+		if (strcmp(arg, "mute") == 0 || strcmp(arg, "latch") == 0) {
+			view.state = RS_RX;
+			view.fire.latched = arg[0] == 'l';
+			view.fire.mute = view.fire.latched ? RADIO_FIRE_MUTE_OPEN : RADIO_FIRE_MUTE_WAIT;
+		}
+		if (strcmp(arg, "quiet") != 0 && strcmp(arg, "mute") != 0) {
 			strcpy(view.fire.name, "ENGINE 1");
 			view.fire.channel = view.channel_number;
 			view.fire.last_ms = now_ms;

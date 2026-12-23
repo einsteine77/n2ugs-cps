@@ -5968,6 +5968,11 @@ msgid "MON: digital monitor"
 msgstr "MON: monitor digital"
 
 #: core/ui/ui_screens.c
+msgctxt "FIRE_MUTE_WAIT"
+msgid "MUTED: waiting for page"
+msgstr "MUDO: esperando aviso"
+
+#: core/ui/ui_screens.c
 msgctxt "DTMF_SELCALL_WAIT"
 msgid "SELCALL: waiting for code"
 msgstr "SELCALL: esperando código"

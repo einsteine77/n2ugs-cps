@@ -2807,6 +2807,12 @@ static const char *dtmf_state(const radio_view_t *v)
 		return TR(DTMF_RADIO_DISABLED, "RADIO DISABLED");
 	if (v->dtmf_rx.inhibit == 1)
 		return TR(DTMF_TX_INHIBITED, "TX INHIBITED");
+#if CONFIG_FIRE_TONES
+	if (v->fire.mute == RADIO_FIRE_MUTE_OPEN)
+		return NULL;		// a page opened the channel's speaker, a selective call channel's too
+	if (v->fire.mute == RADIO_FIRE_MUTE_WAIT && !v->dtmf_rx.selcall_open)
+		return v->monitor ? NULL : TR(FIRE_MUTE_WAIT, "MUTED: waiting for page");
+#endif
 	if (v->dtmf_rx.selcall && !v->dtmf_rx.selcall_open)
 		return TR(DTMF_SELCALL_WAIT, "SELCALL: waiting for code");
 	return NULL;

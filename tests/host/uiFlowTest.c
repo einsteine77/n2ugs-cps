@@ -952,7 +952,11 @@ static const flow_t flows[] = {
 	// The own DMR ID (Settings > My radio, set76, the codeplug's): digits type it, OK saves, BACK takes the last digit
 	// back and with none typed leaves it; 0 is refused
 	{ "S DMR ID opens", "", "ok 7 0 ok", "screen=dmr-id shows=DMR_ID", 4, false },
+#if CONFIG_DTMF_RX	// the row that clears a remote DTMF stun or kill comes before it
+	{ "S About from My radio", "", "ok 7 0 down down ok", "screen=about shows=Build:", 6, false },
+#else
 	{ "S About from My radio", "", "ok 7 0 down ok", "screen=about shows=Build:", 5, false },
+#endif
 	{ "S DMR ID typed and saved", "ok 7 0 ok", "9 9 9 9 9 9 9 ok", "set76=9999999 toast=DMR_ID_saved", 8, false },
 	{ "S DMR ID: BACK takes a digit back", "ok 7 0 ok", "3 1 back ok", "set76=3 toast=DMR_ID_saved", 4, false },
 	{ "S DMR ID: BACK with none typed leaves it", "ok 7 0 ok 9 9 9 9 9 9 9 ok", "3 1 back back back",
@@ -1848,6 +1852,16 @@ static const flow_t flows_w2[] = {
 #if CONFIG_FIRE_TONES
 	{ "W2 WaveX card: an analog channel's last fire tone", "theme:light style:wavex fire:idle", "",
 	  "screen=home shows=Tone_ENGINE_1 hides=MONITORING", 0, false },
+#if CONFIG_DTMF_RX
+	{ "Mute until paged: Home says so while a carrier is heard", "theme:light style:wavex fire:mute", "",
+	  "screen=home shows=MUTED", 0, false },
+	{ "Mute until paged: a page opens the speaker", "theme:light style:wavex fire:latch", "",
+	  "screen=home hides=MUTED", 0, false },
+	{ "Mute until paged: a key resets it, hiding the banner too", "theme:light style:wavex fire:latch", "back wait:200",
+	  "screen=home shows=MUTED", 1, false },
+	{ "Mute until paged: PTT doesn't reset it", "theme:light style:wavex fire:latch", "ptt pttup",
+	  "screen=home hides=MUTED", 1, false },
+#endif
 #endif
 	{ "W2 WaveX card: a DMR channel's last caller", "theme:light style:wavex " CALLER, "",
 	  "screen=home shows=Last_ hides=MONITORING", 0, false },

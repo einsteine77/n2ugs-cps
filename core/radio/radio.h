@@ -446,12 +446,15 @@ typedef struct {
 #if CONFIG_FIRE_TONES
 // Fire tones (N2UGS, mdc/firetone.h): the last page heard on a watched FM channel
 #define RADIO_FIRE_NAME_LEN	10u
+enum { RADIO_FIRE_MUTE_OFF, RADIO_FIRE_MUTE_WAIT, RADIO_FIRE_MUTE_OPEN };	// not used, speaker shut, a page opened it
 typedef struct {
 	uint16_t seq;			// counts pages: the UI raises its banner when it changes
 	uint32_t last_ms;		// hal_millis() at the last page, 0 = none yet
 	uint16_t channel;		// the channel it was heard on (1-based)
 	char name[RADIO_FIRE_NAME_LEN + 1];	// its department
 	bool loud;			// the alert volume is held over the volume set (radio/fire_loud.h)
+	uint8_t mute;			// RADIO_FIRE_MUTE_*: the channel mutes until paged
+	bool latched;			// ... open until a key but PTT, or another channel (radio_req_fire_reset)
 } radio_fire_view_t;
 #endif
 
@@ -920,6 +923,8 @@ void radio_req_dtmf_sel(uint8_t cmd);
 bool radio_dtmf_sel_open(void);
 // N2UGS: the volume set in force again after a fire tone page (a key), and whether the alert volume is held now
 void radio_req_fire_quiet(void);
+void radio_req_fire_reset(void);	// shut the speaker a page opened until reset
+bool radio_fire_latched(void);
 bool radio_fire_loud(void);
 // The view's dtmf_ready as last published, cheap for the input task (false without CONFIG_DTMF)
 bool radio_dtmf_ready(void);

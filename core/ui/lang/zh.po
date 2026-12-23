@@ -5970,6 +5970,11 @@ msgid "MON: digital monitor"
 msgstr "MON：数字监听"
 
 #: core/ui/ui_screens.c
+msgctxt "FIRE_MUTE_WAIT"
+msgid "MUTED: waiting for page"
+msgstr "静音：等待寻呼"
+
+#: core/ui/ui_screens.c
 msgctxt "DTMF_SELCALL_WAIT"
 msgid "SELCALL: waiting for code"
 msgstr "SELCALL：等待代码"

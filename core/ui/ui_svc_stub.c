@@ -101,6 +101,8 @@ WEAK void ui_svc_dtmf_sel(uint8_t cmd) { (void)cmd; }
 WEAK bool ui_svc_dtmf_sel_open(void) { return false; }
 WEAK bool ui_svc_fire_loud(void) { return false; }
 WEAK void ui_svc_fire_quiet(void) {}
+WEAK bool ui_svc_fire_latched(void) { return false; }
+WEAK void ui_svc_fire_reset(void) {}
 WEAK void ui_svc_volume_hold(bool hold) { (void)hold; }
 WEAK void ui_svc_poll(void) { }
 WEAK void ui_svc_keys_poll(void) { }

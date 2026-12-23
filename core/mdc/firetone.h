@@ -18,7 +18,8 @@
 //            digits), then the code in the next 4 bytes (tone B, both lengths), a digit a nibble, the first digit in
 //            the low nibble of the first byte ("0123456789ABCD*#" = 0..15), unused nibbles 0. Firmware from before
 //            reads its tone A as out of range and ignores the department
-//   then     a record a watching channel: u16 channel number (1-based), u8 n (1..FIRETONE_MAX), u8 0, then n bytes,
+//   then     a record a watching channel: u16 channel number (1-based), u8 n (1..FIRETONE_MAX), u8 flags (bits
+//            1:0 FIRETONE_MUTE_*, whether the speaker stays shut until a page, cp34; 0 before), then n bytes,
 //            each a department's index in the table (0-based)
 // A channel listens for at most FIRETONE_MAX departments, two-tone and DTMF together; the table holds up to
 // FIRETONE_TABLE_MAX.
@@ -38,6 +39,10 @@
 #define FIRETONE_NAME_LEN	10u
 #define FIRETONE_ENTRY_BYTES	16u
 #define FIRETONE_WATCH_BYTES	4u
+// A watch record's flags, bits 1:0 (3 reads as FIRETONE_MUTE_LATCH)
+#define FIRETONE_MUTE_OFF	0u	// the channel is heard as usual, a page alerts
+#define FIRETONE_MUTE_TIMED	1u	// mute until paged, then open for a time
+#define FIRETONE_MUTE_LATCH	2u	// mute until paged, then open until the user resets it
 #define FIRETONE_MIN_DHZ	2500u	// 250 Hz
 #define FIRETONE_MAX_DHZ	32000u	// 3200 Hz
 #define FIRETONE_DTMF_MARK	0xFF00u	// tone A of a DTMF page: the mark, the digit count in the low byte
@@ -88,6 +93,9 @@ uint8_t firetone_ready(firetone_t *f);
 // checked: the area's CRC already passed for this codeplug (firetone_area_ok), so it isn't read through again
 typedef bool (*firetone_read_t)(void *ctx, uint32_t offset, void *buf, uint32_t len);
 uint8_t firetone_area_load(firetone_t *f, firetone_read_t read, void *ctx, uint16_t channel, bool checked);
+// The channels that mute until paged: FIRETONE_MUTE_* in two bits a channel (channel 1 is bits 1:0 of map[0]). Of a
+// valid area (firetone_area_ok); none otherwise
+void firetone_area_mutes(firetone_read_t read, void *ctx, uint8_t *map, uint16_t map_bytes);
 // The area's header and CRC: true when it is whole (a half-written one listens for nothing)
 bool firetone_area_ok(firetone_read_t read, void *ctx);
 uint32_t firetone_crc32(uint32_t crc, const uint8_t *p, uint32_t n);

@@ -101,6 +101,7 @@ static radio_t3_view_t shared_t3;	// ... and the whole trunking view (radio_get_
 #endif
 static volatile bool dtmf_ready;	// shared_view.dtmf_ready, read without the lock (radio_dtmf_ready)
 static volatile bool fire_loud;		// shared_view.fire.loud, likewise (radio_fire_loud)
+static volatile bool fire_latched;	// shared_view.fire.latched, likewise (radio_fire_latched)
 static volatile bool dtmf_sel_open;	// shared_view.dtmf_rx.selcall_open, likewise (radio_dtmf_sel_open)
 #if CONFIG_DUAL_WATCH
 static channel_t shared_vfo[2];		// the VFOs' settings (radio_get_vfo), under view_lock
@@ -179,6 +180,7 @@ static void publish(void)
 #endif
 #if CONFIG_FIRE_TONES
 	fire_loud = sm.view.fire.loud;
+	fire_latched = sm.view.fire.latched;
 #endif
 	radio_sm_shown_view(&sm, &shared_view);	// a roaming survey visit: the screens keep the site it left
 #if CONFIG_YSF
@@ -768,6 +770,8 @@ bool radio_dtmf_sel_open(void)
 	return dtmf_sel_open;
 }
 
+bool radio_fire_latched(void) { return fire_latched; }
+void radio_req_fire_reset(void) { post(RREQ_FIRE_RESET, 0, 0); }
 void radio_req_fire_quiet(void) { post(RREQ_FIRE_QUIET, 0, 0); }
 bool radio_fire_loud(void)
 {

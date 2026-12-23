@@ -2646,6 +2646,13 @@ void ui_app_key(const input_event_t *ev)
 	if ((ev->gesture == GESTURE_PRESS || ev->gesture == GESTURE_LONG || ev->action == ACT_PTT) && ui_svc_fire_loud())
 		ui_svc_fire_quiet();
 #endif
+#if CONFIG_FIRE_TONES
+	// N2UGS: a channel muted until paged and then open until reset: any key but PTT mutes it again, the key that hides the
+	// banner too. Not with the keys locked: a bump in a pocket would cut the dispatch off
+	if ((ev->gesture == GESTURE_PRESS || ev->gesture == GESTURE_LONG) && ev->action != ACT_PTT && !ui_st.locked &&
+	    ui_svc_fire_latched())
+		ui_svc_fire_reset();
+#endif
 	// A fire tone page's banner: the first key of any kind hides it and does nothing else; PTT hides it and talks
 	if (ui_st.banner.kind == UI_BANNER_FIRE && (ev->gesture == GESTURE_PRESS || ev->gesture == GESTURE_LONG ||
 						    ev->action == ACT_PTT)) {

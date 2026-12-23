@@ -4305,10 +4305,13 @@ bool radio_dtmf_sel_open(void) { return sm.view.dtmf_rx.selcall_open; }
 bool radio_dtmf_sel_open(void) { return false; }
 #endif
 void radio_req_fire_quiet(void) { req(RREQ_FIRE_QUIET, 0); }
+void radio_req_fire_reset(void) { req(RREQ_FIRE_RESET, 0); }
 #if CONFIG_FIRE_TONES
 bool radio_fire_loud(void) { return sm.view.fire.loud; }
+bool radio_fire_latched(void) { return sm.view.fire.latched; }
 #else
 bool radio_fire_loud(void) { return false; }
+bool radio_fire_latched(void) { return false; }
 #endif
 radio_state_t radio_get_state(void) { return (radio_state_t)sm.view.state; }
 input_inject_t input_inject_ptt(bool down, uint32_t max_ms) { (void)down; (void)max_ms; return INPUT_INJ_OK; }

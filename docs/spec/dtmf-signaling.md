@@ -101,7 +101,22 @@ page: the "Fire/EMS PAGE" banner with the department's name and the pager alert,
 page a "1234" department, "12345" doesn't either, and a pause of over 600 ms splits the code into two strings. The same
 string still goes to the selective call and the remote codes, and it shows only on a channel that shows DTMF.
 
-## 7. Not verified
+## 7. Mute until paged (N2UGS, cp34)
+
+A channel's watch record in the fire tone area has a flags byte (its fourth, 0 before cp34). Bits 1:0:
+
+| Value | Speaker |
+| --- | --- |
+| 0 | As usual: a page only alerts |
+| 1 | Shut until one of the channel's departments is paged, then open for 30 s; a call going on at 30 s is heard to its end |
+| 2 (and 3) | Shut until a page, then open until reset: any key but PTT (not while the keys are locked), or another channel |
+
+While the speaker is shut the carrier is still received and shown, and Home says "MUTED: waiting for page". Another page
+starts the 30 s again. Dual watch or a scan looking at another channel doesn't shut it. The monitor opens it while it is
+on. On a channel that also has a selective call, a page or the selective call code opens the speaker. Firmware from
+before cp34 ignores the byte: the channel is heard as usual.
+
+## 8. Not verified
 
 Host tested only (`tests/host/radioFeaturesTest.c` `test_dtmf_pttid`, `dtmfSeqTest`, `dtmfRxTest`). The decode rate of
 the ANI at another maker's decoder, the levels on air, and receive talk-off and sensitivity on the radio's real FM

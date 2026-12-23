@@ -255,6 +255,8 @@ bool ui_svc_dtmf_sel_open(void);
 // N2UGS: the alert volume held after a fire tone page (radio/fire_loud.h), and a key giving the volume set back
 bool ui_svc_fire_loud(void);
 void ui_svc_fire_quiet(void);
+bool ui_svc_fire_latched(void);		// a page opened the speaker until it is reset ...
+void ui_svc_fire_reset(void);		// ... by this
 // Keys locked with Settings > Key lock > Knob when locked Off: the radio holds its level and ignores the volume knob; false
 // follows the knob again. Weak no-op without the radio core
 void ui_svc_volume_hold(bool hold);

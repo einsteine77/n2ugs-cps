@@ -219,6 +219,32 @@ uint8_t firetone_area_load(firetone_t *f, firetone_read_t read, void *ctx, uint1
 	return 0;
 }
 
+void firetone_area_mutes(firetone_read_t read, void *ctx, uint8_t *map, uint16_t map_bytes)
+{
+	uint16_t tones, watching;
+	uint32_t crc, len;
+	memset(map, 0, map_bytes);
+	if (!area_header(read, ctx, &tones, &watching, &crc, &len)) {
+		return;
+	}
+	uint32_t at = FIRETONE_HEADER_BYTES + (uint32_t)tones * FIRETONE_ENTRY_BYTES, end = FIRETONE_HEADER_BYTES + len;
+	for (uint16_t w = 0; w < watching && at + FIRETONE_WATCH_BYTES <= end; w++) {
+		uint8_t r[FIRETONE_WATCH_BYTES];
+		if (!read(ctx, at, r, sizeof r)) {
+			return;
+		}
+		uint32_t ch = (uint32_t)get16(r) - 1u;		// channel 0: past the map
+		uint8_t mute = r[3] & 3u;
+		if (mute == 3u) {
+			mute = FIRETONE_MUTE_LATCH;
+		}
+		if (r[2] != 0 && ch < (uint32_t)map_bytes * 4u) {
+			map[ch / 4u] |= (uint8_t)(mute << ((ch & 3u) * 2u));
+		}
+		at += FIRETONE_WATCH_BYTES + r[2];
+	}
+}
+
 static bool near(uint16_t got, uint16_t want)
 {
 	uint32_t d = got > want ? (uint32_t)(got - want) : (uint32_t)(want - got);

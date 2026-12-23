@@ -3212,6 +3212,164 @@ static void test_dtmf_page(void)
 }
 #endif
 
+#if CONFIG_FIRE_TONES && CONFIG_DTMF_RX
+// Mute until paged: channel 1's watch record with a FIRETONE_MUTE_*
+static void fire_mute_flag(uint8_t mute)
+{
+	uint8_t *a = flash_mem + FIRETONE_AREA, *t = a + FIRETONE_HEADER_BYTES;
+	uint32_t len = (uint32_t)a[12] | (uint32_t)a[13] << 8;
+	t[3 * FIRETONE_ENTRY_BYTES + 3] = mute;
+	uint32_t crc = firetone_crc32(0, t, len);
+	for (int i = 0; i < 4; i++)
+		a[8 + i] = (uint8_t)(crc >> (8 * i));
+}
+
+static void test_fire_mute(void)
+{
+	hal_afsk_t saved = fake_afsk;
+	fake_afsk.rx_rate_hz = 8000;
+	fake_afsk.rx_start = b_rx_start;
+	fake_afsk.rx_read = b_rx_read;
+	fake_afsk.rx_stop = b_rx_stop;
+	memset(&brx, 0, sizeof(brx));
+	reset();
+	fire_area_dtmf();
+	memset(kv_dtmf, 0, sizeof kv_dtmf);
+	cp_serial++;
+	radio_sm_init(&sm, now);
+	run(200);
+
+	// Without the flag traffic is heard as before
+	hw.noise_on_ch = 30;
+	run(500);
+	CHECK(sm.view.state == RS_RX && hw.speaker && sm.view.fire.mute == RADIO_FIRE_MUTE_OFF);
+	hw.noise_on_ch = 0;
+	run(2000);
+
+	// With it the carrier is received and shown, the speaker stays shut; the monitor opens it
+	fire_mute_flag(FIRETONE_MUTE_TIMED);
+	cp_serial++;
+	run(200);
+	CHECK(sm.view.fire.mute == RADIO_FIRE_MUTE_WAIT);
+	hw.noise_on_ch = 30;
+	run(500);
+	CHECK(sm.view.state == RS_RX && !hw.speaker);
+	req(RREQ_MONITOR, 1);
+	run(100);
+	CHECK(hw.speaker);
+	req(RREQ_MONITOR, 0);
+	run(100);
+	CHECK(!hw.speaker);
+
+	// A code of no department here leaves it shut; a DTMF page opens it
+	uint16_t seq = sm.view.fire.seq;
+	dtmf_feed("1235", 0);
+	CHECK(!paged(seq) && !hw.speaker);
+	dtmf_feed("1234", 0);
+	CHECK(paged(seq) && hw.speaker && sm.view.fire.mute == RADIO_FIRE_MUTE_OPEN);
+
+	// Open for 30 s from the page, through gaps in the traffic; then mute for the next call
+	hw.noise_on_ch = 0;
+	run(10000);
+	hw.noise_on_ch = 30;
+	run(500);
+	CHECK(hw.speaker);
+	hw.noise_on_ch = 0;
+	run(21000);
+	CHECK(sm.view.fire.mute == RADIO_FIRE_MUTE_WAIT);
+	hw.noise_on_ch = 30;
+	run(500);
+	CHECK(sm.view.state == RS_RX && !hw.speaker);
+	// A call going on at 30 s is heard to its end
+	seq = sm.view.fire.seq;
+	dtmf_feed("1234", 0);
+	CHECK(paged(seq) && hw.speaker);
+	run(40000);
+	CHECK(sm.view.state == RS_RX && hw.speaker);
+	hw.noise_on_ch = 0;
+	run(2000);
+	hw.noise_on_ch = 30;
+	run(500);
+	CHECK(!hw.speaker);
+
+	// A two-tone page opens it too
+	seq = sm.view.fire.seq;
+	page_feed();
+	CHECK(paged(seq) && hw.speaker);
+	hw.noise_on_ch = 0;
+	run(32000);
+
+	// With the channel's selective call as well: either opens the speaker
+	kv_dtmf[0] = 1;
+	memcpy(kv_dtmf + 1 + 16, "555", 3);
+	chan.dtmf_selcall = true;
+	cp_serial++;
+	run(200);
+	hw.noise_on_ch = 30;
+	run(500);
+	CHECK(!hw.speaker);
+	seq = sm.view.fire.seq;
+	dtmf_feed("1234", 0);
+	CHECK(paged(seq) && hw.speaker && !sm.view.dtmf_rx.selcall_open);
+	hw.noise_on_ch = 0;
+	run(32000);
+	hw.noise_on_ch = 30;
+	run(500);
+	CHECK(!hw.speaker);
+	dtmf_feed("555", 0);
+	run(2500);
+	CHECK(sm.view.dtmf_rx.selcall_open && hw.speaker);
+
+	chan.dtmf_selcall = false;
+	memset(kv_dtmf, 0, sizeof kv_dtmf);
+
+	// Until reset: open however long it is quiet, mute again at the reset (a key) or on another channel
+	fire_area_dtmf();
+	fire_mute_flag(FIRETONE_MUTE_LATCH);
+	zone.count = 2;
+	zone.channels[1] = 2;
+	cp_serial++;
+	run(500);
+	CHECK(!hw.speaker && !sm.view.fire.latched);
+	seq = sm.view.fire.seq;
+	dtmf_feed("1234", 0);
+	CHECK(paged(seq) && hw.speaker && sm.view.fire.latched);
+	hw.noise_on_ch = 0;
+	run(120000);
+	hw.noise_on_ch = 30;
+	run(500);
+	CHECK(hw.speaker && sm.view.fire.latched);
+	req(RREQ_FIRE_RESET, 0);
+	run(100);
+	CHECK(sm.view.state == RS_RX && !hw.speaker && !sm.view.fire.latched);
+	seq = sm.view.fire.seq;
+	page_feed();
+	CHECK(paged(seq) && hw.speaker);
+	hw.noise_on_ch = 0;
+	run(2000);
+	req(RREQ_ZONE_POS, 1);
+	run(200);
+	CHECK(sm.view.channel_number == 2 && sm.view.fire.mute == RADIO_FIRE_MUTE_OFF);
+	req(RREQ_ZONE_POS, 0);
+	run(200);
+	hw.noise_on_ch = 30;
+	run(500);
+	CHECK(sm.view.channel_number == 1 && sm.view.state == RS_RX && !hw.speaker);
+
+	// A codeplug written without the flag: heard again
+	fire_area_dtmf();
+	cp_serial++;
+	run(500);
+	CHECK(sm.view.fire.mute == RADIO_FIRE_MUTE_OFF && hw.speaker);
+	hw.noise_on_ch = 0;
+	run(2000);
+	memset(flash_mem, 0xFF, sizeof flash_mem);
+	cp_serial++;
+	run(200);
+	fake_afsk = saved;
+}
+#endif
+
 int main(void)
 {
 #if CONFIG_FIRE_TONES
@@ -3220,6 +3378,7 @@ int main(void)
 #endif
 #if CONFIG_FIRE_TONES && CONFIG_DTMF_RX
 	test_dtmf_page();
+	test_fire_mute();
 #endif
 #if CONFIG_MDC1200
 	test_mdc_ptt_id();
