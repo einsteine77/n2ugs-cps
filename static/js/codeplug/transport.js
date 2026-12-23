@@ -19,7 +19,7 @@ import { encodeBlock } from "../flasher/lz4.js?v=047bf2e6c1";
 import { FastLink, FastError, BLOCK, REASON } from "./fastlink.js?v=4a17f375e3";
 import { note } from "../diag.js?v=0363cffb3c";
 
-import { FIRE_AREA } from "./firetones.js?v=c5fe791cd0";
+import { FIRE_AREA } from "./firetones.js?v=2c81654531";
 import { MAX_BYTES as MAP_MAX, MAGIC as MAP_MAGIC } from "./aprsmap.js?v=40db970e7a";
 
 export class TransportError extends Error {

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 N2UGS
 // The channel editor's fire tone picker (static/js/editor/views.js): a DTMF page shows its code, a two-tone or
-// long-tone department its tones in Hz, and the search finds a department by its DTMF code. A minimal DOM stands in
+// long-tone department its tones in Hz, and the search finds a department by its DTMF code; and its "Mute until
+// paged" checkbox. A minimal DOM stands in
 // for the browser. Run from the repository root:
 //
 //     node tools/check_firepicker.mjs
@@ -36,7 +37,8 @@ m.channels.push(ch);
 m.fireTones.push(newFireTone("ENGINE 1"), { ...newFireTone("LONG"), b: 0 },
 	{ ...newFireTone("NEW DTMF"), dtmf: "1234" },		// typed in the editor: the default tones are still there
 	{ ...newFireTone("READ DTMF"), a: 0, b: 0, aS: 0, bS: 0, dtmf: "A*#9" });	// read back from the radio
-const el = channelForm(m, (k) => k, { record: ch }).find((f) => f.key === "fire").render();
+const form = channelForm(m, (k) => k, { record: ch });
+const el = form.find((f) => f.key === "fire").render();
 const text = el.all("fire-pick-hz").map((x) => x.textContent);
 check("a two-tone department shows both tones", text[0] === "349.0 / 600.9", text[0]);
 check("a long tone shows its tone", text[1] === "349.0", text[1]);
@@ -47,5 +49,13 @@ const search = el.all("fire-search")[0];
 search.value = "a*#9";
 (search.on.input ?? search.oninput)({ target: search });
 check("searching a DTMF code finds its department", rows.map((r) => r.hidden).join() === "true,true,true,false", rows.map((r) => r.hidden).join());
+const mute = form.find((f) => f.key === "fireMute");
+check("an FM channel has the Mute until paged checkbox", mute?.type === "bool" && mute.label === "editor.col.fire_mute", JSON.stringify(mute));
+check("it has its help text", mute?.help === "editor.fire.mute_help", mute?.help);
+check("it shows on an FM channel and not on a DMR one", !!mute?.show(ch, () => undefined) && !mute.show(newChannel({ mode: "dmr" }), () => undefined), "show()");
+check("it is in the Fire tones group", form.slice(0, form.indexOf(mute)).filter((f) => f.group).pop()?.group === "editor.form.fire", "group");
+const bare = empty();
+bare.channels.push(ch);
+check("no departments: no picker, no checkbox", !channelForm(bare, (k) => k, { record: ch }).some((f) => f.key === "fire" || f.key === "fireMute"), "shown");
 console.log(failed ? `${failed} FAILED` : "all passed");
 process.exit(failed ? 1 : 0);

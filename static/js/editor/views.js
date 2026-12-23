@@ -6,13 +6,13 @@
 
 import { unitHex } from "../codeplug/mdcunits.js?v=d5595761ae";
 import { mdcHex, parseMdcId } from "../codeplug/mdctx.js?v=ff86c20cf0";
-import { FIRE_NAME, FIRE_HZ_MIN, FIRE_HZ_MAX, FIRE_S_MAX, FIRE_PER_CHANNEL, fireDtmfOk, FIRE_DTMF_MIN, FIRE_DTMF_MAX } from "../codeplug/firetones.js?v=c5fe791cd0";
-import { ID_RANGE_NAME, ID_MAX, idRangeSize } from "../codeplug/idranges.js?v=8c289000bc";
+import { FIRE_NAME, FIRE_HZ_MIN, FIRE_HZ_MAX, FIRE_S_MAX, FIRE_PER_CHANNEL, fireDtmfOk, FIRE_DTMF_MIN, FIRE_DTMF_MAX } from "../codeplug/firetones.js?v=2c81654531";
+import { ID_RANGE_NAME, ID_MAX, idRangeSize } from "../codeplug/idranges.js?v=e48ae11e2f";
 import { WX_ROOM_NAME, WX_ID_MAX } from "../codeplug/wxrooms.js?v=04d1fd2a58";
 import { h, button } from "../flasher/dom.js?v=e2c534bcab";
 import { parseFreq, parseTone, mhz, CHANNEL_MAX_HZ } from "../codeplug/fields.js?v=2d61ba04a4";
 import { LIMITS, POWER_NAMES, DMR_PRIV, FM_SQUELCH_OPEN } from "../codeplug/records.js?v=a1dcdc05fa";
-import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=becf7ebde4";
+import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=ba0fc684bf";
 import { keyValid } from "../codeplug/kv.js?v=a246801c71";
 import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js?v=7001f20df9";
 import { KEY_ALGS, validKeyHex, setKind } from "../codeplug/channelmodes.js?v=2baba3f0ea";
@@ -604,6 +604,7 @@ export function channelForm(m, t, { features = null, record = null } = {}) {
 		// N2UGS: the fire tone departments this channel listens for, picked by dispatch (up to 32)
 		...((m.fireTones || []).length ? [
 			fm({ group: t("editor.form.fire") }),
+			fm({ ...chk("fireMute", "editor.col.fire_mute"), help: t("editor.fire.mute_help") }),
 			fm(firePicker(m, t, record)),
 		] : []),
 		dmr({ group: t("editor.form.digital") }),
