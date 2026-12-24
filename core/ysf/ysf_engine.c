@@ -2,6 +2,7 @@
 // Copyright (c) 2026 lyra XE1POC
 // YSF conventional voice and data on a channel (ysf_engine.h).
 #include "ysf_engine.h"
+#include "ysf_wiresx.h"
 
 #include <string.h>
 
@@ -584,8 +585,7 @@ void ysf_engine_set(ysf_engine_t *e, const ysf_engine_cfg_t *cfg)
 	e->recheck = true;
 }
 
-// A voice over, or (data) one WIRES-X request in a short Data FR burst: group call to ALL ('*'), the source callsign
-// as the downlink, as YSFGateway's WIRES-X handler expects
+// A voice over, or (data) one WIRES-X request in a short Data FR burst
 static bool tx_prepare(ysf_engine_t *e, const uint8_t *data)
 {
 	const uint8_t *silence = e->cfg.dt == YSF_DT_VOICE_FR ? e->cfg.silence_vw : e->cfg.silence;
@@ -609,10 +609,22 @@ static bool tx_prepare(ysf_engine_t *e, const uint8_t *data)
 			e->txcfg.dt = YSF_DT_DATA_FR;
 			e->txcfg.data_frames = 2;
 			e->txcfg.data = tx_data_wrap;
-			e->txcfg.cm = YSF_CM_GROUP;
-			memset(e->txcfg.dest, '*', YSF_CALLSIGN_LEN);
-			memcpy(e->txcfg.down, e->cfg.src, YSF_CALLSIGN_LEN);
+			// N2UGS, cp35: who asks, as a commercial radio says it: everyone and our radio ID as the destination, the
+			// ID again last in the remarks, no repeater; a search goes out with the break-out DG-ID
+			uint8_t id[YSF_WX_RADIO_ID];
+			ysf_wx_radio_id((const uint8_t *)e->cfg.src, id);
+			e->txcfg.cm = YSF_CM_RADIO_ID;
+			memset(e->txcfg.dest, '*', YSF_WX_RADIO_ID);
+			memcpy(e->txcfg.dest + YSF_WX_RADIO_ID, id, sizeof id);
+			memset(e->txcfg.down, ' ', YSF_CALLSIGN_LEN);
 			memset(e->txcfg.up, ' ', YSF_CALLSIGN_LEN);
+			memset(e->txcfg.rem1, ' ', YSF_CALLSIGN_LEN);
+			memset(e->txcfg.rem2, ' ', YSF_CALLSIGN_LEN);
+			memset(e->txcfg.rem3, ' ', YSF_CALLSIGN_LEN);
+			memset(e->txcfg.rem4, ' ', YSF_CALLSIGN_LEN);
+			memcpy(e->txcfg.rem4, id, sizeof id);
+			if (data[2] == 0x71)
+				e->txcfg.dgid = YSF_WX_BREAK_OUT;
 		}
 	}
 	return air_session_tx_prime(&e->session);

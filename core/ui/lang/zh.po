@@ -6695,6 +6695,16 @@ msgid "No reply"
 msgstr "无应答"
 
 #: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_GARBLED"
+msgid "Heard, not read"
+msgstr "听到但无法读取"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_NARROW"
+msgid "Channel is Narrow: nodes use Wide"
+msgstr "信道为窄带：节点使用宽带"
+
+#: core/ui/ui_wiresx.c
 msgctxt "YSF_WX_REFUSED"
 msgid "TX refused"
 msgstr "发射被拒绝"

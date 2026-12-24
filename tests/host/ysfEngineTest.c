@@ -635,7 +635,17 @@ static void testVW(bool narrow)
 // request packets, a request burst through the RF engine, and a reply gathered from Data FR frames
 static void testWiresX(void)
 {
-	static const uint8_t expected[] = { 1, 0x5d, 0x23, 0x5f, ' ', '1', '2', '3', '4', '5', 3, 2 };
+	// Requests as radios send them: these two were logged by YSFGateway from commercial radios (model bytes 0x24 and
+	// 0x28; the Pi-Star wiki's "WiresX Commands / Answers", g4klx/YSFClients issue 127). Ours differ in the model byte
+	static const uint8_t heard_24[] = "\x00\x5d\x71\x5f\x24          \x03\x94";
+	static const uint8_t heard_28[] = "\x05\x5d\x71\x5f\x28          \x03\x9d";
+	uint8_t as[YSF_WX_UNIT];
+	CHECK(ysf_wx_request(YSF_WX_DX, 0, 0, as) && as[4] == YSF_WX_MODEL && !memcmp(as + 5, heard_24 + 5, 11) &&
+	      !memcmp(as, heard_24, 4) && as[16] == (uint8_t)(0x94 + YSF_WX_MODEL - 0x24), "WIRES-X search as a radio sends it");
+	CHECK(ysf_wx_request(YSF_WX_DX, 0, 5, as) && !memcmp(as, heard_28, 4) && !memcmp(as + 5, heard_28 + 5, 11) &&
+	      as[16] == (uint8_t)(0x9d + YSF_WX_MODEL - 0x28), "WIRES-X search with a serial");
+	static const uint8_t expected[] = { 1, 0x5d, 0x23, 0x5f, YSF_WX_MODEL, '1', '2', '3', '4', '5', ' ', ' ', ' ', ' ', ' ', 3,
+		(uint8_t)(1 + 0x5d + 0x23 + 0x5f + YSF_WX_MODEL + 0xff + 5 * ' ' + 3) };
 	uint8_t command[YSF_WX_UNIT];
 	CHECK(ysf_wx_request(YSF_WX_LINK, 12345, 1, command) &&
 	      memcmp(command, expected, sizeof(expected)) == 0, "WIRES-X known connect packet");
@@ -643,9 +653,9 @@ static void testWiresX(void)
 	CHECK(ysf_wx_request(YSF_WX_LINK, 14, 3, command) &&
 	      memcmp(command + 5, "00014", 5) == 0, "WIRES-X preserves leading zeroes");
 	CHECK(ysf_wx_request(YSF_WX_UNLINK, 0, 0, command) && command[2] == 0x2a &&
-	      command[4] == 3 && command[5] == 0xe9, "WIRES-X disconnect packet");
+	      command[4] == YSF_WX_MODEL && command[5] == ' ' && command[14] == ' ' && command[15] == 3, "WIRES-X disconnect packet");
 	CHECK(ysf_wx_request(YSF_WX_DX, 0, 0, command) && command[2] == 0x71 &&
-	      command[4] == 3 && command[5] == 0x30, "WIRES-X discovery packet");
+	      command[4] == YSF_WX_MODEL && command[15] == 3, "WIRES-X discovery packet");
 
 	ysf_engine_cfg_t cfg = base_cfg(YSF_DT_VD_MODE2, false);
 	cfg.silence = NULL;  // A Data FR burst needs no speech frames.
@@ -662,9 +672,18 @@ static void testWiresX(void)
 	      prov[0].sent_syms == 4 * YSF_FRAME_DIBITS && !prov[0].underruns,
 	      "Data FR finishes after header, two communications, and terminator");
 	CHECK(r[1].starts == 1 && r[1].ends == 1 && r[1].call.fich.dt == YSF_DT_DATA_FR &&
-	      r[1].call.fich.ft == 1 && r[1].call.fich.fn == 2 && !r[1].nvoice &&
+	      r[1].call.fich.ft == 1 && r[1].call.fich.fn == 0 && !r[1].nvoice &&
 	      r[1].ndata == 1 && memcmp(r[1].data[0], command, sizeof(command)) == 0,
 	      "WIRES-X payload and FICH survive the RF engine");
+	// Who asks: everyone and our radio ID as the destination, the ID in the remarks too; a search breaks out (DG-ID 127)
+	char id[YSF_WX_RADIO_ID + 1] = "";
+	ysf_wx_radio_id((const uint8_t *)cfg.src, (uint8_t *)id);
+	for (unsigned i = 0; i < YSF_WX_RADIO_ID; i++)
+		CHECK((id[i] >= '0' && id[i] <= '9') || (id[i] >= 'A' && id[i] <= 'Z'), "a radio ID of letters and digits");
+	CHECK(r[1].call.fich.cm == YSF_CM_RADIO_ID && !strncmp(r[1].call.dest, "*****", 5) && !strcmp(r[1].call.dest + 5, id) &&
+	      !strcmp(r[1].call.rem4, id) && r[1].call.fich.sc == 127 && !strcmp(r[1].call.src, "XE1ARS"),
+	      "WIRES-X request names the radio: cm %u dest %s rem4 %s dg-id %u", r[1].call.fich.cm, r[1].call.dest, r[1].call.rem4,
+	      r[1].call.fich.sc);
 	ysf_engine_tx_clear(&r[0].e);
 	CHECK(!ysf_engine_tx_prepare(&r[0].e), "voice still requires its codec after the Data FR burst");
 	ysf_engine_end(&r[0].e);
@@ -698,6 +717,71 @@ static void testWiresX(void)
 	}
 	CHECK(reply.command == YSF_WX_LINK && reply.status == YSF_WX_LINKED && reply.room == 14 &&
 	      !strcmp(reply.node, "NODE-1") && !strcmp(reply.name, "GB-HUBNET"), "WIRES-X parses the reply");
+
+	// A hardware node's answer: codes 0x52 and 0x42, 18 bytes (its position) before the fields, "15" in a room, "12" in
+	// none, more fields after the name, and padding that isn't blank after the checksum (docs/spec/ysf.md 9.2)
+	for (unsigned k = 0; k < 4; k++) {
+		uint8_t hw[140];
+		bool linked = k & 1, connect = k & 2;
+		memset(hw, ' ', sizeof hw);
+		memcpy(hw, connect ? "\x09\x5d\x42\x5f\x26" : "\x09\x5d\x52\x5f\x26", 5);
+		memcpy(hw + 23, "11916W5ABC     TEST NODE     ", 29);
+		memcpy(hw + 52, linked ? "15" : "12", 2);
+		if (linked)
+			memcpy(hw + 54, "28054TEXAS ROOM      012", 24);
+		memcpy(hw + 88, "SOMEWHERE", 9);
+		hw[118] = 3;
+		hw[119] = 0;
+		for (unsigned i = 0; i < 119; i++)
+			hw[119] += hw[i];
+		memset(hw + 120, 'x', 20);
+		f.fich.ft = 4;
+		bool got = false;
+		for (unsigned i = 1; i <= 4; i++) {
+			f.fich.fn = (uint8_t)i;
+			if (i > 1)
+				memcpy(f.dch, hw + i * 40 - 60, 20);
+			memcpy(f.dch2, hw + (i - 1) * 40, 20);
+			got = ysf_wx_rx_frame(&rx, &f, &reply);
+		}
+		CHECK(got && reply.command == (connect ? YSF_WX_LINK : YSF_WX_DX) && reply.node_id == 11916 &&
+		      !strcmp(reply.node, "W5ABC") && reply.status == (linked ? YSF_WX_LINKED : YSF_WX_UNLINKED) &&
+		      reply.room == (linked ? 28054u : 0u) && !strcmp(reply.name, linked ? "TEXAS ROOM" : ""),
+		      "a hardware node's answer %u: got %u node %u room %u status %u", k, got, (unsigned)reply.node_id,
+		      (unsigned)reply.room, reply.status);
+	}
+	f.fich.ft = 3;
+
+	// Answers that vary: a block total that isn't 0, a node ID that isn't digits, a state digit not known
+	for (unsigned k = 0; k < 3; k++) {
+		uint8_t p2[100];
+		memcpy(p2, payload, sizeof p2);
+		if (k == 1)
+			memcpy(p2 + 5, "AB12*", 5);
+		if (k == 2)
+			p2[35] = '7';
+		p2[90] = 0;
+		for (unsigned i = 0; i < 90; i++)
+			p2[90] += p2[i];
+		bool got = false;
+		f.fich.bt = k == 0;
+		for (unsigned i = 1; i <= 3; i++) {
+			f.fich.fn = (uint8_t)i;
+			memcpy(f.dch2, p2 + (i - 1) * 40, 20);
+			if (i > 1)
+				memcpy(f.dch, p2 + (i - 1) * 40 - 20, 20);
+			got = ysf_wx_rx_frame(&rx, &f, &reply);
+		}
+		f.fich.bt = 0;
+		CHECK(got && reply.status == YSF_WX_LINKED && reply.room == 14 && reply.node_id == (k == 1 ? 0u : 1234u) &&
+		      !strcmp(reply.name, "GB-HUBNET"), "WIRES-X answer variant %u", k);
+	}
+	// A sum equal to ETX stops YSFGateway's search for the end: no request goes out with one
+	for (unsigned i = 0; i < 256; i++) {
+		CHECK(ysf_wx_request(YSF_WX_DX, 0, (uint8_t)i, command) && command[16] != 3, "serial %u: a sum of ETX", i);
+		CHECK(ysf_wx_request(YSF_WX_LINK, 28054, (uint8_t)i, command) && command[16] != 3, "serial %u: a sum of ETX", i);
+	}
+
 	payload[90] ^= 1;
 	for (unsigned i = 1; i <= 3; i++) {
 		f.fich.fn = (uint8_t)i;

@@ -51,6 +51,7 @@ typedef struct {
 	uint32_t frames;	// frames delivered to the engine
 	uint32_t fich_fail;	// frames dropped: sync or FICH bad
 	uint32_t dch_fail;	// frames with valid FICH and failed DCH CRC
+	uint32_t data_seen;	// Data FR frames of a longer transmission heard (a WIRES-X answer), decoded or not
 } ysf_rx_t;
 
 void ysf_rx_init(ysf_rx_t *r, const ysf_rx_sink_t *sink, void *ctx);

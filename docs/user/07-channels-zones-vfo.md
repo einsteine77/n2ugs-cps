@@ -457,7 +457,9 @@ node that offers WIRES-X by radio.
 Each command is one short transmission. Wait for the node's answer before you talk. "No reply" after about 6 s: check
 the radio's YSF call sign, the frequencies and the deviation. For a hotspot, use its frequencies, data type DN,
 destination ALL and DG-ID 00 to start. Set the channel's deviation to match the hotspot's MMDVMHost `LowDeviation`
-(0: Wide, 1: Narrow). WIRES-X hasn't been checked on the air yet.
+(0: Wide, 1: Narrow). Use Wide for WIRES-X: commercial nodes and radios do. End a scan or dual
+watch first. "Heard, not read" means the node answered but the signal was too poor to read; "No reply" means nothing
+came. The cp35 requests haven't been checked on the air yet.
 
 ### M17 text with voice
 

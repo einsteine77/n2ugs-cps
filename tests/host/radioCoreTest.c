@@ -13025,6 +13025,8 @@ static void test_ysf_pcm_handoff(void)
 }
 
 // WIRES-X through the radio core (ported with donttellmeimcute nxdn-p25 fork, GPL-3.0-or-later, lyra XE1POC)
+static bool wx_reply_bad;	// its checksum is wrong
+
 static void wx_reply_on_air(uint8_t code, uint8_t status)
 {
 	uint8_t reply[140], csd[20], air[YSF_FRAME_BYTES];
@@ -13045,6 +13047,7 @@ static void wx_reply_on_air(uint8_t code, uint8_t status)
 	reply[end + 1] = 0;
 	for (unsigned i = 0; i <= end; i++)
 		reply[end + 1] += reply[i];
+	reply[end + 1] += wx_reply_bad;
 	memcpy(csd, "**********YSFNODE   ", sizeof(csd));
 	for (unsigned i = 0; i < f.ft + 3u; i++) {
 		f.fi = i == 0 ? YSF_FI_HEADER : i == f.ft + 2u ? YSF_FI_TERMINATOR : YSF_FI_COMMUNICATION;
@@ -13102,8 +13105,29 @@ static void test_ysf_wiresx(void)
 	radio_get_ysf_wx(&wx);
 	CHECK(sm.view.ysf.wx_state == RADIO_WX_UNLINKED && wx.room == 0);
 	CHECK(radio_req_ysf_wx(YSF_WX_DX, 0, hz));
-	run(6200);
+	run(7500);		// a hardware node can take over 4 s: not given up yet
+	CHECK(!hw.keyed && sm.view.ysf.wx_state == RADIO_WX_WAITING);
+	run(700);
 	CHECK(!hw.keyed && sm.view.ysf.wx_state == RADIO_WX_TIMEOUT);
+	// The node answers, but not what was asked: its state shows when the wait is over, not "No reply"
+	CHECK(radio_req_ysf_wx(YSF_WX_LINK, 11111, hz));
+	run(1000);
+	wx_reply_on_air(0x41, '3');
+	CHECK(sm.view.ysf.wx_state == RADIO_WX_WAITING);
+	run(7500);
+	radio_get_ysf_wx(&wx);
+	CHECK(sm.view.ysf.wx_state == RADIO_WX_LINKED && wx.room == 32453);
+	// An answer heard but not whole (its checksum wrong): not silence
+	wx_reply_bad = true;
+	CHECK(radio_req_ysf_wx(YSF_WX_DX, 0, hz));
+	run(1000);
+	wx_reply_on_air(0x51, '2');
+	wx_reply_bad = false;
+	run(7500);
+	CHECK(sm.view.ysf.wx_state == RADIO_WX_GARBLED);
+	CHECK(radio_req_ysf_wx(YSF_WX_DX, 0, hz));
+	run(8300);
+	CHECK(sm.view.ysf.wx_state == RADIO_WX_TIMEOUT);
 
 	CHECK(radio_req_ysf_wx(YSF_WX_DX, 0, hz + 100));
 	CHECK(!hw.keyed && sm.view.ysf.wx_state == RADIO_WX_TIMEOUT);

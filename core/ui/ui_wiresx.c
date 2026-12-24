@@ -3,7 +3,7 @@
 // Copyright (c) 2026 N2UGS
 // WIRES-X room control on a YSF channel (docs/spec/ysf.md, "WIRES-X"): find the node, connect to a room by its 5-digit
 // ID or from the favorite rooms the CPS wrote (codeplug settings key CODEPLUG_KEY_FORK_WX_ROOMS), disconnect, and the
-// node's answer. Each command is one short transmission (radio_req_ysf_wx); the node answers within about 6 s.
+// node's answer. Each command is one short transmission (radio_req_ysf_wx); the node answers within about 5 s, waited for 8 s.
 // Reached from the Quick menu's WX tile (key 9 on a YSF channel) and the WIRES-X key function.
 #include "config.h"
 #if CONFIG_YSF
@@ -89,6 +89,7 @@ static void wx_item(uint16_t i, ui_item_t *it)
 		[RADIO_WX_OFFLINE] = TRN(YSF_WX_OFFLINE, "Unavailable"),
 		[RADIO_WX_TIMEOUT] = TRN(YSF_WX_NO_REPLY, "No reply"),
 		[RADIO_WX_REFUSED] = TRN(YSF_WX_REFUSED, "TX refused"),
+		[RADIO_WX_GARBLED] = TRN(YSF_WX_GARBLED, "Heard, not read"),
 	};
 	uint8_t state = ui_view()->ysf.wx_state;
 	sbuf_t b;
@@ -214,5 +215,7 @@ void ui_wiresx_open(void)
 		return;
 	}
 	ui_push(SCR_YSF_WX, 0);
+	if (v->ysf.flags & RADIO_YSF_NARROW)	// commercial nodes and radios use Wide
+		ui_toast(TR(YSF_WX_NARROW, "Channel is Narrow: nodes use Wide"));
 }
 #endif

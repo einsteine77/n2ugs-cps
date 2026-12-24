@@ -120,10 +120,9 @@ bool ysf_tx_frame_build(const ysf_tx_config *cfg, unsigned frame_no, uint8_t fra
 	if (frame_no == 0 || frame_no == total - 1) {
 		f.fi = frame_no == 0 ? YSF_FI_HEADER : YSF_FI_TERMINATOR;
 		f.fn = 0;
-		// a short Data FR burst (a WIRES-X request) names its last FN in the header and the terminator
+		// a short Data FR burst (a WIRES-X request) names its last FN (FT) in the header and the terminator, both FN 0
 		if (cfg->dt == YSF_DT_DATA_FR && cfg->data_frames) {
 			f.ft = (uint8_t)(cc_count - 1);
-			f.fn = frame_no == 0 ? 0 : (uint8_t)(cc_count & 7u);
 		}
 		uint8_t d1[20], d2[20];
 		csd1(cfg, d1);

@@ -26,6 +26,8 @@ static void rx_frame(const air_frame_t *f, void *ctx)
 		r->fich_fail++;
 		return;
 	}
+	if (out.fich.fi == YSF_FI_COMMUNICATION && out.fich.dt == YSF_DT_DATA_FR && out.fich.ft >= 2)
+		r->data_seen++;
 	bool boundary = out.fich.fi == YSF_FI_HEADER || out.fich.fi == YSF_FI_TERMINATOR;
 	if (ysf_frame_decode_dch(frame, &out.fich, out.dch, out.dch2, &out.dch_len)) {
 		out.header_dch2_valid = boundary;

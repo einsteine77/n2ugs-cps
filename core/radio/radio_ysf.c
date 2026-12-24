@@ -61,8 +61,9 @@ static struct {
 	radio_ysf_wx_view_t view;
 	ysf_wx_rx_t rx;
 	ysf_wx_reply_t reply;
-	uint32_t room, started_ms;
+	uint32_t room, started_ms, seen;	// seen: the engine's data_seen as the request was staged
 	uint8_t unit[YSF_WX_UNIT], sequence, command, expected;
+	uint8_t other;		// RADIO_WX_* the node answered with, not what was asked for: shown when the wait is over
 	// The receive side fills reply while ready is false; the radio task copies it to view before releasing it
 	bool ready, staged, transmitting;
 } wx;
@@ -348,13 +349,14 @@ static bool vw_next(uint8_t imbe[FEC_IMBE88_BYTES], void *ctx)
 }
 #endif
 
-// A Data FR frame (provider task): part of a WIRES-X reply while one is expected, any DG-ID or the channel's
+// A Data FR frame (provider task): part of a WIRES-X reply while one is expected, whatever its DG-ID (a node answers with
+// its own): the checksum and the kind of reply decide
 static void wx_frame(const ysf_rx_frame_t *f, void *ctx)
 {
 	(void)ctx;
 	uint8_t expected = __atomic_load_n(&wx.expected, __ATOMIC_ACQUIRE);
 
-	if (!f || !expected || (f->fich.sc != 0 && f->fich.sc != eng->cfg.rx_dgid && f->fich.sc != eng->cfg.tx_dgid)) {
+	if (!f || !expected) {
 		wx.rx.next = 0;
 		return;
 	}
@@ -364,6 +366,8 @@ static void wx_frame(const ysf_rx_frame_t *f, void *ctx)
 	    wx.reply.command == (expected == YSF_WX_DX ? YSF_WX_DX : YSF_WX_LINK))
 		__atomic_store_n(&wx.ready, true, __ATOMIC_RELEASE);
 }
+
+#define WX_WAIT_MS	8000u	// from the request's start: hardware nodes were heard to take up to 4.5 s
 
 static void wx_reset(void)
 {
@@ -385,6 +389,8 @@ bool radio_ysf_wx_stage(uint8_t command, uint32_t room, uint32_t now_ms)
 	wx.command = command;
 	wx.room = room;
 	wx.started_ms = now_ms;
+	wx.seen = eng->rx.data_seen;
+	wx.other = RADIO_WX_IDLE;
 	wx.view.state = RADIO_WX_WAITING;
 	wx.staged = true;
 	__atomic_store_n(&wx.ready, false, __ATOMIC_RELEASE);
@@ -405,7 +411,7 @@ void radio_ysf_wx_refused(void)
 	__atomic_store_n(&wx.expected, 0, __ATOMIC_RELEASE);
 }
 
-// Every tick while YSF runs: a reply that answers the request ends the wait; none in 6 s is a timeout. A search
+// Every tick while YSF runs: a reply that answers the request ends the wait; none in WX_WAIT_MS is a timeout. A search
 // takes any answer; a link takes the room asked for; an unlink takes "not linked"
 void radio_ysf_wx_tick(uint32_t now_ms)
 {
@@ -418,19 +424,21 @@ void radio_ysf_wx_tick(uint32_t now_ms)
 		};
 		uint8_t command = __atomic_load_n(&wx.expected, __ATOMIC_ACQUIRE);
 		uint8_t status = wx.reply.status;
+		memcpy(wx.view.node, wx.reply.node, sizeof(wx.view.node));
+		memcpy(wx.view.name, wx.reply.name, sizeof(wx.view.name));
+		wx.view.node_id = wx.reply.node_id;
+		wx.view.room = wx.reply.room;
+		wx.other = states[status];
 		if (status != YSF_WX_LINKED ||
 		    (command != YSF_WX_UNLINK && (command != YSF_WX_LINK || wx.room == wx.reply.room))) {
-			memcpy(wx.view.node, wx.reply.node, sizeof(wx.view.node));
-			memcpy(wx.view.name, wx.reply.name, sizeof(wx.view.name));
-			wx.view.node_id = wx.reply.node_id;
-			wx.view.room = wx.reply.room;
 			wx.view.state = states[status];
 			__atomic_store_n(&wx.expected, 0, __ATOMIC_RELEASE);
 		}
 		__atomic_store_n(&wx.ready, false, __ATOMIC_RELEASE);
 	}
-	if (wx.view.state == RADIO_WX_WAITING && now_ms - wx.started_ms >= 6000u) {
-		wx.view.state = RADIO_WX_TIMEOUT;
+	if (wx.view.state == RADIO_WX_WAITING && now_ms - wx.started_ms >= WX_WAIT_MS) {
+		wx.view.state = wx.other != RADIO_WX_IDLE ? wx.other :
+			eng != NULL && eng->rx.data_seen != wx.seen ? RADIO_WX_GARBLED : RADIO_WX_TIMEOUT;
 		__atomic_store_n(&wx.expected, 0, __ATOMIC_RELEASE);
 	}
 }

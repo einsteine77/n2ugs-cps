@@ -2,7 +2,8 @@
 // Copyright (c) 2026 lyra XE1POC (github.com/donttellmeimcute, the nxdn-p25 fork, integration/current/ysf-wiresx*.patch)
 // Copyright (c) 2026 N2UGS
 // WIRES-X Data FR layout and command codes interoperate with YSFGateway
-// (g4klx/YSFClients, YSFGateway/WiresX.cpp).
+// (g4klx/YSFClients, YSFGateway/WiresX.cpp). N2UGS, cp35: the requests as commercial radios send them and the answers of
+// hardware nodes, after the captures in RadioFoundry PR 999 (docs/spec/ysf.md 9, docs/spec/ysf-app.md 5, MIT)
 #include <string.h>
 #include "ysf_wiresx.h"
 
@@ -29,16 +30,34 @@ bool ysf_wx_request(uint8_t command, uint32_t room, uint8_t serial, uint8_t out[
 	out[1] = 0x5d;
 	out[2] = codes[command];
 	out[3] = 0x5f;
-	unsigned end = 4;
+	out[4] = YSF_WX_MODEL;
+	// Then a field of ten: blank, or the room's five digits and five spaces. A gateway takes a request without the model
+	// and the field; a hardware node doesn't answer it
+	unsigned end = 15;
 
-	if (command == YSF_WX_LINK) {
+	if (command == YSF_WX_LINK)
 		for (unsigned i = 10; i > 5; room /= 10)
 			out[--i] = (uint8_t)('0' + room % 10);
-		end = 10;
-	}
 	out[end] = WX_ETX;
+	// YSFGateway looks for the last ETX: a sum equal to it hides the real one, so that serial is skipped
+	if (checksum(out, end + 1) == WX_ETX)
+		out[0]++;
 	out[end + 1] = checksum(out, end + 1);
 	return true;
+}
+
+void ysf_wx_radio_id(const uint8_t callsign[YSF_CALLSIGN_LEN], uint8_t out[YSF_WX_RADIO_ID])
+{
+	static const char digit[] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+	uint32_t h = 2166136261u;	// FNV-1a, then a full avalanche
+
+	for (unsigned i = 0; i < YSF_CALLSIGN_LEN; i++)
+		h = (h ^ callsign[i]) * 16777619u;
+	h = (h ^ h >> 16) * 0x85ebca6bu;
+	h = (h ^ h >> 13) * 0xc2b2ae35u;
+	h ^= h >> 16;
+	for (unsigned i = YSF_WX_RADIO_ID; i-- > 0; h /= 36u)
+		out[i] = (uint8_t)digit[h % 36u];
 }
 
 static bool read_id(const uint8_t *in, uint32_t *out)
@@ -65,23 +84,33 @@ static void read_text(char *out, const uint8_t *in, unsigned len)
 
 static bool read_reply(const uint8_t *data, unsigned len, ysf_wx_reply_t *reply)
 {
-	// Unused bytes after the checksum can be zero or spaces. Search every
-	// candidate in bounds since the checksum itself can equal ETX.
-	unsigned end = len - 2;
-	for (; end >= 36; end--) {
-		if (data[end] == WX_ETX && checksum(data, end + 1) == data[end + 1])
-			break;
-		if (data[end + 1] != ' ' && data[end + 1] != 0 && data[end] != WX_ETX)
-			return false;
-	}
-	if (end < 36 || data[1] != 0x5d || data[3] != 0x5f || data[4] != 0x26 ||
-	    (data[2] != 0x51 && data[2] != 0x41) || data[35] < '0' || data[35] > '3')
+	// Two layouts: 0x51 (search) and 0x41 (connect, disconnect) have the node's fields from byte 5; a hardware node answers
+	// 0x52 and 0x42, with 18 bytes (its position) before them
+	bool search = data[2] == 0x51 || data[2] == 0x52;
+	unsigned at = data[2] == 0x52 || data[2] == 0x42 ? 18 : 0;
+
+	if (data[1] != 0x5d || data[3] != 0x5f || (!search && data[2] != 0x41 && data[2] != 0x42))
 		return false;
+	// The end is the last ETX followed by the sum of all before the sum: what pads the frames past it isn't always blank,
+	// and the sum can itself equal ETX
+	unsigned end = len - 2;
+	while (end >= at + 36 && !(data[end] == WX_ETX && checksum(data, end + 1) == data[end + 1]))
+		end--;
+	if (end < at + 36)
+		return false;
+	data += at;
+	end -= at;
 	memset(reply, 0, sizeof(*reply));
 	if (!read_id(data + 5, &reply->node_id))
-		return false;
-	reply->command = data[2] == 0x51 ? YSF_WX_DX : YSF_WX_LINK;
-	reply->status = (uint8_t)(data[35] - '0');
+		reply->node_id = 0;	// not every node's is five digits
+	reply->command = search ? YSF_WX_DX : YSF_WX_LINK;
+	// The state's second digit: 2 in no room; in one, 5 from a hardware node and 3 from a gateway
+	if (data[35] == '3' || data[35] == '5')
+		reply->status = YSF_WX_LINKED;
+	else if (data[35] >= '0' && data[35] <= '2')
+		reply->status = (uint8_t)(data[35] - '0');
+	else	// a state not known: in a room when it names one
+		reply->status = end >= 57 && read_id(data + 36, &reply->room) ? YSF_WX_LINKED : YSF_WX_UNLINKED;
 	if (reply->status == YSF_WX_LINKED) {
 		if (end < 57 || !read_id(data + 36, &reply->room))
 			return false;
@@ -98,7 +127,7 @@ bool ysf_wx_rx_frame(ysf_wx_rx_t *rx, const ysf_rx_frame_t *f, ysf_wx_reply_t *r
 		return false;
 	}
 	const ysf_fich *h = &f->fich;
-	if (h->dt != YSF_DT_DATA_FR || h->bn || h->bt || h->ft < 2 || h->ft > 7 || !h->fn ||
+	if (h->dt != YSF_DT_DATA_FR || h->bn || h->ft < 2 || h->ft > 7 || !h->fn ||
 	    h->fn > h->ft || f->dch_len != YSF_WX_UNIT) {
 		rx->next = 0;
 		return false;

@@ -43,6 +43,7 @@ typedef struct {
 enum {
 	RADIO_WX_IDLE, RADIO_WX_WAITING, RADIO_WX_LINKED, RADIO_WX_UNLINKED,
 	RADIO_WX_BUSY, RADIO_WX_OFFLINE, RADIO_WX_TIMEOUT, RADIO_WX_REFUSED,
+	RADIO_WX_GARBLED,	// an answer was heard but not read whole
 };
 
 typedef struct {

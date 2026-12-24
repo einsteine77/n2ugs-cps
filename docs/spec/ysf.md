@@ -212,30 +212,41 @@ handler.
 
 ### 9.1 Request
 
-One short Data FR transmission per command: header, two communication frames (FT 1), terminator. Group call to ALL
-(destination `**********`), the radio's source call sign as both source and downlink, uplink blank. The 20-byte unit is
-the second DCH of FN 1:
+One short Data FR transmission per command: header, two communication frames (FT 1), terminator. Since cp35 it is what
+commercial radios send; before, it was only what YSFGateway needs, and hardware nodes didn't answer it. CM 1 (radio ID): the
+destination is `*****` and our five-character radio ID, the source our call sign, downlink and uplink blank; the remarks
+are blank but the last, our radio ID again (made from the call sign, `ysf_wx_radio_id`). A search goes out with DG-ID 127
+(break out), the others with the channel's. The 20-byte unit is the second DCH of FN 1:
 
 | Byte | Search (DX) | Connect | Disconnect |
 |---|---|---|---|
 | 0 | serial | serial | serial |
 | 1-3 | `5D 71 5F` | `5D 23 5F` | `5D 2A 5F` |
-| 4 | ETX `03` | space | ETX `03` |
-| 5-9 | checksum, spaces | room ID, 5 ASCII digits | checksum, spaces |
-| 10 | spaces | ETX `03` | spaces |
-| 11 | | checksum | |
+| 4 | model `2B` | model `2B` | model `2B` |
+| 5-14 | spaces | room ID, 5 ASCII digits, and 5 spaces | spaces |
+| 15 | ETX `03` | ETX `03` | ETX `03` |
+| 16 | checksum | checksum | checksum |
 
-The checksum is the byte sum of everything up to and including ETX. The rest is spaces. `radio_req_ysf_wx` takes the
+The checksum is the byte sum of everything up to and including ETX. The rest is spaces. The model byte differs by radio
+(`24`, `27`, `28`, `29`, `2B` and `33` were seen); `2B` is a commercial portable's. `radio_req_ysf_wx` takes the
 request on the YSF channel shown, idle and allowed to transmit, tied to its receive frequency; the transmission ends
 by itself (`tx_auto`).
 
 ### 9.2 Reply
 
 Data FR frames FN 1..FT (FT 2..7), each carrying 20 bytes in DCH-2 (FN 1) or 40 bytes in DCH-1 and DCH-2 (FN 2 on).
-A frame out of order or a failed CRC drops the reply. Bytes 1-4 are `5D 51 5F 26` (search) or `5D 41 5F 26`
-(connect / disconnect), 5-9 the node ID, 10-19 its name, 35 its status (`0` offline, `1` busy, `2` not linked, `3`
-linked). Linked: bytes 36-40 the room ID, 41-56 its name. Then ETX and the checksum. Frames with DG-ID 0 or the
-channel's DG-IDs are taken for 6 s after the request ends; none is "No reply".
+A frame out of order or a failed CRC drops the reply. Two layouts, the fields the same:
+
+| Bytes 1-4 | Answers | Fields from |
+|---|---|---|
+| `5D 51 5F 26`, `5D 41 5F 26` | search; connect and disconnect (gateways) | 5 |
+| `5D 52 5F 26`, `5D 42 5F 26` | the same from a hardware node, its position first | 23 |
+
+Counted from byte 5 (add 18 for a hardware node): 5-9 the node ID, 10-19 its call sign, 35 its state (`0` offline, `1`
+busy, `2` in no room; in a room, `3` from a gateway and `5` from a hardware node). In a room: bytes 36-40 the room ID,
+41-56 its name. The end is the last ETX followed by the checksum; what pads the frames after it is not looked at.
+Any DG-ID is taken, for 8 s from the request's start (hardware nodes were heard to take up to 4.5 s). Then: an answer that isn't what was asked for shows its own
+state, frames of an answer heard but not read whole "Heard, not read", nothing "No reply".
 
 ### 9.3 Favorite rooms
 
@@ -245,4 +256,6 @@ screen lists them between Connect by ID and Disconnect.
 
 ### 9.4 Not checked
 
-On-air interoperability with a YSFGateway hotspot or a Yaesu node.
+The cp35 request and reply on the air. The requests match two logged from commercial radios but for the model byte, and
+YSFGateway's own decoder reads them; the hardware node's layout is from RadioFoundry PR 999's captures (MIT). With cp33, a
+hardware repeater node did not answer (a user's report, December 2026).

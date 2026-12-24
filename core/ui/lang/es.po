@@ -6693,6 +6693,16 @@ msgid "No reply"
 msgstr "Sin respuesta"
 
 #: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_GARBLED"
+msgid "Heard, not read"
+msgstr "Oído, no leído"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_NARROW"
+msgid "Channel is Narrow: nodes use Wide"
+msgstr "Canal estrecho: los nodos usan ancho"
+
+#: core/ui/ui_wiresx.c
 msgctxt "YSF_WX_REFUSED"
 msgid "TX refused"
 msgstr "TX rechazada"
