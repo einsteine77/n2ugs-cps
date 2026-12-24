@@ -180,7 +180,7 @@ body {
 .home-help .setup-card { grid-column: 1 / -1; }
 
 /* What's new */
-.wn-open[hidden] { display: none; }
+.wn-open[hidden], [data-notify][hidden] { display: none; }
 dialog.whatsnew {
 	width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; overflow: auto;
 	color: var(--text); background: var(--surface); border: 1px solid var(--icon-line); border-radius: 10px;
@@ -208,7 +208,11 @@ dialog.whatsnew::backdrop { background: rgb(14 20 26 / 70%); backdrop-filter: bl
 .wn-cols ul { margin: 0; padding-inline-start: 1.1rem; display: grid; gap: 7px; font-size: .92rem; }
 .wn-note { margin: 16px 22px 0; }
 .wn-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: flex-end; padding: 16px 22px 20px; }
-.wn-foot a:first-child { margin-right: auto; }
+.wn-mail { margin: 0 auto 0 0; padding: 0; border: 0; background: none; color: var(--link); font: inherit; text-align: start; text-decoration: underline; cursor: pointer; }
+@media (max-width: 600px) { .wn-foot > a:first-child, .wn-mail { flex: 1 0 100%; margin: 0; } }
+dialog.wn-notify { width: min(560px, calc(100vw - 32px)); }
+.wn-notify > p, .wn-notify > ol { margin: 16px 22px 0; }
+.wn-notify > ol { padding-inline-start: 1.3rem; display: grid; gap: 7px; }
 
 @media (max-width: 900px) {
 	.fw-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
