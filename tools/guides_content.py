@@ -373,7 +373,7 @@ PAGES.append(dict(slug="compare", nav="Firmware compared", crumb="DM-32UV firmwa
 <li><strong>M17 voice and messaging</strong> (cp30): a fast voice decoder, text messages in the Messages inbox shared with APRS, and status text with every call.</li>
 <li><strong>DTMF signaling</strong> (cp30): ANI / PTT ID, ANI decode on Home, selective call, and remote stun, kill and revive.</li>
 <li><strong>Receive up to 1120 MHz</strong> (cp30, experimental): 700, 800 and 900 MHz receive only, with reduced sensitivity. The radio never transmits there.</li>
-<li><strong>WIRES-X room control</strong> on YSF (cp29, experimental): find the node, connect by room ID or from favorite rooms set in the CPS, disconnect. Ported from lyra XE1POC's code.</li>
+<li><strong>WIRES-X room control</strong> on YSF (cp29, experimental; requests for repeater nodes since cp35): find the node, connect by room ID or from favorite rooms set in the CPS, disconnect. Ported from lyra XE1POC's code.</li>
 <li><strong>A full browser CPS:</strong> RadioReference P25 system import, RadioID.net database, CSV / CHIRP / qdmr YAML, a problems checker, English and Spanish, offline app. <a href="{root}guides/program-dm-32uv-cps/">Guide</a>.</li>
 <li><strong>Reversible:</strong> the flasher backs up first and never writes the bootloader. <a href="{root}guides/dm-32uv-troubleshooting/">Restore guide</a>.</li>
 </ul>

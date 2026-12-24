@@ -2,6 +2,132 @@
  "about": "What's new, newest first. The site shows the first entry once to each visitor (static/js/whatsnew.js); the What's new button shows it again. Add an entry with each firmware or CPS release.",
  "releases": [
   {
+   "id": "2026.12.23-cp35",
+   "date": "2026-12-23",
+   "firmware": "2026.12.23-cp35-n2ugs",
+   "cps": "2026.12.23",
+   "en": {
+    "title": "N2UGS Firmware cp35: WIRES-X requests reworked for real nodes (experimental)",
+    "firmware": [
+     "WIRES-X requests now carry everything a commercial radio sends. Before, repeater nodes didn't answer Find node or a room connection. Still experimental: not confirmed on a real node yet.",
+     "Answers from repeater nodes are read too, and the radio waits 8 seconds for them (was 6).",
+     "The WIRES-X status tells \"No reply\" (nothing came back) from \"Heard, not read\" (the node answered, but the signal couldn't be read).",
+     "WIRES-X warns when the channel is Narrow."
+    ],
+    "note": "For WIRES-X, set the YSF channel's Deviation to Wide in the Codeplug editor, and turn off scan and dual watch. Tell us on Discord how your node answers."
+   },
+   "es": {
+    "title": "Firmware N2UGS cp35: solicitudes WIRES-X corregidas para nodos reales (experimental)",
+    "firmware": [
+     "Las solicitudes WIRES-X llevan ahora todo lo que envía una radio comercial. Antes, los nodos de repetidor no respondían a la búsqueda del nodo ni a la conexión a una sala. Sigue siendo experimental: aún no se ha confirmado con un nodo real.",
+     "También se leen las respuestas de los nodos de repetidor, y la radio las espera 8 segundos (antes 6).",
+     "El estado de WIRES-X distingue \"No reply\" (no llegó nada) de \"Heard, not read\" (el nodo respondió, pero no se pudo leer la señal).",
+     "WIRES-X avisa cuando el canal es estrecho."
+    ],
+    "note": "Para WIRES-X, pon la Desviación del canal YSF en Ancha en el editor de codeplug y desactiva el escaneo y la doble escucha. Cuéntanos en Discord cómo responde tu nodo."
+   },
+   "pl": {
+    "title": "N2UGS Firmware cp35: poprawione żądania WIRES-X dla prawdziwych węzłów (eksperymentalne)",
+    "firmware": [
+     "Żądania WIRES-X zawierają teraz wszystko, co wysyła radiotelefon fabryczny. Wcześniej węzły przemienników nie odpowiadały na wyszukiwanie węzła ani na łączenie z pokojem. Nadal eksperymentalne: jeszcze niepotwierdzone na prawdziwym węźle.",
+     "Odczytywane są też odpowiedzi węzłów przemienników, a radio czeka na nie 8 sekund (wcześniej 6).",
+     "Stan WIRES-X odróżnia \"No reply\" (nic nie wróciło) od \"Heard, not read\" (węzeł odpowiedział, ale sygnału nie dało się odczytać).",
+     "WIRES-X ostrzega, gdy kanał jest wąski."
+    ],
+    "note": "Dla WIRES-X ustaw Dewiację kanału YSF na Szeroka w edytorze codeplugu i wyłącz skanowanie oraz podwójny nasłuch. Napisz na Discordzie, jak odpowiada twój węzeł."
+   },
+   "fr": {
+    "title": "Firmware N2UGS cp35 : requêtes WIRES-X corrigées pour les vrais nœuds (expérimental)",
+    "firmware": [
+     "Les requêtes WIRES-X contiennent maintenant tout ce qu'envoie une radio du commerce. Avant, les nœuds de relais ne répondaient ni à la recherche du nœud ni à la connexion à un salon. Toujours expérimental : pas encore confirmé sur un vrai nœud.",
+     "Les réponses des nœuds de relais sont lues aussi, et la radio les attend 8 secondes (6 auparavant).",
+     "L'état WIRES-X distingue \"No reply\" (rien n'est revenu) de \"Heard, not read\" (le nœud a répondu, mais le signal n'a pas pu être lu).",
+     "WIRES-X avertit quand le canal est étroit."
+    ],
+    "note": "Pour WIRES-X, réglez l'Excursion du canal YSF sur Large dans l'éditeur de codeplug, et arrêtez le balayage et la double veille. Dites-nous sur Discord comment répond votre nœud."
+   },
+   "ru": {
+    "title": "N2UGS Firmware cp35: запросы WIRES-X исправлены для настоящих узлов (экспериментально)",
+    "firmware": [
+     "Запросы WIRES-X теперь содержат всё, что передаёт заводская радиостанция. Раньше узлы ретрансляторов не отвечали ни на поиск узла, ни на подключение к комнате. Функция пока экспериментальная: на настоящем узле ещё не подтверждена.",
+     "Читаются и ответы узлов ретрансляторов, радиостанция ждёт их 8 секунд (раньше 6).",
+     "Состояние WIRES-X различает \"No reply\" (ничего не пришло) и \"Heard, not read\" (узел ответил, но сигнал не удалось прочитать).",
+     "WIRES-X предупреждает, если канал узкий."
+    ],
+    "note": "Для WIRES-X установите девиацию канала YSF «Широкая» в редакторе кодплага и выключите сканирование и двойной приём. Напишите в Discord, как отвечает ваш узел."
+   },
+   "de": {
+    "title": "N2UGS Firmware cp35: WIRES-X-Anfragen für echte Nodes korrigiert (experimentell)",
+    "firmware": [
+     "WIRES-X-Anfragen enthalten jetzt alles, was ein handelsübliches Funkgerät sendet. Vorher antworteten Relais-Nodes weder auf die Node-Suche noch auf eine Raumverbindung. Weiterhin experimentell: an einem echten Node noch nicht bestätigt.",
+     "Auch die Antworten von Relais-Nodes werden gelesen, und das Funkgerät wartet 8 Sekunden darauf (vorher 6).",
+     "Der WIRES-X-Status unterscheidet \"No reply\" (nichts kam zurück) von \"Heard, not read\" (der Node hat geantwortet, aber das Signal war nicht lesbar).",
+     "WIRES-X warnt, wenn der Kanal schmal ist."
+    ],
+    "note": "Stellen Sie für WIRES-X den Hub des YSF-Kanals im Codeplug-Editor auf Breit und schalten Sie Scan und Zweikanalüberwachung aus. Schreiben Sie uns auf Discord, wie Ihr Node antwortet."
+   },
+   "it": {
+    "title": "Firmware N2UGS cp35: richieste WIRES-X corrette per i nodi reali (sperimentale)",
+    "firmware": [
+     "Le richieste WIRES-X ora contengono tutto ciò che invia una radio commerciale. Prima i nodi dei ripetitori non rispondevano né alla ricerca del nodo né alla connessione a una stanza. Ancora sperimentale: non ancora confermato su un nodo reale.",
+     "Vengono lette anche le risposte dei nodi dei ripetitori, e la radio le attende per 8 secondi (prima 6).",
+     "Lo stato WIRES-X distingue \"No reply\" (non è arrivato nulla) da \"Heard, not read\" (il nodo ha risposto, ma il segnale non era leggibile).",
+     "WIRES-X avvisa quando il canale è stretto."
+    ],
+    "note": "Per WIRES-X, imposta la Deviazione del canale YSF su Larga nell'editor del codeplug e disattiva la scansione e il doppio ascolto. Raccontaci su Discord come risponde il tuo nodo."
+   },
+   "pt": {
+    "title": "N2UGS Firmware cp35: solicitações WIRES-X corrigidas para nodes reais (experimental)",
+    "firmware": [
+     "As solicitações WIRES-X agora levam tudo o que um rádio comercial envia. Antes, os nodes de repetidora não respondiam à busca do node nem à conexão a uma sala. Ainda experimental: não confirmado em um node real.",
+     "As respostas dos nodes de repetidora também são lidas, e o rádio espera 8 segundos por elas (antes 6).",
+     "O status do WIRES-X diferencia \"No reply\" (nada voltou) de \"Heard, not read\" (o node respondeu, mas não foi possível ler o sinal).",
+     "O WIRES-X avisa quando o canal é estreito."
+    ],
+    "note": "Para WIRES-X, coloque o Desvio do canal YSF em Largo no editor de codeplug e desligue a varredura e a escuta dupla. Conte no Discord como o seu node responde."
+   },
+   "sr": {
+    "title": "N2UGS Firmware cp35: WIRES-X zahtevi ispravljeni za prave čvorove (eksperimentalno)",
+    "firmware": [
+     "WIRES-X zahtevi sada sadrže sve što šalje fabrička radio-stanica. Ranije čvorovi repetitora nisu odgovarali ni na traženje čvora ni na povezivanje sa sobom. I dalje eksperimentalno: još nije potvrđeno na pravom čvoru.",
+     "Čitaju se i odgovori čvorova repetitora, a radio-stanica ih čeka 8 sekundi (ranije 6).",
+     "WIRES-X status razlikuje \"No reply\" (ništa nije stiglo) od \"Heard, not read\" (čvor je odgovorio, ali signal nije mogao da se pročita).",
+     "WIRES-X upozorava kada je kanal uzak."
+    ],
+    "note": "Za WIRES-X podesite Devijaciju YSF kanala na Široka u editoru kodpluga i isključite skeniranje i dvostruki prijem. Javite nam na Discordu kako vaš čvor odgovara."
+   },
+   "el": {
+    "title": "N2UGS Firmware cp35: διορθωμένα αιτήματα WIRES-X για πραγματικούς κόμβους (πειραματικό)",
+    "firmware": [
+     "Τα αιτήματα WIRES-X περιέχουν πλέον όλα όσα στέλνει ένας ασύρματος του εμπορίου. Πριν, οι κόμβοι επαναληπτών δεν απαντούσαν ούτε στην αναζήτηση κόμβου ούτε στη σύνδεση σε δωμάτιο. Παραμένει πειραματικό: δεν έχει επιβεβαιωθεί ακόμα σε πραγματικό κόμβο.",
+     "Διαβάζονται και οι απαντήσεις των κόμβων επαναληπτών, και ο ασύρματος τις περιμένει 8 δευτερόλεπτα (πριν 6).",
+     "Η κατάσταση WIRES-X ξεχωρίζει το \"No reply\" (δεν ήρθε τίποτα) από το \"Heard, not read\" (ο κόμβος απάντησε, αλλά το σήμα δεν μπόρεσε να διαβαστεί).",
+     "Το WIRES-X προειδοποιεί όταν το κανάλι είναι στενό."
+    ],
+    "note": "Για το WIRES-X, ρυθμίστε την Απόκλιση του καναλιού YSF σε Ευρεία στον επεξεργαστή codeplug και κλείστε τη σάρωση και τη διπλή ακρόαση. Πείτε μας στο Discord πώς απαντά ο κόμβος σας."
+   },
+   "fil": {
+    "title": "N2UGS Firmware cp35: inayos ang WIRES-X request para sa mga totoong node (experimental)",
+    "firmware": [
+     "Dala na ngayon ng WIRES-X request ang lahat ng ipinapadala ng commercial na radyo. Dati, hindi sumasagot ang mga repeater node sa paghahanap ng node o sa pagkonekta sa room. Experimental pa rin: hindi pa nakukumpirma sa totoong node.",
+     "Nababasa na rin ang sagot ng mga repeater node, at 8 segundo itong hinihintay ng radyo (dati 6).",
+     "Ipinapakita ng WIRES-X status kung \"No reply\" (walang bumalik) o \"Heard, not read\" (sumagot ang node, pero hindi nabasa ang signal).",
+     "Nagbababala ang WIRES-X kapag Narrow ang channel."
+    ],
+    "note": "Para sa WIRES-X, itakda sa Wide ang Deviation ng YSF channel sa Codeplug editor, at i-off ang scan at dual watch. Ikuwento sa Discord kung paano sumagot ang node mo."
+   },
+   "ms": {
+    "title": "N2UGS Firmware cp35: permintaan WIRES-X dibaiki untuk nod sebenar (percubaan)",
+    "firmware": [
+     "Permintaan WIRES-X kini membawa semua yang dihantar oleh radio komersial. Sebelum ini, nod pengulang tidak menjawab carian nod atau sambungan ke bilik. Masih percubaan: belum disahkan pada nod sebenar.",
+     "Jawapan daripada nod pengulang juga dibaca, dan radio menunggunya selama 8 saat (dahulu 6).",
+     "Status WIRES-X membezakan \"No reply\" (tiada apa yang kembali) daripada \"Heard, not read\" (nod menjawab, tetapi isyaratnya tidak dapat dibaca).",
+     "WIRES-X memberi amaran apabila saluran adalah sempit."
+    ],
+    "note": "Untuk WIRES-X, tetapkan Sisihan saluran YSF kepada Lebar dalam editor codeplug, dan matikan imbasan serta pemantauan dwi. Beritahu kami di Discord bagaimana nod anda menjawab."
+   }
+  },
+  {
    "id": "2026.12.23-cp34",
    "date": "2026-12-23",
    "firmware": "2026.12.23-cp34-n2ugs",

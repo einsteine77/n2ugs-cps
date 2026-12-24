@@ -79,7 +79,7 @@ function show(rel) {
 			el("span", { class: "wn-chip" }, `${T.cps} `, el("code", {}, rel.cps))),
 		el("div", { class: "wn-cols" },
 			el("section", {}, el("h3", {}, T.radio), list(txt.firmware)),
-			el("section", {}, el("h3", {}, T.editor), list(txt.cps))),
+			txt.cps?.length ? el("section", {}, el("h3", {}, T.editor), list(txt.cps)) : null),	// a firmware-only release has none
 		txt.note ? el("p", { class: "notice wn-note" }, txt.note) : null,
 		el("footer", { class: "wn-foot" },
 			el("a", { href: `${home}index.html#update-title` }, T.how),
