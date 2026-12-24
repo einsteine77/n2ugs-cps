@@ -1,0 +1,1 @@
+N2UGS Firmware cp34: mute until paged, D-STAR and YSF labels fixed
