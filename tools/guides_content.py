@@ -258,7 +258,9 @@ PAGES.append(dict(slug="guides/dm-32uv-fire-tones-mdc1200", nav="Fire tones and 
 <ol class="steps-big">
 <li>In the <a href="{EDITOR}">editor</a>, open the <strong>Fire Tones</strong> tab and add a department.</li>
 <li>Enter <strong>Tone A</strong> and <strong>Tone B</strong> in Hz (250 to 3200), or leave tone B empty for a single long tone. Lengths go from 0.1 to 25.5 seconds. The built-in <strong>Quick Call II tone chart</strong> lists the standard Motorola groups, and <strong>Play</strong> lets you hear a department's tones.</li>
+<li>For a DTMF page, enter its 3 to 8 digit code in <strong>DTMF code</strong> instead of tones.</li>
 <li>Pick the FM <strong>channels</strong> that listen for it: up to 32 departments per channel.</li>
+<li>To keep a channel quiet until it is paged, edit the channel and set <strong>Speaker</strong> under Fire tones to <strong>Muted until paged</strong>: on for 30 seconds after the page, or on until you reset it (firmware cp34 or newer).</li>
 <li>The <strong>Problems</strong> tab warns if two tones are too close for the radio to tell apart, or a department isn't watched by any channel.</li>
 <li><strong>Write to Radio.</strong></li>
 </ol>

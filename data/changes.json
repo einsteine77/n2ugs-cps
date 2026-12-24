@@ -2,6 +2,168 @@
  "about": "What's new, newest first. The site shows the first entry once to each visitor (static/js/whatsnew.js); the What's new button shows it again. Add an entry with each firmware or CPS release.",
  "releases": [
   {
+   "id": "2026.12.23-cp34",
+   "date": "2026-12-23",
+   "firmware": "2026.12.23-cp34-n2ugs",
+   "cps": "2026.12.23",
+   "en": {
+    "title": "N2UGS Firmware cp34: mute until paged, D-STAR and YSF labels fixed",
+    "firmware": [
+     "Mute until paged: an FM channel with fire tone departments can keep its speaker quiet until one of them is paged, by DTMF or two-tone. The page sounds the alert, then the speaker stays on for 30 seconds or until you reset it (any key except PTT, or another channel). A transmission still going at 30 seconds is heard to its end.",
+     "While a channel is muted, Home shows \"MUTED: waiting for page\" when it hears a signal. The monitor key still lets you listen.",
+     "The WaveX Home names D-STAR and YSF channels correctly. They showed as FM."
+    ],
+    "cps": [
+     "Fire tones on an FM channel: a Speaker menu with three choices: always on, muted until paged then on for 30 seconds, or muted until paged then on until reset.",
+     "A channel's fire tone list shows a DTMF page's code instead of tones in Hz, and you can search by code."
+    ],
+    "note": "Channels stay unmuted until you change this: update the firmware, set Speaker on the channel in the Codeplug editor and write the radio."
+   },
+   "es": {
+    "title": "Firmware N2UGS cp34: silencio hasta la llamada, etiquetas D-STAR e YSF corregidas",
+    "firmware": [
+     "Silencio hasta la llamada: un canal FM con departamentos de tonos de bomberos puede mantener el altavoz en silencio hasta que se llame a uno de ellos, por DTMF o por dos tonos. La llamada hace sonar la alerta y el altavoz queda activo 30 segundos o hasta que lo reinicies (cualquier tecla menos PTT, u otro canal). Una transmisión en curso a los 30 segundos se oye hasta el final.",
+     "Con el canal en silencio, la pantalla de inicio muestra \"MUTED: waiting for page\" cuando recibe una señal. La tecla de monitor permite escuchar igualmente.",
+     "La pantalla de inicio WaveX nombra bien los canales D-STAR e YSF. Antes aparecían como FM."
+    ],
+    "cps": [
+     "Tonos de bomberos en un canal FM: menú Altavoz con tres opciones: siempre activo, en silencio hasta la llamada y luego activo 30 segundos, o en silencio hasta la llamada y luego activo hasta reiniciar.",
+     "La lista de tonos de bomberos de un canal muestra el código de un aviso DTMF en lugar de tonos en Hz, y se puede buscar por código."
+    ],
+    "note": "Los canales siguen sin silenciarse hasta que lo cambies: actualiza el firmware, ajusta Altavoz en el canal en el editor de codeplug y escribe la radio."
+   },
+   "pl": {
+    "title": "N2UGS Firmware cp34: wyciszenie do wywołania, poprawione oznaczenia D-STAR i YSF",
+    "firmware": [
+     "Wyciszenie do wywołania: kanał FM z jednostkami z listy tonów straży może mieć wyciszony głośnik, dopóki jedna z nich nie zostanie wywołana kodem DTMF lub dwoma tonami. Wywołanie włącza alarm, a głośnik pozostaje włączony przez 30 sekund albo do zresetowania (dowolny klawisz oprócz PTT lub zmiana kanału). Transmisja trwająca po 30 sekundach jest słyszalna do końca.",
+     "Gdy kanał jest wyciszony, ekran główny pokazuje \"MUTED: waiting for page\" przy odbiorze sygnału. Klawisz monitora nadal pozwala słuchać.",
+     "Ekran główny WaveX poprawnie nazywa kanały D-STAR i YSF. Wcześniej były pokazywane jako FM."
+    ],
+    "cps": [
+     "Tony straży na kanale FM: menu Głośnik z trzema opcjami: zawsze włączony, wyciszony do wywołania i potem włączony na 30 sekund albo wyciszony do wywołania i potem włączony do zresetowania.",
+     "Lista tonów straży kanału pokazuje kod wywołania DTMF zamiast tonów w Hz i można wyszukiwać według kodu."
+    ],
+    "note": "Kanały pozostają niewyciszone, dopóki tego nie zmienisz: zaktualizuj firmware, ustaw Głośnik na kanale w edytorze codeplugu i zapisz radiotelefon."
+   },
+   "fr": {
+    "title": "Firmware N2UGS cp34 : muet jusqu'à l'appel, libellés D-STAR et YSF corrigés",
+    "firmware": [
+     "Muet jusqu'à l'appel : un canal FM avec des services de tonalités pompiers peut garder son haut-parleur muet jusqu'à ce que l'un d'eux soit appelé, par DTMF ou par deux tons. L'appel déclenche l'alerte, puis le haut-parleur reste actif 30 secondes ou jusqu'à la réinitialisation (n'importe quelle touche sauf PTT, ou un autre canal). Une transmission en cours à 30 secondes est entendue jusqu'au bout.",
+     "Quand un canal est muet, l'écran d'accueil affiche \"MUTED: waiting for page\" dès qu'il reçoit un signal. La touche moniteur permet toujours d'écouter.",
+     "L'écran d'accueil WaveX nomme correctement les canaux D-STAR et YSF. Ils s'affichaient comme FM."
+    ],
+    "cps": [
+     "Tonalités pompiers sur un canal FM : un menu Haut-parleur à trois choix : toujours actif, muet jusqu'à l'appel puis actif 30 secondes, ou muet jusqu'à l'appel puis actif jusqu'à la réinitialisation.",
+     "La liste des tonalités pompiers d'un canal affiche le code d'un appel DTMF au lieu de tons en Hz, et la recherche accepte le code."
+    ],
+    "note": "Les canaux ne sont pas muets tant que vous ne changez pas ce réglage : mettez à jour le firmware, réglez Haut-parleur sur le canal dans l'éditeur de codeplug et écrivez la radio."
+   },
+   "ru": {
+    "title": "N2UGS Firmware cp34: без звука до вызова, исправлены подписи D-STAR и YSF",
+    "firmware": [
+     "Без звука до вызова: FM-канал с подразделениями из списка пожарных тонов может держать динамик выключенным, пока одно из них не будет вызвано кодом DTMF или двумя тонами. Вызов включает оповещение, затем динамик остаётся включённым 30 секунд или до сброса (любая клавиша, кроме PTT, или другой канал). Передача, которая ещё идёт через 30 секунд, слышна до конца.",
+     "Пока канал без звука, главный экран при приёме сигнала показывает «MUTED: waiting for page». Клавиша монитора по-прежнему позволяет слушать.",
+     "Главный экран WaveX правильно называет каналы D-STAR и YSF. Раньше они отображались как FM."
+    ],
+    "cps": [
+     "Пожарные тоны на FM-канале: меню «Динамик» с тремя вариантами: всегда включён; без звука до вызова, затем включён на 30 секунд; без звука до вызова, затем включён до сброса.",
+     "В списке пожарных тонов канала показан код вызова DTMF вместо тонов в Гц, и по коду можно искать."
+    ],
+    "note": "Каналы остаются со звуком, пока вы это не измените: обновите прошивку, задайте «Динамик» для канала в редакторе кодплага и запишите радиостанцию."
+   },
+   "de": {
+    "title": "N2UGS Firmware cp34: stumm bis zur Alarmierung, D-STAR- und YSF-Anzeige behoben",
+    "firmware": [
+     "Stumm bis zur Alarmierung: Ein FM-Kanal mit Einheiten aus der Feuerwehrton-Liste kann den Lautsprecher stumm halten, bis eine davon per DTMF oder Zweiton alarmiert wird. Die Alarmierung löst den Alarmton aus, danach bleibt der Lautsprecher 30 Sekunden an oder bis zum Zurücksetzen (jede Taste außer PTT oder ein anderer Kanal). Eine nach 30 Sekunden noch laufende Aussendung ist bis zum Ende zu hören.",
+     "Ist ein Kanal stumm, zeigt der Startbildschirm bei einem Signal „MUTED: waiting for page“. Mit der Monitortaste können Sie weiterhin mithören.",
+     "Der WaveX-Startbildschirm benennt D-STAR- und YSF-Kanäle richtig. Sie wurden als FM angezeigt."
+    ],
+    "cps": [
+     "Feuerwehrtöne auf einem FM-Kanal: ein Menü Lautsprecher mit drei Möglichkeiten: immer an, stumm bis zur Alarmierung und dann 30 Sekunden an, oder stumm bis zur Alarmierung und dann an bis zum Zurücksetzen.",
+     "Die Feuerwehrton-Liste eines Kanals zeigt den Code einer DTMF-Alarmierung statt Töne in Hz, und Sie können nach dem Code suchen."
+    ],
+    "note": "Kanäle bleiben hörbar, bis Sie das ändern: Firmware aktualisieren, Lautsprecher beim Kanal im Codeplug-Editor einstellen und das Funkgerät schreiben."
+   },
+   "it": {
+    "title": "Firmware N2UGS cp34: muto fino alla chiamata, etichette D-STAR e YSF corrette",
+    "firmware": [
+     "Muto fino alla chiamata: un canale FM con reparti dei toni dei vigili del fuoco può tenere muto l'altoparlante finché uno di essi non viene chiamato, con DTMF o due toni. La chiamata fa suonare l'avviso, poi l'altoparlante resta attivo per 30 secondi o fino al ripristino (qualsiasi tasto tranne PTT, o un altro canale). Una trasmissione ancora in corso dopo 30 secondi si sente fino alla fine.",
+     "Quando un canale è muto, la schermata iniziale mostra \"MUTED: waiting for page\" se riceve un segnale. Il tasto monitor permette comunque di ascoltare.",
+     "La schermata iniziale WaveX indica correttamente i canali D-STAR e YSF. Prima apparivano come FM."
+    ],
+    "cps": [
+     "Toni dei vigili del fuoco su un canale FM: un menu Altoparlante con tre scelte: sempre attivo, muto fino alla chiamata e poi attivo per 30 secondi, oppure muto fino alla chiamata e poi attivo fino al ripristino.",
+     "La lista dei toni dei vigili del fuoco di un canale mostra il codice di una chiamata DTMF invece dei toni in Hz, e si può cercare per codice."
+    ],
+    "note": "I canali restano non silenziati finché non lo cambi: aggiorna il firmware, imposta Altoparlante sul canale nell'editor del codeplug e scrivi la radio."
+   },
+   "pt": {
+    "title": "N2UGS Firmware cp34: mudo até o acionamento, nomes D-STAR e YSF corrigidos",
+    "firmware": [
+     "Mudo até o acionamento: um canal FM com departamentos dos tons de bombeiros pode manter o alto-falante mudo até que um deles seja acionado, por DTMF ou dois tons. O acionamento toca o alerta e o alto-falante fica ligado por 30 segundos ou até ser redefinido (qualquer tecla menos PTT, ou outro canal). Uma transmissão ainda em andamento aos 30 segundos é ouvida até o fim.",
+     "Com o canal mudo, a tela inicial mostra \"MUTED: waiting for page\" quando recebe um sinal. A tecla de monitor ainda permite ouvir.",
+     "A tela inicial WaveX mostra corretamente os canais D-STAR e YSF. Antes apareciam como FM."
+    ],
+    "cps": [
+     "Tons de bombeiros em um canal FM: um menu Alto-falante com três opções: sempre ligado, mudo até o acionamento e depois ligado por 30 segundos, ou mudo até o acionamento e depois ligado até ser redefinido.",
+     "A lista de tons de bombeiros de um canal mostra o código de um acionamento DTMF em vez de tons em Hz, e é possível pesquisar pelo código."
+    ],
+    "note": "Os canais continuam com som até você mudar isso: atualize o firmware, ajuste Alto-falante no canal no editor de codeplug e grave o rádio."
+   },
+   "sr": {
+    "title": "N2UGS Firmware cp34: utišan do poziva, ispravljene oznake D-STAR i YSF",
+    "firmware": [
+     "Utišan do poziva: FM kanal sa jedinicama sa liste vatrogasnih tonova može da drži zvučnik utišanim dok jedna od njih ne bude pozvana, DTMF kodom ili sa dva tona. Poziv oglašava alarm, a zvučnik zatim ostaje uključen 30 sekundi ili do resetovanja (bilo koji taster osim PTT ili drugi kanal). Prenos koji još traje posle 30 sekundi čuje se do kraja.",
+     "Dok je kanal utišan, početni ekran pri prijemu signala prikazuje \"MUTED: waiting for page\". Taster monitora i dalje omogućava slušanje.",
+     "WaveX početni ekran ispravno imenuje D-STAR i YSF kanale. Ranije su prikazivani kao FM."
+    ],
+    "cps": [
+     "Vatrogasni tonovi na FM kanalu: meni Zvučnik sa tri izbora: uvek uključen, utišan do poziva pa uključen 30 sekundi, ili utišan do poziva pa uključen do resetovanja.",
+     "Lista vatrogasnih tonova kanala prikazuje kod DTMF poziva umesto tonova u Hz i može da se pretražuje po kodu."
+    ],
+    "note": "Kanali ostaju sa zvukom dok to ne promenite: ažurirajte firmver, podesite Zvučnik na kanalu u editoru kodpluga i upišite radio-stanicu."
+   },
+   "el": {
+    "title": "N2UGS Firmware cp34: σίγαση μέχρι την κλήση, διορθωμένες ενδείξεις D-STAR και YSF",
+    "firmware": [
+     "Σίγαση μέχρι την κλήση: ένα κανάλι FM με τμήματα πυροσβεστικών τόνων μπορεί να κρατά το μεγάφωνο σε σίγαση μέχρι να κληθεί ένα από αυτά, με DTMF ή με δύο τόνους. Η κλήση ηχεί την ειδοποίηση και μετά το μεγάφωνο μένει ανοιχτό για 30 δευτερόλεπτα ή μέχρι την επαναφορά (οποιοδήποτε πλήκτρο εκτός από το PTT ή άλλο κανάλι). Μια εκπομπή που συνεχίζεται στα 30 δευτερόλεπτα ακούγεται μέχρι το τέλος.",
+     "Όσο ένα κανάλι είναι σε σίγαση, η αρχική οθόνη δείχνει «MUTED: waiting for page» όταν λαμβάνει σήμα. Το πλήκτρο monitor σας επιτρέπει να ακούτε.",
+     "Η αρχική οθόνη WaveX ονομάζει σωστά τα κανάλια D-STAR και YSF. Πριν εμφανίζονταν ως FM."
+    ],
+    "cps": [
+     "Πυροσβεστικοί τόνοι σε κανάλι FM: μενού Μεγάφωνο με τρεις επιλογές: πάντα ανοιχτό, σίγαση μέχρι την κλήση και μετά ανοιχτό για 30 δευτερόλεπτα, ή σίγαση μέχρι την κλήση και μετά ανοιχτό μέχρι την επαναφορά.",
+     "Η λίστα πυροσβεστικών τόνων ενός καναλιού δείχνει τον κωδικό μιας κλήσης DTMF αντί για τόνους σε Hz, και μπορείτε να αναζητήσετε με τον κωδικό."
+    ],
+    "note": "Τα κανάλια μένουν χωρίς σίγαση μέχρι να το αλλάξετε: ενημερώστε το firmware, ρυθμίστε το Μεγάφωνο στο κανάλι στον επεξεργαστή codeplug και γράψτε τον ασύρματο."
+   },
+   "fil": {
+    "title": "N2UGS Firmware cp34: naka-mute hanggang ma-page, ayos na ang D-STAR at YSF label",
+    "firmware": [
+     "Naka-mute hanggang ma-page: ang FM channel na may mga fire tone department ay puwedeng manatiling tahimik ang speaker hanggang ma-page ang isa sa mga ito, sa DTMF o dalawang tono. Tutunog ang alerto, saka mananatiling bukas ang speaker nang 30 segundo o hanggang i-reset mo (anumang key maliban sa PTT, o ibang channel). Ang transmission na tuloy pa sa ika-30 segundo ay maririnig hanggang matapos.",
+     "Habang naka-mute ang channel, ipinapakita ng Home ang \"MUTED: waiting for page\" kapag may signal. Makakapakinig ka pa rin gamit ang monitor key.",
+     "Tama na ang pangalan ng D-STAR at YSF channel sa WaveX Home. Dati, FM ang nakalagay."
+    ],
+    "cps": [
+     "Fire tones sa FM channel: Speaker menu na may tatlong pagpipilian: laging bukas, naka-mute hanggang ma-page saka bukas nang 30 segundo, o naka-mute hanggang ma-page saka bukas hanggang i-reset.",
+     "Ipinapakita ng fire tone list ng channel ang code ng DTMF page sa halip na mga tono sa Hz, at puwedeng maghanap gamit ang code."
+    ],
+    "note": "Hindi naka-mute ang mga channel hangga't hindi mo ito binabago: i-update ang firmware, itakda ang Speaker ng channel sa Codeplug editor at isulat sa radyo."
+   },
+   "ms": {
+    "title": "N2UGS Firmware cp34: senyap sehingga dipanggil, label D-STAR dan YSF dibaiki",
+    "firmware": [
+     "Senyap sehingga dipanggil: saluran FM dengan jabatan ton bomba boleh mengekalkan pembesar suara senyap sehingga salah satunya dipanggil, melalui DTMF atau dua ton. Panggilan membunyikan amaran, kemudian pembesar suara kekal hidup selama 30 saat atau sehingga anda menetapkannya semula (sebarang kekunci kecuali PTT, atau saluran lain). Penghantaran yang masih berjalan pada 30 saat didengar hingga tamat.",
+     "Semasa saluran senyap, skrin utama memaparkan \"MUTED: waiting for page\" apabila menerima isyarat. Kekunci monitor masih membolehkan anda mendengar.",
+     "Skrin utama WaveX menamakan saluran D-STAR dan YSF dengan betul. Sebelum ini ia dipaparkan sebagai FM."
+    ],
+    "cps": [
+     "Ton bomba pada saluran FM: menu Pembesar suara dengan tiga pilihan: sentiasa hidup, senyap sehingga dipanggil kemudian hidup selama 30 saat, atau senyap sehingga dipanggil kemudian hidup sehingga ditetapkan semula.",
+     "Senarai ton bomba saluran memaparkan kod panggilan DTMF dan bukan ton dalam Hz, dan anda boleh mencari mengikut kod."
+    ],
+    "note": "Saluran kekal berbunyi sehingga anda mengubahnya: kemas kini perisian tegar, tetapkan Pembesar suara pada saluran dalam editor codeplug dan tulis ke radio."
+   }
+  },
+  {
    "id": "2026.12.22-cp33",
    "date": "2026-12-22",
    "firmware": "2026.12.22-cp33-n2ugs",
