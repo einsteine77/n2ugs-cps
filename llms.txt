@@ -19,6 +19,6 @@
 - [DM-32UV firmware compared](https://www.flashmydm32.com/compare/)
 - [Changelog](https://www.flashmydm32.com/changelog/)
 - [Video: What N2UGS Firmware does on the DM-32](https://youtu.be/O95f_GShsb4)
-- [Video: How to flash the DM-32UV](https://youtu.be/VApaov51IIU)
+- [Video: How to flash the DM-32UV](https://youtu.be/HF5ISaKQfKg)
 - [FlashMyDM32 on YouTube](https://www.youtube.com/@flashmydm32)
 - [Source on GitHub](https://github.com/einsteine77/n2ugs-cps)

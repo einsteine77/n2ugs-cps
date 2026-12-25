@@ -19,7 +19,7 @@ def fig(name, alt, cap, maxw=None):
 		f'decoding="async"{style}><figcaption>{cap}</figcaption></figure>')
 
 
-VIDEO = ('<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/VApaov51IIU" '
+VIDEO = ('<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/HF5ISaKQfKg" '
 	'title="How to Flash the Baofeng DM-32UV: Free Firmware &amp; CPS in Your Browser" loading="lazy" '
 	'allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" '
 	'referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>')
@@ -38,7 +38,7 @@ PAGES.append(dict(slug="guides", kind="hub", nav="All guides", crumb="Guides",
 <div class="tldr"><p><strong>New here?</strong> Start with <a href="{{root}}guides/dm-32-vs-dm-32uv-vs-uv-32/">which radio you have</a>, then <a href="{{root}}guides/how-to-flash-dm-32uv/">flash the firmware</a> (about 5 minutes) and <a href="{{root}}guides/program-dm-32uv-cps/">program your channels</a>.</p></div>
 <h2 id="start">Get started</h2>
 <div class="cards">
-<a class="card guide-card" href="{{root}}guides/how-to-flash-dm-32uv/"><h3>How to flash the DM-32UV</h3><p class="small muted">Back up, install and verify N2UGS Firmware with the web flasher. Includes a 2:40 video walkthrough.</p></a>
+<a class="card guide-card" href="{{root}}guides/how-to-flash-dm-32uv/"><h3>How to flash the DM-32UV</h3><p class="small muted">Back up, install and verify N2UGS Firmware with the web flasher. Includes a 2:37 video walkthrough.</p></a>
 <a class="card guide-card" href="{{root}}guides/program-dm-32uv-cps/"><h3>Program it with the free CPS</h3><p class="small muted">Read from Radio, edit channels, zones and contacts, import RadioReference and RadioID, Write to Radio.</p></a>
 <a class="card guide-card" href="{{root}}guides/dm-32-vs-dm-32uv-vs-uv-32/"><h3>DM-32 vs DM-32UV vs UV-32</h3><p class="small muted">Which Baofeng you have, and which one this firmware is for.</p></a>
 </div>
@@ -72,7 +72,7 @@ PAGES.append(dict(slug="guides/how-to-flash-dm-32uv", nav="How to flash the DM-3
 		("How do I go back to the stock Baofeng firmware?", "Open the flasher and choose Restore, then pick the backup file the flasher saved before your first install. See the <a href='../dm-32uv-troubleshooting/'>troubleshooting guide</a>.")],
 	body=f"""<p class="lead">This guide installs N2UGS Firmware on a Baofeng DM-32UV using the free web flasher at flashmydm32.com. It runs in your browser, backs up the radio first, and checks the result. Plan on about five minutes.</p>
 <div class="tldr"><p><strong>Short version:</strong> open the <a href="{FLASH}">flasher</a> in Chrome or Edge → choose <strong>Install</strong> → select the DM-32UV → <strong>Choose Cable</strong> → turn the radio off and on → <strong>Back Up and Verify</strong> → <strong>Install</strong>. Keep the backup file.</p></div>
-<h2 id="video">Watch it first (2:40)</h2>
+<h2 id="video">Watch it first (2:37)</h2>
 {VIDEO}
 <h2 id="need">What you need</h2>
 <ul>

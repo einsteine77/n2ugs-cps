@@ -117,8 +117,8 @@ PAGES = {('en', ''): {'title': 'Baofeng DM-32UV Firmware & Free CPS in Your Brow
                        'crumb': 'Editor de codeplug'}}
 
 
-# The how-to video on YouTube (@N2UGS): shown on the home page and described as a VideoObject with its chapters as Clips
-VIDEO_ID = "VApaov51IIU"
+# The how-to video on YouTube (@flashmydm32): shown on the home page and described as a VideoObject with its chapters as Clips
+VIDEO_ID = "HF5ISaKQfKg"
 VIDEO = {
 	"en": ("How to Flash the Baofeng DM-32UV: Free Firmware & CPS in Your Browser",
 		"Step-by-step: install the free N2UGS firmware on a Baofeng DM-32UV with the browser flasher at flashmydm32.com. Back up, install and verify, with no drivers or software to install."),
@@ -126,19 +126,19 @@ VIDEO = {
 		"Paso a paso (en inglés): instala el firmware N2UGS gratis en un Baofeng DM-32UV con el flasher del navegador en flashmydm32.com. Respaldo, instalación y verificación, sin drivers ni programas."),
 }
 VIDEO_CHAPTERS = [(0, 'What N2UGS firmware adds to the DM-32UV'),
-	(19, 'What you need'),
-	(32, 'Open the free web flasher'),
-	(37, 'Safety: your radio can always be recovered'),
-	(50, 'Install vs. Update'),
-	(62, 'Select the DM-32UV and firmware'),
-	(73, 'Connect the USB programming cable'),
-	(82, 'Power-cycle into update mode'),
-	(96, 'Back up and verify'),
-	(114, 'Install the firmware'),
-	(124, 'Verify the install'),
-	(130, 'Manual update mode: PTT + SK1'),
-	(141, 'Next: program your codeplug')]
-VIDEO_SECONDS = 160
+	(18, 'What you need'),
+	(31, 'Open the free web flasher'),
+	(36, 'Safety: your radio can always be recovered'),
+	(49, 'Install vs. Update'),
+	(61, 'Select the DM-32UV and firmware'),
+	(70, 'Connect the USB programming cable'),
+	(79, 'Power-cycle into update mode'),
+	(92, 'Back up and verify'),
+	(109, 'Install the firmware'),
+	(119, 'Verify the install'),
+	(124, 'Manual update mode: PTT + SK1'),
+	(136, 'Next: program your codeplug')]
+VIDEO_SECONDS = 157
 
 def video_ld(lang, home):
 	name, desc = VIDEO[lang]
@@ -148,9 +148,9 @@ def video_ld(lang, home):
 		for i, (t, n) in enumerate(VIDEO_CHAPTERS)]
 	return {"@type": "VideoObject", "@id": home + "#video", "name": name, "description": desc,
 		"thumbnailUrl": [f"https://i.ytimg.com/vi/{VIDEO_ID}/maxresdefault.jpg", f"https://i.ytimg.com/vi/{VIDEO_ID}/hqdefault.jpg"],
-		"uploadDate": "2026-12-13T13:05:00-05:00", "duration": "PT2M40S", "inLanguage": "en",
+		"uploadDate": "2026-12-25T14:42:00-05:00", "duration": "PT2M37S", "inLanguage": "en",
 		"contentUrl": watch, "embedUrl": f"https://www.youtube.com/embed/{VIDEO_ID}",
-		"author": {"@type": "Person", "name": "N2UGS", "url": "https://www.youtube.com/@N2UGS"},
+		"author": {"@type": "Person", "name": "N2UGS", "url": "https://www.youtube.com/@flashmydm32"},
 		"about": {"@id": BASE + "#firmware"}, "hasPart": clips}
 
 def video_section(lang):
