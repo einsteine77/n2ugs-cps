@@ -1,0 +1,40 @@
+How to install free firmware on the Baofeng DM-32UV (DM-32 / DM32UV) right from your web browser, with no drivers and no software to install. Free web flasher and codeplug editor (CPS): https://www.flashmydm32.com/
+
+🔧 Free DM-32UV web flasher: https://www.flashmydm32.com/flash/
+📻 Free DM-32UV programming software (CPS / codeplug editor): https://www.flashmydm32.com/codeplug/
+💬 Help and support on Discord: https://discord.gg/dTmbPCrXvA
+💻 Open source on GitHub: https://github.com/einsteine77/n2ugs-cps
+
+In this step-by-step tutorial I install N2UGS Firmware on a Baofeng DM-32UV using the free browser-based flasher at flashmydm32.com. The flasher backs up your radio, merges the AMBE voice codec on your own computer, installs the new firmware and verifies it. Nothing is uploaded, and the installer never touches the bootloader, so you can always restore the stock Baofeng firmware.
+
+What N2UGS Firmware adds to the DM-32UV:
+• P25 trunking and DMR Tier III / Connect Plus trunking that follow the control channel
+• APRS with a street map of the stations you hear
+• MDC-1200 caller ID and Quick Call II fire-tone paging
+• NXDN, D-STAR, M17 and YSF voice, scan lists, dual watch and roaming
+• WaveX-style display styles, programmable keys, light and dark themes
+
+What you need: Chrome or Edge on a desktop computer (Windows, macOS, Linux or ChromeOS), the DM-32UV USB programming cable, and a charged battery. Firefox and Safari don't support Web Serial.
+
+Chapters
+0:00 What N2UGS firmware adds to the DM-32UV
+0:18 What you need (Chrome/Edge + programming cable)
+0:31 Open the free web flasher at flashmydm32.com
+0:36 Safety: your radio can always be recovered
+0:49 Install vs. Update
+1:01 Select the DM-32UV and firmware
+1:10 Connect the USB programming cable
+1:19 Power-cycle into update mode
+1:32 Back up and verify (keep this file!)
+1:49 Install the firmware
+1:59 Verify the install
+2:04 Manual update mode: PTT + SK1
+2:16 Next: program your codeplug (free CPS)
+
+After flashing, open the free codeplug editor at https://www.flashmydm32.com/codeplug/ and choose Read from Radio to program channels, zones, talkgroups, contacts and the DMR ID database.
+
+⚠️ This is experimental, community-made firmware. Keep the backup the flasher saves, and transmit only on frequencies and modes you're licensed for.
+
+Credits: built on RadioFoundry, Open25-DM32 (XE1POC) and RadioWorks (W2WFP). 73 de N2UGS, Buffalo, NY.
+
+#BaofengDM32UV #DM32UV #HamRadio #DMR #P25 #APRS #AmateurRadio
