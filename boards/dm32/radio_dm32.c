@@ -86,6 +86,16 @@ static const pa_keyup_cfg_t keyup_cfg[2] = {
 #define FD_REG_CSS_A		0x2Eu		// set-up B: two words by the receive sub-audio type
 #define FD_REG_CSS_B		0x2Fu
 #define FD_REG40_BASE		0x3480u		// set-up B, FM transmit: 0x40 = this + the calibration byte
+// Set-up B on this board, on top of the shared tables: 0x7D (b12:8 receive digital gain 9, the low byte the analog
+// mic step), FD6818 GPIO 5 as function 1 (0x33 b9 and b1 clear, 0x34 b7:4), and 0x24 cleared in FM transmit
+#define FD_REG_7D		0x7Du
+#define FD_7D_B			0xE92Cu
+#define FD_REG_GPIO_DIR		0x33u
+#define FD_REG_GPIO_FN		0x34u
+#define FD_GPIO5_DIR		0x0202u
+#define FD_GPIO5_FN_MASK	0x00F0u
+#define FD_GPIO5_FN		0x0010u
+#define FD_REG_DEC_IN		0x24u		// the chip's tone decoders' input selects
 #define C7_RF_MODE_RX_INVERT	(1u << 15)	// HR_C7000 RF_MODE: RX IQ invert, off on the newer section
 
 static fd6818_t fd;
@@ -93,6 +103,8 @@ static rfbus_3w_t fd_bus;
 static hrc7000_t modem;
 static bool rf_b;		// the newer RF section: FD6818 set-up B (rf_detect)
 static bool rf_unlocked;	// neither set-up locked the synthesizer: no transmitting
+static uint16_t dec_in;		// 0x24 as it was before FM transmit cleared it
+static bool dec_in_held;	// 0x24 is cleared and dec_in holds the receive word
 #if CONFIG_MONITOR_SCAN
 static bool monitor_rx_locked;
 
@@ -368,6 +380,10 @@ static void rf_detect(void)
 	rf_unlocked = i == 2;
 	fd6818_set_state(&fd, FD6818_STATE_IDLE);
 	if (rf_b) {
+		fd6818_write(&fd, FD_REG_7D, FD_7D_B);
+		fd6818_write(&fd, FD_REG_GPIO_DIR, (uint16_t)(fd6818_read(&fd, FD_REG_GPIO_DIR) & ~FD_GPIO5_DIR));
+		fd6818_write(&fd, FD_REG_GPIO_FN,
+			(uint16_t)((fd6818_read(&fd, FD_REG_GPIO_FN) & ~FD_GPIO5_FN_MASK) | FD_GPIO5_FN));
 		hrc7000_wr(&modem, C7_RF_MODE, hrc7000_rd(&modem, C7_RF_MODE) & ~C7_RF_MODE_RX_INVERT);
 	}
 }
@@ -419,6 +435,29 @@ static void css_words(bool ctcss)
 	}
 }
 
+// Set-up B, FM transmit: 0x24 cleared, its receive word kept
+static void dec_in_clear(void)
+{
+	if (!rf_b) {
+		return;
+	}
+	if (!dec_in_held) {	// a second key-up before any receive would save the 0 written here
+		dec_in = fd6818_read(&fd, FD_REG_DEC_IN);
+		dec_in_held = true;
+	}
+	fd6818_write(&fd, FD_REG_DEC_IN, 0x0000);
+}
+
+// Into RX, 0x24 back first. Every way out of FM transmit comes through here (the DMR bursts switch without it, from RX)
+static void fd_rx(void)
+{
+	if (dec_in_held) {
+		fd6818_write(&fd, FD_REG_DEC_IN, dec_in);
+		dec_in_held = false;
+	}
+	fd6818_set_state(&fd, FD6818_STATE_RX);
+}
+
 static void set_mode(radio_mode_t m)
 {
 	wake();
@@ -462,7 +501,7 @@ static bool rx_tune(uint32_t hz, radio_bw_t bw, const subtone_t *tone, bool am, 
 	} else if (mode == RADIO_MODE_DMR) {
 		fd6818_set_freq(&fd, synth_hz(hz));
 		fd6818_set_bandwidth(&fd, fd.variant->bw_dmr);
-		fd6818_set_state(&fd, FD6818_STATE_RX);
+		fd_rx();
 	} else {
 		fd6818_set_freq(&fd, synth_hz(hz));
 #if CONFIG_AM_RX
@@ -471,7 +510,7 @@ static bool rx_tune(uint32_t hz, radio_bw_t bw, const subtone_t *tone, bool am, 
 		(void)am;
 		fd6818_set_bandwidth(&fd, fm_bw_reg(bw));
 #endif
-		fd6818_set_state(&fd, FD6818_STATE_RX);
+		fd_rx();
 		hrc_dac_b_power(false);
 		hrc7000_fm_rx(&modem, bw == RADIO_BW_25K);
 		hrc7000_audio_bits(&modem, 0, C7_AUDIO_FM_PLAY);	// FM plays on the analog path (speaker_source)
@@ -594,7 +633,7 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
 		hrc_pin_write(PIN_MIC_PATH, false);
 		lna(have_rx ? rx_hz : hz, true);
 		fd6818_set_bandwidth(&fd, fd.variant->bw_dmr);
-		fd6818_set_state(&fd, FD6818_STATE_RX);
+		fd_rx();
 		dmr_keyed = true;
 #if CONFIG_DMR
 		hrc_rfburst_arm();
@@ -603,6 +642,7 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
 		lna(hz, false);
 		fd6818_set_rx_tone(&fd, FD6818_TONE_NONE, 0);	// 0x51's enable would add the FD6818's tone to the C7000's
 		fd6818_fm_tx_prepare(&fd);
+		dec_in_clear();
 		if (rf_b && bf_cal_valid()) {
 			// The band's calibration byte; without calibration the power-on word stays. The next rx() puts the
 			// band word back (fd6818_set_freq)

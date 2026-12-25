@@ -12,5 +12,16 @@ dm32RxExtTest: $(HERE)dm32RxExtTest.c $(ROOT)/hal/board.h $(ROOT)/core/ui/ui_fre
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -I$(ROOT)/core -I$(ROOT)/drivers -I$(dir $<).. -DCONFIG_FM=1 -DCONFIG_BCAST_FM=1 \
 		-DCONFIG_AM_RX=1 -DCONFIG_RX_EXT=1 -Wshadow -o $@ $< $(ROOT)/drivers/rf/fd6818/fd6818.c $(RFBUS) $(SUBAUDIO)
 
-run-boards:: dm32RxExtTest
+# The board's radio file on a fake FD6818, one RF section a run: set-up B's 0x7D, GPIO 5 and 0x24 writes, none on A
+DM32_RADIO := $(ROOT)/drivers/rf/fd6818/fd6818.c $(ROOT)/drivers/rf/fd6818/fd6818_setup_b.c $(RFBUS) $(SUBAUDIO) \
+		$(ROOT)/core/radio/pa_keyup.c
+TESTS   += dm32RfBTest
+dm32RfBTest: $(HERE)dm32RfBTest.c $(HERE)../radio_dm32.c $(HERE)../dm32_bands.h $(DM32_RADIO)
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -I$(ROOT)/platform/hrc7000 -I$(dir $<).. -DCONFIG_FM=1 -DCONFIG_DMR=1 -DCONFIG_BCAST_FM=1 \
+		-DCONFIG_AM_RX=1 -DCONFIG_RX_EXT=1 -DCONFIG_APRS=1 -DCONFIG_APRS_AFSK=1 -DCONFIG_TONE_SCAN=1 -DCONFIG_REF_TRIM=1 \
+		-DCONFIG_DTMF=1 -Wno-unused-function -Wno-unused-variable -o $@ $< $(DM32_RADIO)
+
+run-boards:: dm32RxExtTest dm32RfBTest
 	./dm32RxExtTest
+	./dm32RfBTest A
+	./dm32RfBTest B
