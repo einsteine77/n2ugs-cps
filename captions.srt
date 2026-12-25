@@ -1,0 +1,131 @@
+1
+00:00:00,900 --> 00:00:07,843
+Want P25 and DMR trunking, an APRS map and fire-tone paging on your Baofeng DM-32UV?
+
+2
+00:00:07,843 --> 00:00:15,778
+In this video I'll show you how to install the free N2UGS firmware, right from your web browser.
+
+3
+00:00:15,778 --> 00:00:18,671
+No drivers, and nothing to install.
+
+4
+00:00:19,483 --> 00:00:27,293
+Here's what you need: Chrome or Edge on a desktop computer, the radio's USB programming cable, and a charged battery.
+
+5
+00:00:27,293 --> 00:00:31,899
+Firefox and Safari won't work, because they don't support Web Serial.
+
+6
+00:00:32,683 --> 00:00:37,505
+Head over to flashmydm32.com and click Open the flasher.
+
+7
+00:00:38,317 --> 00:00:39,786
+First, read the notes.
+
+8
+00:00:39,786 --> 00:00:48,134
+This is experimental firmware, but the installer never touches the radio's bootloader, so your radio can always be recovered.
+
+9
+00:00:48,134 --> 00:00:50,071
+Click I Understand, Continue.
+
+10
+00:00:50,883 --> 00:00:52,126
+Now choose a task.
+
+11
+00:00:52,126 --> 00:00:55,852
+For a radio still on Baofeng's firmware, pick Install.
+
+12
+00:00:55,852 --> 00:01:02,339
+If you're already on N2UGS firmware, pick Update instead: it keeps your channels and settings.
+
+13
+00:01:03,150 --> 00:01:04,463
+Select the DM-32UV.
+
+14
+00:01:04,463 --> 00:01:12,686
+The flasher shows the firmware version it's about to install, and checks its size and checksum before writing anything.
+
+15
+00:01:13,483 --> 00:01:18,648
+Plug the programming cable into the radio's speaker-mic jack and into your computer.
+
+16
+00:01:18,648 --> 00:01:22,337
+Click Choose Cable, and pick the radio's port from the list.
+
+17
+00:01:23,150 --> 00:01:29,471
+Next, turn the radio off, click Radio Is Off, then turn it back on without holding any keys.
+
+18
+00:01:29,471 --> 00:01:35,929
+The flasher catches the radio in update mode: the screen stays dark and the LED blinks yellow.
+
+19
+00:01:36,717 --> 00:01:38,592
+Now click Back Up and Verify.
+
+20
+00:01:38,592 --> 00:01:43,635
+The flasher saves a full backup of the radio's program memory and calibration.
+
+21
+00:01:43,635 --> 00:01:51,199
+Keep this file: it's your way back to the stock Baofeng firmware, and it holds the voice codec the new firmware uses.
+
+22
+00:01:51,199 --> 00:01:53,591
+The codec never leaves your computer.
+
+23
+00:01:54,383 --> 00:01:55,292
+Click Install.
+
+24
+00:01:55,292 --> 00:02:00,482
+Only the parts that changed are written, and every block is verified as it goes.
+
+25
+00:02:00,482 --> 00:02:03,791
+When the grid turns green, the install is complete.
+
+26
+00:02:04,583 --> 00:02:09,746
+The radio restarts by itself, and the flasher checks the new firmware over the same cable.
+
+27
+00:02:10,550 --> 00:02:19,305
+If the flasher ever asks you to enter update mode by hand: switch the radio off, hold PTT and SK1, and switch it on.
+
+28
+00:02:19,305 --> 00:02:21,494
+A green LED means it's ready.
+
+29
+00:02:22,283 --> 00:02:26,529
+That's it: your DM-32UV is running N2UGS firmware.
+
+30
+00:02:26,529 --> 00:02:33,491
+Next, open the codeplug editor and choose Read from Radio to set up your channels.
+
+31
+00:02:33,491 --> 00:02:36,123
+Find it all at flashmydm32.com.
+
+32
+00:02:36,123 --> 00:02:39,095
+If this helped, subscribe for more.
+
+33
+00:02:39,095 --> 00:02:39,350
+73!
