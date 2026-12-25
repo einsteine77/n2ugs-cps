@@ -1,0 +1,135 @@
+1
+00:00:01,500 --> 00:00:04,295
+This is the Baofeng DM-32.
+
+2
+00:00:04,400 --> 00:00:07,040
+And it can do a lot more
+than it says on the box.
+
+3
+00:00:08,415 --> 00:00:10,935
+Meet N2UGS Firmware.
+
+4
+00:00:10,975 --> 00:00:14,970
+Free, open source, and installed
+right from your web browser.
+
+5
+00:00:16,415 --> 00:00:18,655
+One handheld, eight modes.
+
+6
+00:00:18,810 --> 00:00:24,545
+FM. AM airband. DMR. P25. NXDN.
+
+7
+00:00:24,585 --> 00:00:28,290
+D-Star. Yaesu Fusion. And M17.
+
+8
+00:00:29,415 --> 00:00:32,560
+Older RF A radio, or the newer RF B?
+
+9
+00:00:32,735 --> 00:00:33,915
+It runs on both.
+
+10
+00:00:34,150 --> 00:00:38,655
+The firmware checks which one you have
+every time it starts, and sets itself up.
+
+11
+00:00:38,700 --> 00:00:43,220
+And the latest build clears up
+muffled FM transmit audio on RF B.
+
+12
+00:00:44,415 --> 00:00:47,205
+Follow trunked systems straight
+from the control channel.
+
+13
+00:00:47,340 --> 00:00:51,390
+P25, DMR Tier Three, and Connect Plus.
+
+14
+00:00:51,510 --> 00:00:54,645
+Stay on one talkgroup,
+or follow a whole list.
+
+15
+00:00:55,415 --> 00:01:00,065
+Load a street map of your town, and watch
+APRS stations appear as you hear them.
+
+16
+00:01:01,420 --> 00:01:05,110
+Turn on fire tone alerts,
+by two-tone or DTMF.
+
+17
+00:01:05,315 --> 00:01:08,350
+The speaker stays quiet until
+your department is paged.
+
+18
+00:01:09,415 --> 00:01:14,075
+See who's calling with
+MDC-1200 and DTMF caller ID.
+
+19
+00:01:14,225 --> 00:01:17,030
+Even send text messages over M17.
+
+20
+00:01:18,415 --> 00:01:23,550
+Listen way past the ham bands,
+all the way up to 1,120 megahertz.
+
+21
+00:01:24,415 --> 00:01:30,025
+Make it yours, with four display styles,
+light or dark, and big, clear menus.
+
+22
+00:01:31,415 --> 00:01:34,215
+Then set it all up in the
+free codeplug editor.
+
+23
+00:01:34,270 --> 00:01:37,055
+Channels, zones, and talkgroup lists.
+
+24
+00:01:37,115 --> 00:01:39,955
+Trunked systems, fire tones, and maps.
+
+25
+00:01:40,105 --> 00:01:44,040
+Import your data, check it for problems,
+and write it to the radio.
+
+26
+00:01:45,415 --> 00:01:48,230
+Back up. Install. Verify.
+
+27
+00:01:48,285 --> 00:01:50,015
+Your calibration stays put,
+
+28
+00:01:50,055 --> 00:01:52,825
+and there's always a way back
+to the original firmware.
+
+29
+00:01:54,385 --> 00:01:58,905
+flashmydm32.com. For RF A, and RF B.
+
+30
+00:01:58,980 --> 00:02:01,725
+73, from N2UGS.
+
