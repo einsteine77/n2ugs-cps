@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-REF = re.compile(r'([A-Za-z0-9_./-]+\.(?:js|css|png|svg|txt|woff2))\?v=([0-9a-f]{10})')
+REF = re.compile(r'([A-Za-z0-9_./-]+\.(?:js|css|png|webp|svg|txt|woff2))\?v=([0-9a-f]{10})')
 
 
 def files():

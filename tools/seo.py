@@ -169,6 +169,59 @@ def video_section(lang):
 """
 
 
+# The featured video on the home page, from the FlashMyDM32 channel: what the firmware does
+CHANNEL = "https://www.youtube.com/@flashmydm32"
+FEATURE_ID = "O95f_GShsb4"
+FEATURE = {
+	"en": ("Featured video: what N2UGS Firmware can do",
+		"Baofeng DM-32 Firmware: P25, M17, DMR Trunking & APRS Maps",
+		"Two minutes with N2UGS Firmware on the DM-32: digital modes, trunking, the APRS map, fire tone alerts and the free codeplug editor. It runs on both rf A and rf B radios.",
+		"Play the video", "Watch on YouTube", "More on our YouTube channel"),
+	"es": ("Video destacado: lo que hace el firmware N2UGS",
+		"Firmware para el Baofeng DM-32: P25, M17, troncales DMR y mapas APRS",
+		"Dos minutos con el firmware N2UGS en el DM-32 (en inglés): modos digitales, troncales, el mapa APRS, alertas por tonos de bomberos y el editor de codeplug gratis. Funciona en radios rf A y rf B.",
+		"Reproducir el video", "Ver en YouTube", "Más en nuestro canal de YouTube"),
+}
+FEATURE_CHAPTERS = [(0, "Meet N2UGS Firmware"), (16, "Eight modes on one radio"), (29, "Works on rf A and rf B"),
+	(44, "P25 and DMR trunking"), (55, "APRS maps and fire tone alerts"), (69, "Caller ID, M17 texts and wideband receive"),
+	(84, "Display styles and the codeplug editor"), (105, "Back up, install, verify")]
+FEATURE_SECONDS = 125
+
+
+def feature_ld(lang, home):
+	_, name, desc, *_ = FEATURE[lang]
+	watch = f"https://www.youtube.com/watch?v={FEATURE_ID}"
+	ends = [t for t, _ in FEATURE_CHAPTERS[1:]] + [FEATURE_SECONDS]
+	return {"@type": "VideoObject", "@id": home + "#featured-video", "name": name, "description": desc,
+		"thumbnailUrl": [f"https://i.ytimg.com/vi/{FEATURE_ID}/maxresdefault.jpg", f"https://i.ytimg.com/vi/{FEATURE_ID}/hqdefault.jpg"],
+		"uploadDate": "2026-12-25T14:59:00-05:00", "duration": "PT2M5S", "inLanguage": "en",
+		"contentUrl": watch, "embedUrl": f"https://www.youtube.com/embed/{FEATURE_ID}",
+		"author": {"@type": "Organization", "name": "FlashMyDM32", "url": CHANNEL}, "about": {"@id": BASE + "#firmware"},
+		"hasPart": [{"@type": "Clip", "name": n, "startOffset": t, "endOffset": z, "url": f"{watch}&t={t}s"}
+			for (t, n), z in zip(FEATURE_CHAPTERS, ends)]}
+
+
+def feature_section(lang):
+	h, name, desc, play, watch, channel = FEATURE[lang]
+	r = "" if lang == "en" else "../"
+	link = f"https://www.youtube.com/watch?v={FEATURE_ID}"
+	return f"""<section class="wrap home-section" aria-labelledby="featured-video-title" id="featured-video">
+	<h2 id="featured-video-title">{e(h)}</h2>
+	<div class="featured-video">
+		<div class="fv-frame">
+			<a href="{link}" data-embed="{FEATURE_ID}" data-title="{e(name)}" aria-label="{e(play)}"><img src="{r}static/img/video-features.webp?v=0000000000" alt="" width="1280" height="720"><span class="fv-play" aria-hidden="true"></span></a>
+		</div>
+		<div class="fv-copy">
+			<p>{e(desc)}</p>
+			<p class="fv-actions"><a class="btn btn-primary" href="{link}">{e(watch)}</a> <a class="btn" href="{CHANNEL}">{e(channel)}</a></p>
+		</div>
+	</div>
+	<script type="module" src="{r}static/js/video.js?v=0000000000"></script>
+</section>
+
+"""
+
+
 def url(lang, sub):
 	return BASE + ("" if lang == "en" else lang + "/") + sub
 
@@ -197,6 +250,7 @@ def ld(lang, sub, p):
 			"softwareVersion": FW_VER, "applicationCategory": "UtilitiesApplication", "operatingSystem": "Baofeng DM-32UV",
 			"isAccessibleForFree": True, "offers": free, "license": "https://www.gnu.org/licenses/gpl-3.0.html",
 			"downloadUrl": home + "flash/", "codeRepository": REPO + "/tree/firmware-source", "image": OG})
+		g.append(feature_ld(lang, home))
 		g.append(video_ld(lang, home))
 		g.append({"@type": "FAQPage", "@id": home + "#faq", "mainEntity": [{"@type": "Question", "name": q,
 			"acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in FAQ[lang]]})
@@ -254,6 +308,9 @@ def page(lang, sub, p):
 """
 		s = re.sub(r'<section class="wrap home-section" aria-labelledby="faq-title" id="faq">.*?</section>\n\n', "", s, flags=re.S)
 		s = re.sub(r'<section class="wrap home-section" aria-labelledby="video-title" id="video">.*?</section>\n\n', "", s, flags=re.S)
+		s = re.sub(r'<section class="wrap home-section" aria-labelledby="featured-video-title" id="featured-video">.*?</section>\n\n', "", s, flags=re.S)
+		k = s.index('<section class="wrap home-section" aria-labelledby="served-firmware">')
+		s = s[:k] + feature_section(lang) + s[k:]
 		k = s.index('<section class="wrap home-section" aria-labelledby="modes-title">')
 		s = s[:k] + video_section(lang) + s[k:]
 		k = s.index('<section class="wrap home-section home-help"')
