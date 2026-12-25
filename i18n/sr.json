@@ -274,7 +274,26 @@
   "Yes. Newer DM-32UVs ship with DM32.NRFB.01.050 and a revised RF section whose FD6818 needs a different set-up. The firmware detects which RF section is fitted every time it starts, and the flasher recognizes the 050 build, so DMR voice works too. AM airband receive is not available on the newer section yet. Don't load Baofeng's older firmware files (046 to 049) on these radios: they leave the receiver dead.": "Da. Noviji DM-32UV dolaze sa DM32.NRFB.01.050 i izmenjenom RF sekcijom čiji FD6818 traži drugačije podešavanje. Firmver pri svakom pokretanju prepoznaje koja je RF sekcija ugrađena, a alat za flešovanje prepoznaje verziju 050, pa i DMR glas radi. AM prijem vazduhoplovnog opsega još nije dostupan na novoj sekciji. Ne učitavajte na ove radio-stanice starije Baofeng firmver fajlove (046 do 049): s njima prijemnik ne radi.",
   "How do I make a DMR private call instead of a group call?": "Kako da napravim privatni DMR poziv umesto grupnog poziva?",
   "Set it on the contact. In the Codeplug Editor, open the Contacts tab and set Call Type to Group, Private or All Call: each channel transmits the call type of its TX Contact. On BrandMeister, call the Parrot (9990) as a Private call and Disconnect (4000) as a Group call. A private call reaches only the radio whose ID it is addressed to, and private contacts don't go in RX group lists.": "To se podešava na kontaktu. U editoru kodpluga otvorite karticu Kontakti i izaberite tip poziva: Grupni, Privatni ili Opšti poziv. Svaki kanal emituje sa tipom poziva svog TX kontakta. Na BrandMeister mreži pozovite Parrot (9990) kao privatni poziv, a Disconnect (4000) kao grupni poziv. Privatni poziv stiže samo do radio-stanice čiji je ID odredište, a privatni kontakti ne idu u RX grupne liste.",
-  "Email Me About New Releases": "Obavesti me e-poštom o novim verzijama"
+  "Email Me About New Releases": "Obavesti me e-poštom o novim verzijama",
+  "DM-32UV Screen Mirror: Your Radio on Your Computer · N2UGS": "Ekran radija DM-32UV na računaru · N2UGS",
+  "DM-32UV Screen Mirror: Your Radio on Your Computer": "Ekran radija DM-32UV na računaru",
+  "See the Baofeng DM-32UV's screen on your computer over the programming cable, full screen or saved as a picture. Free, in Chrome or Edge.": "Gledajte ekran radija Baofeng DM-32UV na računaru preko kabla za programiranje, preko celog ekrana ili sačuvan kao slika. Besplatno, u pregledaču Chrome ili Edge.",
+  "Screen mirror": "Ekran radija",
+  "Get your Digital ID": "Nabavite digitalni ID",
+  "DM-32UV screen mirror": "Ekran radija DM-32UV na računaru",
+  "See your radio's screen on your computer, over the programming cable. Useful for demos, club nets and screenshots. Needs Chrome or Edge on a desktop computer.": "Gledajte ekran svog radija na računaru, preko kabla za programiranje. Korisno za prezentacije, klupske mreže i snimke ekrana. Potreban je Chrome ili Edge na računaru.",
+  "Save picture": "Sačuvaj sliku",
+  "Full screen": "Ceo ekran",
+  "Sharp pixels": "Oštri pikseli",
+  "The radio's screen appears here.": "Ovde se pojavljuje ekran radija.",
+  "How to use it": "Kako se koristi",
+  "Switch on a radio that runs N2UGS Firmware and plug in the programming cable.": "Uključite radio sa firmverom N2UGS i priključite kabl za programiranje.",
+  "Press Start mirror and choose the cable's port.": "Pritisnite Pokreni prikaz i izaberite port kabla.",
+  "The picture updates about once a second. The radio's own screen can lag a little while the mirror runs.": "Slika se osvežava otprilike jednom u sekundi. Ekran samog radija za to vreme može malo da kasni.",
+  "The mirror only reads the screen. It never transmits, presses keys or changes settings, and the picture stays on your computer.": "Stranica samo čita ekran. Nikada ne emituje, ne pritiska tastere i ne menja podešavanja, a slika ostaje na vašem računaru.",
+  "Stop the mirror before you use the flasher or the codeplug editor. Only one page can use the cable at a time.": "Zaustavite prikaz pre nego što koristite alat za flešovanje ili codeplug editor. Samo jedna stranica može da koristi kabl.",
+  "Screen mirror based on EasyDV by OE4JHW (MIT).": "Prikaz ekrana zasnovan je na projektu EasyDV autora OE4JHW (MIT).",
+  "Start mirror": "Pokreni prikaz"
  },
  "catalog": {
   "flash.preset.label": "Predefinisana kompilacija",
@@ -2985,6 +3004,15 @@
   "editor.fire.dtmf_type": "DTMF",
   "editor.err.fire_dtmf": "Unesite od {min} do {max} DTMF cifara: 0-9, A-D, * ili #.",
   "editor.problem.fire_dtmf": "Unesite od 3 do 8 DTMF cifara: 0-9, A-D, * ili #.",
-  "editor.problem.fire_dtmf_dup": "Druga jedinica ima ovaj DTMF kod."
+  "editor.problem.fire_dtmf_dup": "Druga jedinica ima ovaj DTMF kod.",
+  "mirror.start": "Pokreni prikaz",
+  "mirror.stop": "Zaustavi prikaz",
+  "mirror.connecting": "Povezivanje sa radijom…",
+  "mirror.live": "Uživo.",
+  "mirror.live_slow": "Uživo, osvežava se otprilike jednom u sekundi.",
+  "mirror.stopped": "Prikaz je zaustavljen.",
+  "mirror.silent": "Radio ne odgovara. Proverite da li je uključen, da li koristi firmver N2UGS i da li je kabl dobro priključen.",
+  "mirror.locked": "Programiranje je zaključano na ovom radiju. Otključajte ga u podešavanjima radija i pokušajte ponovo.",
+  "mirror.lost": "Veza sa radijom je prekinuta. Proverite kabl i ponovo pokrenite prikaz."
  }
 }

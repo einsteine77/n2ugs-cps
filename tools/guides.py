@@ -195,8 +195,8 @@ def build(p, head, foot):
 	return path
 
 
-SITE_PAGES = ["index.html", "404.html", "flash/index.html", "codeplug/index.html",
-	"es/index.html", "es/404.html", "es/flash/index.html", "es/codeplug/index.html"]
+SITE_PAGES = ["index.html", "404.html", "flash/index.html", "codeplug/index.html", "mirror/index.html",
+	"es/index.html", "es/404.html", "es/flash/index.html", "es/codeplug/index.html", "es/mirror/index.html"]
 
 HOME_EN = """<section class="wrap home-section" aria-labelledby="guides-title" id="guides">
 	<h2 id="guides-title">DM-32UV guides</h2>
@@ -227,7 +227,7 @@ HOME_ES = """<section class="wrap home-section" aria-labelledby="guides-title" i
 
 
 def wire_site():
-	"""Guides in the main menu and footer of every page, a guides section on both home pages (idempotent)"""
+	"""Screen mirror, Guides and the RadioID.net link in the main menu, Guides in the footer of every page, a guides section on both home pages (idempotent)"""
 	for name in SITE_PAGES:
 		path = os.path.join(ROOT, name)
 		if not os.path.exists(path):
@@ -238,8 +238,12 @@ def wire_site():
 		depth = name.count("/")
 		r = "../" * depth  # back to the site root, where the English guides live
 		label, foot = ("Guías", "Guías") if es else ("Guides", "Guides")
-		s = re.sub(r'<a class="nav-guides"[^>]*>[^<]*</a>', "", s)
-		s = re.sub(r'(<nav id="site-nav"[^>]*>.*?)(\s*</nav>)', lambda m: m.group(1) + f'<a class="nav-guides" href="{r}guides/"{" hreflang=\"en\"" if es else ""}>{label}</a>' + m.group(2), s, count=1, flags=re.S)
+		s = re.sub(r'<a class="nav-(?:guides|mirror|id)"[^>]*>[^<]*</a>', "", s)
+		here = name.endswith("mirror/index.html")
+		mirror = (f'<a class="nav-mirror" href="{"index.html" if here else ("../" * (depth - es) + "mirror/index.html")}"'
+			f'{" aria-current=" + chr(34) + "page" + chr(34) if here else ""}>{"Pantalla remota" if es else "Screen mirror"}</a>')
+		radio_id = f'<a class="nav-id" href="https://radioid.net/" target="_blank" rel="noopener">{"Obtén tu ID digital" if es else "Get your Digital ID"}</a>'
+		s = re.sub(r'(<nav id="site-nav"[^>]*>.*?)(\s*</nav>)', lambda m: m.group(1) + mirror + f'<a class="nav-guides" href="{r}guides/"{" hreflang=\"en\"" if es else ""}>{label}</a>' + radio_id + m.group(2), s, count=1, flags=re.S)
 		s = re.sub(r'\s*<p class="footer-links">.*?</p>', "", s, flags=re.S)
 		links = (f'<a href="{r}guides/">{foot}</a> · <a href="{r}guides/how-to-flash-dm-32uv/">{"Cómo instalar" if es else "How to flash"}</a> · '
 			f'<a href="{r}guides/dm-32uv-troubleshooting/">{"Solución de problemas" if es else "Troubleshooting"}</a> · <a href="{r}compare/">{"Comparación" if es else "Compare firmware"}</a> · '

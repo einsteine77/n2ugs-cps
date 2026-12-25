@@ -21,8 +21,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE = "https://www.flashmydm32.com/"
-PAGES = ("index.html", "flash/index.html", "codeplug/index.html", "404.html")
-SUBS = {"index.html": "", "flash/index.html": "flash/", "codeplug/index.html": "codeplug/"}
+PAGES = ("index.html", "flash/index.html", "codeplug/index.html", "mirror/index.html", "404.html")
+SUBS = {"index.html": "", "flash/index.html": "flash/", "codeplug/index.html": "codeplug/", "mirror/index.html": "mirror/"}
 EN_ONLY = ("guides/", "compare/", "changelog/")
 
 with open(os.path.join(ROOT, "data", "languages.json"), encoding="utf-8") as f:

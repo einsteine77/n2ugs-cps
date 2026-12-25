@@ -11,6 +11,8 @@ Website (HTML, CSS, JavaScript, data/, downloads/, tools/)
   lists, personalities, talkgroups and folders, the RadioReference importer, key assignment, display styles, audio),
   Connect Plus and MDC-1200 editing, and the N2UGS branding and theme. Fonts: Barlow and Barlow Condensed
   (SIL Open Font License 1.1, static/fonts/OFL-Barlow.txt).
+  Screen mirror (mirror/, static/js/mirror/): from EasyDV's site by OE4JHW, Copyright (c) 2026 OE4JHW, MIT License,
+  https://github.com/AlpineRadioWaves/EasyDV, with N2UGS changes.
   downloads/n2ugs-flash-tool.zip is the N2UGS flash tool (n2ugs-flash) for the flasher's manual install kit: RadioFoundry's
   rfoundry command-line tool (MIT), renamed, with its flash reports to the RadioFoundry backend turned off.
 

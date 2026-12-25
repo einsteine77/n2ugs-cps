@@ -267,3 +267,24 @@ dialog.wn-notify { width: min(560px, calc(100vw - 32px)); }
 @media (max-width: 900px) { .featured-video { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .fv-play { transition: none; } }
 @media (max-width: 520px) { .fv-play { right: 14px; bottom: 14px; transform: scale(.68); transform-origin: 100% 100%; } .fv-frame a:hover .fv-play { transform: scale(.72); } }
+
+/* The Screen mirror page (static/js/mirror/app.js): the radio's screen on a dark stage, its controls above */
+.mirror-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 14px; }
+.mirror-bar label { display: inline-flex; align-items: center; gap: 6px; }
+.mirror-state { flex: 1 1 100%; min-height: 1.5em; margin: 0; color: var(--muted); }
+.mirror-state.err { color: var(--bad); }
+.mirror-stage { display: grid; place-items: center; min-height: 380px; padding: 12px; background: #0b0f14; border: 1px solid var(--border); border-radius: var(--radius); color: #a9b5c1; text-align: center; }
+.mirror-stage canvas { display: none; }
+.mirror-stage.live canvas { display: block; }
+.mirror-stage.live p { display: none; }
+.mirror-stage:fullscreen { padding: 0; border: 0; border-radius: 0; }
+.mirror-help { margin-top: 24px; max-width: 72ch; }
+.mirror-help li + li { margin-top: .4rem; }
+
+/* The main menu has six entries: closer together on tablets and small windows, so the header stays one or two rows */
+@media (min-width: 761px) and (max-width: 1180px) {
+	.header-row { gap: .5rem .8rem; }
+	.site-nav { flex-wrap: wrap; }
+	.site-nav a { padding: .5rem .5rem; font-size: .95rem; }
+	.brand-prod, .lang-switch .lang-code { display: none; }
+}

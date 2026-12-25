@@ -39,6 +39,9 @@ firmware from your backup whenever you want.
   `i18n/<code>.json`; run it after `tools/set_firmware.py`, `tools/seo.py` and `tools/guides.py`, then
   `tools/stamp.py` and `tools/make_pwa.py`.
 
+**The screen mirror** shows the radio's screen on your computer over the programming cable, full screen or saved as a
+picture. It only reads the screen. Based on EasyDV's by OE4JHW.
+
 **The N2UGS firmware** builds on Open25-DM32 and lyra XE1POC's P25 and NXDN work, with:
 
 - Connect Plus trunking (follows the control channel, no scanning)

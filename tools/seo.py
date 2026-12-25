@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 N2UGS
-"""Search and sharing for the site's home, flasher and editor pages in every language (data/languages.json; this
+"""Search and sharing for the site's home, flasher, editor and screen mirror pages in every language (data/languages.json; this
 script writes the English and Spanish ones, tools/langs.py builds the rest from English): titles and descriptions,
 canonical and hreflang links, the Open Graph / Twitter card (static/img/og-card.jpg), schema.org JSON-LD (WebSite,
 WebApplication, the firmware as SoftwareApplication, FAQPage, BreadcrumbList), the home page's visible FAQ (the same
@@ -114,7 +114,15 @@ PAGES = {('en', ''): {'title': 'Baofeng DM-32UV Firmware & Free CPS in Your Brow
  ('es', 'codeplug/'): {'title': 'Editor de codeplug (CPS) del DM-32UV en línea, gratis · N2UGS',
                        'desc': 'Software de programación (CPS) gratis para el Baofeng DM-32UV, en línea: canales, zonas, '
                                'grupos, contactos, troncales P25 y DMR, ID DMR y mapas APRS. Sin instalar nada.',
-                       'crumb': 'Editor de codeplug'}}
+                       'crumb': 'Editor de codeplug'},
+ ('en', 'mirror/'): {'title': 'DM-32UV Screen Mirror: Your Radio on Your Computer · N2UGS',
+                     'desc': "See the Baofeng DM-32UV's screen on your computer over the programming cable, full screen "
+                             'or saved as a picture. Free, in Chrome or Edge.',
+                     'crumb': 'Screen mirror'},
+ ('es', 'mirror/'): {'title': 'Pantalla del DM-32UV en tu computadora · N2UGS',
+                     'desc': 'Mira la pantalla del Baofeng DM-32UV en tu computadora por el cable de programación, en '
+                             'pantalla completa o guardada como imagen. Gratis, en Chrome o Edge.',
+                     'crumb': 'Pantalla remota'}}
 
 
 # The how-to video on YouTube (@flashmydm32): shown on the home page and described as a VideoObject with its chapters as Clips
@@ -324,7 +332,7 @@ def sitemap():
 	# each page's head (hreflang), not here, so nothing in this file can make a fetch fail
 	today = datetime.date.today().isoformat()
 	out = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
-	for sub in ("", "flash/", "codeplug/"):
+	for sub in ("", "flash/", "codeplug/", "mirror/"):
 		for lang in CODES:
 			out.append(f"  <url>\n    <loc>{url(lang, sub)}</loc>\n    <lastmod>{today}</lastmod>\n  </url>")
 	out.append("</urlset>\n")
@@ -332,7 +340,7 @@ def sitemap():
 		f.write("\n".join(out))
 	# The same pages as a text sitemap (one URL per line), which Search Console also takes
 	with open(os.path.join(ROOT, "sitemap.txt"), "w", encoding="utf-8", newline="\n") as f:
-		f.write("".join(url(lang, sub) + "\n" for sub in ("", "flash/", "codeplug/") for lang in CODES))
+		f.write("".join(url(lang, sub) + "\n" for sub in ("", "flash/", "codeplug/", "mirror/") for lang in CODES))
 
 
 def noindex_404():

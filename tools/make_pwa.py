@@ -21,7 +21,7 @@ STATIC = ROOT / "static"
 PAGES = [
     (f"{code}/" if code != "en" else "") + page
     for code in [l["code"] for l in json.loads((ROOT / "data/languages.json").read_text(encoding="utf-8"))["languages"]]
-    for page in ("index.html", "flash/index.html", "codeplug/index.html")
+    for page in ("index.html", "flash/index.html", "codeplug/index.html", "mirror/index.html")
 ]
 RUNTIME_ONLY = ("downloads/", "firmware/")  # cached on fetch, never precached
 

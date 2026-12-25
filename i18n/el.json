@@ -274,7 +274,26 @@
   "Yes. Newer DM-32UVs ship with DM32.NRFB.01.050 and a revised RF section whose FD6818 needs a different set-up. The firmware detects which RF section is fitted every time it starts, and the flasher recognizes the 050 build, so DMR voice works too. AM airband receive is not available on the newer section yet. Don't load Baofeng's older firmware files (046 to 049) on these radios: they leave the receiver dead.": "Ναι. Τα νεότερα DM-32UV έρχονται με DM32.NRFB.01.050 και αναθεωρημένο τμήμα RF, του οποίου το FD6818 χρειάζεται διαφορετική ρύθμιση. Το firmware αναγνωρίζει ποιο τμήμα RF υπάρχει σε κάθε εκκίνηση, και το εργαλείο εγκατάστασης αναγνωρίζει την έκδοση 050, οπότε και η φωνή DMR λειτουργεί. Η λήψη AM της αεροπορικής ζώνης δεν είναι ακόμη διαθέσιμη στο νέο τμήμα. Μη φορτώνετε σε αυτούς τους ασυρμάτους τα παλαιότερα αρχεία firmware της Baofeng (046 έως 049): αφήνουν τον δέκτη νεκρό.",
   "How do I make a DMR private call instead of a group call?": "Πώς κάνω ιδιωτική κλήση DMR αντί για ομαδική κλήση;",
   "Set it on the contact. In the Codeplug Editor, open the Contacts tab and set Call Type to Group, Private or All Call: each channel transmits the call type of its TX Contact. On BrandMeister, call the Parrot (9990) as a Private call and Disconnect (4000) as a Group call. A private call reaches only the radio whose ID it is addressed to, and private contacts don't go in RX group lists.": "Ρυθμίζεται στην επαφή. Στον επεξεργαστή codeplug ανοίξτε την καρτέλα Επαφές και επιλέξτε τύπο κλήσης: Ομάδα, Ιδιωτική ή Γενική κλήση. Κάθε κανάλι εκπέμπει με τον τύπο κλήσης της επαφής TX του. Στο BrandMeister καλέστε το Parrot (9990) με ιδιωτική κλήση και το Disconnect (4000) με ομαδική κλήση. Μια ιδιωτική κλήση φτάνει μόνο στον ασύρματο με το ID προορισμού, και οι ιδιωτικές επαφές δεν μπαίνουν σε λίστες ομάδων RX.",
-  "Email Me About New Releases": "Ειδοποίηση με email για νέες εκδόσεις"
+  "Email Me About New Releases": "Ειδοποίηση με email για νέες εκδόσεις",
+  "DM-32UV Screen Mirror: Your Radio on Your Computer · N2UGS": "Η οθόνη του DM-32UV στον υπολογιστή · N2UGS",
+  "DM-32UV Screen Mirror: Your Radio on Your Computer": "Η οθόνη του DM-32UV στον υπολογιστή",
+  "See the Baofeng DM-32UV's screen on your computer over the programming cable, full screen or saved as a picture. Free, in Chrome or Edge.": "Δείτε την οθόνη του Baofeng DM-32UV στον υπολογιστή μέσω του καλωδίου προγραμματισμού, σε πλήρη οθόνη ή αποθηκευμένη ως εικόνα. Δωρεάν, σε Chrome ή Edge.",
+  "Screen mirror": "Οθόνη",
+  "Get your Digital ID": "Αποκτήστε ψηφιακό ID",
+  "DM-32UV screen mirror": "Η οθόνη του DM-32UV στον υπολογιστή",
+  "See your radio's screen on your computer, over the programming cable. Useful for demos, club nets and screenshots. Needs Chrome or Edge on a desktop computer.": "Δείτε την οθόνη του ασυρμάτου σας στον υπολογιστή, μέσω του καλωδίου προγραμματισμού. Χρήσιμο για επιδείξεις, συναντήσεις συλλόγων και στιγμιότυπα οθόνης. Απαιτεί Chrome ή Edge σε επιτραπέζιο υπολογιστή.",
+  "Save picture": "Αποθήκευση εικόνας",
+  "Full screen": "Πλήρης οθόνη",
+  "Sharp pixels": "Ευκρινή pixel",
+  "The radio's screen appears here.": "Εδώ εμφανίζεται η οθόνη του ασυρμάτου.",
+  "How to use it": "Πώς χρησιμοποιείται",
+  "Switch on a radio that runs N2UGS Firmware and plug in the programming cable.": "Ανοίξτε έναν ασύρματο με firmware N2UGS και συνδέστε το καλώδιο προγραμματισμού.",
+  "Press Start mirror and choose the cable's port.": "Πατήστε Έναρξη προβολής και επιλέξτε τη θύρα του καλωδίου.",
+  "The picture updates about once a second. The radio's own screen can lag a little while the mirror runs.": "Η εικόνα ανανεώνεται περίπου μία φορά το δευτερόλεπτο. Στο μεταξύ, η οθόνη του ασυρμάτου μπορεί να καθυστερεί λίγο.",
+  "The mirror only reads the screen. It never transmits, presses keys or changes settings, and the picture stays on your computer.": "Η σελίδα μόνο διαβάζει την οθόνη. Δεν εκπέμπει ποτέ, δεν πατάει πλήκτρα και δεν αλλάζει ρυθμίσεις, και η εικόνα μένει στον υπολογιστή σας.",
+  "Stop the mirror before you use the flasher or the codeplug editor. Only one page can use the cable at a time.": "Σταματήστε την προβολή πριν χρησιμοποιήσετε την εγγραφή firmware ή τον επεξεργαστή codeplug. Μόνο μία σελίδα μπορεί να χρησιμοποιεί το καλώδιο κάθε φορά.",
+  "Screen mirror based on EasyDV by OE4JHW (MIT).": "Προβολή οθόνης βασισμένη στο EasyDV του OE4JHW (MIT).",
+  "Start mirror": "Έναρξη προβολής"
  },
  "catalog": {
   "flash.preset.label": "Προεπιλογή firmware",
@@ -2951,6 +2970,15 @@
   "editor.fire.dtmf_type": "DTMF",
   "editor.err.fire_dtmf": "Εισαγάγετε {min} έως {max} ψηφία DTMF: 0-9, A-D, * ή #.",
   "editor.problem.fire_dtmf": "Εισαγάγετε 3 έως 8 ψηφία DTMF: 0-9, A-D, * ή #.",
-  "editor.problem.fire_dtmf_dup": "Άλλη υπηρεσία έχει αυτόν τον κωδικό DTMF."
+  "editor.problem.fire_dtmf_dup": "Άλλη υπηρεσία έχει αυτόν τον κωδικό DTMF.",
+  "mirror.start": "Έναρξη προβολής",
+  "mirror.stop": "Διακοπή προβολής",
+  "mirror.connecting": "Σύνδεση με τον ασύρματο…",
+  "mirror.live": "Ζωντανά.",
+  "mirror.live_slow": "Ζωντανά, με ανανέωση περίπου μία φορά το δευτερόλεπτο.",
+  "mirror.stopped": "Η προβολή σταμάτησε.",
+  "mirror.silent": "Ο ασύρματος δεν απαντά. Ελέγξτε ότι είναι ανοιχτός, ότι έχει firmware N2UGS και ότι το καλώδιο έχει μπει μέχρι το τέλος.",
+  "mirror.locked": "Ο προγραμματισμός είναι κλειδωμένος σε αυτόν τον ασύρματο. Ξεκλειδώστε τον από τις ρυθμίσεις του ασυρμάτου και δοκιμάστε ξανά.",
+  "mirror.lost": "Η σύνδεση με τον ασύρματο χάθηκε. Ελέγξτε το καλώδιο και ξεκινήστε ξανά την προβολή."
  }
 }

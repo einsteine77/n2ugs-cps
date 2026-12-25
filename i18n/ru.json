@@ -306,7 +306,26 @@
   "Yes. Newer DM-32UVs ship with DM32.NRFB.01.050 and a revised RF section whose FD6818 needs a different set-up. The firmware detects which RF section is fitted every time it starts, and the flasher recognizes the 050 build, so DMR voice works too. AM airband receive is not available on the newer section yet. Don't load Baofeng's older firmware files (046 to 049) on these radios: they leave the receiver dead.": "Да. Новые DM-32UV поставляются с DM32.NRFB.01.050 и доработанным ВЧ-трактом, микросхеме FD6818 в котором нужна другая настройка. Прошивка при каждом запуске определяет, какой ВЧ-тракт установлен, а прошивальщик распознаёт версию 050, поэтому цифровой голос DMR тоже работает. Приём AM в авиадиапазоне на новом тракте пока недоступен. Не загружайте в эти радиостанции старые файлы прошивки Baofeng (с 046 по 049): с ними приёмник не работает.",
   "How do I make a DMR private call instead of a group call?": "Как сделать индивидуальный вызов DMR вместо группового?",
   "Set it on the contact. In the Codeplug Editor, open the Contacts tab and set Call Type to Group, Private or All Call: each channel transmits the call type of its TX Contact. On BrandMeister, call the Parrot (9990) as a Private call and Disconnect (4000) as a Group call. A private call reaches only the radio whose ID it is addressed to, and private contacts don't go in RX group lists.": "Это задаётся в контакте. В редакторе кодплага откройте вкладку «Контакты» и выберите тип вызова: групповой, частный или общий вызов. Каждый канал передаёт с типом вызова своего контакта TX. В BrandMeister вызывайте Parrot (9990) индивидуальным вызовом, а Disconnect (4000) — групповым. Индивидуальный вызов доходит только до радиостанции, на чей ID он адресован, а индивидуальные контакты не добавляются в списки групп приёма.",
-  "Email Me About New Releases": "Сообщать о новых версиях по почте"
+  "Email Me About New Releases": "Сообщать о новых версиях по почте",
+  "DM-32UV Screen Mirror: Your Radio on Your Computer · N2UGS": "Экран DM-32UV на компьютере · N2UGS",
+  "DM-32UV Screen Mirror: Your Radio on Your Computer": "Экран DM-32UV на компьютере",
+  "See the Baofeng DM-32UV's screen on your computer over the programming cable, full screen or saved as a picture. Free, in Chrome or Edge.": "Смотрите экран Baofeng DM-32UV на компьютере через кабель программирования: на весь экран или с сохранением картинки. Бесплатно, в Chrome или Edge.",
+  "Screen mirror": "Экран рации",
+  "Get your Digital ID": "Получить цифровой ID",
+  "DM-32UV screen mirror": "Экран DM-32UV на компьютере",
+  "See your radio's screen on your computer, over the programming cable. Useful for demos, club nets and screenshots. Needs Chrome or Edge on a desktop computer.": "Смотрите экран своей рации на компьютере через кабель программирования. Удобно для показов, клубных встреч и снимков экрана. Нужен Chrome или Edge на настольном компьютере.",
+  "Save picture": "Сохранить картинку",
+  "Full screen": "На весь экран",
+  "Sharp pixels": "Чёткие пиксели",
+  "The radio's screen appears here.": "Здесь появится экран рации.",
+  "How to use it": "Как пользоваться",
+  "Switch on a radio that runs N2UGS Firmware and plug in the programming cable.": "Включите рацию с прошивкой N2UGS и подключите кабель программирования.",
+  "Press Start mirror and choose the cable's port.": "Нажмите «Начать показ» и выберите порт кабеля.",
+  "The picture updates about once a second. The radio's own screen can lag a little while the mirror runs.": "Картинка обновляется примерно раз в секунду. Экран самой рации при этом может немного запаздывать.",
+  "The mirror only reads the screen. It never transmits, presses keys or changes settings, and the picture stays on your computer.": "Страница только читает экран. Она никогда не включает передачу, не нажимает клавиши и не меняет настройки, а картинка остаётся на вашем компьютере.",
+  "Stop the mirror before you use the flasher or the codeplug editor. Only one page can use the cable at a time.": "Остановите показ, прежде чем открывать прошивальщик или редактор кодплага. Кабелем может пользоваться только одна страница.",
+  "Screen mirror based on EasyDV by OE4JHW (MIT).": "Показ экрана основан на EasyDV, автор OE4JHW (MIT).",
+  "Start mirror": "Начать показ"
  },
  "catalog": {
   "flash.preset.label": "Набор прошивки",
@@ -3051,6 +3070,15 @@
   "editor.fire.dtmf_type": "DTMF",
   "editor.err.fire_dtmf": "Введите от {min} до {max} цифр DTMF: 0-9, A-D, * или #.",
   "editor.problem.fire_dtmf": "Введите от 3 до 8 цифр DTMF: 0-9, A-D, * или #.",
-  "editor.problem.fire_dtmf_dup": "У другого подразделения такой же код DTMF."
+  "editor.problem.fire_dtmf_dup": "У другого подразделения такой же код DTMF.",
+  "mirror.start": "Начать показ",
+  "mirror.stop": "Остановить показ",
+  "mirror.connecting": "Подключение к рации…",
+  "mirror.live": "Прямой показ.",
+  "mirror.live_slow": "Прямой показ, обновление примерно раз в секунду.",
+  "mirror.stopped": "Показ остановлен.",
+  "mirror.silent": "Рация не отвечает. Проверьте, что она включена, что на ней прошивка N2UGS и что кабель вставлен до конца.",
+  "mirror.locked": "Программирование на этой рации заблокировано. Разблокируйте его в настройках рации и повторите.",
+  "mirror.lost": "Связь с рацией потеряна. Проверьте кабель и начните показ снова."
  }
 }

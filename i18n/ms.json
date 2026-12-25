@@ -274,7 +274,26 @@
   "Yes. Newer DM-32UVs ship with DM32.NRFB.01.050 and a revised RF section whose FD6818 needs a different set-up. The firmware detects which RF section is fitted every time it starts, and the flasher recognizes the 050 build, so DMR voice works too. AM airband receive is not available on the newer section yet. Don't load Baofeng's older firmware files (046 to 049) on these radios: they leave the receiver dead.": "Ya. DM-32UV yang lebih baharu didatangkan dengan DM32.NRFB.01.050 dan bahagian RF yang disemak semula, yang FD6818nya memerlukan tetapan lain. Perisian tegar mengesan bahagian RF yang dipasang setiap kali ia dihidupkan, dan alat flash mengenali versi 050, jadi suara DMR juga berfungsi. Penerimaan AM jalur penerbangan belum tersedia pada bahagian baharu. Jangan muatkan fail perisian tegar Baofeng yang lebih lama (046 hingga 049) ke radio ini: penerima tidak akan berfungsi.",
   "How do I make a DMR private call instead of a group call?": "Bagaimanakah saya membuat panggilan peribadi DMR dan bukan panggilan kumpulan?",
   "Set it on the contact. In the Codeplug Editor, open the Contacts tab and set Call Type to Group, Private or All Call: each channel transmits the call type of its TX Contact. On BrandMeister, call the Parrot (9990) as a Private call and Disconnect (4000) as a Group call. A private call reaches only the radio whose ID it is addressed to, and private contacts don't go in RX group lists.": "Ia ditetapkan pada kenalan. Dalam Editor Codeplug, buka tab Kenalan dan pilih Jenis Panggilan: Kumpulan, Peribadi atau Panggilan Semua. Setiap saluran memancar dengan jenis panggilan Kenalan TX salurannya. Di BrandMeister, panggil Parrot (9990) sebagai panggilan peribadi dan Disconnect (4000) sebagai panggilan kumpulan. Panggilan peribadi hanya sampai ke radio yang ID-nya dituju, dan kenalan peribadi tidak dimasukkan ke dalam senarai kumpulan RX.",
-  "Email Me About New Releases": "E-mel Saya Tentang Keluaran Baharu"
+  "Email Me About New Releases": "E-mel Saya Tentang Keluaran Baharu",
+  "DM-32UV Screen Mirror: Your Radio on Your Computer · N2UGS": "Skrin DM-32UV pada Komputer Anda · N2UGS",
+  "DM-32UV Screen Mirror: Your Radio on Your Computer": "Skrin DM-32UV pada Komputer Anda",
+  "See the Baofeng DM-32UV's screen on your computer over the programming cable, full screen or saved as a picture. Free, in Chrome or Edge.": "Lihat skrin Baofeng DM-32UV pada komputer melalui kabel pengaturcaraan, skrin penuh atau disimpan sebagai gambar. Percuma, dalam Chrome atau Edge.",
+  "Screen mirror": "Paparan skrin",
+  "Get your Digital ID": "Dapatkan ID Digital",
+  "DM-32UV screen mirror": "Skrin DM-32UV pada komputer anda",
+  "See your radio's screen on your computer, over the programming cable. Useful for demos, club nets and screenshots. Needs Chrome or Edge on a desktop computer.": "Lihat skrin radio anda pada komputer, melalui kabel pengaturcaraan. Berguna untuk demo, net kelab dan tangkapan skrin. Memerlukan Chrome atau Edge pada komputer meja.",
+  "Save picture": "Simpan gambar",
+  "Full screen": "Skrin penuh",
+  "Sharp pixels": "Piksel tajam",
+  "The radio's screen appears here.": "Skrin radio muncul di sini.",
+  "How to use it": "Cara menggunakannya",
+  "Switch on a radio that runs N2UGS Firmware and plug in the programming cable.": "Hidupkan radio yang menggunakan perisian tegar N2UGS dan sambungkan kabel pengaturcaraan.",
+  "Press Start mirror and choose the cable's port.": "Tekan Mulakan paparan dan pilih port kabel.",
+  "The picture updates about once a second. The radio's own screen can lag a little while the mirror runs.": "Gambar dikemas kini kira-kira sekali sesaat. Skrin radio mungkin lambat sedikit sepanjang masa itu.",
+  "The mirror only reads the screen. It never transmits, presses keys or changes settings, and the picture stays on your computer.": "Halaman ini hanya membaca skrin. Ia tidak pernah memancar, menekan kekunci atau mengubah tetapan, dan gambar kekal pada komputer anda.",
+  "Stop the mirror before you use the flasher or the codeplug editor. Only one page can use the cable at a time.": "Hentikan paparan sebelum menggunakan pemasang atau penyunting codeplug. Hanya satu halaman boleh menggunakan kabel pada satu masa.",
+  "Screen mirror based on EasyDV by OE4JHW (MIT).": "Paparan skrin berdasarkan EasyDV oleh OE4JHW (MIT).",
+  "Start mirror": "Mulakan paparan"
  },
  "catalog": {
   "flash.preset.label": "Pratetap firmware",
@@ -2951,6 +2970,15 @@
   "editor.fire.dtmf_type": "DTMF",
   "editor.err.fire_dtmf": "Masukkan {min} hingga {max} digit DTMF: 0-9, A-D, * atau #.",
   "editor.problem.fire_dtmf": "Masukkan 3 hingga 8 digit DTMF: 0-9, A-D, * atau #.",
-  "editor.problem.fire_dtmf_dup": "Jabatan lain mempunyai kod DTMF ini."
+  "editor.problem.fire_dtmf_dup": "Jabatan lain mempunyai kod DTMF ini.",
+  "mirror.start": "Mulakan paparan",
+  "mirror.stop": "Hentikan paparan",
+  "mirror.connecting": "Menyambung ke radio…",
+  "mirror.live": "Langsung.",
+  "mirror.live_slow": "Langsung, dikemas kini kira-kira sekali sesaat.",
+  "mirror.stopped": "Paparan dihentikan.",
+  "mirror.silent": "Radio tidak menjawab. Pastikan ia dihidupkan, menggunakan perisian tegar N2UGS dan kabel dipasang dengan kemas.",
+  "mirror.locked": "Pengaturcaraan dikunci pada radio ini. Buka kuncinya dalam tetapan radio dan cuba lagi.",
+  "mirror.lost": "Sambungan ke radio terputus. Periksa kabel dan mulakan paparan sekali lagi."
  }
 }

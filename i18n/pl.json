@@ -306,7 +306,26 @@
   "Yes. Newer DM-32UVs ship with DM32.NRFB.01.050 and a revised RF section whose FD6818 needs a different set-up. The firmware detects which RF section is fitted every time it starts, and the flasher recognizes the 050 build, so DMR voice works too. AM airband receive is not available on the newer section yet. Don't load Baofeng's older firmware files (046 to 049) on these radios: they leave the receiver dead.": "Tak. Nowsze DM-32UV mają DM32.NRFB.01.050 i zmienioną sekcję RF, której układ FD6818 wymaga innej konfiguracji. Firmware przy każdym uruchomieniu wykrywa, która sekcja RF jest zamontowana, a instalator rozpoznaje wersję 050, więc głos DMR też działa. Odbiór AM pasma lotniczego nie jest jeszcze dostępny w nowej sekcji. Nie wgrywaj do tych radiotelefonów starszych plików firmware Baofeng (od 046 do 049): odbiornik przestaje wtedy działać.",
   "How do I make a DMR private call instead of a group call?": "Jak wykonać prywatne połączenie DMR zamiast połączenia grupowego?",
   "Set it on the contact. In the Codeplug Editor, open the Contacts tab and set Call Type to Group, Private or All Call: each channel transmits the call type of its TX Contact. On BrandMeister, call the Parrot (9990) as a Private call and Disconnect (4000) as a Group call. A private call reaches only the radio whose ID it is addressed to, and private contacts don't go in RX group lists.": "Ustawia się to w kontakcie. W edytorze codeplugu otwórz kartę Kontakty i wybierz typ połączenia: Grupowe, Prywatne lub Do wszystkich. Każdy kanał nadaje z typem połączenia swojego kontaktu TX. W BrandMeister wywołuj Parrot (9990) połączeniem prywatnym, a Disconnect (4000) połączeniem grupowym. Połączenie prywatne dociera tylko do radiotelefonu, do którego ID jest skierowane, a kontakty prywatne nie trafiają na listy grup RX.",
-  "Email Me About New Releases": "Powiadom mnie e-mailem o nowych wersjach"
+  "Email Me About New Releases": "Powiadom mnie e-mailem o nowych wersjach",
+  "DM-32UV Screen Mirror: Your Radio on Your Computer · N2UGS": "Ekran DM-32UV na komputerze · N2UGS",
+  "DM-32UV Screen Mirror: Your Radio on Your Computer": "Ekran DM-32UV na komputerze",
+  "See the Baofeng DM-32UV's screen on your computer over the programming cable, full screen or saved as a picture. Free, in Chrome or Edge.": "Zobacz ekran Baofenga DM-32UV na komputerze przez kabel do programowania, na pełnym ekranie lub zapisany jako obraz. Za darmo, w Chrome lub Edge.",
+  "Screen mirror": "Ekran radia",
+  "Get your Digital ID": "Uzyskaj cyfrowe ID",
+  "DM-32UV screen mirror": "Ekran DM-32UV na komputerze",
+  "See your radio's screen on your computer, over the programming cable. Useful for demos, club nets and screenshots. Needs Chrome or Edge on a desktop computer.": "Zobacz ekran swojego radia na komputerze, przez kabel do programowania. Przydatne podczas pokazów, spotkań klubowych i do zrzutów ekranu. Wymaga Chrome lub Edge na komputerze stacjonarnym lub laptopie.",
+  "Save picture": "Zapisz obraz",
+  "Full screen": "Pełny ekran",
+  "Sharp pixels": "Ostre piksele",
+  "The radio's screen appears here.": "Tutaj pojawi się ekran radia.",
+  "How to use it": "Jak używać",
+  "Switch on a radio that runs N2UGS Firmware and plug in the programming cable.": "Włącz radio z firmware N2UGS i podłącz kabel do programowania.",
+  "Press Start mirror and choose the cable's port.": "Naciśnij Uruchom podgląd i wybierz port kabla.",
+  "The picture updates about once a second. The radio's own screen can lag a little while the mirror runs.": "Obraz odświeża się mniej więcej raz na sekundę. Ekran samego radia może w tym czasie reagować z lekkim opóźnieniem.",
+  "The mirror only reads the screen. It never transmits, presses keys or changes settings, and the picture stays on your computer.": "Strona tylko odczytuje ekran. Nigdy nie nadaje, nie naciska klawiszy i nie zmienia ustawień, a obraz pozostaje na Twoim komputerze.",
+  "Stop the mirror before you use the flasher or the codeplug editor. Only one page can use the cable at a time.": "Zatrzymaj podgląd, zanim użyjesz instalatora lub edytora codeplugu. Tylko jedna strona naraz może korzystać z kabla.",
+  "Screen mirror based on EasyDV by OE4JHW (MIT).": "Podgląd ekranu oparty na EasyDV autorstwa OE4JHW (MIT).",
+  "Start mirror": "Uruchom podgląd"
  },
  "catalog": {
   "flash.preset.label": "Wariant oprogramowania",
@@ -3051,6 +3070,15 @@
   "editor.fire.dtmf_type": "DTMF",
   "editor.err.fire_dtmf": "Wpisz od {min} do {max} cyfr DTMF: 0-9, A-D, * lub #.",
   "editor.problem.fire_dtmf": "Wpisz od 3 do 8 cyfr DTMF: 0-9, A-D, * lub #.",
-  "editor.problem.fire_dtmf_dup": "Inna jednostka ma ten kod DTMF."
+  "editor.problem.fire_dtmf_dup": "Inna jednostka ma ten kod DTMF.",
+  "mirror.start": "Uruchom podgląd",
+  "mirror.stop": "Zatrzymaj podgląd",
+  "mirror.connecting": "Łączenie z radiem…",
+  "mirror.live": "Na żywo.",
+  "mirror.live_slow": "Na żywo, odświeżanie mniej więcej raz na sekundę.",
+  "mirror.stopped": "Podgląd zatrzymany.",
+  "mirror.silent": "Radio nie odpowiada. Sprawdź, czy jest włączone, czy ma firmware N2UGS i czy kabel jest dobrze wciśnięty.",
+  "mirror.locked": "Programowanie jest zablokowane w tym radiu. Odblokuj je w ustawieniach radia i spróbuj ponownie.",
+  "mirror.lost": "Utracono połączenie z radiem. Sprawdź kabel i uruchom podgląd ponownie."
  }
 }

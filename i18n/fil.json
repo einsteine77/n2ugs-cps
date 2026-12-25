@@ -274,7 +274,26 @@
   "Yes. Newer DM-32UVs ship with DM32.NRFB.01.050 and a revised RF section whose FD6818 needs a different set-up. The firmware detects which RF section is fitted every time it starts, and the flasher recognizes the 050 build, so DMR voice works too. AM airband receive is not available on the newer section yet. Don't load Baofeng's older firmware files (046 to 049) on these radios: they leave the receiver dead.": "Oo. Ang mas bagong DM-32UV ay may DM32.NRFB.01.050 at binagong RF section na ang FD6818 ay nangangailangan ng ibang set-up. Tinutukoy ng firmware kung aling RF section ang nakakabit tuwing ito ay nagsisimula, at kilala ng flasher ang 050 build, kaya gumagana rin ang DMR voice. Hindi pa available ang AM airband receive sa mas bagong section. Huwag mag-load ng mas lumang firmware file ng Baofeng (046 hanggang 049) sa mga radyong ito: hindi na gagana ang receiver.",
   "How do I make a DMR private call instead of a group call?": "Paano ako gagawa ng DMR private call sa halip na group call?",
   "Set it on the contact. In the Codeplug Editor, open the Contacts tab and set Call Type to Group, Private or All Call: each channel transmits the call type of its TX Contact. On BrandMeister, call the Parrot (9990) as a Private call and Disconnect (4000) as a Group call. A private call reaches only the radio whose ID it is addressed to, and private contacts don't go in RX group lists.": "Itinatakda ito sa contact. Sa Codeplug Editor, buksan ang tab na Mga Contact at piliin ang Uri ng Call: Group, Private o All Call. Ipinapadala ng bawat channel ang call type ng TX Contact nito. Sa BrandMeister, tawagan ang Parrot (9990) bilang Private call at ang Disconnect (4000) bilang Group call. Ang private call ay umaabot lang sa radyong may ID na tinatawagan, at hindi inilalagay ang private contacts sa RX group lists.",
-  "Email Me About New Releases": "I-email Ako sa Bagong Release"
+  "Email Me About New Releases": "I-email Ako sa Bagong Release",
+  "DM-32UV Screen Mirror: Your Radio on Your Computer · N2UGS": "Screen ng DM-32UV sa Iyong Computer · N2UGS",
+  "DM-32UV Screen Mirror: Your Radio on Your Computer": "Screen ng DM-32UV sa Iyong Computer",
+  "See the Baofeng DM-32UV's screen on your computer over the programming cable, full screen or saved as a picture. Free, in Chrome or Edge.": "Tingnan ang screen ng Baofeng DM-32UV sa iyong computer gamit ang programming cable, naka-full screen o naka-save bilang larawan. Libre, sa Chrome o Edge.",
+  "Screen mirror": "Screen mirror",
+  "Get your Digital ID": "Kumuha ng Digital ID",
+  "DM-32UV screen mirror": "Screen ng DM-32UV sa iyong computer",
+  "See your radio's screen on your computer, over the programming cable. Useful for demos, club nets and screenshots. Needs Chrome or Edge on a desktop computer.": "Tingnan ang screen ng iyong radyo sa computer, gamit ang programming cable. Kapaki-pakinabang para sa mga demo, club net at screenshot. Kailangan ng Chrome o Edge sa desktop computer.",
+  "Save picture": "I-save ang larawan",
+  "Full screen": "Full screen",
+  "Sharp pixels": "Malinaw na pixel",
+  "The radio's screen appears here.": "Dito lalabas ang screen ng radyo.",
+  "How to use it": "Paano gamitin",
+  "Switch on a radio that runs N2UGS Firmware and plug in the programming cable.": "Buksan ang radyong may N2UGS Firmware at isaksak ang programming cable.",
+  "Press Start mirror and choose the cable's port.": "Pindutin ang Simulan ang mirror at piliin ang port ng cable.",
+  "The picture updates about once a second. The radio's own screen can lag a little while the mirror runs.": "Nag-a-update ang larawan nang halos isang beses bawat segundo. Maaaring bahagyang mahuli ang screen ng radyo habang tumatakbo ito.",
+  "The mirror only reads the screen. It never transmits, presses keys or changes settings, and the picture stays on your computer.": "Binabasa lang ng page ang screen. Hindi ito kailanman nagta-transmit, pumipindot ng key o nagbabago ng setting, at nananatili sa iyong computer ang larawan.",
+  "Stop the mirror before you use the flasher or the codeplug editor. Only one page can use the cable at a time.": "Ihinto ang mirror bago gamitin ang flasher o ang codeplug editor. Isang page lang ang makakagamit ng cable sa isang pagkakataon.",
+  "Screen mirror based on EasyDV by OE4JHW (MIT).": "Ang screen mirror ay batay sa EasyDV ni OE4JHW (MIT).",
+  "Start mirror": "Simulan ang mirror"
  },
  "catalog": {
   "flash.preset.label": "Firmware preset",
@@ -2951,6 +2970,15 @@
   "editor.fire.dtmf_type": "DTMF",
   "editor.err.fire_dtmf": "Maglagay ng {min} hanggang {max} DTMF digit: 0-9, A-D, * o #.",
   "editor.problem.fire_dtmf": "Maglagay ng 3 hanggang 8 DTMF digit: 0-9, A-D, * o #.",
-  "editor.problem.fire_dtmf_dup": "May ibang department na may ganitong DTMF code."
+  "editor.problem.fire_dtmf_dup": "May ibang department na may ganitong DTMF code.",
+  "mirror.start": "Simulan ang mirror",
+  "mirror.stop": "Ihinto ang mirror",
+  "mirror.connecting": "Kumokonekta sa radyo…",
+  "mirror.live": "Live.",
+  "mirror.live_slow": "Live, nag-a-update nang halos isang beses bawat segundo.",
+  "mirror.stopped": "Huminto na ang mirror.",
+  "mirror.silent": "Hindi sumasagot ang radyo. Tiyaking bukas ito, may N2UGS Firmware, at nakasaksak nang maayos ang cable.",
+  "mirror.locked": "Naka-lock ang programming sa radyong ito. I-unlock ito sa settings ng radyo at subukan muli.",
+  "mirror.lost": "Naputol ang koneksyon sa radyo. Suriin ang cable at simulan muli ang mirror."
  }
 }

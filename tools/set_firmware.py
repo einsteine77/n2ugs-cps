@@ -20,8 +20,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIR = os.path.join(ROOT, "firmware", "dm32")
-PAGES = ("index.html", "404.html", "flash/index.html", "codeplug/index.html",
-	 "es/index.html", "es/404.html", "es/flash/index.html", "es/codeplug/index.html")
+PAGES = ("index.html", "404.html", "flash/index.html", "codeplug/index.html", "mirror/index.html",
+	 "es/index.html", "es/404.html", "es/flash/index.html", "es/codeplug/index.html", "es/mirror/index.html")
 
 
 def read_release(man_path):
