@@ -2,6 +2,120 @@
  "about": "What's new, newest first. The site shows the first entry once to each visitor (static/js/whatsnew.js); the What's new button shows it again. Add an entry with each firmware or CPS release.",
  "releases": [
   {
+   "id": "2026.12.25-cp36",
+   "date": "2026-12-25",
+   "firmware": "2026.12.25-cp36-n2ugs",
+   "cps": "2026.12.23",
+   "en": {
+    "title": "N2UGS Firmware cp36: clear FM transmit audio on newer DM-32UV radios",
+    "firmware": [
+     "FM transmit no longer sounds muffled on newer DM-32UV radios (the ones that came with original firmware NRFB.01.050). Tested on the air by a user on wide FM channels.",
+     "On those radios, FM receive may be louder than before.",
+     "Older DM-32UV radios work as before."
+    ],
+    "note": "If your FM audio sounded muffled to others, update and ask for a new audio report. Tell us on Discord how it sounds, especially on narrow channels."
+   },
+   "es": {
+    "title": "Firmware N2UGS cp36: audio FM claro al transmitir en las DM-32UV más nuevas",
+    "firmware": [
+     "Al transmitir en FM, el audio ya no suena apagado en las DM-32UV más nuevas (las que venían con el firmware original NRFB.01.050). Un usuario lo probó en el aire en canales FM anchos.",
+     "En esas radios, la recepción de FM puede sonar más fuerte que antes.",
+     "Las DM-32UV anteriores funcionan igual que antes."
+    ],
+    "note": "Si te decían que tu audio en FM sonaba apagado, actualiza y pide un nuevo reporte de audio. Cuéntanos en Discord cómo suena, sobre todo en canales estrechos."
+   },
+   "pl": {
+    "title": "N2UGS Firmware cp36: czysty dźwięk nadawania FM w nowszych DM-32UV",
+    "firmware": [
+     "Podczas nadawania FM dźwięk nie jest już stłumiony w nowszych radiotelefonach DM-32UV (tych, które miały oryginalny firmware NRFB.01.050). Sprawdzone w eterze przez użytkownika na szerokich kanałach FM.",
+     "W tych radiotelefonach odbiór FM może być głośniejszy niż wcześniej.",
+     "Starsze DM-32UV działają tak jak dotąd."
+    ],
+    "note": "Jeśli Twój dźwięk FM był stłumiony, zaktualizuj radio i poproś o nowy raport o jakości dźwięku. Napisz na Discordzie, jak brzmi, zwłaszcza na wąskich kanałach."
+   },
+   "fr": {
+    "title": "Firmware N2UGS cp36 : audio FM clair en émission sur les DM-32UV récentes",
+    "firmware": [
+     "En émission FM, l'audio n'est plus étouffé sur les DM-32UV récentes (celles livrées avec le firmware d'origine NRFB.01.050). Testé sur l'air par un utilisateur sur des canaux FM larges.",
+     "Sur ces radios, la réception FM peut être plus forte qu'avant.",
+     "Les DM-32UV plus anciennes fonctionnent comme avant."
+    ],
+    "note": "Si votre audio FM semblait étouffé, faites la mise à jour et demandez un nouveau report audio. Dites-nous sur Discord ce que cela donne, surtout sur les canaux étroits."
+   },
+   "ru": {
+    "title": "N2UGS Firmware cp36: чистый звук при передаче FM на новых DM-32UV",
+    "firmware": [
+     "При передаче FM звук больше не глухой на новых DM-32UV (тех, что поставлялись с заводской прошивкой NRFB.01.050). Проверено пользователем в эфире на широких каналах FM.",
+     "На этих радиостанциях приём FM может стать громче, чем раньше.",
+     "Более старые DM-32UV работают как прежде."
+    ],
+    "note": "Если вам говорили, что ваш звук в FM глухой, обновите прошивку и попросите снова оценить звук. Напишите в Discord, как он звучит, особенно на узких каналах."
+   },
+   "de": {
+    "title": "N2UGS Firmware cp36: klarer FM-Sendeton bei neueren DM-32UV",
+    "firmware": [
+     "Beim Senden in FM klingt der Ton bei neueren DM-32UV (ausgeliefert mit der Original-Firmware NRFB.01.050) nicht mehr dumpf. Von einem Nutzer auf breiten FM-Kanälen im Funkbetrieb getestet.",
+     "Bei diesen Geräten kann der FM-Empfang lauter sein als vorher.",
+     "Ältere DM-32UV arbeiten wie bisher."
+    ],
+    "note": "Wenn Ihr FM-Ton bei anderen dumpf klang, aktualisieren Sie und bitten Sie um einen neuen Rapport. Schreiben Sie uns auf Discord, wie es klingt, vor allem auf schmalen Kanälen."
+   },
+   "it": {
+    "title": "Firmware N2UGS cp36: audio FM chiaro in trasmissione sulle DM-32UV più recenti",
+    "firmware": [
+     "In trasmissione FM l'audio non è più ovattato sulle DM-32UV più recenti (quelle vendute con il firmware originale NRFB.01.050). Provato in aria da un utente su canali FM larghi.",
+     "Su queste radio la ricezione FM può essere più forte di prima.",
+     "Le DM-32UV meno recenti funzionano come prima."
+    ],
+    "note": "Se il tuo audio FM risultava ovattato, aggiorna e chiedi un nuovo rapporto audio. Raccontaci su Discord come suona, soprattutto sui canali stretti."
+   },
+   "pt": {
+    "title": "N2UGS Firmware cp36: áudio FM claro na transmissão nos DM-32UV mais novos",
+    "firmware": [
+     "Na transmissão em FM, o áudio não fica mais abafado nos DM-32UV mais novos (os que vieram com o firmware original NRFB.01.050). Testado no ar por um usuário em canais FM largos.",
+     "Nesses rádios, a recepção de FM pode ficar mais alta do que antes.",
+     "Os DM-32UV mais antigos funcionam como antes."
+    ],
+    "note": "Se o seu áudio em FM soava abafado, atualize e peça uma nova reportagem de áudio. Conte no Discord como ficou, principalmente em canais estreitos."
+   },
+   "sr": {
+    "title": "N2UGS Firmware cp36: čist zvuk pri FM predaji na novijim DM-32UV",
+    "firmware": [
+     "Pri FM predaji zvuk više nije prigušen na novijim DM-32UV radio-stanicama (onima koje su isporučene sa originalnim firmverom NRFB.01.050). Korisnik je to proverio u etru na širokim FM kanalima.",
+     "Na tim radio-stanicama FM prijem može biti glasniji nego ranije.",
+     "Starije DM-32UV rade kao i do sada."
+    ],
+    "note": "Ako je vaš FM zvuk bio prigušen, ažurirajte i zatražite novi izveštaj o zvuku. Javite nam na Discordu kako zvuči, posebno na uskim kanalima."
+   },
+   "el": {
+    "title": "N2UGS Firmware cp36: καθαρός ήχος εκπομπής FM στα νεότερα DM-32UV",
+    "firmware": [
+     "Στην εκπομπή FM ο ήχος δεν ακούγεται πια πνιχτός στα νεότερα DM-32UV (όσα ήρθαν με το αρχικό firmware NRFB.01.050). Δοκιμάστηκε στον αέρα από χρήστη σε ευρεία κανάλια FM.",
+     "Σε αυτούς τους ασυρμάτους η λήψη FM μπορεί να είναι πιο δυνατή από πριν.",
+     "Τα παλαιότερα DM-32UV λειτουργούν όπως πριν."
+    ],
+    "note": "Αν ο ήχος σας στα FM ακουγόταν πνιχτός, κάντε ενημέρωση και ζητήστε νέα αναφορά ήχου. Πείτε μας στο Discord πώς ακούγεται, ειδικά σε στενά κανάλια."
+   },
+   "fil": {
+    "title": "N2UGS Firmware cp36: malinaw na FM transmit audio sa mga mas bagong DM-32UV",
+    "firmware": [
+     "Hindi na kulob ang tunog kapag nag-transmit sa FM ang mga mas bagong DM-32UV (ang mga may orihinal na firmware na NRFB.01.050). Nasubukan na ito on the air ng isang user sa mga wide na FM channel.",
+     "Sa mga radyong iyon, maaaring mas malakas ang FM receive kaysa dati.",
+     "Walang nagbago sa mga mas lumang DM-32UV."
+    ],
+    "note": "Kung kulob ang FM audio mo dati, mag-update at humingi ng bagong audio report. Ikuwento sa Discord kung ano ang tunog, lalo na sa mga narrow na channel."
+   },
+   "ms": {
+    "title": "N2UGS Firmware cp36: audio pancaran FM yang jelas pada DM-32UV yang lebih baharu",
+    "firmware": [
+     "Audio pancaran FM tidak lagi kedengaran teredam pada DM-32UV yang lebih baharu (yang datang dengan firmware asal NRFB.01.050). Telah diuji di udara oleh seorang pengguna pada saluran FM lebar.",
+     "Pada radio tersebut, penerimaan FM mungkin lebih kuat daripada sebelum ini.",
+     "DM-32UV yang lebih lama berfungsi seperti biasa."
+    ],
+    "note": "Jika audio FM anda kedengaran teredam, kemas kini dan minta laporan audio baharu. Beritahu kami di Discord bagaimana bunyinya, terutamanya pada saluran sempit."
+   }
+  },
+  {
    "id": "2026.12.23-cp35",
    "date": "2026-12-23",
    "firmware": "2026.12.23-cp35-n2ugs",
