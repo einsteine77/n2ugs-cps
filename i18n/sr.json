@@ -145,7 +145,6 @@
   "N2UGS CPS · Buffalo, NY. Site MIT, firmware GPL-3.0-or-later. Built on RadioFoundry, Open25 (XE1POC) and RadioWorks (W2WFP).": "N2UGS CPS · Bafalo, NY. Sajt MIT, firmver GPL-3.0-or-later. Zasnovano na RadioFoundry, Open25 (XE1POC) i RadioWorks (W2WFP).",
   "N2UGS Firmware": "N2UGS firmver",
   "N2UGS Firmware 2026.12.13-cp29-n2ugs ·": "N2UGS firmver 2026.12.13-cp29-n2ugs ·",
-  "N2UGS Firmware cp28 on the radio": "N2UGS firmver cp28 na radiju",
   "N2UGS Firmware for the Baofeng DM-32UV": "N2UGS firmver za Baofeng DM-32UV",
   "N2UGS Firmware replaces the DM-32UV's stock firmware with an open one. It keeps the radio's calibration and voice codec, and adds:": "N2UGS firmver zamenjuje fabrički firmver radija DM-32UV otvorenim. Zadržava kalibraciju i govorni kodek radija i dodaje:",
   "NEXT": "DALJE",
@@ -254,7 +253,6 @@
   "and": "i",
   "and choose": "i izaberite",
   "and wait for": "i sačekajte",
-  "cp28 on the radio · APRS Map · WaveX menus · talkgroups": "cp28 na radiju · APRS mapa · WaveX meniji · grupe za razgovor",
   "open an issue on GitHub": "otvorite issue na GitHubu",
   "puts your backup back.": "vraća Vašu rezervnu kopiju.",
   "recovers a radio, and": "oporavlja radio, a",
@@ -293,7 +291,10 @@
   "The mirror only reads the screen. It never transmits, presses keys or changes settings, and the picture stays on your computer.": "Stranica samo čita ekran. Nikada ne emituje, ne pritiska tastere i ne menja podešavanja, a slika ostaje na vašem računaru.",
   "Stop the mirror before you use the flasher or the codeplug editor. Only one page can use the cable at a time.": "Zaustavite prikaz pre nego što koristite alat za flešovanje ili codeplug editor. Samo jedna stranica može da koristi kabl.",
   "Screen mirror based on EasyDV by OE4JHW (MIT).": "Prikaz ekrana zasnovan je na projektu EasyDV autora OE4JHW (MIT).",
-  "Start mirror": "Pokreni prikaz"
+  "Start mirror": "Pokreni prikaz",
+  "Operation": "Upotreba",
+  "N2UGS Firmware cp36 on the radio": "N2UGS firmver cp36 na radiju",
+  "cp36 on the radio · APRS Map · WaveX menus · talkgroups": "cp36 na radiju · APRS mapa · WaveX meniji · grupe za razgovor"
  },
  "catalog": {
   "flash.preset.label": "Predefinisana kompilacija",

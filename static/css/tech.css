@@ -282,9 +282,15 @@ dialog.wn-notify { width: min(560px, calc(100vw - 32px)); }
 .mirror-help li + li { margin-top: .4rem; }
 
 /* The main menu has six entries: closer together on tablets and small windows, so the header stays one or two rows */
-@media (min-width: 761px) and (max-width: 1180px) {
+@media (min-width: 761px) and (max-width: 1270px) {
 	.header-row { gap: .5rem .8rem; }
 	.site-nav { flex-wrap: wrap; }
 	.site-nav a { padding: .5rem .5rem; font-size: .95rem; }
 	.brand-prod, .lang-switch .lang-code { display: none; }
 }
+
+/* Rows of radio screens on the Operation page (tools/guides_content.py shots) */
+.op-shots { display: flex; flex-wrap: wrap; gap: 14px; margin: 18px 0 26px; }
+.page-guide .op-shots figure { width: 162px; margin: 0; }
+.page-guide .op-shots img { display: block; width: 100%; border-radius: 8px; background: #000; }
+@media (max-width: 480px) { .page-guide .op-shots figure { width: calc(50% - 7px); } }

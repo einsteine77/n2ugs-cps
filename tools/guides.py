@@ -65,7 +65,7 @@ def ld(p):
 			"hasPart": [{"@type": "TechArticle", "name": q["h1"], "url": page_url(q["slug"])} for q in C.PAGES if q["slug"].startswith("guides/")]})
 	else:
 		art = {"@type": "TechArticle", "@id": url + "#article", "headline": p["h1"][:110], "description": p["desc"], "url": url,
-			"mainEntityOfPage": url, "inLanguage": "en", "datePublished": p.get("published", MODIFIED), "dateModified": MODIFIED,
+			"mainEntityOfPage": url, "inLanguage": "en", "datePublished": p.get("published", MODIFIED), "dateModified": p.get("modified", MODIFIED),
 			"author": AUTHOR, "publisher": PUBLISHER, "isPartOf": {"@id": BASE + "#site"},
 			"about": [{"@type": "Thing", "name": "Baofeng DM-32UV"}],
 			"image": [BASE + "static/img/guides/" + p["image"] + ".webp"] if p.get("image") else [OG]}
@@ -92,8 +92,8 @@ def toc(body):
 
 
 def side(current, root):
-	groups = [("Guides", [q for q in C.PAGES if q["slug"].startswith("guides")]),
-		("More", [q for q in C.PAGES if not q["slug"].startswith("guides")])]
+	groups = [("Guides", [q for q in C.PAGES if q["slug"].startswith(("guides", "operation"))]),
+		("More", [q for q in C.PAGES if not q["slug"].startswith(("guides", "operation"))])]
 	out = []
 	for name, items in groups:
 		li = "".join(f'<li><a href="{root}{q["slug"]}/"{" aria-current=\"page\"" if q["slug"] == current else ""}>{e(q["nav"])}</a></li>' for q in items)
@@ -163,13 +163,14 @@ def build(p, head, foot):
 <meta name="twitter:image" content="{OG}">
 <meta name="author" content="N2UGS">
 <meta name="robots" content="index, follow, max-image-preview:large">
-<meta property="article:modified_time" content="{MODIFIED}">
+<meta property="article:modified_time" content="{p.get("modified", MODIFIED)}">
 <script type="application/ld+json">{ld(p)}</script>
 {STYLE}
 """
 	h = h.replace('<meta name="generator"', seo + '<meta name="generator"', 1)
 	h = h.replace('data-root=""', f'data-root="{root}"').replace('data-home=""', f'data-home="{root}"')
-	h = h.replace('class="nav-guides" href', 'class="nav-guides" aria-current="page" href', 1)
+	nav = "nav-use" if p["slug"] == "operation" else "nav-guides"
+	h = h.replace(f'class="{nav}" href', f'class="{nav}" aria-current="page" href', 1)
 	body = p["body"].replace("{root}", root)
 	crumb = f'<p class="small muted"><a href="{root}">Home</a>' + (f' › <a href="{root}guides/">Guides</a>' if p["slug"].startswith("guides/") else "") + f' › {e(p["crumb"])}</p>'
 	main = f"""<main id="main">
@@ -178,7 +179,7 @@ def build(p, head, foot):
 <article class="prose">
 {crumb}
 <h1>{e(p["h1"])}</h1>
-<p class="byline">By <a href="https://github.com/einsteine77">N2UGS</a> · Updated <time datetime="{MODIFIED}">December 13, 2026</time>{(" · " + p["read"] + " read") if p.get("read") else ""}</p>
+<p class="byline">By <a href="https://github.com/einsteine77">N2UGS</a> · Updated <time datetime="{p.get("modified", MODIFIED)}">{p.get("updated", "December 13, 2026")}</time>{(" · " + p["read"] + " read") if p.get("read") else ""}</p>
 {body}
 {faq_html(p)}
 {related(p, root)}
@@ -227,7 +228,7 @@ HOME_ES = """<section class="wrap home-section" aria-labelledby="guides-title" i
 
 
 def wire_site():
-	"""Screen mirror, Guides and the RadioID.net link in the main menu, Guides in the footer of every page, a guides section on both home pages (idempotent)"""
+	"""Operation, Screen mirror, Guides and the RadioID.net link in the main menu, Guides in the footer of every page, a guides section on both home pages (idempotent)"""
 	for name in SITE_PAGES:
 		path = os.path.join(ROOT, name)
 		if not os.path.exists(path):
@@ -238,12 +239,13 @@ def wire_site():
 		depth = name.count("/")
 		r = "../" * depth  # back to the site root, where the English guides live
 		label, foot = ("Guías", "Guías") if es else ("Guides", "Guides")
-		s = re.sub(r'<a class="nav-(?:guides|mirror|id)"[^>]*>[^<]*</a>', "", s)
+		s = re.sub(r'<a class="nav-(?:guides|mirror|id|use)"[^>]*>[^<]*</a>', "", s)
 		here = name.endswith("mirror/index.html")
 		mirror = (f'<a class="nav-mirror" href="{"index.html" if here else ("../" * (depth - es) + "mirror/index.html")}"'
 			f'{" aria-current=" + chr(34) + "page" + chr(34) if here else ""}>{"Pantalla remota" if es else "Screen mirror"}</a>')
+		use = f'<a class="nav-use" href="{r}operation/"{" hreflang=" + chr(34) + "en" + chr(34) if es else ""}>{"Operación" if es else "Operation"}</a>'
 		radio_id = f'<a class="nav-id" href="https://radioid.net/" target="_blank" rel="noopener">{"Obtén tu ID digital" if es else "Get your Digital ID"}</a>'
-		s = re.sub(r'(<nav id="site-nav"[^>]*>.*?)(\s*</nav>)', lambda m: m.group(1) + mirror + f'<a class="nav-guides" href="{r}guides/"{" hreflang=\"en\"" if es else ""}>{label}</a>' + radio_id + m.group(2), s, count=1, flags=re.S)
+		s = re.sub(r'(<nav id="site-nav"[^>]*>.*?)(\s*</nav>)', lambda m: m.group(1) + use + mirror + f'<a class="nav-guides" href="{r}guides/"{" hreflang=\"en\"" if es else ""}>{label}</a>' + radio_id + m.group(2), s, count=1, flags=re.S)
 		s = re.sub(r'\s*<p class="footer-links">.*?</p>', "", s, flags=re.S)
 		links = (f'<a href="{r}guides/">{foot}</a> · <a href="{r}guides/how-to-flash-dm-32uv/">{"Cómo instalar" if es else "How to flash"}</a> · '
 			f'<a href="{r}guides/dm-32uv-troubleshooting/">{"Solución de problemas" if es else "Troubleshooting"}</a> · <a href="{r}compare/">{"Comparación" if es else "Compare firmware"}</a> · '

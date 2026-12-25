@@ -145,7 +145,6 @@
   "N2UGS CPS · Buffalo, NY. Site MIT, firmware GPL-3.0-or-later. Built on RadioFoundry, Open25 (XE1POC) and RadioWorks (W2WFP).": "N2UGS CPS · Buffalo, NY. Laman MIT, firmware GPL-3.0-or-later. Dibina di atas RadioFoundry, Open25 (XE1POC) dan RadioWorks (W2WFP).",
   "N2UGS Firmware": "N2UGS Firmware",
   "N2UGS Firmware 2026.12.13-cp29-n2ugs ·": "N2UGS Firmware 2026.12.13-cp29-n2ugs ·",
-  "N2UGS Firmware cp28 on the radio": "N2UGS Firmware cp28 pada radio",
   "N2UGS Firmware for the Baofeng DM-32UV": "N2UGS Firmware untuk Baofeng DM-32UV",
   "N2UGS Firmware replaces the DM-32UV's stock firmware with an open one. It keeps the radio's calibration and voice codec, and adds:": "N2UGS Firmware menggantikan firmware asal DM-32UV dengan firmware terbuka. Ia mengekalkan kalibrasi dan kodek suara radio, dan menambah:",
   "NEXT": "SETERUSNYA",
@@ -254,7 +253,6 @@
   "and": "dan",
   "and choose": "dan pilih",
   "and wait for": "dan tunggu",
-  "cp28 on the radio · APRS Map · WaveX menus · talkgroups": "cp28 pada radio · Peta APRS · menu WaveX · kumpulan bual",
   "open an issue on GitHub": "buka isu di GitHub",
   "puts your backup back.": "mengembalikan sandaran anda.",
   "recovers a radio, and": "memulihkan radio, dan",
@@ -293,7 +291,10 @@
   "The mirror only reads the screen. It never transmits, presses keys or changes settings, and the picture stays on your computer.": "Halaman ini hanya membaca skrin. Ia tidak pernah memancar, menekan kekunci atau mengubah tetapan, dan gambar kekal pada komputer anda.",
   "Stop the mirror before you use the flasher or the codeplug editor. Only one page can use the cable at a time.": "Hentikan paparan sebelum menggunakan pemasang atau penyunting codeplug. Hanya satu halaman boleh menggunakan kabel pada satu masa.",
   "Screen mirror based on EasyDV by OE4JHW (MIT).": "Paparan skrin berdasarkan EasyDV oleh OE4JHW (MIT).",
-  "Start mirror": "Mulakan paparan"
+  "Start mirror": "Mulakan paparan",
+  "Operation": "Operasi",
+  "N2UGS Firmware cp36 on the radio": "N2UGS Firmware cp36 pada radio",
+  "cp36 on the radio · APRS Map · WaveX menus · talkgroups": "cp36 pada radio · Peta APRS · menu WaveX · kumpulan bual"
  },
  "catalog": {
   "flash.preset.label": "Pratetap firmware",

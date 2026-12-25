@@ -145,7 +145,6 @@
   "N2UGS CPS · Buffalo, NY. Site MIT, firmware GPL-3.0-or-later. Built on RadioFoundry, Open25 (XE1POC) and RadioWorks (W2WFP).": "N2UGS CPS · Buffalo, NY. Site MIT, firmware GPL-3.0-or-later. Baseado em RadioFoundry, Open25 (XE1POC) e RadioWorks (W2WFP).",
   "N2UGS Firmware": "N2UGS Firmware",
   "N2UGS Firmware 2026.12.13-cp29-n2ugs ·": "N2UGS Firmware 2026.12.13-cp29-n2ugs ·",
-  "N2UGS Firmware cp28 on the radio": "N2UGS Firmware cp28 no rádio",
   "N2UGS Firmware for the Baofeng DM-32UV": "N2UGS Firmware para o Baofeng DM-32UV",
   "N2UGS Firmware replaces the DM-32UV's stock firmware with an open one. It keeps the radio's calibration and voice codec, and adds:": "O N2UGS Firmware substitui o firmware original do DM-32UV por um firmware aberto. Ele mantém a calibração e o codec de voz do rádio e acrescenta:",
   "NEXT": "PRÓXIMO",
@@ -254,7 +253,6 @@
   "and": "e",
   "and choose": "e escolha",
   "and wait for": "e aguarde",
-  "cp28 on the radio · APRS Map · WaveX menus · talkgroups": "cp28 no rádio · Mapa APRS · menus WaveX · grupos de conversação",
   "open an issue on GitHub": "abra uma issue no GitHub",
   "puts your backup back.": "coloca seu backup de volta no rádio.",
   "recovers a radio, and": "recupera um rádio, e",
@@ -293,7 +291,10 @@
   "The mirror only reads the screen. It never transmits, presses keys or changes settings, and the picture stays on your computer.": "A página só lê a tela. Ela nunca transmite, aperta teclas ou muda ajustes, e a imagem fica no seu computador.",
   "Stop the mirror before you use the flasher or the codeplug editor. Only one page can use the cable at a time.": "Pare a exibição antes de usar o gravador ou o editor de codeplug. Só uma página por vez pode usar o cabo.",
   "Screen mirror based on EasyDV by OE4JHW (MIT).": "Exibição da tela baseada no EasyDV, de OE4JHW (MIT).",
-  "Start mirror": "Iniciar"
+  "Start mirror": "Iniciar",
+  "Operation": "Operação",
+  "N2UGS Firmware cp36 on the radio": "N2UGS Firmware cp36 no rádio",
+  "cp36 on the radio · APRS Map · WaveX menus · talkgroups": "cp36 no rádio · Mapa APRS · menus WaveX · grupos de conversação"
  },
  "catalog": {
   "flash.preset.label": "Predefinição de firmware",

@@ -47,6 +47,7 @@ https://www.flashmydm32.com/el/mirror/
 https://www.flashmydm32.com/fil/mirror/
 https://www.flashmydm32.com/ms/mirror/
 https://www.flashmydm32.com/guides/
+https://www.flashmydm32.com/operation/
 https://www.flashmydm32.com/guides/how-to-flash-dm-32uv/
 https://www.flashmydm32.com/guides/program-dm-32uv-cps/
 https://www.flashmydm32.com/guides/dm-32uv-p25-dmr-trunking/

@@ -426,3 +426,114 @@ PAGES.append(dict(slug="changelog", nav="Changelog", crumb="Changelog",
 	desc="What's new in each N2UGS Firmware and CPS release for the Baofeng DM-32UV: APRS Map, trunking, WaveX-style menus, talkgroup picking and more.",
 	image="radio-screens",
 	body='<p class="lead">Every N2UGS Firmware and CPS release for the Baofeng DM-32UV, newest first. Update with <strong>Update</strong> in the <a href="{root}flash/">flasher</a>: your channels stay. Full history is on <a href="https://github.com/einsteine77/n2ugs-cps/releases">GitHub</a>.</p>' + _changelog()))
+
+
+# ---------------------------------------------------------------- Operation: the radio's keys and screens. The pictures
+# (static/img/screens/cp36) are drawn by the firmware's own UI code, tests/host/uiSim --batch with style:wavex
+
+
+def shots(*items):
+	"""A row of radio screens: (file, caption) pairs"""
+	return '<div class="op-shots">' + "".join(
+		f'<figure><img src="{{root}}static/img/screens/cp36/{n}.png" width="220" height="310" alt="DM-32UV screen: {c}" loading="lazy" '
+		f'decoding="async"><figcaption>{c}</figcaption></figure>' for n, c in items) + "</div>"
+
+
+PAGES.insert(1, dict(slug="operation", nav="Operation", crumb="Operation",
+	title="How to Use the Baofeng DM-32UV with N2UGS Firmware: Keys & Screens",
+	h1="Operating the DM-32UV with N2UGS Firmware",
+	desc="Every key and the main screens of N2UGS Firmware on the Baofeng DM-32UV: Home, menu, quick settings, VFO, talkgroups, trunking, scan, dual watch, messages and APRS.",
+	image="radio-screens", read="8 min", proficiency="Beginner", published="2026-12-25", modified="2026-12-25", updated="December 25, 2026",
+	related=["guides/program-dm-32uv-cps", "guides/dm-32uv-p25-dmr-trunking", "guides/dm-32uv-aprs-map", "guides/dm-32uv-fire-tones-mdc1200"],
+	faq=[("How do I lock the keys on the DM-32UV?", "Hold * on the Home screen. PTT and SK1 still work while the keys are locked. Hold * again to unlock."),
+		("How do I get to the VFO?", "Press OK, then 4 for Zones, move up to VFO and press OK. Or press * and then 4 on any channel to copy that channel to the VFO."),
+		("Why did my change disappear?", "Changes made with quick settings are temporary. They end when you change the channel or press Back on Home. Hold OK to save them to the channel."),
+		("How do I change the zone?", "Press P1 or P2 on Home. The zones go around, so P2 on the last zone takes you to the first."),
+		("My screen looks different. How do I get this look?", "Open Settings, then Display, and set Display style to WaveX. The theme on the same page switches between dark and light.")],
+	body=f"""<p class="lead">What each key does and what you'll see, using the WaveX screens of the current firmware (cp36). The names on the screens are sample channels and stations.</p>
+<div class="tldr"><p><strong>Five things to remember:</strong> <kbd>OK</kbd> opens the menu. <kbd>Back</kbd> goes back, and held, returns to Home. <kbd>*</kbd> opens quick settings. <kbd>#</kbd> opens actions for the last caller. Holding <kbd>OK</kbd> saves a change to the channel.</p></div>
+<h2 id="home">The Home screen</h2>
+{shots(("home-dmr", "Ready on a DMR channel"), ("home-rx", "Receiving a call"), ("home-tx", "Transmitting"), ("light-home", "The light theme"))}
+<ul>
+<li><strong>Top card:</strong> the frequency, the channel name, and tags for the channel number, squelch and mode. Below them are the signal meter and the channel's access code, such as the tone, color code and timeslot, NAC or RAN.</li>
+<li><strong>Middle card:</strong> the zone and the talkgroup. During a call it shows who is talking. While you transmit it shows who you're talking to.</li>
+<li><strong>Bottom card:</strong> GPS, the last caller or the trunked talkgroup, and the battery.</li>
+</ul>
+<h2 id="keys">What the keys do</h2>
+<table><thead><tr><th>Key</th><th>Press</th><th>Hold</th></tr></thead><tbody>
+<tr><td><kbd>OK</kbd> (green)</td><td>Open the menu, or choose</td><td>Save the change to the channel</td></tr>
+<tr><td><kbd>Back</kbd> (red)</td><td>Back one step. On Home, undo a temporary change or stop a scan</td><td>Home, from anywhere</td></tr>
+<tr><td><kbd>Up</kbd> <kbd>Down</kbd> or the channel knob</td><td>Next or previous channel. In the VFO, step the frequency</td><td>Repeat (keys)</td></tr>
+<tr><td><kbd>P1</kbd> <kbd>P2</kbd></td><td>Previous or next zone</td><td></td></tr>
+<tr><td><kbd>*</kbd></td><td>Quick settings</td><td>Lock or unlock the keys</td></tr>
+<tr><td><kbd>#</kbd></td><td>Actions for the last caller</td><td>On DMR, choose who to talk to</td></tr>
+<tr><td><kbd>0</kbd> to <kbd>9</kbd></td><td>Find a channel, contact or setting. In the VFO, type a frequency</td><td></td></tr>
+<tr><td><kbd>SK1</kbd></td><td>On DMR, P25 and NXDN: digital monitor on or off</td><td>On FM: open the squelch while held</td></tr>
+<tr><td><kbd>SK2</kbd></td><td>In dual watch, switch between A and B</td><td>Dual watch on or off</td></tr>
+</tbody></table>
+<p>You can give <kbd>SK1</kbd>, <kbd>SK2</kbd>, <kbd>P1</kbd> and <kbd>P2</kbd> other jobs in <strong>Settings › Keys</strong> or in the <a href="{EDITOR}">codeplug editor</a>.</p>
+{shots(("locked", "Keys locked"), ("keys", "Settings › Keys"), ("find", "Find: typing 5 6 3 finds Joe"))}
+<h2 id="menu">The menu</h2>
+<p>Press <kbd>OK</kbd> on Home. Move with the arrows and press <kbd>OK</kbd>, or press the tile's number: tiles count from the top left, so <kbd>6</kbd> is Tools and <kbd>9</kbd> is APRS.</p>
+{shots(("menu", "The menu"), ("tools", "Tools"), ("settings", "Settings"), ("light-menu", "The menu in the light theme"))}
+<h2 id="quick">Quick settings</h2>
+<p>Press <kbd>*</kbd>, then the tile's number. Changes last until you change the channel or press <kbd>Back</kbd> on Home. Hold <kbd>OK</kbd> to keep them. In the VFO they are kept automatically.</p>
+{shots(("quick-fm", "Quick settings on FM"), ("quick-dmr", "Quick settings on DMR"), ("squelch", "Setting the squelch"))}
+<table><thead><tr><th>Key</th><th>On an FM channel</th><th>On a DMR channel</th></tr></thead><tbody>
+<tr><td><kbd>1</kbd></td><td>Power</td><td>Power</td></tr>
+<tr><td><kbd>2</kbd></td><td>Squelch</td><td>Timeslot</td></tr>
+<tr><td><kbd>3</kbd></td><td>CTCSS or DCS tone</td><td>Color code</td></tr>
+<tr><td><kbd>4</kbd></td><td>Copy to the VFO</td><td>Copy to the VFO</td></tr>
+<tr><td><kbd>5</kbd></td><td>Keep the squelch open</td><td>Digital monitor: hear every talkgroup</td></tr>
+<tr><td><kbd>6</kbd></td><td>Not used in this build</td><td>Privacy</td></tr>
+<tr><td><kbd>7</kbd></td><td>Dual watch</td><td>Dual watch</td></tr>
+<tr><td><kbd>8</kbd></td><td>Channel width</td><td>Talk target</td></tr>
+<tr><td><kbd>9</kbd></td><td>Brightness</td><td>Brightness</td></tr>
+<tr><td><kbd>0</kbd></td><td>All settings</td><td>All settings</td></tr>
+</tbody></table>
+<h2 id="channels">Channels and zones</h2>
+<p><strong>Zones</strong> (<kbd>OK</kbd> <kbd>4</kbd>) lists your zones: <kbd>OK</kbd> goes to one, <kbd>#</kbd> shows its channels. <strong>Channels</strong> (<kbd>OK</kbd> <kbd>5</kbd>) lists every channel. Press <kbd>OK</kbd> on one to edit it on the radio, and hold <kbd>OK</kbd> to save.</p>
+{shots(("zones", "Zones"), ("channels", "Channels"), ("channel-edit", "Editing a channel"))}
+<h2 id="vfo">The VFO</h2>
+<ol>
+<li>Press <kbd>OK</kbd> <kbd>4</kbd>, move up to <strong>VFO</strong> and press <kbd>OK</kbd>. To start from a channel instead, press <kbd>*</kbd> <kbd>4</kbd> on it.</li>
+<li>Type the frequency without a decimal point. For example, <kbd>1</kbd> <kbd>4</kbd> <kbd>6</kbd> <kbd>5</kbd> <kbd>2</kbd> and <kbd>OK</kbd> tunes 146.520 MHz.</li>
+<li>For a repeater offset on FM, press <kbd>*</kbd> <kbd>5</kbd>. <kbd>Up</kbd> and <kbd>Down</kbd> step through the usual offsets, or type the transmit frequency.</li>
+</ol>
+{shots(("vfo", "The VFO"), ("vfo-type", "Typing a frequency"), ("vfo-offset", "A +600 kHz offset"), ("air-band", "Listening on the air band"))}
+<p>Tune 108 to 137 MHz to hear the air band in AM. It is receive only, and isn't available yet on radios with the newer RF section.</p>
+<h2 id="modes">The modes on Home</h2>
+<p>The mode tag on the top card changes color with the mode. The channel sets the mode, so you program it in the <a href="{EDITOR}">codeplug editor</a> or on the radio.</p>
+{shots(("home-fm", "FM"), ("home-dmr", "DMR"), ("home-p25", "P25"), ("home-nxdn", "NXDN"), ("home-dstar", "D-STAR"), ("home-ysf", "YSF"), ("home-m17", "M17"))}
+<h2 id="talk">Choosing who to talk to on DMR</h2>
+<p>Hold <kbd>#</kbd> to open <strong>Talk to</strong>. It lists the channel's talkgroup, the last call and the talkgroups you listen to. On the one you want:</p>
+<ul>
+<li><kbd>PTT</kbd> talks to it once.</li>
+<li><kbd>OK</kbd> uses it for now.</li>
+<li>Holding <kbd>OK</kbd> makes it the channel's default.</li>
+</ul>
+<p>To enter a talkgroup or ID that isn't listed, choose <strong>Dial a number</strong>. Press <kbd>#</kbd> on Home to call, message or check the last caller, and <kbd>OK</kbd> <kbd>3</kbd> to see recent calls.</p>
+{shots(("talk-to", "Talk to"), ("actions", "Actions for a caller"), ("recent", "Recent calls"))}
+<h2 id="trunking">Trunked channels</h2>
+<p>Select the channel and the radio finds the control channel and follows calls. <strong>SITE</strong> in the top bar stays on when it's locked to a site and blinks while it's searching. During a call, <strong>VC</strong> marks the voice channel's frequency.</p>
+<p>To listen to one talkgroup alone on a listen-only DMR trunked channel, set <strong>Settings › Keys › Up/Down on Home</strong> to <strong>Talk target</strong>. <kbd>Up</kbd> or <kbd>Down</kbd> on Home then opens the talkgroup list. Setup is in the <a href="{{root}}guides/dm-32uv-p25-dmr-trunking/">trunking guide</a>.</p>
+{shots(("home-trunk", "A call on a DMR trunked channel"), ("trunk-list", "Picking one talkgroup"), ("home-p25-trunk", "Following a P25 call"))}
+<h2 id="scan">Scan and dual watch</h2>
+<ul>
+<li><strong>Scan:</strong> press <kbd>OK</kbd> <kbd>8</kbd> to scan the zone. In the VFO it sweeps the band. <kbd>Back</kbd> stops it, and <kbd>#</kbd> lets you skip a channel or stay on it.</li>
+<li><strong>Dual watch:</strong> hold <kbd>SK2</kbd>, or press <kbd>*</kbd> <kbd>7</kbd>. <kbd>SK2</kbd> then switches between the two channels. The radio has one receiver and alternates, so it can miss a call on one while it's on the other.</li>
+</ul>
+{shots(("scan", "Scanning a zone"), ("dual-watch", "Dual watch, with side B below"))}
+<h2 id="messages">Messages</h2>
+<p>A new message shows a banner. Press <kbd>#</kbd> while it's up to open it, or press <kbd>OK</kbd> <kbd>2</kbd> later. To send one, press <kbd>#</kbd> on a caller or contact, choose <strong>Message</strong>, then pick a ready-made text or write your own. Messages are cleared when the radio is switched off.</p>
+{shots(("messages", "Messages"), ("message", "Reading a message"), ("compose", "Sending a message"))}
+<h2 id="aprs">APRS and GPS</h2>
+<p>Press <kbd>OK</kbd> <kbd>9</kbd> to send your position or set up beacons. The map is <strong>Tools › APRS Map</strong>, the last row. <strong>Tracking</strong> tunes the APRS frequency while the map is open. <strong>My position</strong> leaves your channel alone. On the map, <kbd>Up</kbd> and <kbd>Down</kbd> zoom, <kbd>2</kbd> <kbd>4</kbd> <kbd>6</kbd> <kbd>8</kbd> move and <kbd>5</kbd> returns to you. See the <a href="{{root}}guides/dm-32uv-aprs-map/">APRS Map guide</a> to load your own area.</p>
+{shots(("aprs", "APRS"), ("aprs-map-mode", "Opening the map"), ("aprs-map", "The APRS Map"), ("gps", "GPS status"))}
+<h2 id="paging">Fire tones and MDC-1200</h2>
+<p>On FM channels set up for them, a fire tone page shows the department in a red banner, and an MDC-1200 radio's ID appears on the bottom card. Both are set up in the editor: see the <a href="{{root}}guides/dm-32uv-fire-tones-mdc1200/">fire tones and MDC-1200 guide</a>.</p>
+{shots(("fire-page", "A fire tone page"), ("mdc", "The last MDC-1200 ID"))}
+<h2 id="look">Changing the look</h2>
+<p><strong>Settings › Display</strong> has the brightness, the backlight times, the dark, light and high-contrast themes, and the <strong>Display style</strong>: WaveX (shown here), Standard, Tactical or Modern.</p>
+{shots(("display", "Settings › Display"),)}
+"""))

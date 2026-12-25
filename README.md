@@ -39,6 +39,9 @@ firmware from your backup whenever you want.
   `i18n/<code>.json`; run it after `tools/set_firmware.py`, `tools/seo.py` and `tools/guides.py`, then
   `tools/stamp.py` and `tools/make_pwa.py`.
 
+**The [Operation page](https://www.flashmydm32.com/operation/)** shows how to run the radio, key by key, with the WaveX screens of the current
+firmware.
+
 **The screen mirror** shows the radio's screen on your computer over the programming cable, full screen or saved as a
 picture. It only reads the screen. Based on EasyDV's by OE4JHW.
 
@@ -71,7 +74,7 @@ picture. It only reads the screen. Based on EasyDV's by OE4JHW.
   - **Talkgroups list** on listen-only trunked channels: press Up or Down and pick one talkgroup to listen to alone
   - **The talkgroup on the Home screen**: the status card shows the talkgroup monitored, or the one a call lands on
 
-![N2UGS Firmware cp28 on the DM-32UV: the APRS Map, Tracking, the bright map, the WaveX menu and a trunked talkgroup](.github/screenshots/radio-cp28.png)
+![N2UGS Firmware cp36 on the DM-32UV: the APRS Map, Tracking, the bright map, the WaveX menu and a trunked talkgroup](.github/screenshots/radio-cp36.png)
 
 | | |
 |---|---|

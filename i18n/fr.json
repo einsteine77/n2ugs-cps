@@ -36,11 +36,9 @@
   "s programming cable.": "appareil.",
   "Transmit bands": "Bandes d'émission",
   "MHz": "MHz",
-  "N2UGS Firmware cp28 on the radio": "N2UGS Firmware cp28 sur la radio",
   "The menu in the WaveX style: a grid of app tiles": "Le menu en style WaveX : une grille de tuiles d'applications",
   "The Home screen on a trunked channel: the talkgroup a call lands on, in the status card": "L'écran d'accueil sur un canal trunk : le groupe de discussion où arrive un appel, dans la carte d'état",
   "The APRS Map screen: stations drawn with their APRS symbols on a street map": "L'écran Carte APRS : les stations dessinées avec leurs symboles APRS sur une carte routière",
-  "cp28 on the radio · APRS Map · WaveX menus · talkgroups": "cp28 sur la radio · Carte APRS · menus WaveX · groupes de discussion",
   "Firmware served by this flasher": "Firmware fourni par ce flasheur",
   "N2UGS Firmware": "N2UGS Firmware",
   "2026.12.13-cp29-n2ugs": "2026.12.13-cp29-n2ugs",
@@ -325,7 +323,10 @@
   "The mirror only reads the screen. It never transmits, presses keys or changes settings, and the picture stays on your computer.": "La page lit seulement l'écran. Elle n'émet jamais, n'appuie sur aucune touche, ne change aucun réglage, et l'image reste sur votre ordinateur.",
   "Stop the mirror before you use the flasher or the codeplug editor. Only one page can use the cable at a time.": "Arrêtez l'affichage avant d'utiliser le flasheur ou l'éditeur de codeplug. Une seule page à la fois peut utiliser le câble.",
   "Screen mirror based on EasyDV by OE4JHW (MIT).": "Affichage de l'écran basé sur EasyDV de OE4JHW (MIT).",
-  "Start mirror": "Démarrer"
+  "Start mirror": "Démarrer",
+  "Operation": "Utilisation",
+  "N2UGS Firmware cp36 on the radio": "N2UGS Firmware cp36 sur la radio",
+  "cp36 on the radio · APRS Map · WaveX menus · talkgroups": "cp36 sur la radio · Carte APRS · menus WaveX · groupes de discussion"
  },
  "catalog": {
   "flash.preset.label": "Préréglage du firmware",

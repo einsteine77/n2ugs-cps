@@ -36,11 +36,9 @@
   "s programming cable.": "рации.",
   "Transmit bands": "Диапазоны передачи",
   "MHz": "МГц",
-  "N2UGS Firmware cp28 on the radio": "N2UGS Firmware cp28 на рации",
   "The menu in the WaveX style: a grid of app tiles": "Меню в стиле WaveX: сетка плиток приложений",
   "The Home screen on a trunked channel: the talkgroup a call lands on, in the status card": "Главный экран на транкинговом канале: разговорная группа текущего вызова в карточке состояния",
   "The APRS Map screen: stations drawn with their APRS symbols on a street map": "Экран карты APRS: станции с их символами APRS на карте улиц",
-  "cp28 on the radio · APRS Map · WaveX menus · talkgroups": "cp28 на рации · карта APRS · меню WaveX · разговорные группы",
   "Firmware served by this flasher": "Прошивка, которую раздаёт этот прошивальщик",
   "N2UGS Firmware": "N2UGS Firmware",
   "2026.12.13-cp29-n2ugs": "2026.12.13-cp29-n2ugs",
@@ -325,7 +323,10 @@
   "The mirror only reads the screen. It never transmits, presses keys or changes settings, and the picture stays on your computer.": "Страница только читает экран. Она никогда не включает передачу, не нажимает клавиши и не меняет настройки, а картинка остаётся на вашем компьютере.",
   "Stop the mirror before you use the flasher or the codeplug editor. Only one page can use the cable at a time.": "Остановите показ, прежде чем открывать прошивальщик или редактор кодплага. Кабелем может пользоваться только одна страница.",
   "Screen mirror based on EasyDV by OE4JHW (MIT).": "Показ экрана основан на EasyDV, автор OE4JHW (MIT).",
-  "Start mirror": "Начать показ"
+  "Start mirror": "Начать показ",
+  "Operation": "Управление",
+  "N2UGS Firmware cp36 on the radio": "N2UGS Firmware cp36 на рации",
+  "cp36 on the radio · APRS Map · WaveX menus · talkgroups": "cp36 на рации · карта APRS · меню WaveX · разговорные группы"
  },
  "catalog": {
   "flash.preset.label": "Набор прошивки",

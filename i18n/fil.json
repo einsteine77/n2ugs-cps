@@ -145,7 +145,6 @@
   "N2UGS CPS · Buffalo, NY. Site MIT, firmware GPL-3.0-or-later. Built on RadioFoundry, Open25 (XE1POC) and RadioWorks (W2WFP).": "N2UGS CPS · Buffalo, NY. Site MIT, firmware GPL-3.0-or-later. Binuo sa RadioFoundry, Open25 (XE1POC) at RadioWorks (W2WFP).",
   "N2UGS Firmware": "N2UGS Firmware",
   "N2UGS Firmware 2026.12.13-cp29-n2ugs ·": "N2UGS Firmware 2026.12.13-cp29-n2ugs ·",
-  "N2UGS Firmware cp28 on the radio": "N2UGS Firmware cp28 sa radyo",
   "N2UGS Firmware for the Baofeng DM-32UV": "N2UGS Firmware para sa Baofeng DM-32UV",
   "N2UGS Firmware replaces the DM-32UV's stock firmware with an open one. It keeps the radio's calibration and voice codec, and adds:": "Pinapalitan ng N2UGS Firmware ang stock firmware ng DM-32UV ng isang open firmware. Pinapanatili nito ang calibration at voice codec ng radyo, at nagdadagdag ng:",
   "NEXT": "SUSUNOD",
@@ -254,7 +253,6 @@
   "and": "at",
   "and choose": "at piliin ang",
   "and wait for": "at hintayin ang",
-  "cp28 on the radio · APRS Map · WaveX menus · talkgroups": "cp28 sa radyo · APRS Map · WaveX menus · mga talkgroup",
   "open an issue on GitHub": "magbukas ng issue sa GitHub",
   "puts your backup back.": "ay nagbabalik ng backup ninyo.",
   "recovers a radio, and": "ay nag-aayos ng radyo, at ang",
@@ -293,7 +291,10 @@
   "The mirror only reads the screen. It never transmits, presses keys or changes settings, and the picture stays on your computer.": "Binabasa lang ng page ang screen. Hindi ito kailanman nagta-transmit, pumipindot ng key o nagbabago ng setting, at nananatili sa iyong computer ang larawan.",
   "Stop the mirror before you use the flasher or the codeplug editor. Only one page can use the cable at a time.": "Ihinto ang mirror bago gamitin ang flasher o ang codeplug editor. Isang page lang ang makakagamit ng cable sa isang pagkakataon.",
   "Screen mirror based on EasyDV by OE4JHW (MIT).": "Ang screen mirror ay batay sa EasyDV ni OE4JHW (MIT).",
-  "Start mirror": "Simulan ang mirror"
+  "Start mirror": "Simulan ang mirror",
+  "Operation": "Paggamit",
+  "N2UGS Firmware cp36 on the radio": "N2UGS Firmware cp36 sa radyo",
+  "cp36 on the radio · APRS Map · WaveX menus · talkgroups": "cp36 sa radyo · APRS Map · WaveX menus · mga talkgroup"
  },
  "catalog": {
   "flash.preset.label": "Firmware preset",

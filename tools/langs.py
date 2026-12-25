@@ -9,7 +9,7 @@ in every language the flag language menu. Run last, after tools/set_firmware.py,
 
 i18n/<code>.json: {"pages": {English text: translation}, "catalog": {key: translation}}. "pages" covers the pages'
 own text (text nodes, alt/title/aria-label/meta descriptions, JSON-LD names and answers); "catalog" is the
-flasher's and editor's string catalog (the page's <script id="i18n">). Anything missing stays in English. The guides,
+flasher's and editor's string catalog (the page's <script id="i18n">). Anything missing stays in English. The Operation page, guides,
 firmware comparison and changelog are English only; links to them carry hreflang="en".
 """
 import html
@@ -23,7 +23,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE = "https://www.flashmydm32.com/"
 PAGES = ("index.html", "flash/index.html", "codeplug/index.html", "mirror/index.html", "404.html")
 SUBS = {"index.html": "", "flash/index.html": "flash/", "codeplug/index.html": "codeplug/", "mirror/index.html": "mirror/"}
-EN_ONLY = ("guides/", "compare/", "changelog/")
+EN_ONLY = ("operation/", "guides/", "compare/", "changelog/")
 
 with open(os.path.join(ROOT, "data", "languages.json"), encoding="utf-8") as f:
 	LANGS = json.load(f)["languages"]
