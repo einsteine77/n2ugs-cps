@@ -1,0 +1,45 @@
+1
+00:00:00,120 --> 00:00:04,073
+What if your radio stayed silent,
+until your department got paged?
+
+2
+00:00:04,083 --> 00:00:10,286
+N2UGS Firmware listens for two-tone
+fire pages on the Baofeng DM-32.
+
+3
+00:00:10,296 --> 00:00:12,701
+Set a channel to Muted until paged.
+
+4
+00:00:12,711 --> 00:00:15,895
+The speaker stays quiet, even
+with traffic on the channel.
+
+5
+00:00:15,905 --> 00:00:17,471
+Then the right tones come in.
+
+6
+00:00:21,571 --> 00:00:24,784
+The alert sounds, and the
+screen shows who got paged.
+
+7
+00:00:24,794 --> 00:00:26,788
+Add your departments in the free editor.
+
+8
+00:00:26,798 --> 00:00:28,728
+Up to 32 on each channel.
+
+9
+00:00:28,738 --> 00:00:31,994
+It's experimental, so keep
+carrying your real pager.
+
+10
+00:00:32,004 --> 00:00:34,290
+flashmydm32.com.
+

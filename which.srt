@@ -1,0 +1,44 @@
+1
+00:00:00,120 --> 00:00:02,926
+Before you flash your Baofeng,
+check which one you have.
+
+2
+00:00:02,936 --> 00:00:07,335
+The DM-32 and the DM-32UV
+are the same radio.
+
+3
+00:00:07,345 --> 00:00:08,646
+Both do DMR.
+
+4
+00:00:08,656 --> 00:00:11,163
+Both work with N2UGS Firmware.
+
+5
+00:00:11,173 --> 00:00:13,813
+The UV-32 looks almost the same.
+
+6
+00:00:13,823 --> 00:00:16,966
+But it's analog only, and
+this firmware is not for it.
+
+7
+00:00:16,976 --> 00:00:17,772
+Not sure?
+
+8
+00:00:17,782 --> 00:00:21,855
+Look for DMR in the menus, or
+check the label under the battery.
+
+9
+00:00:21,865 --> 00:00:23,192
+Got a DM-32?
+
+10
+00:00:23,202 --> 00:00:25,489
+flashmydm32.com.
+

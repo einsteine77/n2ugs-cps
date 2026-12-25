@@ -1,0 +1,62 @@
+1
+00:00:00,120 --> 00:00:04,083
+You can flash a Baofeng DM-32
+right from your web browser.
+
+2
+00:00:04,093 --> 00:00:09,042
+Go to flashmydm32.com in
+Chrome or Edge, on a computer.
+
+3
+00:00:09,052 --> 00:00:11,409
+Choose Install, then pick your radio.
+
+4
+00:00:11,419 --> 00:00:13,174
+Plug in the programming cable.
+
+5
+00:00:13,184 --> 00:00:14,763
+Turn the radio off, then on.
+
+6
+00:00:14,773 --> 00:00:16,242
+No buttons to hold.
+
+7
+00:00:16,252 --> 00:00:18,390
+It backs up your original firmware first.
+
+8
+00:00:18,400 --> 00:00:19,392
+Keep that file.
+
+9
+00:00:19,402 --> 00:00:20,655
+It's your way back.
+
+10
+00:00:20,665 --> 00:00:21,753
+Now hit Install.
+
+11
+00:00:21,763 --> 00:00:23,821
+Every block is checked as it's written.
+
+12
+00:00:23,831 --> 00:00:25,247
+Complete and verified.
+
+13
+00:00:25,257 --> 00:00:27,051
+Plan on about five minutes.
+
+14
+00:00:27,061 --> 00:00:29,002
+It's free, and still experimental.
+
+15
+00:00:29,012 --> 00:00:31,299
+flashmydm32.com.
+
