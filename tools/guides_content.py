@@ -24,6 +24,14 @@ VIDEO = ('<div class="video"><iframe src="https://www.youtube-nocookie.com/embed
 	'allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" '
 	'referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>')
 
+def yt(vid, title):
+	return VIDEO.replace("HF5ISaKQfKg", vid).replace("How to Flash the Baofeng DM-32UV: Free Firmware &amp; CPS in Your Browser", title)
+
+
+# The how-to videos on other guides: YouTube ID, title, description, upload time, ISO length, seconds, chapters
+PROG_VIDEO = {'id': 'P042ftkCJQ8', 'name': 'Baofeng DM32 Programming Software (Free): How to Program FM & DMR Channels Step by Step', 'desc': 'Program a Baofeng DM-32UV in your browser with the free N2UGS codeplug editor: add an FM repeater, a DMR channel, a talkgroup and a zone, check for problems, and write to the radio.', 'date': '2026-12-26T05:23:00-05:00', 'iso': 'PT2M21S', 'secs': 141, 'chapters': [(0, 'Program your DM-32 in a browser'), (13, 'What you need'), (30, 'Read the radio, save a copy'), (44, 'Add an FM repeater'), (61, 'Set your DMR ID, add a talkgroup'), (78, 'Add a DMR channel'), (89, 'Check the Problems tab'), (104, 'Make a zone, write to the radio'), (120, 'Free at flashmydm32.com')]}
+FIRE_VIDEO = {'id': 'CYcIAFrA0_Q', 'name': 'Baofeng Fire Pager: How to Program Fire Tones on the DM32 (Two-Tone & DTMF, Free)', 'desc': 'Set up fire and EMS tone paging on a Baofeng DM-32UV: enter two-tone, long tone or DTMF pages in the free editor, pick the channel that listens, and mute it until your department is paged.', 'date': '2026-12-26T05:21:00-05:00', 'iso': 'PT2M12S', 'secs': 132, 'chapters': [(0, 'Turn a DM-32 into a fire pager'), (10, 'How two-tone paging works'), (23, 'What you need'), (34, 'Read the radio and add a dispatch channel'), (50, 'Add your tones and use the tone chart'), (68, 'Tone lengths, long tones and DTMF'), (82, 'Tell the channel what to listen for'), (95, 'Mute until paged'), (105, 'Check for problems and write to the radio'), (119, 'Free firmware and editor')]}
+
 FLASH = "{root}flash/"
 EDITOR = "{root}codeplug/"
 
@@ -124,7 +132,7 @@ PAGES.append(dict(slug="guides/program-dm-32uv-cps", nav="Program it with the fr
 	title="How to Program the Baofeng DM-32UV with a Free CPS (No Install)",
 	h1="How to program the Baofeng DM-32UV with a free CPS",
 	desc="Program the Baofeng DM-32UV without Baofeng's CPS: a free codeplug editor in your browser for channels, zones, contacts, talkgroups, RadioReference import and the DMR ID database.",
-	image="editor-dark", read="9 min", proficiency="Beginner",
+	image="editor-dark", read="9 min", proficiency="Beginner", videos=[PROG_VIDEO],
 	related=["guides/how-to-flash-dm-32uv", "guides/dm-32uv-p25-dmr-trunking", "guides/dm-32uv-aprs-map"],
 	faq=[("Is there free programming software for the Baofeng DM-32UV?", "Yes. The N2UGS codeplug editor at flashmydm32.com/codeplug is free and open source. It runs in Chrome or Edge with nothing to install, reads and writes the radio over its USB programming cable, and works offline once installed as an app."),
 		("Do I need Windows?", "No. It works in Chrome or Edge on Windows, macOS, Linux and ChromeOS."),
@@ -134,6 +142,8 @@ PAGES.append(dict(slug="guides/program-dm-32uv-cps", nav="Program it with the fr
 	body=f"""<p class="lead">The N2UGS CPS is a free codeplug editor that runs in your browser. It reads, edits and writes a DM-32UV running N2UGS Firmware, or works on files. Nothing to install, nothing uploaded: your codeplug never leaves your computer.</p>
 <div class="tldr"><p><strong>Short version:</strong> open the <a href="{EDITOR}">codeplug editor</a> → <strong>Read from Radio</strong> → edit channels and zones → check the <strong>Problems</strong> tab → <strong>Write to Radio</strong>. Save a .bin copy before and after.</p></div>
 {fig("editor-dark", "The N2UGS codeplug editor with the Channels tab open", "The editor in its dark theme. Every mode is tagged in its own color.")}
+<h2 id="video">Watch it first (2:21)</h2>
+{yt("P042ftkCJQ8", "How to program a Baofeng DM-32UV: FM and DMR channels, step by step")}
 <h2 id="why">Why not Baofeng's CPS?</h2>
 <p>Baofeng's software is Windows-only, and owners on forums report that it can open in Chinese and has other quirks. The N2UGS editor runs anywhere Chrome or Edge runs, in English or Spanish, checks your codeplug before writing, and handles the modes N2UGS Firmware adds: P25, NXDN, D-STAR, M17 and YSF, plus trunked systems.</p>
 <h2 id="read">1. Read from Radio</h2>
@@ -246,13 +256,15 @@ PAGES.append(dict(slug="guides/dm-32uv-fire-tones-mdc1200", nav="Fire tones and 
 	title="Fire Tone Paging (Quick Call II) and MDC-1200 on the Baofeng DM-32UV",
 	h1="Fire tone paging and MDC-1200 on the Baofeng DM-32UV",
 	desc="Get a beep and banner on your Baofeng DM-32UV when your fire or EMS department is paged (Quick Call II two-tone), and see or send MDC-1200 unit IDs, with N2UGS Firmware.",
-	image="mdc-styles", read="6 min", proficiency="Intermediate",
+	image="mdc-styles", read="6 min", proficiency="Intermediate", videos=[FIRE_VIDEO],
 	related=["guides/program-dm-32uv-cps", "guides/dm-32uv-p25-dmr-trunking", "guides/how-to-flash-dm-32uv"],
 	faq=[("Can the DM-32UV decode fire pager tones?", "Yes, with N2UGS Firmware. Add Quick Call II departments (two-tone or long tone) in the editor and choose the FM channels that listen for them. When a department is paged, the radio sounds a pager-style alert and shows a banner."),
 		("How many departments can one channel watch?", "Up to 32 departments per channel."),
 		("Does it show MDC-1200 caller ID?", "Yes. MDC-1200 decode shows the unit ID of each burst heard on a channel, with its name from the MDC Units list, and the Last ID on the Home screen."),
 		("Can it send MDC-1200?", "Yes. Each channel can send an MDC-1200 burst with a unit ID at the start, the end, or both, of each transmission. Leave the ID blank to send the radio's own MDC ID from the Radio tab.")],
 	body=f"""<p class="lead">Two features usually found on commercial radios: an alert when your department's pager tones go out, and MDC-1200 caller ID. N2UGS Firmware brings both to the DM-32UV, and the free editor sets them up.</p>
+<h2 id="video">Watch it first (2:12)</h2>
+{yt("CYcIAFrA0_Q", "How to program fire tones on a Baofeng DM-32UV")}
 <h2 id="fire">Fire and EMS tone alerts (Quick Call II)</h2>
 <p>Most fire and EMS paging uses Motorola Quick Call II: a two-tone sequence (tone A then tone B), or a single long tone. The radio listens on the FM channels you choose. When one of your departments is paged, it plays a pager-style alert (one 1.5-second warble at twice the normal beep level) and shows a banner.</p>
 <ol class="steps-big">

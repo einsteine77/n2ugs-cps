@@ -80,6 +80,16 @@ def ld(p):
 		v = seo.video_ld("en", BASE)
 		v["@id"] = url + "#video"
 		g.append(v)
+	for v in p.get("videos", []):
+		watch = f"https://www.youtube.com/watch?v={v['id']}"
+		ends = [t for t, _ in v["chapters"][1:]] + [v["secs"]]
+		g.append({"@type": "VideoObject", "@id": url + "#video", "name": v["name"], "description": v["desc"],
+			"thumbnailUrl": [f"https://i.ytimg.com/vi/{v['id']}/maxresdefault.jpg", f"https://i.ytimg.com/vi/{v['id']}/hqdefault.jpg"],
+			"uploadDate": v["date"], "duration": v["iso"], "inLanguage": "en", "contentUrl": watch,
+			"embedUrl": f"https://www.youtube.com/embed/{v['id']}",
+			"author": {"@type": "Organization", "name": "FlashMyDM32", "url": "https://www.youtube.com/@flashmydm32"},
+			"hasPart": [{"@type": "Clip", "name": n, "startOffset": t, "endOffset": z, "url": f"{watch}&t={t}s"}
+				for (t, n), z in zip(v["chapters"], ends)]})
 	return json.dumps({"@context": "https://schema.org", "@graph": g}, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
 
 
