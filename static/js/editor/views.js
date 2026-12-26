@@ -865,16 +865,25 @@ export function formDialog(title, fields, record, t, onSave, opts = {}) {
 				f.set ? f.set(work, v) : (work[f.key] = v);
 			}
 			if (f.implied) {
+				// held only while implied: a frequency typed digit by digit passes through other bands (444.1 is 44 on the way),
+				// so what the user had comes back after it
 				const on = f.implied(value);
+				if (on && !input.disabled) input._own = input.checked;
 				if (on) input.checked = true;
+				else if (input.disabled) input.checked = input._own;
 				input.disabled = on;
 			}
 			if (f.type === "bool") (f.set ? f.set(work, input.checked) : (work[f.key] = input.checked));
 			if (f.show) row.hidden = !f.show(work, value);
 			if (typeof f.label === "function") label.textContent = f.label(work);
 			if (f.disabled) {
-				input.disabled = f.disabled(work, value);
-				if (input.disabled && f.follows) input.value = byKey(f.follows).input.value;
+				const off = f.disabled(work, value);
+				if (f.follows) {
+					if (off && !input.disabled) input._own = input.value;
+					if (off) input.value = byKey(f.follows).input.value;
+					else if (input.disabled) input.value = input._own;
+				}
+				input.disabled = off;
 			}
 		}
 		for (const r of rows) if (shut(r)) r.row.hidden = true;
