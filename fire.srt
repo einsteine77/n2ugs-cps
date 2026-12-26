@@ -1,0 +1,150 @@
+1
+00:00:00,000 --> 00:00:04,650
+Your Baofeng DM-32 can sit quiet
+until your fire department gets paged.
+
+2
+00:00:05,020 --> 00:00:09,150
+Here's how to program fire tones
+into it, step by step, for free.
+
+3
+00:00:10,090 --> 00:00:15,700
+Most fire and EMS paging uses two
+tones in a row: tone A, then tone B.
+
+4
+00:00:16,010 --> 00:00:17,920
+Each department has its own pair.
+
+5
+00:00:18,210 --> 00:00:22,660
+When the radio hears yours, it sounds
+an alert, and shows the page on screen.
+
+6
+00:00:23,270 --> 00:00:28,010
+You'll need our free N2UGS firmware
+on the radio, a programming cable,
+
+7
+00:00:28,050 --> 00:00:29,620
+and your department's tones.
+
+8
+00:00:29,950 --> 00:00:33,340
+Ask your department, or look up
+your county on RadioReference.
+
+9
+00:00:34,210 --> 00:00:37,770
+Open the codeplug editor
+at flashmydm32.com,
+
+10
+00:00:37,810 --> 00:00:39,960
+and click Read from Radio.
+
+11
+00:00:41,390 --> 00:00:44,120
+You need an FM channel on
+your dispatch frequency.
+
+12
+00:00:45,790 --> 00:00:48,640
+If you're only listening, check RX Only.
+
+13
+00:00:50,020 --> 00:00:53,110
+Now open the Fire Tones tab,
+and click Add.
+
+14
+00:00:53,360 --> 00:00:57,990
+Type the department's name,
+then tone A and tone B, in hertz.
+
+15
+00:00:58,500 --> 00:01:00,030
+Or click Tone Chart.
+
+16
+00:01:00,080 --> 00:01:02,390
+It lists the standard Motorola tones.
+
+17
+00:01:02,540 --> 00:01:06,910
+Pick tone A, then tone B,
+and click Play to hear them.
+
+18
+00:01:08,240 --> 00:01:09,510
+Check the lengths, too.
+
+19
+00:01:09,620 --> 00:01:12,270
+One second, then three seconds, is common.
+
+20
+00:01:12,560 --> 00:01:16,450
+If your department uses one
+long tone, leave tone B empty.
+
+21
+00:01:16,660 --> 00:01:20,730
+If it pages with touch tones,
+type the DTMF code instead.
+
+22
+00:01:21,680 --> 00:01:23,990
+Next, tell the radio where to listen.
+
+23
+00:01:24,240 --> 00:01:28,570
+Go back to your dispatch channel,
+open it, and find the Fire Tones section.
+
+24
+00:01:29,580 --> 00:01:31,210
+Check the departments you want.
+
+25
+00:01:31,260 --> 00:01:33,410
+One channel can watch up to 32.
+
+26
+00:01:34,220 --> 00:01:36,150
+Want silence until there's a call?
+
+27
+00:01:36,360 --> 00:01:38,710
+Set the speaker to Muted until paged.
+
+28
+00:01:38,880 --> 00:01:42,690
+It can open for 30 seconds,
+or stay on until you reset it.
+
+29
+00:01:44,720 --> 00:01:49,050
+Check the Problems tab for warnings,
+then click Write to Radio.
+
+30
+00:01:52,280 --> 00:01:55,730
+One important thing: this is
+experimental hobby firmware.
+
+31
+00:01:55,960 --> 00:01:58,150
+Never rely on it as your only pager.
+
+32
+00:01:58,810 --> 00:02:03,740
+The firmware and the editor
+are free, at flashmydm32.com.
+
+33
+00:02:04,130 --> 00:02:06,040
+Subscribe for more, and 73!
+

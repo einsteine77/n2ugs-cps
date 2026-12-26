@@ -1,0 +1,32 @@
+How to program a Baofeng DM32 (DM-32 / DM-32UV) with free programming software that runs in your web browser. No Baofeng CPS and nothing to install: add an FM repeater, a DMR channel, a talkgroup and a zone, then write them to the radio.
+
+🔧 Flash the free firmware first: https://www.flashmydm32.com/flash/
+📻 Free codeplug editor (CPS): https://www.flashmydm32.com/codeplug/
+💬 Help on Discord: https://discord.gg/dTmbPCrXvA
+💻 Open source on GitHub: https://github.com/einsteine77/n2ugs-cps
+📖 Written guide: https://www.flashmydm32.com/guides/program-dm-32uv-cps/
+
+This editor works with the free N2UGS Firmware, not Baofeng's stock firmware, so flash the radio first. Flashing video: https://youtu.be/HF5ISaKQfKg
+
+What you need: Chrome or Edge on Windows, macOS, Linux or ChromeOS, a DM-32UV USB programming cable, and N2UGS Firmware on the radio. For DMR you also need a DMR ID, free for licensed hams at https://radioid.net/
+
+Tips
+• After you type a 440-449 MHz frequency, make sure RX Only is not ticked and check the TX frequency, or the channel can't transmit.
+• Many US 2 m repeaters use 25 kHz bandwidth. Set Bandwidth to match your repeater.
+
+Chapters
+0:00 Program your DM-32 in a browser
+0:13 What you need
+0:30 Read the radio, save a copy
+0:44 Add an FM repeater
+1:01 Set your DMR ID, add a talkgroup
+1:18 Add a DMR channel
+1:29 Check the Problems tab
+1:44 Make a zone, write to the radio
+2:00 Free at flashmydm32.com
+
+⚠️ N2UGS Firmware is experimental, community-made and not affiliated with Baofeng. Keep a backup of your codeplug, and transmit only on frequencies and modes you're licensed for. The radio in this video is simulated and the channels are made-up examples. Narrated with a synthetic voice.
+
+73 de N2UGS, Buffalo, NY.
+
+#BaofengDM32 #DMR #HamRadio
