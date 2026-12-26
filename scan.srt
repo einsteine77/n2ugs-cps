@@ -1,0 +1,48 @@
+1
+00:00:00,120 --> 00:00:03,109
+Can a Baofeng DM32 work
+as a police scanner?
+
+2
+00:00:03,119 --> 00:00:04,181
+Sometimes.
+
+3
+00:00:04,191 --> 00:00:07,763
+Out of the box, it hears
+analog FM and DMR.
+
+4
+00:00:07,773 --> 00:00:15,752
+Free N2UGS Firmware adds P25 Phase 1, and
+follows trunked systems on VHF and UHF.
+
+5
+00:00:15,762 --> 00:00:19,359
+It won't play P25 Phase
+2, or encrypted channels.
+
+6
+00:00:19,369 --> 00:00:22,806
+And 700 and 800 megahertz
+is still experimental.
+
+7
+00:00:22,816 --> 00:00:25,566
+So look up your county
+on RadioReference first.
+
+8
+00:00:25,576 --> 00:00:28,028
+Check the mode, the band,
+and the encryption.
+
+9
+00:00:28,038 --> 00:00:31,120
+And check your local scanner
+law, especially in a car.
+
+10
+00:00:31,130 --> 00:00:33,417
+flashmydm32.com.
+

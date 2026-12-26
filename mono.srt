@@ -1,0 +1,47 @@
+1
+00:00:00,120 --> 00:00:04,346
+DMR repeater busy, but your
+Baofeng DM32 is silent?
+
+2
+00:00:04,356 --> 00:00:05,936
+Try promiscuous mode.
+
+3
+00:00:05,946 --> 00:00:10,158
+Normally, a DMR radio only plays
+the talkgroups you've set up.
+
+4
+00:00:10,168 --> 00:00:13,221
+N2UGS Firmware calls it digital monitor.
+
+5
+00:00:13,231 --> 00:00:16,081
+On a DMR channel, press side key 1.
+
+6
+00:00:16,091 --> 00:00:18,816
+Now you hear every
+talkgroup on that timeslot.
+
+7
+00:00:18,826 --> 00:00:20,329
+Or press star, then 5.
+
+8
+00:00:20,339 --> 00:00:21,806
+DMon should say On.
+
+9
+00:00:21,816 --> 00:00:23,935
+Press side key 1 again to turn it off.
+
+10
+00:00:23,945 --> 00:00:25,924
+Encrypted calls still won't play.
+
+11
+00:00:25,934 --> 00:00:29,377
+Free firmware, at flashmydm32.com.
+

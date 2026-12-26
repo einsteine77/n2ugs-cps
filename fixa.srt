@@ -1,0 +1,59 @@
+1
+00:00:00,120 --> 00:00:03,548
+Baofeng DM32 sounds
+muffled when you transmit?
+
+2
+00:00:03,558 --> 00:00:04,833
+Update the firmware.
+
+3
+00:00:04,843 --> 00:00:08,510
+It hit newer radios running
+older N2UGS Firmware.
+
+4
+00:00:08,520 --> 00:00:10,111
+It sounded a bit like this.
+
+5
+00:00:10,121 --> 00:00:11,602
+Testing, one, two, three.
+
+6
+00:00:11,612 --> 00:00:12,923
+How's my audio?
+
+7
+00:00:13,173 --> 00:00:14,654
+Testing, one, two, three.
+
+8
+00:00:14,664 --> 00:00:15,976
+How's my audio?
+
+9
+00:00:16,226 --> 00:00:18,227
+Release cp36 fixes it.
+
+10
+00:00:18,237 --> 00:00:21,666
+A user checked it on the
+air, on wide FM channels.
+
+11
+00:00:21,676 --> 00:00:23,711
+Open the flasher, and choose Update.
+
+12
+00:00:23,721 --> 00:00:25,917
+Your channels and calibration stay.
+
+13
+00:00:25,927 --> 00:00:28,284
+Then ask someone for a new audio report.
+
+14
+00:00:28,294 --> 00:00:30,580
+flashmydm32.com.
+

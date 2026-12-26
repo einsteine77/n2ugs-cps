@@ -1,0 +1,61 @@
+1
+00:00:00,120 --> 00:00:02,872
+Baofeng DM32, or UV-5R?
+
+2
+00:00:02,882 --> 00:00:04,179
+Here's the difference.
+
+3
+00:00:04,189 --> 00:00:06,432
+The UV-5R is analog FM.
+
+4
+00:00:06,442 --> 00:00:09,144
+It's simple, it's cheap,
+and help is everywhere.
+
+5
+00:00:09,154 --> 00:00:13,876
+The DM32 does analog FM
+too, and adds DMR digital.
+
+6
+00:00:13,886 --> 00:00:16,427
+That means digital
+repeaters and talkgroups.
+
+7
+00:00:16,437 --> 00:00:25,503
+With free N2UGS Firmware, it also gets
+P25, NXDN, D-STAR, M17, and an APRS map.
+
+8
+00:00:25,513 --> 00:00:26,791
+Want simple FM?
+
+9
+00:00:26,801 --> 00:00:28,216
+Get the UV-5R.
+
+10
+00:00:28,226 --> 00:00:29,170
+Want digital?
+
+11
+00:00:29,180 --> 00:00:30,745
+Get the DM32.
+
+12
+00:00:30,755 --> 00:00:34,141
+Either way, you need a license
+to transmit on the ham bands.
+
+13
+00:00:34,151 --> 00:00:35,531
+Got the DM32?
+
+14
+00:00:35,541 --> 00:00:37,828
+flashmydm32.com.
+

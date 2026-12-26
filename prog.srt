@@ -1,0 +1,57 @@
+1
+00:00:00,120 --> 00:00:04,815
+How to program a Baofeng DM32,
+free, without Baofeng's software.
+
+2
+00:00:04,825 --> 00:00:08,166
+You'll need N2UGS Firmware
+on the radio first.
+
+3
+00:00:08,176 --> 00:00:09,315
+That's free too.
+
+4
+00:00:09,325 --> 00:00:14,381
+Open the editor in Chrome or Edge, plug
+in the cable, and click Read from Radio.
+
+5
+00:00:14,391 --> 00:00:16,277
+Got a spreadsheet, or a CHIRP file?
+
+6
+00:00:16,287 --> 00:00:17,294
+Import it.
+
+7
+00:00:17,304 --> 00:00:20,139
+Or open a channel, and set
+the frequency and mode.
+
+8
+00:00:20,149 --> 00:00:23,967
+For DMR, add the color code,
+timeslot and talkgroup.
+
+9
+00:00:23,977 --> 00:00:25,950
+Before you write, open Problems.
+
+10
+00:00:25,960 --> 00:00:27,478
+It lists what won't work.
+
+11
+00:00:27,488 --> 00:00:29,160
+Then click, Write to Radio.
+
+12
+00:00:29,170 --> 00:00:30,118
+That's it.
+
+13
+00:00:30,128 --> 00:00:32,415
+flashmydm32.com.
+
