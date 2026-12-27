@@ -1,0 +1,37 @@
+{
+ "rr": {
+  "file": "import-radioreference-baofeng-dm32",
+  "title": "Import RadioReference Into a Baofeng DM32 (Free)",
+  "desc": "Stop typing frequencies by hand. Copy your county's table from RadioReference, paste it into the free N2UGS editor, and your Baofeng DM32 channels are done: names, tones and modes included.\n\n• P25 trunked systems bring in sites, control channels and talkgroups\n• Everything outside the ham bands comes in receive only\n• Encrypted talkgroups are added but stay silent\n\nFree editor: https://www.flashmydm32.com/codeplug/\nStep by step: https://www.flashmydm32.com/guides/program-dm-32uv-cps/\n\nNot affiliated with RadioReference. Monitor only where it's legal.\n\nVoice is AI generated. Screens show sample data.\n\n#Baofeng #DM32 #RadioReference #Scanner #HamRadio",
+  "tags": "baofeng dm32,radio reference,radioreference import,baofeng dm-32uv,dm32 programming,baofeng dm32 programming software,dm32 cps,p25 trunking,police scanner,codeplug",
+  "hash": "#Baofeng #DM32 #RadioReference #Scanner #HamRadio"
+ },
+ "hot": {
+  "file": "baofeng-dm32-dmr-hotspot-setup",
+  "title": "Baofeng DM32 DMR Hotspot Setup: No Repeater Needed",
+  "desc": "No DMR repeater nearby? A hotspot links your Baofeng DM32 to the world.\n\n1. Get your ham license and a free DMR ID\n2. Make one DMR channel: same receive and transmit frequency as your hotspot\n3. Color code 1, time slot 2, low power (match your hotspot's settings)\n4. Pick a talkgroup: TG 91 is Worldwide on BrandMeister\n\nProgram it free in your browser: https://www.flashmydm32.com/codeplug/\nMore guides: https://www.flashmydm32.com/guides/\n\nThe frequency shown is an example. Use one that suits your area and band plan.\n\nVoice is AI generated. Screens show sample data.\n\n#DMR #Hotspot #Baofeng #DM32 #HamRadio",
+  "tags": "baofeng dm32,dmr hotspot,dmr radio,baofeng dm32 hotspot,brandmeister,tg 91,pi-star,dm-32uv,dmr talkgroups,ham radio",
+  "hash": "#DMR #Hotspot #Baofeng #DM32 #HamRadio"
+ },
+ "vs": {
+  "file": "baofeng-dm32-vs-anytone-878",
+  "title": "Baofeng DM32 vs AnyTone 878: Which DMR Radio?",
+  "desc": "Two popular DMR handhelds, two very different ideas.\n\nBoth: DMR and FM, GPS, 4,000 channels.\nAnyTone 878: Bluetooth, a bigger battery, more polished out of the box, and usually a few times the price.\nBaofeng DM32: costs less and can run free, open-source N2UGS firmware that adds P25, NXDN, D-STAR, Fusion, M17, P25 trunking and an offline map.\n\nWhich one is on your belt?\n\nAbout the firmware: https://www.flashmydm32.com/\nCompare DM32 firmware: https://www.flashmydm32.com/compare/\n\nMade by the N2UGS firmware project, so we're a little biased. Compared with the AT-D878UVII Plus.\n\nVoice is AI generated. Screens show sample data.\n\n#DMR #Baofeng #AnyTone #DM32 #HamRadio",
+  "tags": "baofeng dm32,anytone 878,anytone d878uvii plus,baofeng dm32 vs anytone 878,best dmr radio,dmr radio,dm-32uv,cheap dmr radio,ham radio handheld",
+  "hash": "#DMR #Baofeng #AnyTone #DM32 #HamRadio"
+ },
+ "dstar": {
+  "file": "d-star-on-baofeng-dm32",
+  "title": "D-STAR on a Baofeng DM32? Yes, Really",
+  "desc": "Free N2UGS firmware adds D-STAR voice to the Baofeng DM32.\n\n1. Make a D-STAR channel in the free editor\n2. Leave URCALL blank to call CQ\n3. Put your hotspot's call sign and module in RPT1, and its gateway in RPT2\n4. Key up\n\nIt's experimental, so try it on your own hotspot first. You need a ham license to transmit.\n\nGet the firmware: https://www.flashmydm32.com/flash/\nFree editor: https://www.flashmydm32.com/codeplug/\n\nVoice is AI generated. Screens show sample data.\n\n#DSTAR #Baofeng #DM32 #HamRadio #DigitalVoice",
+  "tags": "d-star radio,dstar,baofeng dm32,baofeng d-star,dm-32uv firmware,dm32 firmware,d-star hotspot,icom d-star,ham radio digital voice",
+  "hash": "#DSTAR #Baofeng #DM32 #HamRadio #DigitalVoice"
+ },
+ "mdc": {
+  "file": "mdc-1200-baofeng-dm32",
+  "title": "MDC-1200 on a Baofeng DM32: See Who Keyed Up",
+  "desc": "That chirp is MDC-1200, a radio's ID sent as a burst of data. Free N2UGS firmware decodes it on the Baofeng DM32 and shows the ID on screen.\n\n• Add names in the free editor to see who's talking\n• Send your own ID at the start, the end, or both\n\nSetup guide: https://www.flashmydm32.com/guides/dm-32uv-fire-tones-mdc1200/\nGet the firmware: https://www.flashmydm32.com/flash/\n\nThe chirp in this video is a simulation. Transmit only where you're licensed and authorized.\n\nVoice is AI generated. Screens show sample data.\n\n#MDC1200 #Baofeng #DM32 #TwoWayRadio #HamRadio",
+  "tags": "mdc1200,mdc-1200,baofeng dm32,mdc decoder,ptt id,baofeng mdc1200,dm-32uv,motorola mdc,radio caller id,two way radio",
+  "hash": "#MDC1200 #Baofeng #DM32 #TwoWayRadio #HamRadio"
+ }
+}

@@ -1,0 +1,43 @@
+1
+00:00:00,662 --> 00:00:01,731
+Who just keyed up?
+
+2
+00:00:01,777 --> 00:00:04,403
+Your Baofeng DM32 can tell you.
+
+3
+00:00:05,536 --> 00:00:06,458
+Hear that chirp?
+
+4
+00:00:06,478 --> 00:00:08,259
+That's MDC-1200.
+
+5
+00:00:08,426 --> 00:00:11,206
+It's a radio's ID, sent as a burst of data.
+
+6
+00:00:11,733 --> 00:00:15,883
+Free N2UGS firmware decodes it, and puts the ID on your screen.
+
+7
+00:00:16,385 --> 00:00:20,360
+Add names in the free editor, and you'll see who's talking, not just a number.
+
+8
+00:00:20,849 --> 00:00:22,456
+It can send your ID too.
+
+9
+00:00:22,583 --> 00:00:24,697
+At the start, at the end, or both.
+
+10
+00:00:24,917 --> 00:00:28,615
+Caller ID, the old-school two-way radio way, on a Baofeng.
+
+11
+00:00:29,110 --> 00:00:32,671
+Get it free, at flashmydm32.com.

@@ -1,0 +1,39 @@
+1
+00:00:00,232 --> 00:00:04,045
+Stop typing frequencies into your Baofeng DM32.
+
+2
+00:00:04,149 --> 00:00:07,177
+Open your county on RadioReference, and copy the table.
+
+3
+00:00:07,310 --> 00:00:13,486
+Now open the free editor at flashmydm32.com, and choose Import from RadioReference.
+
+4
+00:00:13,928 --> 00:00:14,594
+Paste.
+
+5
+00:00:14,614 --> 00:00:17,064
+There are your channels, names and tones.
+
+6
+00:00:17,192 --> 00:00:19,008
+P25 trunked system?
+
+7
+00:00:19,116 --> 00:00:22,399
+It brings in the sites, the control channels and the talkgroups.
+
+8
+00:00:22,830 --> 00:00:27,862
+And anything outside the ham bands comes in as receive only, so you can't transmit there by accident.
+
+9
+00:00:28,288 --> 00:00:31,319
+Write it to the radio, and start listening.
+
+10
+00:00:31,339 --> 00:00:34,062
+It's free, at flashmydm32.com.
