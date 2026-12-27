@@ -1,0 +1,1 @@
+N2UGS Firmware cp37: P25 Phase II trunking on the Baofeng DM-32UV

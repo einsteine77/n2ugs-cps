@@ -1,0 +1,40 @@
+{
+  "format": "rfoundry-release/1",
+  "board": "dm32",
+  "board_name": "Baofeng DM-32UV",
+  "version": "2026.12.27-cp37-n2ugs",
+  "git": "6fa227e0",
+  "git_full": "6fa227e09aca9035a2a0905083ad56f93cf0d762",
+  "image": {
+    "file": "n2ugs-dm32-2026.12.27-cp37-n2ugs.bin",
+    "size": 707608,
+    "sha256": "4e477cd6b735621c1cb4acb43e6421ffc1e2385405c336ee29d60b4f871c7fe1"
+  },
+  "ranges": [
+    {
+      "addr": "0x0300C000",
+      "size": 707608
+    }
+  ],
+  "sectors": [
+    0
+  ],
+  "codec": {
+    "included": false,
+    "profile": "dm32-049",
+    "sectors": [
+      1
+    ],
+    "windows": [
+      {
+        "addr": "0x030E8000",
+        "size": 98304
+      }
+    ],
+    "keep_supported": false
+  },
+  "features": "FM,SUBTONE,TONE_SCAN,DMR,DMR_PRIVACY,DMR_TALKER_ALIAS,DMR_GPS,DMR_SMS,DMR_TMS,DMR_ARS,DMR_LRRP,DMR_SIGNALING,DMR_EMERGENCY,DMR_ROAMING,DMR_TRUNK,DMR_TRUNK_TX,DMR_TRUNK_SUPL,DMR_TRUNK_GW,DMR_REPLAY,IDDB_COMPACT,HOSTLINK,DEBUGLINK,SCREEN_MIRROR,CPS_OPENFW,CPS_FAST,VFO,VFO_FM,VFO_DMR,DIAG,FONT_XL,FONT_AA,FONT_BIG,UI_COLOR,UI_SETTINGS,STARTUP_PIN,SCAN,DUAL_WATCH,BEEP,DIGITAL_RX_TRIM,FM_TX_TONES,DTMF,DTMF_PTTID,RX_EXT,RX_EXT_ON,AIR_AES,REF_TRIM,BATTERY_SAVE,GPS,STUB_ENTRY,CRASH_LOG,CRASH_SCREEN,WATCHDOG,AM_RX,BCAST_FM,SPLASH_IMAGE,APRS,APRS_AFSK,APRS_DMR,APRS_RX,GPS_SKY,KEY_ASSIGN,CHANNEL_LIST,CHANNEL_EDIT,ZONE_EDIT,CONTACT_EDIT,VOLUME_BAR,P25,P25_TRUNK,P25_PHASE2,P25_DES,NXDN,NXDN_SCRAMBLER,YSF,M17,DSTAR,MDC1200,FIRE_TONES,W2_STYLES,W2_AUDIO,DTMF_RX,M17_PACKET,M17_META_TEXT,APRS_MAP,RSSI_GRAPH,SIG_TONES",
+  "toolchain": "csky-elf-gcc (GCC) 14.2.0",
+  "variant": "full",
+  "git_time": 1798374794
+}
