@@ -1,39 +1,39 @@
 1
-00:00:00,232 --> 00:00:01,931
+00:00:00,232 --> 00:00:02,025
 D-STAR, on a Baofeng.
 
 2
-00:00:02,172 --> 00:00:03,306
+00:00:02,112 --> 00:00:03,304
 Yes, really.
 
 3
-00:00:03,326 --> 00:00:07,593
+00:00:03,565 --> 00:00:07,865
 D-STAR radios usually mean Icom or Kenwood, and prices to match.
 
 4
-00:00:08,086 --> 00:00:12,624
+00:00:08,170 --> 00:00:12,360
 Free N2UGS firmware adds it to the Baofeng DM32.
 
 5
-00:00:13,060 --> 00:00:15,468
+00:00:12,663 --> 00:00:15,203
 In the free editor, make a D-STAR channel.
 
 6
-00:00:15,589 --> 00:00:18,198
+00:00:15,359 --> 00:00:17,794
 Leave your call blank, and it calls CQ.
 
 7
-00:00:18,362 --> 00:00:21,283
+00:00:18,087 --> 00:00:21,139
 Put your hotspot's call sign in repeater one and two.
 
 8
-00:00:21,397 --> 00:00:22,325
+00:00:21,334 --> 00:00:22,314
 Then key up.
 
 9
-00:00:22,401 --> 00:00:25,691
+00:00:22,555 --> 00:00:25,542
 It's experimental, so try it on your own hotspot first.
 
 10
-00:00:25,813 --> 00:00:29,373
+00:00:25,767 --> 00:00:29,226
 Get it free, at flashmydm32.com.

@@ -1,51 +1,51 @@
 1
-00:00:00,232 --> 00:00:01,509
+00:00:00,232 --> 00:00:01,473
 No repeater nearby?
 
 2
-00:00:01,529 --> 00:00:04,961
+00:00:01,719 --> 00:00:05,127
 Your Baofeng DM32 can still talk around the world.
 
 3
-00:00:05,395 --> 00:00:09,795
+00:00:05,438 --> 00:00:09,746
 You need a DMR hotspot: a little box that links your radio to the internet.
 
 4
-00:00:10,378 --> 00:00:13,790
+00:00:10,225 --> 00:00:13,513
 First, get your ham license and a free DMR ID.
 
 5
-00:00:14,267 --> 00:00:16,234
+00:00:13,898 --> 00:00:15,762
 Then make one DMR channel.
 
 6
-00:00:16,369 --> 00:00:19,792
+00:00:15,902 --> 00:00:19,197
 Same frequency to receive and transmit, matching your hotspot.
 
 7
-00:00:19,988 --> 00:00:21,174
+00:00:19,627 --> 00:00:20,688
 Color code one.
 
 8
-00:00:21,194 --> 00:00:22,398
+00:00:20,781 --> 00:00:21,935
 Time slot two.
 
 9
-00:00:22,418 --> 00:00:23,300
+00:00:21,988 --> 00:00:22,869
 Low power.
 
 10
-00:00:23,381 --> 00:00:24,395
+00:00:23,336 --> 00:00:24,339
 Pick a talkgroup.
 
 11
-00:00:24,456 --> 00:00:27,032
+00:00:24,489 --> 00:00:27,157
 On BrandMeister, ninety-one is worldwide.
 
 12
-00:00:27,128 --> 00:00:30,248
+00:00:27,485 --> 00:00:30,544
 Now key up, wait a second, and say your call sign.
 
 13
-00:00:30,723 --> 00:00:34,693
+00:00:30,856 --> 00:00:34,623
 Set it all up free, at flashmydm32.com.
