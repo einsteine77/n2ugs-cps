@@ -1,0 +1,92 @@
+{
+ "p2new": {
+  "title": "Baofeng DM32 P25 Phase 2 Now Supported (Receive Only)",
+  "description": "N2UGS Firmware cp37 adds P25 Phase 2 trunking to the Baofeng DM32 (DM-32UV). If you already have P25 trunking channels, just update the firmware.\n\nIt is receive only and experimental. It has been tested with simulated signals, not yet on a live system, and encrypted calls stay silent.\n\nFree firmware and codeplug editor: https://www.flashmydm32.com\n\nScreens show simulated data. AI voice.\n\n#Baofeng #DM32 #P25",
+  "tags": [
+   "baofeng dm32",
+   "baofeng dm-32uv",
+   "p25 phase 2",
+   "baofeng p25 phase 2",
+   "baofeng p25",
+   "dm32 firmware",
+   "baofeng dm32 p25 firmware",
+   "p25 trunking",
+   "p25 phase 2 scanner",
+   "n2ugs firmware"
+  ],
+  "fb_caption": "P25 Phase 2 is now supported on the Baofeng DM32 with N2UGS Firmware cp37. Your existing P25 trunking channels just need the update.\n\nIt is receive only and experimental: tested with simulated signals, not yet on a live system. Encrypted calls stay silent. If you have a Phase 2 system nearby, tell us what you hear.\n\nFree at https://www.flashmydm32.com\n\nScreens show simulated data. AI voice.",
+  "keyword": "p25 phase 2"
+ },
+ "p2diff": {
+  "title": "P25 Phase 1 vs Phase 2: What's the Difference? | Baofeng DM32",
+  "description": "P25 Phase 1 is like a one-lane road: one conversation on a channel. Phase 2 splits the channel into two time slots, so it carries two conversations.\n\nN2UGS Firmware lets the Baofeng DM32 (DM-32UV) follow both on trunked systems. Phase 2 is receive only, experimental and not yet tested on a live system.\n\nFree firmware and codeplug editor: https://www.flashmydm32.com\n\nScreens show simulated data. AI voice.\n\n#P25 #Baofeng #DM32",
+  "tags": [
+   "p25 phase 1 vs phase 2",
+   "p25 phase 2",
+   "p25 phase 1",
+   "what is p25",
+   "what is p25 radio",
+   "p25 radio",
+   "p25 trunking",
+   "baofeng dm32",
+   "baofeng dm-32uv",
+   "baofeng p25"
+  ],
+  "fb_caption": "What's the difference between P25 Phase 1 and Phase 2? Phase 1 carries one conversation on a channel. Phase 2 uses two time slots to carry two.\n\nThe Baofeng DM32 can follow both on trunked systems with the free N2UGS Firmware. Phase 2 is receive only, experimental and not yet tested on a live system.\n\nhttps://www.flashmydm32.com\n\nScreens show simulated data. AI voice.",
+  "keyword": "p25 phase 1 vs phase 2"
+ },
+ "p2county": {
+  "title": "Baofeng DM32: Is Your County on P25 Phase 2? How to Check",
+  "description": "Look up your county on RadioReference to see if its radio system is P25 Phase 2. Then flash your Baofeng DM32 (DM-32UV), import the system and listen.\n\nVHF and UHF systems are your best bet. Trunking on 700 and 800 MHz is untested. Phase 2 is receive only, experimental and not yet tested on a live system, and encrypted calls stay silent.\n\nFree firmware and codeplug editor: https://www.flashmydm32.com\n\nScreens show simulated data. AI voice.\n\n#Baofeng #DM32 #P25",
+  "tags": [
+   "baofeng dm32",
+   "baofeng dm-32uv",
+   "p25 phase 2 scanner",
+   "p25 phase 2",
+   "radioreference",
+   "p25 scanner",
+   "cheap p25 scanner",
+   "baofeng police scanner",
+   "baofeng p25",
+   "p25 trunking"
+  ],
+  "fb_caption": "Is your county on P25 Phase 2? Look it up on RadioReference, flash your Baofeng DM32, import the system and listen.\n\nVHF and UHF are your best bet. Trunking on 700 and 800 MHz is untested. Phase 2 is receive only, experimental and not yet tested on a live system, and encrypted calls stay silent.\n\nWhat does your county use? Tell us in the comments.\n\nhttps://www.flashmydm32.com\n\nScreens show simulated data. AI voice.",
+  "keyword": "p25 phase 2 scanner"
+ },
+ "air": {
+  "title": "Baofeng DM32 Airband: Listen to Air Traffic Control",
+  "description": "Hear planes on a Baofeng DM32 (DM-32UV) with the free N2UGS Firmware. It receives the AM air band, 118 to 137 MHz. Receive only.\n\nThe newest hardware can't do this yet. If your radio came with Baofeng firmware DM32.NRFB.01.050, air band receive is not available.\n\nFree firmware and codeplug editor: https://www.flashmydm32.com\n\nScreens show simulated data. AI voice.\n\n#Baofeng #DM32 #Airband",
+  "tags": [
+   "baofeng dm32",
+   "baofeng dm-32uv",
+   "listen to air traffic control",
+   "baofeng airband",
+   "airband radio",
+   "airband scanner",
+   "air traffic control scanner",
+   "air traffic control radio frequencies",
+   "airband frequencies",
+   "dm32 firmware"
+  ],
+  "fb_caption": "You can hear planes on a Baofeng DM32. With the free N2UGS Firmware it receives the AM air band, 118 to 137 MHz. Receive only.\n\nOne limit: the newest hardware can't do it yet. If your radio came with Baofeng firmware DM32.NRFB.01.050, air band receive is not available.\n\nhttps://www.flashmydm32.com\n\nScreens show simulated data. AI voice.",
+  "keyword": "listen to air traffic control"
+ },
+ "gmrs": {
+  "title": "Baofeng DM32 on GMRS: Can You Use It?",
+  "description": "Can you use a Baofeng DM32 (DM-32UV) on GMRS? You can listen, but you can't legally transmit there in the U.S. GMRS transmitters need FCC Part 95E certification, and the DM-32UV is sold under Part 90.\n\nTo stay safe, set your GMRS channels to RX Only in the free codeplug editor.\n\nFree firmware and codeplug editor: https://www.flashmydm32.com\n\nScreens show simulated data. AI voice.\n\n#Baofeng #GMRS #DM32",
+  "tags": [
+   "baofeng dm32",
+   "baofeng dm-32uv",
+   "baofeng gmrs",
+   "gmrs radio",
+   "baofeng dm32 gmrs",
+   "can you use baofeng on gmrs",
+   "gmrs frequencies",
+   "gmrs rules",
+   "part 95e",
+   "dm32 codeplug"
+  ],
+  "fb_caption": "Can you use a Baofeng DM32 on GMRS? Listen: yes. Transmit: no, not in the U.S. GMRS transmitters need FCC Part 95E certification, and the DM-32UV is sold under Part 90.\n\nSet your GMRS channels to RX Only in the free codeplug editor and just listen.\n\nhttps://www.flashmydm32.com\n\nScreens show simulated data. AI voice.",
+  "keyword": "baofeng gmrs"
+ }
+}
