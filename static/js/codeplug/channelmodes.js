@@ -20,7 +20,7 @@ import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea, KV_ADDR, 
 import { BOOT_IMAGE_KEY, bootImageValid } from "./bootimage.js?v=319e4f860d";
 import { getName, putName } from "./fields.js?v=ef48ae02ae";
 import { redactDmrBasicKeys } from "./records.js?v=06530d204a";
-import { KINDS, kindRow, typeRow, radioRuns } from "./modes.js?v=e8c59e01b7";
+import { KINDS, kindRow, typeRow, radioRuns } from "./modes.js?v=c97082a248";
 import { u16, u32, put16, put32, sameBytes, sameValue, nameCheck } from "./modebytes.js?v=500f389405";
 import { nxdnKind, SCRAMBLER_KIND, SCRAMBLER_ALG, SCRAMBLER_SEED_MAX } from "./mode_nxdn.js?v=2245f16057";
 

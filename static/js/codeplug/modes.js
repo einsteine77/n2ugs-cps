@@ -8,7 +8,7 @@
 // mode is offered for a new channel only when the radio reports it or the codeplug already holds it; with none, every
 // mode is offered (validation warns once a radio that lacks one connects).
 
-import { t3Kind, t3System } from "./mode_t3.js?v=54cbe4c1bb";
+import { t3Kind, t3System } from "./mode_t3.js?v=e1106021ce";
 import { p25Kind, p25TrunkKind, p25System } from "./mode_p25.js?v=ac0aa1161e";
 import { nxdnKind, nxdnScramblerKind } from "./mode_nxdn.js?v=2245f16057";
 import { amKind } from "./mode_am.js?v=5b91b69d99";

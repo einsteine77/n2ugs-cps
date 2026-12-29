@@ -6,7 +6,7 @@
 
 import * as iddb from "../iddb.js?v=c6bcec0b8c";
 import { LIMITS } from "../records.js?v=06530d204a";
-import { newContact } from "../model.js?v=ac5530a3b3";
+import { newContact } from "../model.js?v=c25a7cf76e";
 import { format } from "./radioid.js?v=fb00b0eb8e";
 import { foldLetters } from "../fields.js?v=ef48ae02ae";
 import { MAX_BYTES as MAP_MAX } from "../aprsmap.js?v=0083c0a843";

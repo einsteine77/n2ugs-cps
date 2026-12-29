@@ -5,18 +5,18 @@
 // written back to the radio. Everything runs in the page; the codeplug never leaves it unless the user puts it in a
 // bug report (report.js). The working codeplug is kept in this browser (IndexedDB) so a reload doesn't lose edits.
 
-import { openRrImport } from "./rrpart.js?v=09a1a0b78e";
+import { openRrImport } from "./rrpart.js?v=01c957fda7";
 import { w2RadioPart } from "./w2radio.js?v=3ef8edbed8";
-import { personalityTab } from "./kpg.js?v=6df764cfe5";
+import { personalityTab } from "./kpg.js?v=66f7e77a81";
 import { scanTab } from "./scan.js?v=475e9b1265";
-import { talkgroupsTab } from "./talkgroups.js?v=65e0abf0ad";
+import { talkgroupsTab } from "./talkgroups.js?v=0597a6f86f";
 import { isTalkgroup } from "../codeplug/contactfolders.js?v=02b1eb0c69";
 import { supportAfterSuccess } from "../support.js?v=441a5049a5";
 import { h, t, ROOT, HOME, button, notice, download, progressBar, num as fmtNum, date as fmtDate } from "../flasher/dom.js?v=404b7c358d";
 import { equal } from "../flasher/bytes.js?v=f8ce7ad275";
 import { SerialStream, serialSupported, serialApi, N2UGS_USB, browserErrorKey, knownRadioPort } from "../flasher/link.js?v=f4c1cf0b07";
 import { CodeplugImage, IDDB_HEADER, EDITOR_REGIONS } from "../codeplug/image.js?v=d97c37d829";
-import { decode, encode, empty, remove, validate, newChannel, newContact, numberAll, assignNumbers } from "../codeplug/model.js?v=ac5530a3b3";
+import { decode, encode, empty, remove, validate, newChannel, newContact, numberAll, assignNumbers } from "../codeplug/model.js?v=c25a7cf76e";
 import { LIMITS, decodeGeneral } from "../codeplug/records.js?v=06530d204a";
 import { BOOT_IMAGE_EDGE, packBootImage } from "../codeplug/bootimage.js?v=319e4f860d";
 import { CpsSerial, TransportError, estimate, keepIdentity, IDENTITY, iddbRanges } from "../codeplug/transport.js?v=a81f5b15e4";
@@ -24,7 +24,7 @@ import { FastError } from "../codeplug/fastlink.js?v=8947218acc";
 import { areaForWrite, KEYS, RECORD_KEYS, SIG_STEPS, SIG_HZ_MAX, SIG_HZ_UNIT, SIG_MS_MAX, recordValid, sameRecord } from "../codeplug/kv.js?v=6bc116ec2c";
 import { toSerial, CLICK_WAIT_MS } from "../flasher/netmode.js?v=5d423114fe";
 import { convert as convertDb, readHeader as dbHeader } from "../codeplug/iddb.js?v=c6bcec0b8c";
-import { convertIddb, iddbEnd } from "../codeplug/sources/output.js?v=23549fa03d";
+import { convertIddb, iddbEnd } from "../codeplug/sources/output.js?v=00115ce6ce";
 import { FakeCpsRadio } from "../codeplug/fakecps.js?v=ea724d3590";
 import { Grid } from "./grid.js?v=f47de724c8";
 import { History } from "./undo.js?v=8362f10ddb";
@@ -34,17 +34,17 @@ import { FIRE_MAX, QC2_GROUPS, newFireTone, playFire } from "../codeplug/fireton
 import { ID_RANGE_MAX, newIdRange } from "../codeplug/idranges.js?v=6ed59caae6";
 import { WX_ROOM_MAX, newWxRoom } from "../codeplug/wxrooms.js?v=9b094b5509";
 import { DTMF_DIGITS, DTMF_MS_MIN, DTMF_MS_MAX, emptyDtmf, dtmfDigitsOk, normDigits, newClearToken } from "../codeplug/dtmfsig.js";
-import { bulkColumns, columns, channelForm, formDialog, membersDialog, refLabel, parseAreaKey } from "./views.js?v=172c9be4d6";
-import { systemsTab, systemsShown, modeSettingsPart, keyringPart } from "./modesview.js?v=a67d004078";
+import { bulkColumns, columns, channelForm, formDialog, membersDialog, refLabel, parseAreaKey } from "./views.js?v=3fb6fd3439";
+import { systemsTab, systemsShown, modeSettingsPart, keyringPart } from "./modesview.js?v=1738d7beff";
 import { drawBootPreview, BOOT_PREVIEW_WIDTH, BOOT_PREVIEW_HEIGHT } from "./bootpreview.js?v=848f596ef3";
-import { syncModes, withoutSecrets, MODE_KEY } from "../codeplug/channelmodes.js?v=74448e6c53";
-import { openFile, saveBytes, secretFreeBytes, stockAesAreaForWrite, tftpBytes, datedName, FileError, imageFrom, saveDraft, loadDraft, clearDraft } from "./files.js?v=5bf6991f50";
+import { syncModes, withoutSecrets, MODE_KEY } from "../codeplug/channelmodes.js?v=2a8e2e7538";
+import { openFile, saveBytes, secretFreeBytes, stockAesAreaForWrite, tftpBytes, datedName, FileError, imageFrom, saveDraft, loadDraft, clearDraft } from "./files.js?v=abadf32da8";
 import { extensions } from "./extensions.js?v=5b14859727";
-import "./parts.js?v=a603324463";
+import "./parts.js?v=f27943e8b2";
 import { aprsMapTab } from "./aprsmappart.js?v=7c73a8e7c3";
 import * as diag from "../diag.js?v=bd3cd564e7";
 import { initReporting, reportedLine } from "../report.js?v=4c767cea88";
-import { initUsage, reportWrite } from "./usage.js?v=1f7b3b41bd";
+import { initUsage, reportWrite } from "./usage.js?v=ed1f918889";
 import { updateFor } from "../flasher/version.js?v=a4f08950fe";
 
 const CABLES = [0x0403, 0x1A86, 0x10C4, 0x067B].map((usbVendorId) => ({ usbVendorId }));
