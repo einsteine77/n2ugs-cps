@@ -24,6 +24,9 @@
 > - **Caller names on P25** (`CONFIG_P25_ALIAS`): the name some P25 radios send with a Phase I call is shown in place of
 >   the ID, on every Home style. **Talker alias** in a stored P25 channel's settings sends your radio name the same way, off
 >   by default. Ported from lyra XE1POC's firmware; tested with made-up calls, not on air.
+> - **Capacity Plus, listen only**: a single-site Motorola Capacity Plus system is followed from its rest channel. Set it up
+>   in the CPS (Systems > DMR Tier III Trunking > Motorola Capacity Plus). After W2WFP's radioworks, with fixes; tested
+>   with simulated signals, not on air.
 > - **Talkaround key**: a side key set to Talkaround (Settings > Keys) transmits on the repeater's output, direct, until
 >   you press it again or change channel; Home shows TA. Tested on the host, not on air.
 > - **ARC4 on P25** (`CONFIG_P25_ADP`): a stored P25 channel can use a 40-bit ARC4 (ADP) key from the CPS, to talk to older

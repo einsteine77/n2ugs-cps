@@ -1032,6 +1032,38 @@ code on each entry.
 
 Tests: `tests/host/t3CpTest.c`.
 
+## 13a. Capacity Plus (N2UGS fork)
+
+<!-- Capacity Plus engine: ported from W2WFP's radioworks, Copyright (c) 2026 The RadioFoundry Authors, MIT
+     (core/dmr/trunk/capplus.{h,c}). -->
+
+A single-site Motorola Capacity Plus system is followed **listen only**. System option `0x2000`
+(`T3_OPT_CAPACITY_PLUS`) marks it; with `0x4000` set too it is a Connect Plus system. The engine is
+`core/dmr/trunk/capplus.c`, held by the Tier III engine, which shows its state as its own (hunt, camped, follow). There
+is no public specification: the layouts are W2WFP's and SDRTrunk's readings of recorded systems.
+
+There is no control channel. Idle radios wait on the **rest channel**; a call starts there, and the rest channel moves
+to another repeater. Logical slot numbers (LSN) name a repeater and slot: repeater = (LSN + 1) / 2, slot 1 for an odd
+LSN, 2 for an even one.
+
+| Item | Capacity Plus |
+|---|---|
+| Channels | Each entry is a repeater, its LCN the repeater's number (1-8). Other LCNs aren't used. The control flag isn't needed |
+| Rest channel | Named by the CACH short LC (SLCO 15, octet 0x10, LSN in bits 12-8), by CSBKs with FID 0x10: preamble 0x3D (octet 7), site status 0x3E (octet 2), neighbors 0x3B (octet 2), and by a call's grant LC |
+| Site status | 7 activity octets a block, in up to 8 blocks per slot (octet 2: bit 7 first, bit 6 last, bit 5 slot). Two banks of a flag octet and a talkgroup octet per flag set; then an octet whose bit 7 announces two banks of private calls with 16-bit IDs. Blocks more than `CAP_STATUS_GAP_MS` (600 ms) apart, or naming different rest channels, aren't joined |
+| Voice LC | FID 0x10. FLCO 4 group grant: talkgroup in octet 5, rest LSN in octet 6, radio in octets 7-8. FLCO 7 private grant: target in octets 3-5. FLCO 0 and 3 (32 and 35 on a restricted access site): the ETSI layout. The call stack reads all of them as the ETSI LC they stand for (`cap_lc_std`), so a grant and its call are one call |
+| Hunt | Every repeater in turn, `CAP_DWELL_MS` (2.6 s) each: the beacon comes about every 2 s. It starts from the last rest channel's |
+| Camped | On the rest channel, both slots, moving with it. Its messages, and any idle or data burst in its color code, keep it there (a modem may report an unchanged short LC only once); nothing for `CAP_NOSIG_MS` (5 s): hunt, which ends on the same signs of life on that repeater |
+| Join | A header of a wanted call (the talkgroup filter of Tier III; the all-call is talkgroup 255; private calls to the radio's ID with the private option), on the slot it was heard on, or a wanted call in a site status |
+| Follow | Only voice on the call's slot in its color code is played and keeps the call. After a terminator the reply has `CAP_HANG_MS` (4 s); without one, `CAP_GAP_MS` (2.5 s) of silence ends it. Another call on the slot is followed if wanted, else the radio leaves: at once by its header, after two in a row by embedded LCs |
+| Again | A call left by silence isn't joined from a status for `CAP_REGRANT_MS` (2 s); one the user left, not while the site lists it. A new header is always taken |
+| Access | None: no transmission, PTT is refused |
+
+Not built: Linked Capacity Plus (several sites), transmitting. The caller is named by the contacts only, as on Connect
+Plus. Not yet heard on a real system.
+
+Tests: `tests/host/capPlusTest.c`, `test_t3_capacity_plus` in `tests/host/radioCoreTest.c`.
+
 ## 14. MDC-1200 unit names (N2UGS fork, GPL)
 
 <!-- Copyright (c) 2026 Jeremy Medinac N2UGS, GPL-3.0-or-later -->

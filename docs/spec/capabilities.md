@@ -56,6 +56,7 @@ areas and says nothing about menus, screens or keys: the UI is designed in `docs
 
 ## Not built
 
-- Trunking (Capacity Plus, Connect Plus, Tier III): not built.
+- Linked Capacity Plus and transmitting on Capacity Plus or Connect Plus: not built. Both are followed listen only
+  ([dmr-trunking.md](dmr-trunking.md) 13).
 - Encryption beyond Basic Privacy (ARC4, AES).
 - DTMF decode and stored DTMF codes ([radio-features.md](radio-features.md)).

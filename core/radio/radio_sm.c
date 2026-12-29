@@ -2162,13 +2162,13 @@ static void find_name(radio_sm_t *sm, uint32_t id, bool group, char *out)
 	find_name_in(sm, id, group, false, out);
 }
 
-// The name of a call's caller: on a Connect Plus system (SaiaNet) only the codeplug's contacts, not the DMR ID
+// The name of a call's caller: on a Connect Plus (SaiaNet) or Capacity Plus system only the codeplug's contacts, not the DMR ID
 // database, whose unit IDs are other systems' (GPL fork, N2UGS): the call is named by its talkgroup, RadioReference's
 static void find_caller(radio_sm_t *sm, uint32_t id, char *out)
 {
 	bool cp = false;
 #if CONFIG_DMR_TRUNK
-	cp = sm->t3_on && (t3s.cfg.opts & T3_OPT_CONNECT_PLUS) != 0;
+	cp = sm->t3_on && (t3s.cfg.opts & (T3_OPT_CONNECT_PLUS | T3_OPT_CAPACITY_PLUS)) != 0;
 #endif
 	find_name_in(sm, id, false, cp, out);
 }
@@ -2441,6 +2441,7 @@ static void dmr_configure(radio_sm_t *sm)
 	if (sm->t3_on) {
 		cfg.own_id = t3s.cfg.own_id;	// the system's ID: calls to it, and the source of ours
 		cfg.both_slots = sm->t3_both;
+		cfg.capplus = t3_ms_is_cap(&t3m);
 		cfg.recheck_headers = sm->t3_recheck && (t3s.cfg.opts & T3_OPT_LISTEN_ONLY);
 		// Digital monitor follows every grant (t3_monitor), not every burst: the call plays on its own slot and the
 		// system's color code, while the other slot carries another call
@@ -4026,12 +4027,54 @@ static void t3_send(radio_sm_t *sm, const t3_act_t *a, uint32_t now_ms)
 	radio_t3v.last_tx_ms = now_ms != 0 ? now_ms : 1;
 }
 
+// The RX tap on a Capacity Plus system: the engine takes the CSBKs and the calls' LCs, and only the followed call's
+// voice (and what comes with it, a PI header) goes on to the stack: any other call on the rest channel is not played
+static bool t3_tap_cap(radio_sm_t *sm, const dmr_burst_t *b, uint32_t now_ms)
+{
+	// Slot not known: on a call the one listened to; else none, a call's LSN being its slot's
+	uint8_t slot = (b->ts == 1 || b->ts == 2) ? (uint8_t)b->ts : sm->t3_both ? 0u : sm->view.ch.timeslot;
+	// Burst A carries no color code (dmr_call.c, cc_known)
+	uint8_t cc = b->kind == DMR_BURST_VOICE && b->voice_index % 6u == 0 ? sm->view.ch.color_code : b->cc;
+	bool header = b->kind == DMR_BURST_VOICE_LC_HEADER;
+	if (header || b->kind == DMR_BURST_VOICE || b->kind == DMR_BURST_TERMINATOR_LC) {
+		uint8_t full[DMR_LC_BYTES];
+		const uint8_t *lc = b->lc_valid ? b->lc : NULL;
+		bool sure = header && lc != NULL && b->crc_ok;
+		if (header && b->len >= DMR_LC_FULL_BYTES) {
+			// Some modems unmask the parity (dmr_call.c, rx_header_lc)
+			sure = dmr_lc_decode_full(b->payload, DMR_RS_MASK_VOICE_HEADER, full) >= 0 ||
+			       dmr_lc_decode_full(b->payload, 0, full) >= 0;
+			lc = sure ? full : NULL;
+		}
+		return !t3_ms_cap_burst(&t3m, now_ms, slot, cc, lc, sure, b->kind == DMR_BURST_TERMINATOR_LC);
+	}
+	if (b->crc_ok) {
+		t3_ms_cap_alive(&t3m, now_ms, slot != 0 ? slot : 1u, b->cc);
+	}
+	if (b->kind == DMR_BURST_CSBK && b->len >= T3_CSBK_BYTES) {
+		uint8_t d[T3_CSBK_BYTES];
+		memcpy(d, b->payload, sizeof(d));
+		if (!b->crc_ok && sm->t3_recheck) {
+			t3_crc_recover(d, T3_CRC_MASK_CSBK);	// as on Tier III: the channel accepts a restricted site's CRC
+		}
+		t3_ms_rx(&t3m, now_ms, slot != 0 ? slot : 1u, b->kind, b->cc, d);
+		radio_t3v.last_rx_op = b->payload[0] & 0x3Fu;
+		radio_t3v.last_rx_slot = slot;
+		radio_t3v.last_rx_ms = now_ms != 0 ? now_ms : 1;
+		return true;
+	}
+	return !(b->kind == DMR_BURST_PI_HEADER && t3m.state == T3_FOLLOW && slot == t3m.call.slot);
+}
+
 // The RX tap: control bursts to the engine, activity on the followed slot. Voice and the rest go on to the stack
 static bool t3_tap(const dmr_burst_t *b, uint32_t now_ms, void *ctx)
 {
 	radio_sm_t *sm = ctx;
 	if (!sm->t3_on) {
 		return false;
+	}
+	if (t3_ms_is_cap(&t3m)) {
+		return t3_tap_cap(sm, b, now_ms);
 	}
 	uint8_t slot = (b->ts == 1 || b->ts == 2) ? (uint8_t)b->ts : 0;
 	// TV_Inactive measures signal quality (6.6.2.3.2.9 a): every burst with a sync counts, a hang's idles included

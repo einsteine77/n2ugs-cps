@@ -429,6 +429,22 @@ In the Codeplug Editor ([Programming](04-programming.md#digital-modes-and-system
 
 A channel that is receive only in the editor stays receive only on the system: the radio listens and refuses PTT.
 
+### Capacity Plus
+
+A Motorola Capacity Plus system with one site can be listened to. It has no control channel: its radios wait on a rest
+channel that moves from repeater to repeater, and this radio moves with it. It never transmits there.
+
+1. On the **Systems** tab add a system of type DMR Tier III Trunking and tick **Motorola Capacity Plus**. Set its color
+   code. The network model, NET and category don't matter.
+2. Enter every repeater with its frequency, **Control** ticked. Its **LCN** is the repeater's number in the system, 1
+   to 8. The numbers must be the system's own: with a wrong one the radio goes to the wrong repeater for a call.
+3. Make a channel of the system as above. Its contact and RX group list are the talkgroups you hear, 1 to 254. **Follow
+   every talkgroup** hears them all.
+
+Home shows **Searching** until the radio finds the rest channel, up to a few seconds per repeater, then **Ready**.
+Encrypted calls need their key, as on any DMR channel. Systems with several linked sites (Linked Capacity Plus) aren't
+supported. This is new and has been tested with simulated signals only.
+
 ### On the air
 
 Select the channel. Home shows the system's name and what the radio is doing there, in place of slot and color code:

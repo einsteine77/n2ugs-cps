@@ -24,6 +24,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "config.h"
+#include "dmr/trunk/capplus.h"
 #include "dmr/trunk/t3_pdu.h"
 #include "dmr/trunk/t3_sys.h"
 #include "dmr/trunk/t3_plan.h"
@@ -59,6 +60,7 @@
 #define T3_OPT_KILL		0x0100	// accept an authenticated kill (6.4.10); the radio core keeps it in the settings (t3_kill)
 #define T3_OPT_NO_ROAM		0x0200	// stay on a TSCC whatever its signal: no Vote Now sampling, no leaving a weak one
 #define T3_OPT_STUN		0x0400	// accept a stun or revive (6.4.9): authenticated first with K, else as sent
+#define T3_OPT_CAPACITY_PLUS	0x2000	// a Motorola Capacity Plus site, followed listen only (capplus.h)
 #define T3_OPT_CONNECT_PLUS	0x4000	// a Motorola Connect Plus site, followed listen only (cp_pdu.h; GPL)
 
 // Timers and limits (TS 102 361-4 Annex A ranges in the comments). Fixed, but for the few t3_cfg_t overrides
@@ -505,6 +507,7 @@ typedef struct {
 	uint8_t cp_seen;	// control-channel CSBKs heard on the candidate being hunted
 	uint32_t cp_voice_ms;	// last voice burst on the followed slot
 	uint32_t cp_end_ms;	// terminator heard on the followed slot (0 none since the last voice)
+	cap_ms_t cap;		// Capacity Plus (T3_OPT_CAPACITY_PLUS): its engine; the state above mirrors it
 } t3_ms_t;
 
 void t3_ms_start(t3_ms_t *ms, const t3_cfg_t *cfg, uint32_t now);
@@ -520,6 +523,11 @@ void t3_ms_call_burst(t3_ms_t *ms, uint32_t now, uint8_t slot, uint8_t cc);
 #define T3_CPB_VOICE	1	// a voice burst or voice LC header
 #define T3_CPB_END	2	// a terminator with LC
 void t3_ms_cp_burst(t3_ms_t *ms, uint32_t now, uint8_t slot, uint8_t cc, uint8_t cls);
+// Capacity Plus: whether the system is one, and every burst of a call heard, with what LC it carried (NULL: none; sure: a
+// header's, Reed-Solomon checked). True: the burst is the followed call's, to be played; any other is not
+bool t3_ms_is_cap(const t3_ms_t *ms);
+bool t3_ms_cap_burst(t3_ms_t *ms, uint32_t now, uint8_t slot, uint8_t cc, const uint8_t *lc, bool sure, bool end);
+void t3_ms_cap_alive(t3_ms_t *ms, uint32_t now, uint8_t slot, uint8_t cc);	// ... every other burst
 // The radio's report on the last burst list the engine handed it (T3_ACT_SEND): sent (ok), or dropped. Optional; a
 // random access burst's answer window (NRand_Wait) then runs from the burst on air, not from the hand-over
 void t3_ms_sent(t3_ms_t *ms, uint32_t now, bool ok);

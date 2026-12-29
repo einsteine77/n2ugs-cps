@@ -145,6 +145,9 @@ typedef struct {
 	// takes calls on ts only; the other slot reaches the RX tap (dmr_call_set_rx_tap)
 	bool recheck_headers;
 	bool both_slots;
+	// A Motorola Capacity Plus system (core/dmr/trunk/capplus.h): its voice LCs (FID 0x10) are read as the ETSI ones
+	// they stand for
+	bool capplus;
 } dmr_call_config_t;
 
 // Caller info for the UI

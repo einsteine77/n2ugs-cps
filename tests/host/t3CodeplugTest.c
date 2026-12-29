@@ -192,6 +192,17 @@ static void test_load(void)
 	put32(&v[4], 0x01000000);
 	CHECK(codeplug_kv_set(SYS(1), v, sizeof v));
 	CHECK(radio_t3_load(1, &s) && s.cfg.own_id == 0);
+	// Capacity Plus: listen only whatever the header says, none of Tier III's options, and every channel whose LCN is a
+	// repeater's number (1-8) is hunted, marked as a control channel or not, in the system's color code
+	sys_rec(v, "Cap", TX, T3_OPT_CAPACITY_PLUS | T3_OPT_PRIVATE | T3_OPT_STUN | T3_OPT_REG_TG | T3_OPT_LEARN_SYSCODE |
+		0x1000, 0, 0);
+	CHECK(codeplug_kv_set(SYS(4), v, sizeof v));
+	chan(ENTRY(10), 4, false, 20, 450012500, 455012500);
+	CHECK(!radio_t3_usable(4));
+	chan(ENTRY(11), 4, false, 2, 461337500, 461237500);
+	CHECK(radio_t3_usable(4) && radio_t3_load(4, &s));
+	CHECK(s.cfg.opts == (T3_OPT_CAPACITY_PLUS | T3_OPT_PRIVATE | T3_OPT_LISTEN_ONLY | T3_OPT_NO_ROAM) && !s.ip_gw);
+	CHECK(s.nchans == 2 && s.cfg.nctrl == 1 && s.cfg.ctrl[0].lcn == 2 && s.chans[1].cc == 2);
 	CHECK(sim_flash_violations() == 0);
 }
 

@@ -12522,6 +12522,101 @@ static void test_t3_cp_caller_names(void)
 	CHECK(cp[0] == '\0');
 }
 
+// Capacity Plus on the radio: camped on the rest channel, a call of the channel's talkgroup from its header, whose LC
+// (a grant, FLCO 4) and the voice's (FLCO 0) are one group call; another talkgroup's isn't played; the rest channel
+// followed to its next repeater; PTT refused; the caller named by the contacts only
+#define CAP_RX2_HZ	(T3_RX_HZ + 500000u)
+static void cap_slc(uint8_t lsn)
+{
+	uint32_t w = 0x0F100008u | ((uint32_t)lsn << 8);
+	sim_short_lc(w, dmrShortLcCrc8(w));
+	run(60);
+}
+
+static void cap_burst(bool header, uint8_t index, const uint8_t lc[9], uint8_t ts)
+{
+	dmr_burst_t b;
+	memset(&b, 0, sizeof(b));
+	b.kind = header ? DMR_BURST_VOICE_LC_HEADER : DMR_BURST_VOICE;
+	b.sync = header || index == 0 ? DMR_SYNC_BS : DMR_SYNC_NONE;
+	b.voice_index = index;
+	b.cc = header || index != 0 ? 2 : 13;		// burst A: a junk color code
+	b.ts = (int8_t)ts;
+	b.crc_ok = true;
+	b.in_step = true;
+	b.len = 27;
+	if (header) {
+		b.len = 12;
+		dmr_lc_encode_full(lc, DMR_RS_MASK_VOICE_HEADER, b.payload);
+	} else {
+		for (int f = 0; f < 3; f++) {
+			memcpy(&b.payload[f * 9], dmr_ambe_silence, 9);
+		}
+		if (index == 5) {
+			b.lc_valid = true;
+			memcpy(b.lc, lc, 9);
+		}
+	}
+	sim_rx(&b);
+	run(60);
+}
+
+static uint32_t cap_calls(void)
+{
+	dmr_call_stats_t cs;
+	dmr_call_get_stats(&cs);
+	return cs.rx_calls;
+}
+
+static void test_t3_capacity_plus(void)
+{
+	t3_cp_zone(T3_OPT_CAPACITY_PLUS, 0, 0, NULL);
+	uint8_t c[CODEPLUG_SYS_ENTRY_HDR + 11] = { 0, CODEPLUG_ENTRY_CHANNEL, CODEPLUG_GROUP_NONE, 0, 2, 0 };
+	for (int i = 0; i < 4; i++) {
+		c[6 + i] = c[10 + i] = (uint8_t)(CAP_RX2_HZ >> (8 * i));
+	}
+	c[14] = 2;
+	kv_t3_set((uint16_t)(CODEPLUG_KEY_SYS_CHAN + 0x40), c, sizeof(c));
+	req(RREQ_ZONE, 2);			// "Ops A": TG 201
+	run(200);
+	CHECK(radio_t3v.on && radio_t3v.state == T3_HUNT && hw.rx_hz == T3_RX_HZ);
+	cap_slc(1);
+	CHECK(radio_t3v.state == T3_CAMPED);
+	unsigned air = sim.air_count, calls = cap_calls();
+
+	// TG 77's: not played
+	uint8_t x[9] = { 4, 0x10, 0, 0, 0, 77, 1, 0x12, 0x34 };
+	cap_burst(true, 0, x, 1);
+	for (uint8_t i = 0; i < 6; i++) {
+		cap_burst(false, i, x, 1);
+	}
+	CHECK(radio_t3v.state == T3_CAMPED && cap_calls() == calls && sm.view.state != RS_RX);
+
+	// TG 201's, on slot 2; the rest channel goes to repeater 2
+	uint8_t g[9] = { 4, 0x10, 0, 0, 0, 201, 3, 0x12, 0x34 };
+	uint8_t v[9] = { 0, 0x10, 0, 0, 0, 201, 0, 0x12, 0x34 };
+	cap_burst(true, 0, g, 2);
+	cap_burst(true, 0, g, 2);
+	const radio_dmr_view_t *d = &sm.view.dmr;
+	CHECK(radio_t3v.state == T3_FOLLOW && hw.rx_hz == T3_RX_HZ && sm.view.ch.timeslot == 2);
+	for (int n = 0; n < 4; n++) {
+		for (uint8_t i = 0; i < 6; i++) {
+			cap_burst(false, i, v, 2);
+		}
+		CHECK(d->call.group && d->call.dst == 201 && d->call.src == 0x1234 && d->call.src_name[0] == '\0');
+		CHECK(sm.view.state == RS_RX);
+	}
+	CHECK(cap_calls() == calls + 1);
+	req(RREQ_PTT, 1);
+	run(300);
+	req(RREQ_PTT, 0);
+	run(100);
+	CHECK(sim.air_count == air && sm.view.state != RS_TX);
+	run(3500);
+	CHECK(radio_t3v.state == T3_CAMPED && hw.rx_hz == CAP_RX2_HZ);
+	t3_cp_done();
+}
+
 // The cancel of an emergency alarm goes to the system that took it (another system's IDs are another network's): the
 // emergency ended on another system, the cancel waits until the radio is back on the alarm's
 static void test_t3_emergency_other_system(void)
@@ -14816,6 +14911,7 @@ int main(int argc, char **argv)
 	test_t3_emergency_other_system();
 	test_t3_cp_caller_names();
 #endif
+	test_t3_capacity_plus();
 	test_t3_broadcast();
 	test_t3_als();
 	test_t3_stun();

@@ -16,7 +16,8 @@ _Static_assert(RADIO_T3_SYSTEMS == CODEPLUG_SYSTEMS_RUN, "an imported system lan
 // system code takes effect only while the system runs listen only (t3_channel): a radio never registers on a system
 // it only heard
 #define CP_OPTS		(T3_OPT_ALLCALL | T3_OPT_EMERGENCY_ANY | T3_OPT_MONITOR | T3_OPT_LEARN_SYSCODE | T3_OPT_PRIVATE | \
-			 T3_OPT_REG_TG | T3_OPT_ALS | T3_OPT_KILL | T3_OPT_NO_ROAM | T3_OPT_STUN | T3_OPT_CONNECT_PLUS)
+			 T3_OPT_REG_TG | T3_OPT_ALS | T3_OPT_KILL | T3_OPT_NO_ROAM | T3_OPT_STUN | T3_OPT_CONNECT_PLUS | \
+			 T3_OPT_CAPACITY_PLUS)
 #define OPT_IP_GW	0x1000u		// off-net IP through the system's IP gateway (the radio core's, not the engine's)
 
 // The type's block (1): the fields up to the site count, then the sites
@@ -26,6 +27,15 @@ _Static_assert(RADIO_T3_SYSTEMS == CODEPLUG_SYSTEMS_RUN, "an imported system lan
 #define PLAN_NO_LEARN	0x02u
 #define CHAN_BODY	11u		// a system channel's body (2): LCN, MS receive Hz, MS transmit Hz, color code
 #define KEY_LEN		16u
+
+// A Capacity Plus system: every channel whose LCN is a repeater's number is a rest channel candidate, marked as a
+// control channel or not (both options set: Connect Plus)
+static bool is_cap(uint16_t opts)
+{
+	return (opts & (T3_OPT_CAPACITY_PLUS | T3_OPT_CONNECT_PLUS)) == T3_OPT_CAPACITY_PLUS;
+}
+
+static bool cap_repeater(uint16_t lcn, uint32_t rx_hz) { return lcn >= 1 && lcn <= CAP_REP_MAX && rx_hz != 0; }
 
 static uint16_t rd16(const uint8_t *p) { return (uint16_t)(p[0] | (p[1] << 8)); }
 static uint32_t rd32(const uint8_t *p) { return (uint32_t)rd16(p) | ((uint32_t)rd16(p + 2) << 16); }
@@ -90,7 +100,13 @@ bool radio_t3_load(uint8_t n, radio_t3_setup_t *s)
 		c->opts |= T3_OPT_LISTEN_ONLY;
 		c->opts &= (uint16_t)~T3_OPT_LEARN_SYSCODE;
 	}
-	s->ip_gw = (opts & OPT_IP_GW) != 0;
+	bool cap = is_cap(c->opts);
+	if (cap) {
+		// Capacity Plus likewise, and none of Tier III's registration, commands or roaming
+		c->opts &= T3_OPT_CAPACITY_PLUS | T3_OPT_MONITOR | T3_OPT_PRIVATE | T3_OPT_ALLCALL;
+		c->opts |= T3_OPT_LISTEN_ONLY | T3_OPT_NO_ROAM;
+	}
+	s->ip_gw = !cap && (opts & OPT_IP_GW) != 0;
 	s->allcall = (opts & T3_OPT_ALLCALL) != 0;
 	c->own_id = h.own_id <= CODEPLUG_DMR_ID_MAX ? h.own_id : 0;
 	s->fb_hold_s = v[7];
@@ -140,8 +156,11 @@ bool radio_t3_load(uint8_t n, radio_t3_setup_t *s)
 			continue;
 		}
 		t3_chan_t ch = { .lcn = rd16(&r[0]), .rx_hz = rd32(&r[2]), .tx_hz = rd32(&r[6]), .cc = r[10] };
+		if (cap && ch.cc == T3_CC_ANY) {
+			ch.cc = s->cc;
+		}
 		s->chans[s->nchans++] = ch;
-		if ((e.flags & CODEPLUG_ENTRY_CONTROL) != 0 && c->nctrl < T3_CTRL_MAX) {
+		if ((cap ? cap_repeater(ch.lcn, ch.rx_hz) : (e.flags & CODEPLUG_ENTRY_CONTROL) != 0) && c->nctrl < T3_CTRL_MAX) {
 			c->ctrl[c->nctrl++] = ch;
 		}
 	}
@@ -152,23 +171,24 @@ bool radio_t3_load(uint8_t n, radio_t3_setup_t *s)
 // The checks of radio_t3_load without its buffer: the record, the key if one is needed, a control channel
 static bool usable(uint8_t n)
 {
-	uint8_t v[CODEPLUG_SYS_HDR], k[KEY_LEN];
+	uint8_t v[CODEPLUG_SYS_HDR + 7u], k[KEY_LEN];	// the block to its options
 	codeplug_system_t h;
-	if (sys_read(n, &h, v, 0) < (int)BLOCK_MIN) {
+	if (sys_read(n, &h, v, 7) < (int)BLOCK_MIN) {
 		return false;
 	}
+	bool cap = is_cap(rd16(&v[5]));
 	if ((h.flags & CODEPLUG_SYS_NEEDS_KEY) != 0 && codeplug_system_secret(n, k, sizeof k) < (int)KEY_LEN) {
 		return false;
 	}
 	// Among the channels radio_t3_load takes: a control channel past them is never hunted on
 	codeplug_sys_entry_t e;
 	int at = -1;
-	uint8_t chans = 0;
-	while (chans < RADIO_T3_CHANS && codeplug_sys_entry_next(&at, n, CODEPLUG_ENTRY_CHANNEL, &e, k, 0) >= 0) {
+	uint8_t chans = 0, r[6];	// an entry's LCN and receive frequency
+	while (chans < RADIO_T3_CHANS && codeplug_sys_entry_next(&at, n, CODEPLUG_ENTRY_CHANNEL, &e, r, sizeof r) >= 0) {
 		if (e.len < CHAN_BODY) {
 			continue;
 		}
-		if ((e.flags & CODEPLUG_ENTRY_CONTROL) != 0) {
+		if (cap ? cap_repeater(rd16(&r[0]), rd32(&r[2])) : (e.flags & CODEPLUG_ENTRY_CONTROL) != 0) {
 			return true;
 		}
 		chans++;

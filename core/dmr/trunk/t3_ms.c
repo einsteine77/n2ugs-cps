@@ -15,6 +15,11 @@ static bool is_cp(const t3_ms_t *ms)
 	return (ms->cfg->opts & T3_OPT_CONNECT_PLUS) != 0;
 }
 
+bool t3_ms_is_cap(const t3_ms_t *ms)
+{
+	return ms->cfg != NULL && (ms->cfg->opts & (T3_OPT_CAPACITY_PLUS | T3_OPT_CONNECT_PLUS)) == T3_OPT_CAPACITY_PLUS;
+}
+
 static bool since(uint32_t now, uint32_t t, uint32_t ms)
 {
 	return (uint32_t)(now - t) >= ms;
@@ -269,6 +274,8 @@ static void enter_hunt(t3_ms_t *ms, uint32_t now, bool retry)
 
 // ---- Start, stop ----
 
+static void cap_begin(t3_ms_t *ms, uint32_t now);
+
 void t3_ms_start(t3_ms_t *ms, const t3_cfg_t *cfg, uint32_t now)
 {
 	memset(ms, 0, sizeof(*ms));
@@ -277,6 +284,10 @@ void t3_ms_start(t3_ms_t *ms, const t3_cfg_t *cfg, uint32_t now)
 	ms->reg = T3_REG_UNKNOWN;
 	ms->rnd = cfg->seed != 0 ? cfg->seed : (cfg->own_id ^ (now * 2654435761u)) | 1u;
 	t3_learn_clear(&ms->learned);
+	if (t3_ms_is_cap(ms)) {
+		cap_begin(ms, now);
+		return;
+	}
 	enter_hunt(ms, now, false);
 }
 
@@ -2311,6 +2322,114 @@ static void udt_rx(t3_ms_t *ms, uint32_t now, uint8_t slot, uint8_t dt, const ui
 	}
 }
 
+// ---- Capacity Plus (listen only) ----
+
+// The engine is capplus.c. Here: its settings from the system's, and its state shown as this engine's, which the radio
+// core reads: the rest channel as the TSCC, the call followed as a grant's. A repeater's number is its channel's LCN
+static const t3_chan_t *cap_chan(const t3_ms_t *ms, uint8_t rep)
+{
+	const t3_plan_t *p = &ms->cfg->plan;
+	for (uint16_t i = 0; p->table != NULL && i < p->ntable; i++) {
+		if (p->table[i].lcn == rep && p->table[i].rx_hz != 0) {
+			return &p->table[i];
+		}
+	}
+	return NULL;
+}
+
+static bool cap_wants(const void *ctx, uint32_t tg)
+{
+	const t3_ms_t *ms = ctx;
+	// 255 is its all-call: the 24-bit all-call ID cut to a talkgroup's 8 bits
+	return (tg == 0xFFu && (ms->cfg->opts & T3_OPT_ALLCALL) != 0) || t3_ms_wants_group(ms, tg, false);
+}
+
+// Its state as this engine's. Called after everything that may change it
+static void cap_mirror(t3_ms_t *ms)
+{
+	const cap_ms_t *c = &ms->cap;
+	const t3_chan_t *rest = c->rest != 0 ? cap_chan(ms, (uint8_t)((c->rest + 1u) / 2u)) : NULL;
+	ms->state = c->state == CAP_CALL ? T3_FOLLOW : c->state == CAP_REST ? T3_CAMPED : T3_HUNT;
+	ms->confirmed = c->state != CAP_HUNT;
+	if (rest != NULL) {
+		ms->tscc = *rest;
+	}
+	ms->last_valid_ms = c->last_ms;
+	ms->reg = c->state == CAP_HUNT ? T3_REG_UNKNOWN : T3_REG_NOT_NEEDED;
+	ms->st.grants = ms->st.followed = c->calls;
+	ms->st.unmapped = c->unmapped;
+	ms->st.returns = c->returns;
+	ms->st.hunts = c->hunts;
+	if (c->state == CAP_CALL) {
+		const t3_chan_t *at = cap_chan(ms, (uint8_t)((c->call.lsn + 1u) / 2u));
+		memset(&ms->call, 0, sizeof(ms->call));
+		ms->call.op = c->call.group ? T3_OP_TV_GRANT : T3_OP_PV_GRANT;
+		ms->call.dst = c->call.dst;
+		ms->call.src = c->call.src;
+		ms->call.group = c->call.group;
+		ms->call.slot = c->call.slot;
+		ms->call.start_ms = c->call_ms;
+		if (at != NULL) {
+			ms->call.chan = *at;
+		}
+	}
+}
+
+static void cap_begin(t3_ms_t *ms, uint32_t now)
+{
+	cap_cfg_t c;
+	memset(&c, 0, sizeof(c));
+	for (uint8_t rep = 1; rep <= CAP_REP_MAX; rep++) {
+		const t3_chan_t *ch = cap_chan(ms, rep);
+		if (ch != NULL) {
+			c.have |= (uint8_t)(1u << (rep - 1u));
+			c.cc[rep - 1u] = ch->cc;
+		}
+	}
+	c.opts = (ms->cfg->opts & T3_OPT_PRIVATE) != 0 ? CAP_OPT_PRIVATE : 0u;
+	c.own_id = ms->cfg->own_id;
+	c.wants = cap_wants;
+	c.ctx = ms;
+	cap_ms_start(&ms->cap, &c, now);
+	cap_mirror(ms);
+}
+
+static bool cap_poll(t3_ms_t *ms, uint32_t now, t3_act_t *act)
+{
+	uint8_t rep, slot;
+	bool move = cap_ms_poll(&ms->cap, now, &rep, &slot);
+	const t3_chan_t *c = move ? cap_chan(ms, rep) : NULL;
+	cap_mirror(ms);
+	if (c == NULL) {
+		return false;
+	}
+	tune(ms, now, c, slot, slot != 0);
+	*act = ms->q[0];
+	ms->nq = 0;
+	return true;
+}
+
+bool t3_ms_cap_burst(t3_ms_t *ms, uint32_t now, uint8_t slot, uint8_t cc, const uint8_t *lc, bool sure, bool end)
+{
+	if (!t3_ms_is_cap(ms) || ms->state == T3_OFF || ms->killed) {
+		return false;
+	}
+	if (lc != NULL && !end) {
+		cap_ms_lc(&ms->cap, now, slot, cc, lc, sure);
+	}
+	cap_ms_voice(&ms->cap, now, slot, cc, end);
+	cap_mirror(ms);
+	return cap_ms_plays(&ms->cap, now, slot, cc);
+}
+
+void t3_ms_cap_alive(t3_ms_t *ms, uint32_t now, uint8_t slot, uint8_t cc)
+{
+	if (t3_ms_is_cap(ms) && ms->state != T3_OFF && !ms->killed) {
+		cap_ms_alive(&ms->cap, now, slot, cc);
+		cap_mirror(ms);
+	}
+}
+
 // ---- Connect Plus (listen only) ----
 
 // A Connect Plus site has no Aloha: the hunt camps on a candidate once it has heard T3_CP_CONFIRM_N control channel
@@ -2423,6 +2542,19 @@ void t3_ms_cp_burst(t3_ms_t *ms, uint32_t now, uint8_t slot, uint8_t cc, uint8_t
 
 void t3_ms_rx(t3_ms_t *ms, uint32_t now, uint8_t slot, uint8_t dt, uint8_t cc, const uint8_t d[T3_CSBK_BYTES])
 {
+	if (t3_ms_is_cap(ms)) {
+		if (ms->state == T3_OFF || ms->killed || dt != T3_DT_CSBK) {
+			return;
+		}
+		if (!t3_crc_ok(d, T3_CRC_MASK_CSBK)) {
+			ms->st.crc_bad++;
+			return;
+		}
+		ms->st.csbk++;
+		cap_ms_csbk(&ms->cap, now, slot, cc, d);
+		cap_mirror(ms);
+		return;
+	}
 	// Killed (6.4.10): nothing heard, nothing answered
 	if (ms->killed || ms->state == T3_OFF || slot < 1 || slot > 2 || !since(now, ms->tuned_ms, T3_SETTLE_MS)) {
 		return;
@@ -2491,6 +2623,13 @@ void t3_ms_rx(t3_ms_t *ms, uint32_t now, uint8_t slot, uint8_t dt, uint8_t cc, c
 
 void t3_ms_slc(t3_ms_t *ms, uint32_t now, uint32_t slc)
 {
+	if (t3_ms_is_cap(ms)) {
+		if (ms->state != T3_OFF && !ms->killed) {
+			cap_ms_slc(&ms->cap, now, slc);
+			cap_mirror(ms);
+		}
+		return;
+	}
 	if (is_cp(ms)) {
 		cp_slc(ms, now, slc);
 		return;
@@ -2599,8 +2738,8 @@ void t3_ms_sent(t3_ms_t *ms, uint32_t now, bool ok)
 
 void t3_ms_activity(t3_ms_t *ms, uint32_t now, uint8_t slot)
 {
-	if (is_cp(ms)) {
-		return;		// Connect Plus: t3_ms_cp_burst, where only voice keeps a call
+	if (is_cp(ms) || t3_ms_is_cap(ms)) {
+		return;		// Connect Plus, Capacity Plus: t3_ms_cp_burst, t3_ms_cap_burst, where only voice keeps a call
 	}
 	if (ms->state == T3_FOLLOW && slot == ms->call.slot && since(now, ms->tuned_ms, T3_SETTLE_MS)) {
 		ms->last_act_ms = now;
@@ -2613,8 +2752,8 @@ void t3_ms_activity(t3_ms_t *ms, uint32_t now, uint8_t slot)
 // they alone say so
 void t3_ms_call_burst(t3_ms_t *ms, uint32_t now, uint8_t slot, uint8_t cc)
 {
-	if (is_cp(ms)) {
-		return;		// no composite control channel on Connect Plus
+	if (is_cp(ms) || t3_ms_is_cap(ms)) {
+		return;		// no composite control channel on Connect Plus or Capacity Plus
 	}
 	if (ms->state != T3_CAMPED || ms->vote.on || !ms->confirmed || ms->slc_here || slot < 1 || slot > 2 ||
 	    !(ms->tscc_slots & (1u << (slot - 1u))) || !cc_ok(ms, cc) || !since(now, ms->tuned_ms, T3_SETTLE_MS)) {
@@ -2629,6 +2768,9 @@ void t3_ms_call_burst(t3_ms_t *ms, uint32_t now, uint8_t slot, uint8_t cc)
 
 bool t3_ms_poll(t3_ms_t *ms, uint32_t now, t3_act_t *act)
 {
+	if (ms->state != T3_OFF && t3_ms_is_cap(ms)) {
+		return cap_poll(ms, now, act);
+	}
 	switch (ms->state) {
 	case T3_OFF:
 		break;
@@ -2996,6 +3138,11 @@ void t3_ms_data_heard(t3_ms_t *ms, uint32_t now)
 void t3_ms_end_call(t3_ms_t *ms, uint32_t now)
 {
 	if (ms->state != T3_FOLLOW) {
+		return;
+	}
+	if (t3_ms_is_cap(ms)) {
+		cap_ms_leave(&ms->cap, now);
+		cap_mirror(ms);
 		return;
 	}
 	if (may_send(ms) && (ms->call.ours || !ms->call.group)) {

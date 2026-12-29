@@ -16,6 +16,9 @@
 #include "dmr/ambe/ambeFec.h"
 #define SFR_DUALPATH_DEPTH	3	// bursts held: the repeat of the first comes 90 ms later, after the talker's next
 #endif
+#if CONFIG_DMR_TRUNK
+#include "dmr/trunk/capplus.h"
+#endif
 #include "dmr/dmrAes.h"
 #define DMR_AES_ON	(CONFIG_AIR_AES && CONFIG_DMR_PRIVACY)	// MI-based voice privacy
 #if DMR_AES_ON
@@ -1213,8 +1216,15 @@ static void rx_pi_header(const dmr_burst_t *b, uint32_t now)
 static bool rx_header_lc(const dmr_burst_t *b, uint8_t mask, uint8_t lc[DMR_LC_BYTES])
 {
 	// The LC from the burst's own info bits (the modem's LC buffer may still hold the previous call, gotcha 1.4)
-	if (b->len >= DMR_LC_FULL_BYTES)
-		return dmr_lc_decode_full(b->payload, mask, lc) >= 0 || dmr_lc_decode_full(b->payload, 0, lc) >= 0;
+	if (b->len >= DMR_LC_FULL_BYTES) {
+		if (dmr_lc_decode_full(b->payload, mask, lc) < 0 && dmr_lc_decode_full(b->payload, 0, lc) < 0)
+			return false;
+#if CONFIG_DMR_TRUNK
+		if (s.cfg.capplus)
+			cap_lc_std(lc);
+#endif
+		return true;
+	}
 	if (b->lc_valid && b->crc_ok) {
 		memcpy(lc, b->lc, DMR_LC_BYTES);
 		return true;
@@ -1261,6 +1271,16 @@ static void rx_burst(const dmr_burst_t *b, uint32_t now, uint32_t slot)
 	}
 	if (s.rx_tap && s.rx_tap(b, now, s.rx_tap_ctx))
 		return;
+#if CONFIG_DMR_TRUNK
+	// A Capacity Plus call's LCs (its grant, then its continuation) as the one ETSI LC they stand for: one call, and
+	// not a talker alias block, whose number the grant's opcode is
+	dmr_burst_t std;
+	if (s.cfg.capplus && b->lc_valid) {
+		std = *b;
+		cap_lc_std(std.lc);
+		b = &std;
+	}
+#endif
 	bool slot_known = ts_known(b);
 
 	if (slot_known && b->sync != DMR_SYNC_MS) {
@@ -2273,7 +2293,7 @@ void dmr_call_configure(const dmr_call_config_t *cfg)
 			 cfg->access != s.cfg.access ||
 			 cfg->own_id != s.cfg.own_id || cfg->sfr_user != s.cfg.sfr_user || cfg->tx_sync != s.cfg.tx_sync ||
 			 cfg->rx_sync != s.cfg.rx_sync || cfg->sfr_rx != s.cfg.sfr_rx || cfg->cc2 != s.cfg.cc2 ||
-			 cfg->both_slots != s.cfg.both_slots;
+			 cfg->both_slots != s.cfg.both_slots || cfg->capplus != s.cfg.capplus;
 	// Digital monitor on or off widens or narrows what the modem passes, on the same channel: the call being heard
 	// and the reply window stay (a call heard as not ours plays at once, rx_recheck)
 	bool filter_change = cfg->recheck_headers != s.cfg.recheck_headers ||
