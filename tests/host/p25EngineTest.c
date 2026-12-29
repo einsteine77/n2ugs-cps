@@ -684,6 +684,89 @@ static void testAdp(void)
 }
 #endif
 
+#if CONFIG_P25_TRUNK && CONFIG_AIR_AES
+// A trunked channel's receiver holds a list of keys: each call plays with the one its algorithm and key id name
+static void testKeyList(void)
+{
+	static p25_key_t keys[3];
+	p25_engine_cfg_t tx = { .rx_nac = 0x293, .tx_nac = 0x293, .unit_id = 1001, .silence = silence,
+				.tx_lc = { .lcf = P25_LCF_GROUP, .tgid = 77 }, .enc_key = keyA,
+				.enc_alg = P25_ALGID_AES256, .enc_kid = 5, .enc_tx = true };
+	p25_engine_cfg_t rx = { .rx_nac = 0x293, .tx_nac = 0x293, .unit_id = 2002, .silence = silence, .trunk = true,
+				.rx_keys = keys, .rx_nkeys = 3 };
+
+	for (uint8_t i = 0; i < AES256_KEY_BYTES; i++) {
+		keyA[i] = (uint8_t)(i * 7 + 3);
+		keyB[i] = (uint8_t)(i * 11 + 1);
+	}
+	keys[0] = (p25_key_t){ .kid = 5, .alg = P25_ALGID_DES_OFB };
+	keys[1] = (p25_key_t){ .kid = 9, .alg = P25_ALGID_AES256 };
+	keys[2] = (p25_key_t){ .kid = 5, .alg = P25_ALGID_AES256 };
+	memcpy(keys[1].key, keyB, sizeof keyB);
+	memcpy(keys[2].key, keyA, sizeof keyA);
+
+	begin(0, &tx, &hooks_aes);
+	begin(1, &rx, &hooks);
+	over(60, 0, 0);
+	CHECK(r[1].call.have_key && r[1].call.decrypt && r[1].call.kid == 5, "list: the key of id 5");
+	CHECK(heard_in_order() == r[0].enc_made && r[0].enc_made > 50, "list: heard as sent");
+	// The next call names the other key: the same receiver changes to it. Its set-up set again meanwhile (a retune)
+	// leaves the key in use alone
+	uint16_t before = r[1].nvoice;
+	tx.enc_key = keyB;
+	tx.enc_kid = 9;
+	begin(0, &tx, &hooks_aes);
+	p25_engine_set(&r[1].e, &rx);
+	over(60, 0, 0);
+	CHECK(r[1].call.decrypt && r[1].call.kid == 9 && r[1].nvoice > before + 50, "list: the next call's key");
+	uint16_t same = 0;
+	for (uint16_t i = before; i < r[1].nvoice; i++)
+		for (uint16_t k = 0; k < r[0].enc_made; k++)
+			if (!voice_memcmp(r[1].voice[i], r[0].enc[k], P25_IMBE_BYTES)) {
+				same++;
+				break;
+			}
+	CHECK(same >= 50, "list: the next call heard as sent: %u", same);
+	// A key id we lack, and a list without that algorithm: silent
+	tx.enc_kid = 6;
+	begin(0, &tx, &hooks_aes);
+	begin(1, &rx, &hooks);
+	over(40, 0, 0);
+	CHECK(r[1].starts == 0 && r[1].nvoice == 0 && !r[1].call.have_key, "list: a key id not held is silent");
+	tx.enc_kid = 5;
+	rx.rx_nkeys = 1;
+	begin(0, &tx, &hooks_aes);
+	begin(1, &rx, &hooks);
+	over(40, 0, 0);
+	CHECK(r[1].starts == 0 && r[1].nvoice == 0 && !r[1].call.have_key, "list: the same id of another algorithm is silent");
+	// A clear call plays with a list too
+	rx.rx_nkeys = 3;
+	tx.enc_tx = false;
+	begin(0, &tx, &hooks_aes);
+	begin(1, &rx, &hooks);
+	over(30, 0, 0);
+	CHECK(r[1].call.algid == P25_ALGID_CLEAR && heard_in_order() == r[0].enc_made && r[0].enc_made > 0, "list: a clear call");
+	// Entered without the header: the key is known a unit before the indicator, and voice follows
+	tx.enc_tx = true;
+	begin(0, &tx, &hooks_aes);
+	begin(1, &rx, &hooks);
+	CHECK(p25_engine_tx_prepare(&r[0].e), "list late: queued");
+	prov[0].keyed = true;
+	CHECK(p25_engine_tx_go(&r[0].e), "list late: go");
+	for (unsigned n = 0; n < 110; n++) {
+		if (n == 30)
+			begin(1, &rx, &hooks);
+		if (n < 90)
+			encode(&r[0], (uint8_t)(1 + (n & 1)));
+		if (n == 90)
+			p25_engine_tx_stop(&r[0].e);
+		step(0);
+		step(1);
+	}
+	CHECK(r[1].call.late && r[1].call.decrypt && r[1].nvoice >= 40, "list: late entry");
+}
+#endif
+
 static void testDesDisabled(void)
 {
 #if !CONFIG_P25_DES
@@ -708,6 +791,9 @@ int main(void)
 	testCall();
 	testSquelch();
 	testDesDisabled();
+#if CONFIG_P25_TRUNK && CONFIG_AIR_AES
+	testKeyList();
+#endif
 #if CONFIG_P25_ADP
 	testAdp();
 #endif

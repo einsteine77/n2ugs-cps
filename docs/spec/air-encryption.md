@@ -103,11 +103,28 @@ firmware. DMR's Enhanced Privacy uses the same ARC4 function.
 
 Byte 5 of the channel's parameter block has bits 0 and 2 set. As with DES-OFB, a missing key or a build without the
 switch refuses PTT, and older firmware reads the block as AES-256 with no such key, so it refuses too. The call line says
-`ARC4`. Trunked channels have no key setting: an encrypted call there is shown, not played.
+`ARC4`. Trunked channels use the keyring as in 2.7.
 
 `p25EngineTestAdp` compares both LDUs, low speed data included, with ARC4 vectors made outside this code, and checks a
 loopback, late entry, a key of another algorithm with the same ID, and PTT without a key. Over-the-air interoperability
 with a second radio is unverified.
+
+### 2.7 Trunked systems
+
+A P25 trunked system plays encrypted Phase 1 calls when bit 3 of its options is set
+([p25-codeplug.md](p25-codeplug.md) 3). It is off in a new system. The channel names no key.
+
+| Item | Rule |
+|---|---|
+| Keys | The keyring's P25 keys (system 0xFF) of an algorithm in the build, in stored order, the first `RADIO_P25_TRUNK_KEYS` (16). Read when the channel starts and cleared when it stops: the receive task can't read the codeplug |
+| Choice | Each call plays with the key of its own algorithm and key ID (`p25_call_rx_set_keys`). Other calls are shown, not played |
+| Skip encrypted calls | Leaves only the calls whose key the radio lacks ([p25-trunking.md](p25-trunking.md) 4) |
+| Late entry | Silent until an LDU2 has given the key ID and the next indicator |
+| Transmit | Off for the whole system, whatever it and the channel allow: PTT would answer an encrypted call in the clear |
+| Phase 2 | Encrypted calls on two-slot channels are never played |
+
+Two systems that use one key ID for different keys can't both be served. `p25EngineTestKeys`, `p25TrunkTest` and
+`radioCoreTestP25T` check it with made-up keys. It has not been tried on a live system.
 
 ## 3. NXDN (`CODEPLUG_KIND_NXDN`)
 

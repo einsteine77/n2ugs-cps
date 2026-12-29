@@ -406,6 +406,21 @@ static void put_rec(uint16_t key, uint8_t kind, uint8_t flags, const char *name,
 	CHECK(codeplug_kv_set(key, v, (uint16_t)(CODEPLUG_REC_HDR + len)));
 }
 
+typedef struct {
+	uint8_t n, max, first[9];
+	uint16_t id[9], len[9];
+} taken_t;
+static bool take_key(uint8_t alg, uint16_t key_id, const uint8_t *key, uint16_t len, void *ctx)
+{
+	taken_t *t = ctx;
+
+	CHECK(alg == 0x84);
+	t->id[t->n] = key_id;
+	t->len[t->n] = len;
+	t->first[t->n++] = key[0];
+	return t->n < t->max;
+}
+
 static void test_records(void)
 {
 	fresh();
@@ -465,6 +480,16 @@ static void test_records(void)
 	CHECK(codeplug_traffic_key(3, 0x84, 1, key, sizeof key) == 2 && key[1] == 0xC2);
 	CHECK(codeplug_traffic_key(2, 0x85, 1, key, sizeof key) == -1);
 	CHECK(codeplug_traffic_key(4, 0x84, 1, key, sizeof key) == -1);
+	// Every key of one system, in stored order; the taker can stop
+	taken_t all = { .max = 9 };
+	codeplug_traffic_keys(2, take_key, &all);
+	CHECK(all.n == 2 && all.id[0] == 1 && all.id[1] == 2 && all.first[0] == 0xA1 && all.first[1] == 0xB1 && all.len[1] == 4);
+	all = (taken_t){ .max = 1 };
+	codeplug_traffic_keys(2, take_key, &all);
+	CHECK(all.n == 1);
+	all = (taken_t){ .max = 9 };
+	codeplug_traffic_keys(4, take_key, &all);
+	CHECK(all.n == 0);
 }
 
 static void test_aes_selector(void)

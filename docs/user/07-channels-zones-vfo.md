@@ -172,6 +172,10 @@ The radio refuses PTT if the programmed DES key is unavailable. Use this mode fo
 40-bit key gives little protection: use AES-256 where every radio has it. The law in most countries forbids encryption
 on amateur frequencies.
 
+On a **P25 trunked** channel you don't pick a key. Open the channel's system in the codeplug editor and turn on **Play
+encrypted calls with my keys**: the radio plays each Phase 1 call with the key whose type and ID it names. It uses up to
+16 P25 keys. The system is listen only while this is on, and encrypted Phase 2 calls stay silent. Listen only to systems
+whose operator gave you the key and permission: in many countries anything else is illegal.
 
 ### Text entry
 

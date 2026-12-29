@@ -347,7 +347,7 @@ static void test_trunk_load(void)
 	hd[11] = (uint8_t)(fbc >> 8);
 	memset(&hd[12], 0xFF, CODEPLUG_NAME_LEN);
 	memcpy(&hd[12], "County", 6);
-	p25_tsys_t s = { 0xBEE00, 0x3A1, P25_NAC_ANY, P25_TSYS_SKIP_ENC, 3, -95 };
+	p25_tsys_t s = { 0xBEE00, 0x3A1, P25_NAC_ANY, P25_TSYS_SKIP_ENC | P25_TSYS_KEYS, 3, -95 };
 	uint8_t blk[P25_CP_TSYS_LEN];
 	p25_tsys_encode(&s, blk);
 	put(CODEPLUG_KEY_SYSTEM + 2, hd, sizeof hd, blk, sizeof blk);
@@ -386,7 +386,7 @@ static void test_trunk_load(void)
 	static p25_trunk_cfg_t cfg;
 	CHECK(p25_trunk_load(21, &c, &cfg));
 	CHECK(cfg.sys.wacn == 0xBEE00 && cfg.sys.sysid == 0x3A1 && cfg.sys.cc_nac == P25_NAC_ANY && cfg.sys.hold_s == 3);
-	CHECK(cfg.sys.options == P25_TSYS_SKIP_ENC && cfg.sys.roam_dbm == -95 && cfg.listen_only && cfg.unit_id == 0x115);
+	CHECK(blk[7] == 0x09 && cfg.sys.options == (P25_TSYS_SKIP_ENC | P25_TSYS_KEYS) && cfg.sys.roam_dbm == -95 && cfg.listen_only && cfg.unit_id == 0x115);
 	CHECK(cfg.ctl_count == 3 && cfg.ctl[0].rx_hz == 851012500 && cfg.ctl[1].rx_hz == 851025000 &&
 	      cfg.ctl[2].rx_hz == 851500000 && cfg.ctl_site[2] == 1);
 	CHECK(cfg.iden_set == 0x0009 && cfg.iden[0].tx_offset_hz == -45000000 && cfg.iden[3].type == P25_IDEN_TDMA &&

@@ -187,7 +187,8 @@ transmit.
 | WACN, System ID | The system's identity, hex. Blank: any |
 | Control channel NAC | Blank: any |
 | Control channels | RX in MHz, tried top to bottom. TX, identifier and channel number can stay 0 when the control channel announces them |
-| Skip encrypted calls | Don't follow a grant for an encrypted call |
+| Skip encrypted calls | Don't follow a grant for an encrypted call. With the next setting on, skip only those you have no key for |
+| Play encrypted calls with my keys | Play encrypted Phase 1 calls whose key type and key ID match one of your **Traffic keys**. The system is listen only while this is on |
 | Hold after a call | Seconds on the voice channel after a call ends. 0: back to the control channel at once |
 | Use only the channel plan entered here (sites and roaming) | Ignore the plan the control channel sends |
 | Change site below (sites and roaming) | Kept in the codeplug; the radio doesn't change site on signal level yet |

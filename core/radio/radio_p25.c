@@ -59,6 +59,15 @@ _Static_assert(RADIO_P25_TRUNK_HUNT == P25_FOLLOW_HUNT && RADIO_P25_TRUNK_CONTRO
 	       RADIO_P25_TRUNK_VOICE == P25_FOLLOW_VOICE, "the view's trunking states are the follower's");
 #endif
 
+#if CONFIG_P25_TRUNK && CONFIG_AIR_AES
+// The keyring's P25 keys while a trunked system that plays encrypted calls is on (air-encryption.md 2.7). The receive
+// task chooses among them, and it can't read the codeplug
+static struct {
+	p25_key_t key[RADIO_P25_TRUNK_KEYS];
+	uint8_t n;
+} tkeys;
+#endif
+
 // What runs while P25 is on: the engine and, with the decoder, the voice path's queue and decoder memory. On a
 // trunked channel the follower too, and its set-up as the codeplug gives it, read before the voice path starts
 typedef struct {
@@ -421,6 +430,21 @@ static bool trunk_group_add(uint16_t idx, void *ctx)
 	return true;
 }
 
+#if CONFIG_AIR_AES
+static bool trunk_key_add(uint8_t alg, uint16_t kid, const uint8_t *key, uint16_t len, void *ctx)
+{
+	p25_key_t *k = &tkeys.key[tkeys.n];
+
+	(void)ctx;
+	if (len == 0 || len != p25_cipher_key_bytes(alg))
+		return true;
+	k->alg = alg;
+	k->kid = kid;
+	memcpy(k->key, key, len);
+	return ++tkeys.n < RADIO_P25_TRUNK_KEYS;
+}
+#endif
+
 // The follower's configuration from the codeplug's (p25-trunking.md 6), and the engine's: the system's NAC, our unit
 // ID, trunking signaling on, what PTT calls. tx: the channel allows transmitting (its tag); the system's listen only
 // and a missing unit ID or talk group keep the transmit side off. rx_list: the channel's RX group list (W2WFP)
@@ -446,7 +470,8 @@ static void trunk_params(p25_trunk_t *t, const p25_trunk_cfg_t *l, bool tx, uint
 		c->flags |= P25_FOLLOW_ALL_GROUPS;
 	c->unit_id = (set.unit_id != 0 ? set.unit_id : l->unit_id) & 0xFFFFFFu;
 	c->talk_group = l->talk_group;
-	if (tx && !l->listen_only && c->unit_id != 0 && c->talk_group != 0)
+	// A system whose encrypted calls play is listen only: PTT would answer them in the clear
+	if (tx && !l->listen_only && !(l->sys.options & P25_TSYS_KEYS) && c->unit_id != 0 && c->talk_group != 0)
 		c->flags |= P25_FOLLOW_TX;
 	if (l->sys.options & P25_TSYS_NO_REG)
 		c->flags |= P25_FOLLOW_NO_REG;
@@ -469,6 +494,15 @@ static void trunk_params(p25_trunk_t *t, const p25_trunk_cfg_t *l, bool tx, uint
 	cfg->unit_id = c->unit_id;
 	talk_lc(&cfg->tx_lc, false, l->talk_group);
 	cfg->trunk = true;
+#if CONFIG_AIR_AES
+	memset(&tkeys, 0, sizeof tkeys);
+	if (l->sys.options & P25_TSYS_KEYS)
+		codeplug_traffic_keys(CODEPLUG_SYSTEM_NONE, trunk_key_add, NULL);
+	cfg->rx_keys = tkeys.key;
+	cfg->rx_nkeys = tkeys.n;
+	if (tkeys.n)
+		c->flags |= P25_FOLLOW_KEYS;
+#endif
 }
 
 #if CONFIG_P25_PHASE2
@@ -928,6 +962,9 @@ void radio_p25_end(void)
 #endif
 #if CONFIG_IMBE
 	p25VoiceEnd();
+#endif
+#if CONFIG_P25_TRUNK && CONFIG_AIR_AES
+	memset(&tkeys, 0, sizeof tkeys);
 #endif
 	mem = NULL;			// the memory goes back (a lending vocoder rebuilds its state at its next call)
 }

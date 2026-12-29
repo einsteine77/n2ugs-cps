@@ -115,6 +115,7 @@ export function decodeTsys(b) {
 		skipEnc: (u8(b, 7) & 1) !== 0,
 		planOnly: (u8(b, 7) & 2) !== 0,
 		noReg: (u8(b, 7) & 4) !== 0,
+		playEnc: (u8(b, 7) & 8) !== 0,
 		holdS: u8(b, 8),
 		roamDbm: s8(b, 9),
 	};
@@ -125,7 +126,7 @@ export function encodeTsys(s, prev = null) {
 	put24(v, 0, s.wacn == null ? WACN_ANY : s.wacn & 0xFFFFF);
 	put16(v, 3, s.sysid == null ? SYSID_ANY : s.sysid & 0x0FFF);
 	put16(v, 5, s.ccNac == null ? 0 : NAC_SET | (s.ccNac & 0x0FFF));
-	v[7] = (v[7] & ~7) | (s.skipEnc ? 1 : 0) | (s.planOnly ? 2 : 0) | (s.noReg ? 4 : 0);
+	v[7] = (v[7] & ~15) | (s.skipEnc ? 1 : 0) | (s.planOnly ? 2 : 0) | (s.noReg ? 4 : 0) | (s.playEnc ? 8 : 0);
 	v[8] = s.holdS & 0xFF;
 	v[9] = s.roamDbm & 0xFF;
 	return v;
@@ -139,7 +140,7 @@ export const p25System = {
 	feature: "P25_TRUNK",
 	idLen: 5,
 	defaultTx: false,	// a new system is listen only until the user turns transmit on
-	newFields: () => ({ wacn: null, sysid: null, ccNac: null, skipEnc: false, planOnly: false, noReg: false, holdS: 0, roamDbm: 0 }),
+	newFields: () => ({ wacn: null, sysid: null, ccNac: null, skipEnc: false, planOnly: false, noReg: false, playEnc: false, holdS: 0, roamDbm: 0 }),
 	decode: decodeTsys,
 	encode: encodeTsys,
 	identity: (s) => `WACN ${s.wacn == null ? "*" : s.wacn.toString(16).toUpperCase()} · SYS ${s.sysid == null ? "*" : s.sysid.toString(16).toUpperCase()}`,

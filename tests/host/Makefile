@@ -206,6 +206,10 @@ P25TRUNK := $(CORE)/p25/p25_tsbk.c $(CORE)/p25/p25_follow.c $(CORE)/p25/p25_engi
             $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c $(P25) $(FEC)
 p25TrunkTest: p25TrunkTest.c test_tdma_follow.inc $(P25TRUNK) $(wildcard $(CORE)/p25/*.inc) $(CORE)/p25p2/p2.h $(wildcard $(CORE)/p25/*.h) $(wildcard $(CORE)/air/*.h) $(ROOT)/hal/hal_air.h
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_AIR=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -o $@ p25TrunkTest.c $(P25TRUNK) -lm
+# A trunked channel's receiver, which chooses each call's key from a list
+TESTS += p25EngineTestKeys
+p25EngineTestKeys: p25EngineTest.c $(CORE)/p25/p25_engine.h $(P25TRUNK) $(CORE)/crypto/des.c
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_AIR=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_AIR_AES=1 -DCONFIG_P25_DES=1 -DCONFIG_P25_ADP=1 -DCONFIG_P25_ALIAS=1 -o $@ $(filter %.c,$^)
 
 # N2UGS: Phase 2 receive (core/p25p2, CONFIG_P25_PHASE2): the radio's receive callbacks on a synthesized signal
 P25TDMA := $(wildcard $(CORE)/p25p2/*.c)

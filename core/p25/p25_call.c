@@ -92,11 +92,22 @@ static void ofb_voice(p25_ofb_t *o, uint8_t alg, uint8_t voice[P25_IMBE_BYTES], 
 	aes_ofb_xor(&o->aes, voice, P25_IMBE_BYTES);
 }
 
-// The received algorithm and key ID must match the configured key, with the MI already known.
-static bool decrypt_ready(const p25_call_rx_t *c)
+// Do we hold the key the received algorithm and key ID name? From a list, it becomes the one in use
+static bool key_known(p25_call_rx_t *c)
 {
-	return c->enc_key != NULL && c->call.have_alg && c->call.algid == c->enc_alg && c->call.kid == c->enc_kid &&
-	       c->mi_valid;
+	if (!c->call.have_alg)
+		return false;
+#if CONFIG_P25_TRUNK
+	if (c->keys != NULL && (c->enc_key == NULL || c->call.algid != c->enc_alg || c->call.kid != c->enc_kid)) {
+		for (uint8_t i = 0; i < c->nkeys; i++) {
+			if (c->keys[i].alg == c->call.algid && c->keys[i].kid == c->call.kid) {
+				p25_call_rx_set_key(c, c->keys[i].key, c->keys[i].kid, c->keys[i].alg);
+				break;
+			}
+		}
+	}
+#endif
+	return c->enc_key != NULL && c->call.algid == c->enc_alg && c->call.kid == c->enc_kid;
 }
 
 void p25_call_rx_set_key(p25_call_rx_t *c, const uint8_t *key, uint16_t kid, uint8_t alg)
@@ -105,6 +116,14 @@ void p25_call_rx_set_key(p25_call_rx_t *c, const uint8_t *key, uint16_t kid, uin
 	c->enc_kid = kid;
 	c->enc_alg = alg;
 }
+
+#if CONFIG_P25_TRUNK
+void p25_call_rx_set_keys(p25_call_rx_t *c, const p25_key_t *keys, uint8_t n)
+{
+	c->keys = keys;
+	c->nkeys = n;
+}
+#endif
 
 // HDU gives the first superframe's indicator; each LDU2 gives the following superframe's.
 static void mi_take(p25_call_rx_t *c, const uint8_t *mi)
@@ -253,8 +272,11 @@ static void on_unit(const p25_rx_unit_t *u, void *ctx)
 	if (u->rssi_dbm)
 		c->call.rssi_dbm = u->rssi_dbm;
 #if CONFIG_AIR_AES
-	if (c->call.decrypt != decrypt_ready(c)) {
-		c->call.decrypt = decrypt_ready(c);
+	bool known = key_known(c), ready = known && c->mi_valid;
+
+	if (c->call.have_key != known || c->call.decrypt != ready) {
+		c->call.have_key = known;
+		c->call.decrypt = ready;
 		changed = true;
 	}
 #endif

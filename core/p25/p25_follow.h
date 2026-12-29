@@ -44,6 +44,8 @@
 #define P25_FOLLOW_NO_UNIT	0x08	// unit to unit calls to or from unit_id are not followed
 #define P25_FOLLOW_TX		0x10	// the transmit side: register, affiliate, ask for voice channels (unit_id set)
 #define P25_FOLLOW_NO_REG	0x20	// ... without registering or affiliating: PTT asks at once
+#define P25_FOLLOW_KEYS		0x40	// some encrypted Phase 1 calls can be played: SKIP_ENC leaves only those whose
+					// key we lack, once the call has named it (a grant doesn't)
 
 // Access timers, ms (docs/spec/p25-trunking.md 5)
 #define P25_ACC_SITE_MS		2000	// on a control channel without its site's identity yet: register anyway

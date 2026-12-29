@@ -395,7 +395,8 @@ static bool consider(p25_follow_t *f, uint8_t op, bool unit, uint16_t ch, uint16
 			return false;
 		look = true;
 	}
-	if (has_svc && (svc & P25_SVC_PROTECTED) && (c->flags & P25_FOLLOW_SKIP_ENC)) {
+	if (has_svc && (svc & P25_SVC_PROTECTED) && (c->flags & P25_FOLLOW_SKIP_ENC) &&
+	    (!(c->flags & P25_FOLLOW_KEYS) || (i->flags & IDEN_TDMA))) {
 		count(&f->view.enc_skip);
 		refuse(f, P25_REFUSE_ENC, tg);
 		f->left_ch = ch;
@@ -1196,7 +1197,12 @@ void p25_follow_call(p25_follow_t *f, const p25_call_t *c, uint32_t now)
 		leave(f, f->probe ? LEAVE_PROBE : LEAVE_OTHER, now);
 	} else if ((c->have_alg && c->algid != P25_ALGID_CLEAR) || (c->have_lc && c->lc.regroup_enc)) {
 		f->view.enc = true;
-		if (f->cfg->flags & P25_FOLLOW_SKIP_ENC) {
+		// With keys, a call is left once it has named one we lack; one we hold is a call like any other
+		bool lacks = !(f->cfg->flags & P25_FOLLOW_KEYS) || (c->have_alg && !c->have_key);
+
+		if (c->have_key && c->have_lc && !f->view.src)
+			f->view.src = c->lc.src;
+		if (lacks && (f->cfg->flags & P25_FOLLOW_SKIP_ENC)) {
 			count(&f->view.enc_skip);
 			refuse(f, P25_REFUSE_ENC, f->view.tg);
 			leave(f, LEAVE_ENC, now);

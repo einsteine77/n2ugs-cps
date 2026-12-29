@@ -49,6 +49,11 @@ bool enc_tx;		// refuse PTT if this channel requires encryption and cannot encry
 	const uint8_t *enc_key;	// this channel's traffic key, valid while the engine runs, or NULL
 	uint16_t enc_kid;
 	uint8_t enc_alg;
+#if CONFIG_P25_TRUNK
+	// Receive only, instead of the key above: calls play with the one of these they name (p25_call_rx_set_keys)
+	const p25_key_t *rx_keys;
+	uint8_t rx_nkeys;
+#endif
 #endif
 #if CONFIG_P25_ALIAS
 	char tx_name[P25_LSD_NAME_MAX + 1];	// our name in the low speed data of a clear call (p25_call_tx_name), "" none

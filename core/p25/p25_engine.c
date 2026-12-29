@@ -27,7 +27,7 @@ static bool wanted(const p25_engine_t *e, const p25_call_t *c)
 	if (c->have_lc && c->lc.lcf == P25_LCF_UNIT)
 		return c->lc.dst == e->cfg.unit_id;
 #if CONFIG_P25_TRUNK
-	if (c->have_lc && c->lc.regroup_enc)
+	if (c->have_lc && c->lc.regroup_enc && !c->decrypt)
 		return false;
 	if (e->cfg.rx_alias && c->lc.tgid == e->cfg.rx_alias && (c->have_lc || !c->late))
 		return true;
@@ -169,6 +169,18 @@ static void tx_fill(void *ctx)
 	}
 }
 
+#if CONFIG_AIR_AES
+static void rx_keys(p25_engine_t *e, const p25_engine_cfg_t *cfg)
+{
+#if CONFIG_P25_TRUNK
+	p25_call_rx_set_keys(&e->rx, cfg->rx_nkeys ? cfg->rx_keys : NULL, cfg->rx_nkeys);
+	if (cfg->rx_nkeys)
+		return;		// the receive task chooses among them: the one in use is its own
+#endif
+	p25_call_rx_set_key(&e->rx, cfg->enc_key, cfg->enc_kid, cfg->enc_alg);
+}
+#endif
+
 static const air_session_ops_t ops = { .tx_fill = tx_fill };	// tx_done, rx_chunk: none
 
 bool p25_engine_begin(p25_engine_t *e, const hal_air_t *air, const p25_engine_cfg_t *cfg, const p25_engine_hooks_t *hooks,
@@ -180,7 +192,7 @@ bool p25_engine_begin(p25_engine_t *e, const hal_air_t *air, const p25_engine_cf
 	e->ctx = ctx;
 	p25_call_rx_init(&e->rx, cfg->rx_nac, &sink, e);
 #if CONFIG_AIR_AES
-	p25_call_rx_set_key(&e->rx, cfg->enc_key, cfg->enc_kid, cfg->enc_alg);
+	rx_keys(e, cfg);
 #endif
 #if CONFIG_P25_TRUNK
 	e->rx.rx.trunk = cfg->trunk;
@@ -211,7 +223,7 @@ void p25_engine_set(p25_engine_t *e, const p25_engine_cfg_t *cfg)
 	e->cfg = *cfg;
 	e->rx.rx.nac = cfg->rx_nac;
 #if CONFIG_AIR_AES
-	p25_call_rx_set_key(&e->rx, cfg->enc_key, cfg->enc_kid, cfg->enc_alg);
+	rx_keys(e, cfg);
 #endif
 #if CONFIG_P25_TRUNK
 	e->rx.rx.trunk = cfg->trunk;

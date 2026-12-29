@@ -9130,6 +9130,115 @@ static void test_p25_trunk(void)
 }
 #endif
 
+#if CONFIG_P25_TRUNK && CONFIG_AIR_AES
+// Encrypted calls on a trunked system that plays them with the keyring (docs/spec/air-encryption.md 2.7)
+static void p25t_enc_call(uint16_t kid, const uint8_t *key, bool want_played, bool want_left)
+{
+	const radio_p25_view_t *v = &sm.view.p25;
+	p25_voice_stats_t vs;
+
+	p25VoiceGetStats(&vs);
+	uint32_t heard = vs.rx_in;
+	far_key = key;
+	far_kid = kid;
+	far_begin(TS_NAC, 1001, false, 201);
+	site.grant_tg = 201;
+	site.grant_ch = 0x100A;
+	CHECK(p25_engine_tx_prepare(&far_eng) && p25_engine_tx_go(&far_eng));
+	far_tx = true;
+	run(1200);
+	p25VoiceGetStats(&vs);
+	if (want_left) {
+		CHECK(hw.rx_hz == TS_CC1 && v->trunk == RADIO_P25_TRUNK_CONTROL && vs.rx_in == heard);
+	} else {
+		CHECK(hw.rx_hz == TS_VOICE && v->trunk == RADIO_P25_TRUNK_VOICE && (v->flags & RADIO_P25_ENC) && v->enc_alg == far_alg);
+		CHECK(((v->flags & RADIO_P25_PLAYED) != 0) == want_played && (vs.rx_in > heard + 9) == want_played);
+	}
+	p25_engine_tx_stop(&far_eng);
+	site.grant_tg = 0;
+	run(3000);
+	CHECK(!far_tx && hw.rx_hz == TS_CC1 && v->trunk == RADIO_P25_TRUNK_CONTROL);
+}
+
+static void test_p25_trunk_keys(void)
+{
+	static const uint8_t keys[2][AES256_KEY_BYTES] = { { 0x60, 0x3D, 0xEB, 0x10, 0x15 }, { 0x11, 0x22, 0x33, 0x44, 0x55 } };
+	uint8_t alg = P25_ALGID_AES256, bytes = AES256_KEY_BYTES;
+	uint8_t rec[CODEPLUG_TRAFFIC_HDR + AES256_KEY_BYTES] = { CODEPLUG_SYSTEM_NONE, 0, 0, 0, 0 };
+
+#if CONFIG_P25_ADP
+	alg = P25_ALGID_ADP;
+	bytes = P25_ADP_KEY_BYTES;
+#endif
+	setup_codeplug_p25();
+	add(3, "P25T keys", TS_CC1, RADIO_MODE_DMR, true, 2);
+	chans[3].kind = CODEPLUG_KIND_P25_TRUNK;
+	chans[3].system = 0;
+	chans[3].rx_only = false;
+	memset(&stored_trunk, 0, sizeof stored_trunk);
+	stored_trunk.sys = (p25_tsys_t){ .wacn = TS_WACN, .sysid = TS_SYSID, .cc_nac = TS_NAC, .options = P25_TSYS_KEYS };
+	stored_trunk.unit_id = 4321;
+	stored_trunk.ctl_count = 1;
+	stored_trunk.ctl[0] = (p25_ctl_t){ .chan = 0x1001, .rx_hz = TS_CC1 };
+	stored_trunk.iden_set = 1u << 1;
+	stored_trunk.iden[1] = (p25_iden_t){ .base_hz = TS_BASE, .spacing_hz = 12500, .type = P25_IDEN_FDMA };
+	stored_trunk.talk_group = 201;
+	memset(&site, 0, sizeof site);
+	site.cc_hz = TS_CC1;
+	site.voice_hz = TS_VOICE;
+	site.on = site.grant_enc = true;
+	start();
+	p25_defaults();
+	aud.feed = true;
+	kv_t3_clear();
+	// The keyring: a key too short to be one, then ids 7 and 9
+	rec[1] = alg;
+	rec[2] = 8;
+	kv_t3_set(CODEPLUG_KEY_TRAFFIC, rec, CODEPLUG_TRAFFIC_HDR + 3u);
+	for (uint8_t i = 0; i < 2; i++) {
+		rec[2] = i ? 9 : 7;
+		memcpy(&rec[CODEPLUG_TRAFFIC_HDR], keys[i], bytes);
+		kv_t3_set((uint16_t)(CODEPLUG_KEY_TRAFFIC + 1u + i), rec, CODEPLUG_TRAFFIC_HDR + bytes);
+	}
+	far_alg = alg;
+	req(RREQ_ZONE_POS, 2);
+	run(1500);
+	CHECK(sm.view.channel_number == 3 && sm.view.p25.trunk == RADIO_P25_TRUNK_CONTROL);
+
+	// The system lets the channel transmit, and playing encrypted calls takes that away: nothing is answered in the clear
+	int keyed = hw.tx_calls;
+	CHECK(!radio_p25_trunk_tx());
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.tx_deny == TXDENY_RX_ONLY && hw.tx_calls == keyed);
+	req(RREQ_PTT, 0);
+	run(500);
+
+	p25t_enc_call(7, keys[0], true, false);
+	p25t_enc_call(9, keys[1], true, false);		// another call's key, the same channel
+	p25t_enc_call(8, keys[0], false, false);	// not held: shown, silent
+	// Skip encrypted calls: those we can play stay
+	stored_trunk.sys.options = P25_TSYS_KEYS | P25_TSYS_SKIP_ENC;
+	req(RREQ_ZONE_POS, 0);
+	req(RREQ_ZONE_POS, 2);
+	run(1500);
+	p25t_enc_call(9, keys[1], true, false);
+	p25t_enc_call(8, keys[0], false, true);
+	// The switch off: the keys are not used, and the channel may transmit again
+	stored_trunk.sys.options = 0;
+	req(RREQ_ZONE_POS, 0);
+	req(RREQ_ZONE_POS, 2);
+	run(1500);
+	CHECK(radio_p25_trunk_tx());
+	p25t_enc_call(7, keys[0], false, false);
+	req(RREQ_ZONE_POS, 0);
+	far_stop();
+	far_key = NULL;
+	far_alg = P25_ALGID_AES256;
+	site.on = site.grant_enc = false;
+	kv_t3_clear();
+}
+#endif
+
 #if CONFIG_P25_TRUNK && CONFIG_SCAN
 // W2WFP (w2wfp.md 26): talk groups beyond the channel's own on a trunked channel. Its RX group list's are followed;
 // Scan adds the talk groups of the zone's channels of the same system, the radio holding the control channel
@@ -9827,6 +9936,9 @@ static void test_p25(void)
 {
 #if CONFIG_P25_TRUNK
 	test_p25_trunk();
+#if CONFIG_AIR_AES
+	test_p25_trunk_keys();
+#endif
 	test_p25_trunk_tx();
 #if CONFIG_SCAN
 	test_p25_trunk_scan();

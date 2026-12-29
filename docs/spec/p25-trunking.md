@@ -188,7 +188,7 @@ to or from `unit_id`, unless `P25_FOLLOW_NO_UNIT`):
 
 | Grant | Result |
 |---|---|
-| Service options say protected, and `P25_FOLLOW_SKIP_ENC` | not followed (view: refused ENC). Its repeated grants and its updates are skipped while they keep coming (1.5 s apart at most) |
+| Service options say protected, and `P25_FOLLOW_SKIP_ENC` without `P25_FOLLOW_KEYS`, or on a two-slot channel | not followed (view: refused ENC). Its repeated grants and its updates are skipped while they keep coming (1.5 s apart at most) |
 | Its identifier unknown | not followed (view: refused NO_IDEN); followed once the identifier arrives |
 | A TDMA identifier other than single-slot full rate | a group call on a two-slot identifier, with the WACN, system ID and NAC known, is followed by a Phase 2 build (10). Anything else is not followed (view: refused TDMA) |
 | A group grant whose source is our own unit | not followed: not a call to listen to. As the answer to our voice request it is taken by the transmit side (5) |
@@ -198,8 +198,10 @@ to or from `unit_id`, unless `P25_FOLLOW_NO_UNIT`):
 
 On the voice channel the follower watches the call layer's fields (`rx_call`): a group call to another group sends
 it back (the channel was given to another call), an ALGID other than clear marks the call encrypted and, with
-`P25_FOLLOW_SKIP_ENC`, sends it back and skips that call's grants and updates as above. The engine never plays
-encrypted voice in any case.
+`P25_FOLLOW_SKIP_ENC`, sends it back and skips that call's grants and updates as above. With `P25_FOLLOW_KEYS` (the
+system plays encrypted calls, [air-encryption.md](air-encryption.md) 2.7) a grant doesn't say which key its call uses:
+the follower goes there, and goes back only once the call has named a key the radio lacks. Without that flag the engine
+never plays encrypted voice.
 
 **Patches.** The follower keeps up to `P25_FOLLOW_PATCHES` (4) patches that have a member it listens to (`patch[]`). A
 grant or update to such a supergroup is followed as that member's call: the view's `tg` is the supergroup, `patch_tg` the

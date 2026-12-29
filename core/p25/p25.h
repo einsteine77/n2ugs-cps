@@ -180,6 +180,7 @@ typedef struct {
 	bool have_alg;		// algid and kid are from the air
 	uint8_t algid;		// P25_ALGID_CLEAR, or the call is encrypted: its voice is not handed on unless decrypt
 	uint16_t kid;
+	bool have_key;		// encrypted, and we hold the key its algorithm and key id name (CONFIG_AIR_AES)
 	bool decrypt;		// the algorithm, key id and message indicator are known: the call layer
 				// hands its voice on decrypted (CONFIG_AIR_AES)
 #if CONFIG_P25_ALIAS
@@ -207,6 +208,15 @@ typedef struct {
 	uint32_t units, voice, voice_bad, voice_bits, lc_fail, es_fail, calls;
 } p25_call_stats_t;
 
+#if CONFIG_P25_TRUNK && CONFIG_AIR_AES
+// One key of the list a trunked channel plays encrypted calls with (docs/spec/air-encryption.md 2.7)
+typedef struct {
+	uint16_t kid;
+	uint8_t alg;		// P25_ALGID_*
+	uint8_t key[AES256_KEY_BYTES];	// p25_cipher_key_bytes(alg) of them
+} p25_key_t;
+#endif
+
 typedef struct {
 	p25_rx_t rx;		// first: the framer's context for p25_air_mode
 	const p25_call_sink_t *sink;
@@ -222,6 +232,10 @@ typedef struct {
 	const uint8_t *enc_key;	// key for calls that match the algorithm and KID, or NULL
 	uint16_t enc_kid;
 	uint8_t enc_alg;
+#if CONFIG_P25_TRUNK
+	const p25_key_t *keys;	// the call's own algorithm and KID choose enc_key from these (NULL: enc_key is fixed)
+	uint8_t nkeys;
+#endif
 	uint8_t mi[P25_MI_CIPHER_BYTES];	// the indicator of the voice superframe in hand
 	bool mi_valid;
 	p25_ofb_t ofb;		// the keystream of the LDU in hand
@@ -233,6 +247,11 @@ void p25_call_rx_init(p25_call_rx_t *c, uint16_t nac, const p25_call_sink_t *sin
 #if CONFIG_AIR_AES
 // The key for calls with this algorithm and key id, valid while set. NULL keeps them muted.
 void p25_call_rx_set_key(p25_call_rx_t *c, const uint8_t *key, uint16_t kid, uint8_t alg);
+#if CONFIG_P25_TRUNK
+// Instead of one key: each call is played with the key of the list its algorithm and key id name, else muted. The list
+// stays valid and unchanged while set. The key in use is not touched, so a call may be coming in
+void p25_call_rx_set_keys(p25_call_rx_t *c, const p25_key_t *keys, uint8_t n);
+#endif
 #endif
 
 // Transmit: header, LDU1 and LDU2 in turn, a terminator. The units go out symbol by symbol as their voice frames

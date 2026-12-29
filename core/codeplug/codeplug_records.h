@@ -99,6 +99,10 @@ int codeplug_target_list(codeplug_ref_t ref, uint8_t kind, codeplug_rec_head_t *
 // The traffic key of system with this algorithm and key id: its octets into key (at most cap); their length, -1 when
 // there is none
 int codeplug_traffic_key(uint8_t system, uint8_t alg, uint16_t key_id, uint8_t *key, uint16_t cap);
+// Every traffic key of system, in stored order, to take: its algorithm, key id and octets (len as stored; only the
+// first 64 are there), valid during the call. Until take says false
+void codeplug_traffic_keys(uint8_t system, bool (*take)(uint8_t alg, uint16_t key_id, const uint8_t *key, uint16_t len, void *ctx),
+			   void *ctx);
 // Select the next or previous installed ID of matching algorithm and length. -1 is
 // the clear/default entry at either end. Reads only record headers.
 int codeplug_key_step(uint8_t alg, uint8_t bytes, int32_t current, int dir, uint16_t min, uint16_t max);

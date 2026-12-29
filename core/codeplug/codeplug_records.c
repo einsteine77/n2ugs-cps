@@ -178,4 +178,20 @@ int codeplug_traffic_key(uint8_t system, uint8_t alg, uint16_t key_id, uint8_t *
 	}
 	return -1;
 }
+
+void codeplug_traffic_keys(uint8_t system, bool (*take)(uint8_t alg, uint16_t key_id, const uint8_t *key, uint16_t len, void *ctx),
+			   void *ctx)
+{
+	uint8_t v[CODEPLUG_TRAFFIC_HDR + 64u];
+	codeplug_kv_cursor_t c;
+	uint16_t k;
+	int len;
+
+	codeplug_kv_begin(&c, CODEPLUG_KEY_TRAFFIC, (uint16_t)(CODEPLUG_KEY_TRAFFIC + TRAFFIC_MAX - 1u));
+	while ((len = codeplug_kv_next(&c, &k, v, sizeof v)) >= 0) {
+		if (len >= (int)CODEPLUG_TRAFFIC_HDR && v[0] == system &&
+		    !take(v[1], rec_rd16(&v[2]), &v[CODEPLUG_TRAFFIC_HDR], (uint16_t)(len - (int)CODEPLUG_TRAFFIC_HDR), ctx))
+			break;
+	}
+}
 #endif

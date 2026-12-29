@@ -625,6 +625,39 @@ static void testFollowHand(void)
 		p25_follow_tsbk(&f, b, NAC, now_ms);
 		CHECK(view(&f).state == P25_FOLLOW_CONTROL && ntunes == n + 8, "its updates skipped");
 	}
+	// With keys (docs/spec/air-encryption.md 2.7) the grant doesn't say which one: gone to, and left only once the
+	// call has named a key we lack
+	{
+		unsigned at = ntunes, skips = view(&f).enc_skip;
+		p25_call_t c = { .nac = NAC, .late = true, .have_lc = true, .lc = { .lcf = P25_LCF_GROUP, .tgid = 100, .src = 7779 } };
+
+		cfg.flags |= P25_FOLLOW_KEYS;
+		mk_grant(b, P25_OP_GRP_V_GRANT, P25_SVC_PROTECTED, 0x100E, 100, 0);
+		p25_follow_tsbk(&f, b, NAC, now_ms);
+		CHECK(view(&f).state == P25_FOLLOW_VOICE && ntunes == at + 1 && view(&f).enc, "keys: an encrypted grant is followed");
+		retune(&f);
+		p25_follow_call(&f, &c, now_ms);
+		CHECK(view(&f).state == P25_FOLLOW_VOICE, "keys: the key not named yet: stays");
+		c.have_alg = c.have_key = true;
+		c.algid = 0xAA;
+		c.kid = 5;
+		p25_follow_call(&f, &c, now_ms);
+		v = view(&f);
+		CHECK(v.state == P25_FOLLOW_VOICE && v.enc_skip == skips && v.src == 7779, "keys: ours: stays before its indicator is known");
+		c.kid = 6;
+		c.have_key = false;
+		p25_follow_call(&f, &c, now_ms);
+		v = view(&f);
+		CHECK(v.state == P25_FOLLOW_CONTROL && v.enc_skip == skips + 1 && v.refused == P25_REFUSE_ENC && ntunes == at + 2, "keys: one we lack: left");
+		retune(&f);
+		mk_grant(b, P25_OP_GRP_V_UPDT, 0, 0x100E, 100, 0);
+		p25_follow_tsbk(&f, b, NAC, now_ms);
+		CHECK(view(&f).state == P25_FOLLOW_CONTROL && ntunes == at + 2, "keys: its updates skipped");
+		run_ms(&f, P25_FOLLOW_REJOIN_MS + 100);
+		cfg.flags &= (uint8_t)~P25_FOLLOW_KEYS;
+		CHECK(ntunes == at + 2, "keys: still on the control channel");
+		n += 2;
+	}
 	// A two-slot channel: refused
 	mk_iden(b, P25_OP_IDEN_UP_TDMA, 2, 3, 769006250, 100);
 	p25_follow_tsbk(&f, b, NAC, now_ms);

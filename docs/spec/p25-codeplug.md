@@ -108,7 +108,7 @@ clear by default: a system without it is listen only, and the radio never regist
 | 0 | 3 | WACN, bits 19-0; 0xFFFFFF = any |
 | 3 | 2 | System ID, bits 11-0; 0xFFFF = any |
 | 5 | 2 | Control channel NAC: bit 15 set = bits 11-0 hold it; clear = any |
-| 7 | 1 | Options: bit 0 skip encrypted calls; bit 1 use only the programmed channel plan (don't learn it from the control channel); bit 2 don't register or affiliate (PTT asks for a voice channel at once). Bits 3-7: 0 |
+| 7 | 1 | Options: bit 0 skip encrypted calls; bit 1 use only the programmed channel plan (don't learn it from the control channel); bit 2 don't register or affiliate (PTT asks for a voice channel at once); bit 3 play encrypted Phase 1 calls with the radio's own keyring, which makes the system listen only ([air-encryption.md](air-encryption.md) 2.7). Bits 4-7: 0 |
 | 8 | 1 | Hold time on the voice channel after a call in seconds, 0 = none (back to the control channel at once) |
 | 9 | 1 | Change site below this dBm (signed; 0 = the radio's roaming threshold) |
 
