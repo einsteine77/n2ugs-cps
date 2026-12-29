@@ -16,6 +16,9 @@
 #include "config.h"
 #include "codeplug/codeplug.h"
 #include "hal_audio.h"
+#if CONFIG_P25_ALIAS
+#include "p25/p25_lsd.h"
+#endif
 
 // The P25 settings (RAM only, reset at start-up). On a stored P25 channel only unit_id counts (a session override)
 #define RADIO_P25_TA_AUTO	0	// talkaround: on a simplex channel (TX = RX), else off (a repeater)
@@ -79,6 +82,11 @@ typedef struct {
 	uint32_t src;		// the caller's unit ID, 0 not known yet
 	uint32_t dst;		// the talk group or the unit called
 	uint32_t talk;		// what PTT calls (the settings' tx_dst): a talk group, or a unit with RADIO_P25_TALK_UNIT
+#if CONFIG_P25_ALIAS
+	// The caller's name as its low speed data said it (docs/spec/p25.md 4.1), "" none: the name of src, so empty until
+	// src is known. Kept with the last call heard and cleared by the next, as src is
+	char alias[P25_LSD_NAME_MAX + 1];
+#endif
 	// N2UGS: a trunked channel's receiver, where the follower has it: the control channel held or tried, or the voice
 	// channel (trunk RADIO_P25_TRUNK_VOICE); 0 when not trunked or not known
 	uint32_t tuned_hz;
@@ -148,6 +156,12 @@ void radio_p25_set_settings(const radio_p25_settings_t *s);	// radio task (RREQ_
 void radio_p25_set_quick(const radio_p25_settings_t *s, uint8_t mask, bool vfo);	// radio task
 uint8_t radio_p25_quick_settings(radio_p25_settings_t *out);	// the mask in force, the values in out (any task)
 void radio_p25_clear_quick(void);
+#if CONFIG_P25_ALIAS
+// Our name for the low speed data (docs/spec/p25.md 4.1): the radio name, the one DMR sends as talker alias. A stored
+// P25 conventional channel whose talker alias bit is set (channel_t.alias_tx, CODEPLUG_ALIAS_TS1_TEXT) sends it in
+// its clear calls from the next radio_p25_params on. Radio task
+void radio_p25_set_name(const char *name);
+#endif
 // The engine's configuration for channel ch, stored at number (0: the VFO, or none): the one place P25 parameters come
 // from. A live P25 channel's tag and record give them, else the settings. own_id: the radio's DMR ID, the last resort
 // for our unit ID (after the settings' and the channel's, then the radio-wide P25 one)

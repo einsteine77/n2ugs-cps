@@ -345,6 +345,9 @@ CONFIG_YSF ?= $(CONFIG_DMR)
 CONFIG_M17 ?= n
 # Experimental D-STAR DV (4800 baud GMSK; requires the software MBE voice core).
 CONFIG_DSTAR ?= n
+# D-STAR transmitted as true GMSK, by the modem's FM transmitter where it has one that takes samples (the HR_C7000);
+# off: the modem's 4FSK modulator, whose pulse is not Gaussian
+CONFIG_DSTAR_TX_GMSK ?= $(CONFIG_DSTAR)
 # Derived, never set by hand (a command line or a board's config.mk that sets one stops the build): AIR the air
 # interface, on with any air-framed mode (P25, NXDN, YSF); IMBE the full-rate voice decoder and MBE the MBE core, with P25
 $(foreach f,AIR IMBE MBE,$(if $(filter-out undefined,$(origin CONFIG_$(f))),$(error CONFIG_$(f) is derived from CONFIG_P25, \
@@ -369,6 +372,9 @@ CONFIG_P25_TRUNK ?= $(CONFIG_P25)
 # receive tap (core/p25p2, docs/spec/p25-trunking.md 10). Experimental. A board whose tap runs at 8 kHz turns it on. Needs
 # P25_TRUNK
 CONFIG_P25_PHASE2 ?= n
+# The name some P25 radios send in the low speed data of their Phase 1 voice calls, shown for the caller
+# (core/p25/p25_lsd.c, docs/spec/p25.md 4.1); ours sent the same way where the channel asks. Needs P25
+CONFIG_P25_ALIAS ?= n
 # the GPS status screen: satellites on a sky plot and signal bars, fix quality, grid locator (core/position/nmea_sky.c,
 # core/ui/ui_gps.c, docs/spec/position.md 3). Needs GPS; off, Tools > Position is a page of text
 CONFIG_GPS_SKY ?= $(CONFIG_GPS)
@@ -378,7 +384,7 @@ CONFIG_GPS_UTM ?= $(CONFIG_GPS_SKY)
 
 FEATURES := USB_SERIAL_REQUEST FM SUBTONE TONE_SCAN DMR DMR_PRIVACY DMR_TALKER_ALIAS DMR_GPS DMR_SMS DMR_TMS DMR_ARS DMR_LRRP DMR_SIGNALING DMR_EMERGENCY DMR_ROAMING DMR_TRUNK DMR_TRUNK_TX DMR_TRUNK_SUPL DMR_TRUNK_GW VOICE_CAPTURE DMR_REPLAY DMR_IP_GATEWAY ZONE_SHARE DMR_UDP_COMPRESS NET_TCP NET_KISS NET_HTTP NET_HTTP_GZIP NET_WEBCTL NET_RIGCTL NET_APRSIS NET_USRP MDNS TFTP TFTP_IDDB IDDB_COMPACT DMR_CONTROL_STATION SNMP SFR SFR_DUALPATH_RX SFR_CWID TASK_STACKS \
 	USB HOSTLINK USB_NETWORK NET_PPP HOTSPOT HOTSPOT_SPLIT DEBUGLINK SCREEN_MIRROR CPS_OPENFW CPS_FAST VFO VFO_FM VFO_DMR DIAG BACKLIGHT_TEST FONT_XL FONT_AA FONT_BIG LANG_ES LANG_IT LANG_FR LANG_ZH LANG_DEFAULT_ES LANG_DEFAULT_IT LANG_DEFAULT_FR LANG_DEFAULT_ZH UI_COLOR UI_SETTINGS STARTUP_PIN SCAN DUAL_WATCH BEEP DIGITAL_RX_TRIM FM_TX_TONES DTMF DTMF_PTTID \
-	RX_EXT RX_EXT_ON AIR_AES VOX REF_TRIM BATTERY_SAVE VIBRATE GPS AUDIO_PROBE STUB_ENTRY NAND_STORAGE CRASH_LOG CRASH_SCREEN CRASH_REPORT WATCHDOG FAULT_TRACE AM_RX BCAST_FM SPLASH_IMAGE APRS APRS_AFSK APRS_DMR APRS_RX APRS_IGATE GPS_SKY GPS_UTM KEY_ASSIGN CHANNEL_LIST CHANNEL_EDIT ZONE_EDIT CONTACT_EDIT VOLUME_BAR P25 P25_TRUNK P25_PHASE2 P25_DES NXDN NXDN_SCRAMBLER YSF M17 DSTAR AIR_RAW MDC1200 FIRE_TONES W2_STYLES W2_AUDIO \
+	RX_EXT RX_EXT_ON AIR_AES VOX REF_TRIM BATTERY_SAVE VIBRATE GPS AUDIO_PROBE STUB_ENTRY NAND_STORAGE CRASH_LOG CRASH_SCREEN CRASH_REPORT WATCHDOG FAULT_TRACE AM_RX BCAST_FM SPLASH_IMAGE APRS APRS_AFSK APRS_DMR APRS_RX APRS_IGATE GPS_SKY GPS_UTM KEY_ASSIGN CHANNEL_LIST CHANNEL_EDIT ZONE_EDIT CONTACT_EDIT VOLUME_BAR P25 P25_TRUNK P25_PHASE2 P25_ALIAS P25_DES NXDN NXDN_SCRAMBLER YSF M17 DSTAR DSTAR_TX_GMSK AIR_RAW MDC1200 FIRE_TONES W2_STYLES W2_AUDIO \
 	DTMF_RX M17_PACKET M17_META_TEXT APRS_MAP RSSI_GRAPH MONITOR_SCAN CW
 
 # The panel's width in pixels: the display class the board's board.toml names (hardware.gallery = "160x128", the width
@@ -518,6 +524,7 @@ $(if $(and $(call feature_on,AIR_RAW),$(if $(call feature_on,AIR),,x)),$(error C
 $(if $(and $(call feature_on,AIR_AES),$(if $(call feature_on,AIR),,x)),$(error CONFIG_AIR_AES=y needs CONFIG_P25=y, CONFIG_NXDN=y or CONFIG_YSF=y (an air-framed mode)))
 $(if $(and $(call feature_on,P25_DES),$(if $(and $(call feature_on,P25),$(call feature_on,AIR_AES)),,x)),$(error CONFIG_P25_DES=y needs CONFIG_P25=y and CONFIG_AIR_AES=y))
 $(if $(and $(call feature_on,P25_TRUNK),$(if $(call feature_on,P25),,x)),$(error CONFIG_P25_TRUNK=y needs CONFIG_P25=y))
+$(if $(and $(call feature_on,P25_ALIAS),$(if $(call feature_on,P25),,x)),$(error CONFIG_P25_ALIAS=y needs CONFIG_P25=y))
 $(if $(and $(call feature_on,P25_PHASE2),$(if $(call feature_on,P25_TRUNK),,x)),$(error CONFIG_P25_PHASE2=y needs CONFIG_P25_TRUNK=y))
 $(if $(and $(call feature_on,P25),$(if $(call feature_on,DMR),,x)),$(error CONFIG_P25=y needs CONFIG_DMR=y (its talk groups are the codeplug's contacts)))
 $(if $(and $(call feature_on,APRS_MAP),$(if $(call feature_on,APRS),,x)),$(error CONFIG_APRS_MAP=y needs CONFIG_APRS=y (the stations it draws)))
@@ -525,6 +532,7 @@ $(if $(and $(call feature_on,NXDN),$(if $(call feature_on,DMR),,x)),$(error CONF
 $(if $(and $(call feature_on,NXDN_SCRAMBLER),$(if $(call feature_on,NXDN),,x)),$(error CONFIG_NXDN_SCRAMBLER=y needs CONFIG_NXDN=y))
 $(if $(and $(call feature_on,YSF),$(if $(call feature_on,DMR),,x)),$(error CONFIG_YSF=y needs CONFIG_DMR=y (its voice is the DMR vocoder's)))
 $(if $(and $(call feature_on,M17),$(if $(call feature_on,AIR),,x)),$(error CONFIG_M17=y needs CONFIG_P25=y, CONFIG_NXDN=y or CONFIG_YSF=y (the air interface it runs on)))
+$(if $(and $(call feature_on,DSTAR_TX_GMSK),$(if $(call feature_on,DSTAR),,x)),$(error CONFIG_DSTAR_TX_GMSK=y needs CONFIG_DSTAR=y))
 $(if $(and $(call feature_on,DSTAR),$(if $(call feature_on,IMBE),,x)),$(error CONFIG_DSTAR=y needs CONFIG_IMBE=y))
 $(if $(and $(call feature_on,AIR_RAW),$(if $(call feature_on,DEBUGLINK),,x)),$(error CONFIG_AIR_RAW=y needs CONFIG_DEBUGLINK=y))
 ifneq ($(call feature_on,DEBUGLINK),)

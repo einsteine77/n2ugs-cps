@@ -680,8 +680,10 @@ static void test_aprs_path(void)
 	memcpy(&r[0x1F], "Mobile", 6);
 	r[0x3E] = 0x53;
 	r[0x3F] = 0x41;
+	memcpy(&r[0x37], "\x00\x90\x49\x14", 4);	// 144.990 MHz as the CPS writes it
 	CHECK(storage_write(EE + 0x1588u, r, sizeof(r)));
 	codeplug_reload();
+	CHECK(codeplug_aprs(1, &a) && a.freq_hz == 144990000u);
 	uint32_t ser = codeplug_serial();
 	CHECK(codeplug_set_aprs_path(1, "WIDE2-2", ""));
 	CHECK(codeplug_serial() == ser + 1u);

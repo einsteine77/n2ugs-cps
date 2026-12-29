@@ -337,6 +337,7 @@ void p25VoiceBegin(p25_voice_mem_t *m, uint8_t frames_per_burst)
 void p25VoicePoll(void)
 {
 	if (!streaming && aud != NULL && LOAD(mem) != NULL && LOAD(rx_seq) != 0) {
+		digital_rx_trim_restart();
 		streaming = aud->start(p25VoiceAudioBlock, NULL);
 	}
 }
@@ -348,6 +349,7 @@ void p25VoiceTx(bool on)
 	}
 	STORE(tx_gen, (uint8_t)(tx_gen + 1));
 	if (on && !streaming && aud != NULL) {
+		digital_rx_trim_restart();
 		streaming = aud->start(p25VoiceAudioBlock, NULL);
 	}
 }

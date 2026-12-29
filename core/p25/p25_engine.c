@@ -26,6 +26,12 @@ static bool wanted(const p25_engine_t *e, const p25_call_t *c)
 		return true;
 	if (c->have_lc && c->lc.lcf == P25_LCF_UNIT)
 		return c->lc.dst == e->cfg.unit_id;
+#if CONFIG_P25_TRUNK
+	if (c->have_lc && c->lc.regroup_enc)
+		return false;
+	if (e->cfg.rx_alias && c->lc.tgid == e->cfg.rx_alias && (c->have_lc || !c->late))
+		return true;
+#endif
 	// Before the link control is in, the header's talk group decides; a late entry waits for its first LDU1
 	if (!c->have_lc && c->late)
 		return false;
@@ -237,6 +243,9 @@ bool p25_engine_tx_prepare(p25_engine_t *e)
 #endif
 		} else {
 			p25_call_tx_begin(&e->tx, e->cfg.tx_nac, &lc, e->cfg.talkaround ? P25_SS_TALKAROUND : P25_SS_UNKNOWN);
+#if CONFIG_P25_ALIAS
+			p25_call_tx_name(&e->tx, e->cfg.tx_name);
+#endif
 		}
 	}
 	return air_session_tx_prime(&e->session);

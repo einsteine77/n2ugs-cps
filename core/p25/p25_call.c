@@ -19,6 +19,10 @@ static void call_start(p25_call_rx_t *c, const p25_rx_unit_t *u, bool late)
 	c->call.rssi_dbm = u->rssi_dbm;
 	c->active = true;
 	c->stats.calls++;
+#if CONFIG_P25_ALIAS
+	p25_lsd_name_reset(&c->lsd);
+	c->lsd_duid = 0xFF;
+#endif
 #if CONFIG_AIR_AES
 	c->mi_valid = false;
 #endif
@@ -105,6 +109,25 @@ static void call_end(p25_call_rx_t *c)
 		c->sink->end(c->ctx);
 }
 
+// Motorola's supergroup link control (MFID 90) has the standard group call's talk group and source; its option bit 0x40
+// says protected (TIA-102.AABH 5.2.1). Read on a trunked channel only
+static bool voice_lc(const p25_call_rx_t *c, uint8_t raw[P25_LC_BYTES], p25_lc_t *lc)
+{
+#if CONFIG_P25_TRUNK
+	if (c->rx.trunk && raw[0] == P25_LCF_GROUP && raw[1] == 0x90) {
+		raw[1] = 0;
+		p25_lc_parse(raw, lc);
+		lc->mfid = 0x90;
+		lc->emergency = false;
+		lc->regroup_enc = (raw[2] & 0x40) != 0;
+		return true;
+	}
+#else
+	(void)c;
+#endif
+	return p25_lc_parse(raw, lc);
+}
+
 static void on_unit(const p25_rx_unit_t *u, void *ctx)
 {
 	p25_call_rx_t *c = ctx;
@@ -150,7 +173,7 @@ static void on_unit(const p25_rx_unit_t *u, void *ctx)
 
 			if (p25_ldu_lc_get(u->air, raw) < 0) {
 				c->stats.lc_fail++;
-			} else if (p25_lc_parse(raw, &lc)) {
+			} else if (voice_lc(c, raw, &lc)) {
 				if (!c->call.have_lc || memcmp(&lc, &c->call.lc, sizeof lc))
 					changed = true;
 				c->call.lc = lc;
@@ -186,6 +209,22 @@ static void on_unit(const p25_rx_unit_t *u, void *ctx)
 #endif
 			}
 		}
+#if CONFIG_P25_ALIAS
+		{
+			// The low speed data of both kinds of LDU are one stream, in which a radio may repeat its name
+			// (p25_lsd.h). It is in the clear in an encrypted call too. Octets that failed their code, and
+			// those after an LDU that never came (two of one kind in a row), do not continue the stream
+			uint8_t lsd[P25_LSD_OCTETS];
+
+			if (u->duid == c->lsd_duid)
+				p25_lsd_name_gap(&c->lsd);
+			c->lsd_duid = u->duid;
+			if (p25_ldu_lsd_get(u->air, lsd) < 0)
+				p25_lsd_name_gap(&c->lsd);
+			else if (p25_lsd_name_put(&c->lsd, lsd, c->call.alias))
+				changed = true;
+		}
+#endif
 		break;
 	case P25_DUID_TDU:
 	case P25_DUID_TDULC:
@@ -289,7 +328,14 @@ static void tx_unit(p25_call_tx_t *t, uint8_t state)
 		p25_unit_begin(t->unit, t->nsyms, t->nac, P25_DUID_HDU, t->ss);
 		p25_hdu_put(t->unit, hdr);
 	} else if (state == TX_LDU1 || state == TX_LDU2) {
-		static const uint8_t lsd[2] = { 0, 0 };
+		uint8_t lsd[2] = { 0, 0 };	// nothing, as most radios send
+#if CONFIG_P25_ALIAS
+		if (t->lsd_msg[0] == P25_LSD_NAME_TYPE) {
+			lsd[0] = t->lsd_msg[t->lsd_at];
+			lsd[1] = t->lsd_msg[t->lsd_at + 1];
+			t->lsd_at = (uint8_t)((t->lsd_at + 2u) % P25_LSD_NAME_BYTES);
+		}
+#endif
 
 		// Nothing of an LDU goes out before its first voice frame: an end that comes first sends the terminator
 		// right after the LDU before (8.2.2), not an LDU of silence
@@ -336,6 +382,20 @@ void p25_call_tx_begin(p25_call_tx_t *t, uint16_t nac, const p25_lc_t *lc, uint8
 	p25_lc_build(lc, t->lc);
 	tx_unit(t, TX_HDU);
 }
+
+#if CONFIG_P25_ALIAS
+void p25_call_tx_name(p25_call_tx_t *t, const char *name)
+{
+#if CONFIG_AIR_AES
+	if (t->enc_key != NULL)
+		return;		// whether the low speed data are encrypted too is not known: none sent
+#endif
+	if (name[0] == '\0')
+		return;
+	p25_lsd_name_message(name, t->lsd_msg);
+	t->lsd_at = 0;
+}
+#endif
 
 uint16_t p25_call_tx_ready(const p25_call_tx_t *t, uint16_t *first)
 {

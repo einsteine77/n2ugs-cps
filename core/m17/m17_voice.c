@@ -380,8 +380,10 @@ void m17VoiceBegin(void *mem, size_t len, m17_voice_runner_t run, void *top, uin
 
 void m17VoicePoll(void)
 {
-	if (!streaming && aud != NULL && LOAD(active) && LOAD(rx_seq) != 0)
+	if (!streaming && aud != NULL && LOAD(active) && LOAD(rx_seq) != 0) {
+		digital_rx_trim_restart();
 		streaming = aud->start(m17VoiceAudioBlock, NULL);
+	}
 }
 
 void m17VoicePause(void)
@@ -401,8 +403,10 @@ void m17VoiceTx(bool on)
 	if (!LOAD(active) || on == ((tx_gen & 1u) != 0))
 		return;
 	STORE(tx_gen, (uint8_t)(tx_gen + 1));
-	if (on && !streaming && aud != NULL)
+	if (on && !streaming && aud != NULL) {
+		digital_rx_trim_restart();
 		streaming = aud->start(m17VoiceAudioBlock, NULL);
+	}
 }
 
 void m17VoiceSetMicGain(uint8_t step)

@@ -1529,6 +1529,9 @@ bool codeplug_aprs(uint8_t n, codeplug_aprs_t *out)
 	copy_name(out->comment, &b[0x1F], CODEPLUG_APRS_COMMENT);
 	uint8_t amb = magic == APRS_MAGIC ? (uint8_t)(b[0x3D] >> 5) : (uint8_t)((b[0x3D] >> 4) & 7u);
 	out->ambiguity = amb <= 4 ? amb : 4;
+	if (!freq(&b[0x37], &out->freq_hz)) {
+		out->freq_hz = 0;
+	}
 	return true;
 }
 

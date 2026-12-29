@@ -429,8 +429,8 @@ to APRS-IS), `aprs_region`, `aprs_ssid`, `aprs_freq_hz`, `aprs_dmr_dst`, `aprs_i
 `aprs_txdelay`, `aprs_misc` bits 0-3 (via, digipeater). The position fields in the same record (`aprs_lat`,
 `aprs_lon`, `aprs_alt_m`, `aprs_pos_src`, the DMR GPS Info flag, `aprs_misc` bits 4-7) are the position service's
 ([position.md](position.md) 5): APRS never changes them, and its save keeps them. The codeplug's APRS record 1 (EEPROM 0x1588,
-64 bytes each) gives the SSID, path, symbol, comment and ambiguity when present; its fixed position and frequency
-encodings are unknown and not used. Of these the radio takes the comment, the path and the SSID.
+64 bytes each) gives the SSID, path, symbol, comment, ambiguity and frequency when present; its fixed position's
+encoding is unknown and not used. Of these the radio takes the comment, the path, the SSID and the frequency.
 
 The path and the SSID live in both places, and the one changed last wins, each on its own:
 
@@ -443,6 +443,11 @@ The path and the SSID live in both places, and the one changed last wins, each o
   rewrites what differs in the record (the two path entries, callsign space padded with an SSID byte; the SSID byte at
   0x08) and sets `aprs_cp_path` to match. No record is made when there is none: the radio then keeps them in the
   settings only. A change over the debug link stays in the settings.
+
+The frequency (record 0x37) goes one way, codeplug to radio. `aprs_cp_freq` holds the one last taken, 0 = none. When the
+record's differs from it, it is taken and stored there: a region's own frequency sets `aprs_region`, any other sets
+Custom and `aprs_freq_hz`. A record without one changes nothing but the marker, so the same frequency given again later
+is taken again. A region picked on the radio stays until the CPS writes a different frequency.
 
 The SSID marker uses `aprs_cp_path`'s upper bits, so a record from before it reads "none yet" and the codeplug's SSID
 is taken once at the first start-up, unless it is 0: that first time a 0 is marked as taken and the radio keeps its own

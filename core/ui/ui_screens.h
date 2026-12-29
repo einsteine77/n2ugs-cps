@@ -59,6 +59,7 @@ typedef struct {
 	bool vfo;		// the VFO, not a channel
 	uint16_t number;	// codeplug channel number (0: the VFO)
 	uint8_t mode;		// radio_mode_t
+	bool am;		// received in AM (mode is FM)
 	uint32_t rx_hz;
 	char name[CODEPLUG_NAME_LEN + 1];
 	char zone[CODEPLUG_NAME_LEN + 1];	// the zone's name, "VFO" for the VFO
@@ -138,7 +139,7 @@ typedef struct {
 	// maximal build
 	bool label_first;	// Home's talk line: the talkgroup's name before its number (Settings > Display, a side key)
 	uint16_t auto_lock_s;	// lock the keys after this long without a key press, 0 = never (Settings > Keys)
-	bool alias_show;	// show received talker aliases (Settings > Talk & listen)
+	bool alias_show;	// show received talker aliases (Settings > Talk & listen), DMR's and P25's
 	bool ptt_locked;	// PTT works while the keys are locked (Settings > Privacy)
 	bool hear_all_default;	// hear all on whenever a DMR channel is selected (Settings > Talk & listen)
 	bool message_tone;	// a tone when a message arrives (Settings > Sound)
@@ -161,6 +162,12 @@ typedef struct {
 	ui_dual_t dual;
 #endif
 } ui_state_t;
+
+// The frequency being typed on Home (s->entry): the digits so far, blanks for the next
+void ui_home_entry_text(const ui_state_t *s, char *buf, size_t len);
+
+// The name of the P25 or NXDN caller src, "" none: sent with the call or its contact's
+const char *ui_air_src_name(const radio_view_t *v, uint32_t src);
 
 // Quick settings tiles. The position of each depends on the mode (information-architecture.md 5): ui_quick_kind()
 enum {

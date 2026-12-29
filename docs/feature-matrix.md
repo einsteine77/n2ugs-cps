@@ -53,6 +53,7 @@ is `tools/bringup.py list --radio <id>`.
 | `p25` | not recorded | not recorded | not recorded | not recorded | not written | not recorded | not recorded | partial, needs re-run |
 | `p25_trunk` | not recorded | not recorded | not recorded | not recorded | not written | not recorded | not recorded | not recorded |
 | `p25_phase2` | not recorded | off | off | off | off | off | off | off |
+| `p25_alias` | not recorded | off | off | off | off | off | off | off |
 | `nxdn` | not recorded | not recorded | not recorded | not recorded | not written | not recorded | not recorded | partial, needs re-run |
 | `ysf` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded |
 | `air_aes` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded |
@@ -324,6 +325,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `P25` | ● | ● | ● | ● | … | ● | ● | ● |
 | `P25_TRUNK` | ● | ● | ● | ● | … | ● | ● | ● |
 | `P25_PHASE2` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
+| `P25_ALIAS` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `P25_DES` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `NXDN` | ● | ● | ● | ● | … | ● | ● | ● |
 | `NXDN_SCRAMBLER` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
@@ -502,12 +504,13 @@ off by default, the image with it on minus the default; measured 2026-12-20 at a
 | Receive-only tone search | `TONE_SCAN` | 1,392 |  |
 | Local replay of clear DMR group calls | `DMR_REPLAY` | 2,128 | Uses a 10,500-byte buffer the board provides ([dmr-voice.md](spec/dmr-voice.md) 8) |
 | Start-up PIN and the PIN-controlled programming lock | `STARTUP_PIN` | 4,168 |  |
-| Separate attenuation of decoded digital voice | `DIGITAL_RX_TRIM` | 324 |  |
+| Level of decoded digital voice, fixed or automatic | `DIGITAL_RX_TRIM` | 324 | Measured before Auto level, Auto boost and the boost steps were added |
 | Receive past the bands on at the first start | `RX_EXT_ON` | 0 | A default only: no code of its own |
 | AES-256 voice encryption of the air modes | `AIR_AES` | 10,940 | Includes `P25_DES` ([air-encryption.md](spec/air-encryption.md)) |
 | Legacy DES-OFB voice on P25 channels | `P25_DES` | 1,984 |  |
 | NXDN 15-bit voice scrambler | `NXDN_SCRAMBLER` | 1,320 |  |
 | P25 Phase 2 (TDMA) control and group voice channels of trunked systems, receive only (experimental) | `P25_PHASE2` | — | Not measured yet. Ported from lyra XE1POC's firmware. Never transmits on Phase 2, plays no encrypted calls. Tested with simulated signals, not on a live Phase 2 system ([p25-trunking.md](spec/p25-trunking.md) 10) |
+| Name sent by the caller in P25 Phase 1 calls; ours sent where the channel asks | `P25_ALIAS` | — | Not measured yet. Ported from lyra XE1POC's firmware. Host tested ([p25.md](spec/p25.md) 4.1) |
 | D-STAR DV (experimental) | `DSTAR` | 16,288 | Needs the software MBE voice core (`IMBE`) |
 | Signaling tones set in the CPS | `SIG_TONES` | — | Not measured: the build with it off doesn't link yet (`beep_play_custom` is called from `core/radio/radio_sm.c` without it) |
 | DTMF PTT ID (ANI), the signaling record, stun and kill | `DTMF_PTTID` | 5,144 | N2UGS. Includes `DTMF_RX` ([dtmf-signaling.md](spec/dtmf-signaling.md)) |

@@ -2640,6 +2640,11 @@ msgid "Talkgroup / unit"
 msgstr "通话组 / 单元"
 
 #: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_TALKER_ALIAS"
+msgid "Talker alias"
+msgstr "主叫别名"
+
+#: core/ui/ui_menus.c
 msgctxt "CHAN_LABEL_DATA_TYPE"
 msgid "Data type"
 msgstr "数据类型"
@@ -4545,6 +4550,16 @@ msgid "Triple beep"
 msgstr "3 声提示"
 
 #: core/ui/ui_menus.c
+msgctxt "DIGITAL_RX_LEVEL_AUTO_LEVEL"
+msgid "Auto level"
+msgstr "自动电平"
+
+#: core/ui/ui_menus.c
+msgctxt "DIGITAL_RX_LEVEL_AUTO_BOOST"
+msgid "Auto boost"
+msgstr "自动增益"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_VALUE_FM_ROGER_CLASSIC"
 msgid "Classic"
 msgstr "双音"
@@ -4740,11 +4755,6 @@ msgid "Default squelch"
 msgstr "默认静噪"
 
 #: core/ui/ui_menus.c
-msgctxt "SET_LABEL_DEFAULT_POWER"
-msgid "Default power"
-msgstr "默认功率"
-
-#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_VFO_STEP"
 msgid "VFO step"
 msgstr "VFO 步进"
@@ -4788,6 +4798,11 @@ msgstr "单频中继 CW ID"
 msgctxt "SET_LABEL_DMR_RECORDING"
 msgid "Record calls"
 msgstr "通话录音"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_DEFAULT_POWER"
+msgid "Default power"
+msgstr "默认功率"
 
 #: core/ui/ui_menus.c
 msgctxt "AUDIO_VALUE_LOW"
@@ -6049,7 +6064,7 @@ msgctxt "ACTIVITY_EMPTY"
 msgid "No activity yet"
 msgstr "暂无活动"
 
-#: core/ui/ui_screens.c
+#: core/ui/ui_screens.c core/ui/ui_w2_styles.c
 msgctxt "FREQ_HINT_ENTRY"
 msgid "OK tune  Back delete"
 msgstr "OK 调谐  返回 删除"
@@ -6695,19 +6710,14 @@ msgid "No reply"
 msgstr "无应答"
 
 #: core/ui/ui_wiresx.c
-msgctxt "YSF_WX_GARBLED"
-msgid "Heard, not read"
-msgstr "听到但无法读取"
-
-#: core/ui/ui_wiresx.c
-msgctxt "YSF_WX_NARROW"
-msgid "Channel is Narrow: nodes use Wide"
-msgstr "信道为窄带：节点使用宽带"
-
-#: core/ui/ui_wiresx.c
 msgctxt "YSF_WX_REFUSED"
 msgid "TX refused"
 msgstr "发射被拒绝"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_GARBLED"
+msgid "Heard, not read"
+msgstr "听到但无法读取"
 
 #: core/ui/ui_wiresx.c
 msgctxt "YSF_WX_FIND"
@@ -6748,3 +6758,8 @@ msgstr "请输入5位ID"
 msgctxt "YSF_WX_NEEDS_YSF"
 msgid "WIRES-X needs a YSF channel"
 msgstr "WIRES-X需要YSF信道"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_NARROW"
+msgid "Channel is Narrow: nodes use Wide"
+msgstr "信道为窄带：节点使用宽带"

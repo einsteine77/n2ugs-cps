@@ -237,6 +237,166 @@ static void p2_lcch_run(p25_follow_t *f, uint32_t ms)
 	}
 }
 
+// Patches (TIA-102.AABH): a supergroup is followed for a member we follow, however the control channel announces it
+static void patch_begin(p25_follow_t *f, const p25_follow_cfg_t *cfg)
+{
+	p2_hold(f, cfg);
+	CHECK(view(f).state == P25_FOLLOW_CONTROL, "patch: control channel held");
+}
+static void patch_tsbk(p25_follow_t *f, uint8_t op, uint8_t mfid, const uint8_t arg[8], uint16_t nac)
+{
+	uint8_t b[P25_TSBK_BYTES] = { op, mfid };
+
+	memcpy(b + 2, arg, 8);
+	p25_follow_tsbk(f, b, nac, now_ms);
+}
+static void patch_leave(p25_follow_t *f)
+{
+	retune(f);
+	unit_duid(f, P25_DUID_LDU1);
+	unit_duid(f, P25_DUID_TDULC);
+	retune(f);
+	run_ms(f, P25_FOLLOW_REJOIN_MS + 100);
+	CHECK(view(f).state == P25_FOLLOW_CONTROL, "patch: back on the control channel");
+}
+static void test_patch_tsbk(void)
+{
+	static const p25_follow_cc_t cc[] = { { .hz = HZ_CC1 } };
+	static const uint16_t groups[] = { 100, 200 };
+	p25_follow_cfg_t cfg = { .wacn = WACN, .sysid = SYSID, .nac = NAC, .talk_group = 100, .groups = groups,
+				 .ngroups = 2, .flags = P25_FOLLOW_SKIP_ENC, .ncc = 1, .cc = cc };
+	// Supergroup 258 of 99, 98 and 200; its grant on iden 1 channel 10, source 42; its update, second of two
+	const uint8_t add[8] = { 1, 2, 0, 99, 0, 98, 0, 200 }, other[8] = { 1, 2, 0, 99, 0, 98, 0, 97 };
+	const uint8_t grant[8] = { 0, 0x10, 10, 1, 2, 0, 0, 42 }, enc[8] = { P25_SVC_PROTECTED, 0x10, 10, 1, 2, 0, 0, 42 };
+	const uint8_t update[8] = { 0x10, 9, 0, 99, 0x10, 10, 1, 2 };
+	uint8_t cmd[8] = { 0x61, 1, 2, 0, 0, 0, 0, 100 };
+	uint8_t b[P25_TSBK_BYTES];
+	p25_follow_t f;
+	p25_call_t call = { .have_lc = true, .algid = P25_ALGID_CLEAR, .lc = { .lcf = P25_LCF_GROUP, .tgid = 258, .src = 42 } };
+
+	patch_begin(&f, &cfg);
+	patch_tsbk(&f, 2, 0x90, grant, NAC);
+	CHECK(view(&f).state == P25_FOLLOW_CONTROL, "patch: an unannounced supergroup is not followed");
+	patch_tsbk(&f, 0, 0x90, other, NAC);
+	patch_tsbk(&f, 0x40, 0x90, add, NAC);
+	patch_tsbk(&f, 0, 0x91, add, NAC);
+	patch_tsbk(&f, 0, 0x90, add, NAC + 1);
+	patch_tsbk(&f, 2, 0x90, grant, NAC);
+	CHECK(view(&f).state == P25_FOLLOW_CONTROL, "patch: strangers', protected, foreign and other systems' patches ignored");
+	patch_tsbk(&f, 0, 0x90, add, NAC);
+	patch_tsbk(&f, 2, 0x90, grant, NAC);
+	CHECK(view(&f).state == P25_FOLLOW_VOICE && view(&f).tg == 258 && view(&f).patch_tg == 200 &&
+	      view(&f).src == 42 && view(&f).voice_hz == HZ_VA && tunes[ntunes - 1].id == 258,
+	      "patch: Motorola patch of a followed group");
+	retune(&f);
+	unit_duid(&f, P25_DUID_LDU1);
+	p25_follow_call(&f, &call, now_ms);
+	CHECK(view(&f).state == P25_FOLLOW_VOICE && !view(&f).wrong_call, "patch: its own link control keeps the call");
+	call.lc.tgid = 777;
+	p25_follow_call(&f, &call, now_ms);
+	CHECK(view(&f).state == P25_FOLLOW_CONTROL && view(&f).wrong_call == 1, "patch: another group's call is left");
+	retune(&f);
+	run_ms(&f, P25_FOLLOW_REJOIN_MS + 100);
+	patch_tsbk(&f, 3, 0x90, update, NAC);
+	CHECK(view(&f).state == P25_FOLLOW_VOICE && view(&f).tg == 258, "patch: the second call of an update");
+	patch_leave(&f);
+	patch_tsbk(&f, 2, 0x90, enc, NAC);
+	CHECK(view(&f).state == P25_FOLLOW_CONTROL && view(&f).enc_skip == 1, "patch: a protected grant is skipped");
+	run_ms(&f, P25_FOLLOW_REJOIN_MS + 100);
+	mk_grant(b, P25_OP_GRP_V_GRANT, 0, 0x100A, 258, 42);
+	p25_follow_tsbk(&f, b, NAC, now_ms);
+	CHECK(view(&f).state == P25_FOLLOW_VOICE && view(&f).patch_tg == 200, "patch: granted by the standard's grant");
+	patch_leave(&f);
+	patch_tsbk(&f, 1, 0x90, add, NAC);
+	patch_tsbk(&f, 2, 0x90, grant, NAC);
+	CHECK(view(&f).state == P25_FOLLOW_CONTROL, "patch: deleted");
+	patch_tsbk(&f, 0, 0x90, add, NAC);
+	run_ms(&f, P25_FOLLOW_REGROUP_MS + 100);
+	patch_tsbk(&f, 2, 0x90, grant, NAC);
+	CHECK(view(&f).state == P25_FOLLOW_CONTROL, "patch: not announced again, forgotten");
+
+	// The other command (MFID A4): sequence 1, add, group; then its removal, a stale one first
+	patch_tsbk(&f, 0x30, 0xA4, cmd, NAC);
+	p25_follow_tsbk(&f, b, NAC, now_ms);
+	CHECK(view(&f).state == P25_FOLLOW_VOICE && view(&f).patch_tg == 100, "patch: MFID A4 patch followed");
+	patch_leave(&f);
+	cmd[0] = 2;
+	patch_tsbk(&f, 0x30, 0xA4, cmd, NAC);
+	p25_follow_tsbk(&f, b, NAC, now_ms);
+	CHECK(view(&f).state == P25_FOLLOW_VOICE, "patch: another sequence's removal is ignored");
+	patch_leave(&f);
+	cmd[0] = 1;
+	patch_tsbk(&f, 0x30, 0xA4, cmd, NAC);
+	p25_follow_tsbk(&f, b, NAC, now_ms);
+	CHECK(view(&f).state == P25_FOLLOW_CONTROL, "patch: MFID A4 patch removed");
+	// A member's own grant ends a patch, but not a simulselect, whose calls may carry either group
+	cmd[0] = 0x61;
+	patch_tsbk(&f, 0x30, 0xA4, cmd, NAC);
+	mk_grant(b, P25_OP_GRP_V_GRANT, 0, 0x100A, 100, 42);
+	p25_follow_tsbk(&f, b, NAC, now_ms);
+	CHECK(view(&f).tg == 100 && !view(&f).patch_tg && !view(&f).alias, "patch: a member's own grant");
+	patch_leave(&f);
+	patch_tsbk(&f, 2, 0x90, grant, NAC);
+	CHECK(view(&f).state == P25_FOLLOW_CONTROL, "patch: ended by its member's own grant");
+	cmd[0] = 0xE1;
+	patch_tsbk(&f, 0x30, 0xA4, cmd, NAC);
+	p25_follow_tsbk(&f, b, NAC, now_ms);
+	CHECK(view(&f).tg == 100 && !view(&f).patch_tg && view(&f).alias == 258, "patch: simulselect survives");
+	retune(&f);
+	call.lc.tgid = 258;
+	p25_follow_call(&f, &call, now_ms);
+	CHECK(view(&f).state == P25_FOLLOW_VOICE, "patch: a simulselect call under its supergroup is kept");
+	p25_follow_end(&f);
+}
+// The same on a Phase 2 control channel
+static void test_patch_lcch(void)
+{
+	static const p25_follow_cc_t cc[] = { { .hz = HZ_CC1 } };
+	static const uint16_t groups[] = { 100 };
+	p25_follow_cfg_t cfg = { .wacn = WACN, .sysid = SYSID, .nac = NAC, .tdma_rx = true, .tdma_cc = true,
+				 .talk_group = 1, .groups = groups, .ngroups = 1, .ncc = 1, .cc = cc };
+	uint8_t add[P2_LCCH_BYTES] = { 0x1C, 0x81, 0x90, 9, 0x7D, 0x65, 0, 99, 0, 100, [19] = NAC >> 4, [20] = (NAC & 15u) << 4 };
+	const uint8_t grant[P2_LCCH_BYTES] = { 0x1C, 0xA3, 0x90, 11, 0, 0x20, 3, 0x7D, 0x65, 0, 0x11, 0x5C,
+		[19] = NAC >> 4, [20] = (NAC & 15u) << 4 };
+	uint8_t b[P25_TSBK_BYTES];
+	p25_follow_t f;
+
+	ntunes = 0;
+	now_ms = 10000;
+	cc_alive = false;
+	p25_follow_begin(&f, &cfg, &ahooks, NULL, now_ms);
+	retune(&f);
+	run_ms(&f, P25_FOLLOW_DWELL_MS);
+	retune(&f);
+	p2_lcch_run(&f, 60);
+	mk_iden(b, P25_OP_IDEN_UP_TDMA, 2, 3, 450006250u, 100);
+	p2_lcch_msg(&f, 0x73, b);
+	p25_follow_lcch(&f, grant, now_ms);
+	CHECK(view(&f).state == P25_FOLLOW_CONTROL, "patch (Phase 2): unannounced");
+	p25_follow_lcch(&f, add, now_ms);
+	p25_follow_lcch(&f, grant, now_ms);
+	CHECK(view(&f).state == P25_FOLLOW_VOICE && view(&f).tg == 32101 && view(&f).patch_tg == 100 &&
+	      view(&f).voice_tdma && tunes[ntunes - 1].id == 32101, "patch (Phase 2): followed for its member");
+	retune(&f);
+	p25_follow_tdma_voice(&f, 4444, now_ms);
+	p25_follow_tdma_end(&f, now_ms);
+	retune(&f);
+	p2_lcch_run(&f, P25_FOLLOW_REJOIN_MS + 100);
+	add[1] = 0x89;
+	p25_follow_lcch(&f, add, now_ms);
+	p25_follow_lcch(&f, grant, now_ms);
+	CHECK(view(&f).state == P25_FOLLOW_CONTROL, "patch (Phase 2): member deleted");
+	add[1] = 0x81;
+	p25_follow_lcch(&f, add, now_ms);
+	add[1] = 0x89;
+	add[3] = 5;	// no member named: the whole patch
+	add[6] = add[7] = add[8] = add[9] = 0;
+	p25_follow_lcch(&f, add, now_ms);
+	p25_follow_lcch(&f, grant, now_ms);
+	CHECK(view(&f).state == P25_FOLLOW_CONTROL, "patch (Phase 2): whole patch deleted");
+	p25_follow_end(&f);
+}
+
 // Both slots of a carrier, granted on a Phase 1 control channel (lyra's cases), then the timers around a call
 static void test_tdma_voice(void)
 {

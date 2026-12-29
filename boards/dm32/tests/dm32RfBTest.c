@@ -82,7 +82,11 @@ static void chip_write(uint8_t reg, uint16_t val)
 		chip.log[chip.n++].val = val;
 	}
 	if (chip.started && chip.newer && reg == FD6818_REG_STATE) {
-		uint16_t want = val == FD6818_STATE_TX && mode == RADIO_MODE_FM ? 0x0000 : 0x8C7E;
+		bool fm = mode == RADIO_MODE_FM;
+#if CONFIG_DSTAR_TX_GMSK
+		fm = fm || gmsk_fm;	// a GMSK burst is an FM transmission
+#endif
+		uint16_t want = val == FD6818_STATE_TX && fm ? 0x0000 : 0x8C7E;
 		if ((val == FD6818_STATE_TX || val == FD6818_STATE_RX) && chip.regs[0x24] != want) {
 			chip.bad++;
 		}
@@ -233,6 +237,33 @@ static void dmr_over(void)
 		CHECK(chip.regs[FD6818_REG_STATE] == FD6818_STATE_RX);
 	}
 }
+
+#if CONFIG_DSTAR_TX_GMSK
+// D-STAR's GMSK over: the FD6818 as in FM transmit for the burst (0x24 cleared, the FM filter), then the DMR receive
+// words back, and the next over is an ordinary burst
+static void gmsk_over(void)
+{
+	CHECK(modem.gmsk_rfb_raw == chip.newer && modem.gmsk_rfa_raw == !chip.newer);
+	CHECK(dm32_radio.rx(SPLIT_RX, RADIO_BW_12K5, NULL));
+	uint16_t bw = chip.regs[0x43], band = chip.regs[0x40], freq = chip.regs[0x38];
+	CHECK(dm32_radio.tx(SPLIT_TX, RADIO_BW_12K5, 1, NULL) && armed);
+	modem.gmsk_raw_active = true;	// the modem's, from its key-up to the end
+	burst_on(at_nop, at_nop);
+	CHECK(chip.regs[FD6818_REG_STATE] == FD6818_STATE_TX && chip.regs[0x24] == 0 && chip.regs[0x38] != freq);
+	CHECK(chip.regs[0x43] == fm_bw_reg(RADIO_BW_12K5));
+	CHECK(!chip.newer || chip.regs[0x50] == 0x3B20);
+	modem.gmsk_raw_active = false;	// gone before the RF task switches back
+	burst_off();
+	CHECK(chip.regs[FD6818_REG_STATE] == FD6818_STATE_RX && chip.regs[0x38] == freq);
+	CHECK(chip.regs[0x43] == bw && chip.regs[0x40] == band);
+	dmr_tx_end();
+	SETTLED();
+	dmr_over();
+	CHECK(!chip.newer || chip.regs[0x50] == 0x3B18);
+	dmr_tx_end();
+	SETTLED();
+}
+#endif
 
 // ---- Sessions of the other digital modes (hrc_dmr_board_t.rx_profile) ----
 
@@ -459,6 +490,13 @@ static void life(bool newer)
 	CHECK(dm32_radio.rx(SIMPLEX, RADIO_BW_12K5, NULL));
 	SETTLED();
 
+#if CONFIG_DSTAR_TX_GMSK
+	dm32_radio.set_mode(RADIO_MODE_DMR);
+	gmsk_over();
+	dm32_radio.set_mode(RADIO_MODE_FM);
+	CHECK(dm32_radio.rx(SIMPLEX, RADIO_BW_12K5, NULL));
+	SETTLED();
+#endif
 	sessions();
 
 	// Nothing after start-up writes 0x7D and GPIO 5; the classic section never writes 0x24

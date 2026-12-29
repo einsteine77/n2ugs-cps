@@ -43,6 +43,12 @@ static void phase2_encrypted(p25_follow_t *f)
 	p25_follow_tdma_encrypted(f, hal_millis());
 }
 
+// The group of the call followed, or the other one its patch may name
+static bool phase2_ours(const p25_follow_t *f, uint16_t group)
+{
+	return group == f->view.tg || (group != 0 && group == f->view.alias);
+}
+
 static void phase2_mac(void *ctx, uint8_t slot, const p2_mac *mac)
 {
 	p25_follow_t *f = ctx;
@@ -51,19 +57,19 @@ static void phase2_mac(void *ctx, uint8_t slot, const p2_mac *mac)
 	case P2_MAC_PTT:
 		phase2.facch_bad = phase2.pcm.rx.facch_bad;	// this one was read: it says what follows
 		phase2_mute();
-		if (mac->algid != P2_ALGID_CLEAR && mac->group == f->view.tg) {
+		if (mac->algid != P2_ALGID_CLEAR && phase2_ours(f, mac->group)) {
 			phase2.source = mac->source;
 			phase2_encrypted(f);
 			break;
 		}
-		phase2.clear = mac->group == f->view.tg;
+		phase2.clear = phase2_ours(f, mac->group);
 		accepted = phase2.clear;
 		if (phase2.clear)
 			phase2.source = mac->source;
 		break;
 	case P2_MAC_ACTIVE:
 		if (mac->user) {
-			if (mac->user_group != f->view.tg) {
+			if (!phase2_ours(f, mac->user_group)) {
 				phase2_mute();
 				break;
 			}
@@ -78,7 +84,7 @@ static void phase2_mac(void *ctx, uint8_t slot, const p2_mac *mac)
 		}
 		break;
 	case P2_MAC_END_PTT:
-		if (mac->group == f->view.tg && mac->nac == f->view.nac) {
+		if (phase2_ours(f, mac->group) && mac->nac == f->view.nac) {
 			phase2_mute();
 			p25_follow_tdma_end(f, hal_millis());
 		}

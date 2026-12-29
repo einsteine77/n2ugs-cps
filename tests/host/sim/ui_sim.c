@@ -29,6 +29,9 @@
 //                       zone z cut to n channels
 //   zonejob:<z>         another task (an import) deletes zone z (0-based) through the zone storage job
 //   fmrx / fmrxend      an FM signal opens / closes the squelch
+//   p25name:<text>      the name that call's low speed data gave (CONFIG_P25_ALIAS builds), up to 8 characters, _ a space;
+//                       a new p25rx has none
+//   aliasshow:on|off    turns Settings > Talk & listen > Show talker alias on or off
 //   p25rx:<src>,<dst>[,u|e|o]   a P25 call (CONFIG_P25 builds): u a unit call, e encrypted, o another talk group
 //                       (both not played); p25rxend ends it
 //   ysfrx:<call> / ysfrxend   start / end a YSF reception with a decoded source call sign
@@ -3415,6 +3418,9 @@ static bool check(const char *kv, char *err, size_t len)
 	else if (strcmp(key, "saved_rxonly_hz") == 0) {
 		const channel_t *saved = n_edits ? &sim_edits[n_edits - 1].ch : NULL;
 		snprintf(got, sizeof got, "%u", saved != NULL && saved->rx_only ? (unsigned)saved->rx_hz : 0);
+	} else if (strcmp(key, "saved_alias_tx") == 0) {	// the talker alias bits of the channel saved last
+		const channel_t *saved = n_edits ? &sim_edits[n_edits - 1].ch : NULL;
+		snprintf(got, sizeof got, "%u", saved != NULL ? saved->alias_tx : 0u);
 	} else if (strcmp(key, "checks") == 0) snprintf(got, sizeof got, "%u", (unsigned)sim_rec.radio_checks);
 	else if (strcmp(key, "sent") == 0) snprintf(got, sizeof got, "%u", (unsigned)sim_rec.messages_sent);
 	else if (strcmp(key, "text") == 0) snprintf(got, sizeof got, "%s", sim_rec.last_text);
@@ -4073,6 +4079,17 @@ static bool run_token(char *t, char *err, size_t len)
 		return true;
 	}
 #endif
+	if (strcmp(t, "aliasshow") == 0 && arg != NULL) {	// Settings > Talk & listen > Show talker alias
+		bool on = strcmp(arg, "on") == 0;
+		if (!on && strcmp(arg, "off") != 0) {
+			snprintf(err, len, "aliasshow: expected on or off, got %s", arg);
+			return false;
+		}
+		ui_svc_setting_set(UI_SET_ALIAS_SHOW, on);
+		ui_apply_setting(UI_SET_ALIAS_SHOW, on);
+		advance(200);
+		return true;
+	}
 	if (strcmp(t, "w2name") == 0 && arg != NULL) {	// W2WFP: the P25 / NXDN caller's contact name: id,Name_with_underscores
 		unsigned id = 0;
 		int end = 0;
@@ -4302,6 +4319,9 @@ static bool run_token(char *t, char *err, size_t len)
 			(kind == 'e' || kind == 'o' ? 0 : RADIO_P25_PLAYED));
 		view.p25.src = src;
 		view.p25.dst = dst;
+#if CONFIG_P25_ALIAS
+		memset(view.p25.alias, 0, sizeof view.p25.alias);
+#endif
 		view.p25.nac = view.p25.heard_nac = 0x2a7;	// as radio_p25_poll: the NAC heard stays after the call
 		view.state = RS_RX;
 		view.rssi_dbm = -84;
@@ -4309,6 +4329,19 @@ static bool run_token(char *t, char *err, size_t len)
 		advance(300);
 		return true;
 	}
+#if CONFIG_P25_ALIAS
+	if (strcmp(t, "p25name") == 0) {	// the name the call in hand (p25rx) sent in its low speed data
+		memset(view.p25.alias, 0, sizeof view.p25.alias);
+		strncpy(view.p25.alias, arg != NULL ? arg : "", sizeof view.p25.alias - 1);
+		for (char *c = view.p25.alias; *c; c++)
+			if (*c == '_')
+				*c = ' ';
+		view.air_src_id = view.p25.src;		// as radio_sm.c's w2_air_name: the last caller's too
+		changed();
+		advance(100);
+		return true;
+	}
+#endif
 #if CONFIG_P25_TRUNK
 	if (strcmp(t, "p25t") == 0 || strcmp(t, "p25t2") == 0) {	// p25t2: the same on Phase 2 (TDMA)
 		unsigned st = 0, tg = 0, hz = 0;

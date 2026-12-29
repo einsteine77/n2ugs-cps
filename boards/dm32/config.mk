@@ -38,6 +38,8 @@ CONFIG_P25_DES ?= $(if $(and $(filter y,$(CONFIG_P25)),$(filter y,$(CONFIG_AIR_A
 CONFIG_NXDN_SCRAMBLER ?= $(CONFIG_NXDN)
 # N2UGS: P25 Phase 2 calls on trunked channels, receive only (experimental)
 CONFIG_P25_PHASE2 ?= $(CONFIG_P25_TRUNK)
+# N2UGS: the name a P25 Phase 1 caller sends with its voice
+CONFIG_P25_ALIAS ?= $(CONFIG_P25)
 # N2UGS: the site's Screen mirror page shows the screen as it changes (EasyDV's changed rows, by OE4JHW)
 CONFIG_SCREEN_MIRROR ?= $(CONFIG_DEBUGLINK)
 # Keep two simultaneous TCP connections and omit optional IP services in the default DM-32UV image.

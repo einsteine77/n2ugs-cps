@@ -30,20 +30,6 @@ static unsigned lcch_size(const uint8_t *msg, unsigned left)
 	}
 }
 
-static bool lcch_regroup_follow(p25_follow_t *f, uint8_t op, uint16_t ch, uint16_t group,
-				uint32_t source, bool has_svc, uint8_t svc, uint32_t now)
-{
-	count(&f->view.grants);
-	// Regrouping assignments are receive signaling, including while our PTT is pending.
-	if (f->view.req == P25_REQ_WAIT || f->view.req == P25_REQ_QUEUED)
-		return false;
-#ifdef P25_FOLLOW_PATCH_GROUPS
-	return consider(f, op, true, false, ch, group, 0, source, has_svc, svc, now);
-#else
-	return consider(f, op, false, ch, group, 0, source, has_svc, svc, now);
-#endif
-}
-
 static void lcch_regroup(p25_follow_t *f, const uint8_t *msg, uint32_t now)
 {
 	if (f->view.state != P25_FOLLOW_CONTROL || msg[1] != LCCH_MFID_MOTOROLA)
@@ -57,7 +43,7 @@ static void lcch_regroup(p25_follow_t *f, const uint8_t *msg, uint32_t now)
 			return;
 		const uint8_t *addr = msg + group_at;
 		f->view.blocks++;
-		lcch_regroup_follow(f, P25_OP_GRP_V_GRANT, (uint16_t)(msg[4] << 8 | msg[5]),
+		regroup_grant(f, P25_OP_GRP_V_GRANT, (uint16_t)(msg[4] << 8 | msg[5]),
 				    (uint16_t)(addr[0] << 8 | addr[1]),
 				    (uint32_t)addr[2] << 16 | (uint32_t)addr[3] << 8 | addr[4], true, msg[3], now);
 		break;
@@ -66,40 +52,31 @@ static void lcch_regroup(p25_follow_t *f, const uint8_t *msg, uint32_t now)
 		if (size != 11)
 			return;
 		f->view.blocks++;
-		if (!lcch_regroup_follow(f, P25_OP_GRP_V_UPDT, (uint16_t)(msg[3] << 8 | msg[4]),
+		if (!regroup_grant(f, P25_OP_GRP_V_UPDT, (uint16_t)(msg[3] << 8 | msg[4]),
 					 (uint16_t)(msg[5] << 8 | msg[6]), 0, false, 0, now) &&
 		    (msg[9] || msg[10]))
-			lcch_regroup_follow(f, P25_OP_GRP_V_UPDT, (uint16_t)(msg[7] << 8 | msg[8]),
+			regroup_grant(f, P25_OP_GRP_V_UPDT, (uint16_t)(msg[7] << 8 | msg[8]),
 					    (uint16_t)(msg[9] << 8 | msg[10]), 0, false, 0, now);
 		break;
 	case LCCH_REGROUP_VOICE_UPDATE:
 		f->view.blocks++;
-		lcch_regroup_follow(f, P25_OP_GRP_V_UPDT, (uint16_t)(msg[5] << 8 | msg[6]),
+		regroup_grant(f, P25_OP_GRP_V_UPDT, (uint16_t)(msg[5] << 8 | msg[6]),
 				    (uint16_t)(msg[3] << 8 | msg[4]), 0, true, msg[2], now);
 		break;
-#ifdef P25_FOLLOW_PATCH_GROUPS
 	case LCCH_REGROUP_ADD:
 	case LCCH_REGROUP_DELETE: {
-		bool remove = msg[0] == LCCH_REGROUP_DELETE;
-		if (size < (remove ? 5u : 7u) || size > 17u || !(size & 1u))
+		bool add = msg[0] == LCCH_REGROUP_ADD;
+		uint16_t sg = group_word(msg + 3);
+
+		if (size < (add ? 7u : 5u) || size > 17u || !(size & 1u))
 			return;
-		p25_tsbk_t patch = { .opcode = remove ? P25_MOT_PATCH_DELETE : P25_MOT_PATCH_ADD };
-		patch.u.patch.supergroup = (uint16_t)(msg[3] << 8 | msg[4]);
 		f->view.blocks++;
-		if (size == 5)
-			patch_heard(f, &patch, now);
-		for (unsigned i = 5; i < size; i += 2) {
-			uint16_t member = (uint16_t)(msg[i] << 8 | msg[i + 1]);
-			if (member && group_configured(f->cfg, member)) {
-				// shortcut: the existing cache keeps one membership decision per supergroup, not a member roster.
-				patch.u.patch.members[0] = member;
-				patch_heard(f, &patch, now);
-				break;
-			}
-		}
+		if (size == 5)	// no member named: the whole patch
+			regroup_members(f, false, sg, msg + 3, 1, now);
+		else
+			regroup_members(f, add, sg, msg + 5, (size - 5) / 2, now);
 		break;
 	}
-#endif
 	default:
 		break;
 	}

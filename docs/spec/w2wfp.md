@@ -307,7 +307,9 @@ a CSV with RadioReference's Alpha Tag column. It reads:
 
 Frequency tables become channels: Input is the transmit frequency (none: simplex); Tone is what the channel receives
 with and Tone In what it sends (none: Tone). Tones: "114.8 PL", "023 DPL", "CSQ" (none), "NAC 293" (P25), "CC 1" (DMR),
-"RAN 5" (NXDN). Modes: FM Wide, FMN Narrow, DMR, P25 (conventional), NXDN/NXDN48 (4800) and NXDN96; AM, P25 Phase II and
+"RAN 5" (NXDN). A DMR cell can hold the color code, talkgroup and slot in one ("CC 1|TG 100|SL 1", `*` = any, in any
+order, also broken over lines by the copy): the color code and slot go to the channel, the talkgroup becomes its contact
+(the group contact of that ID, made when there is none); any leaves the channel's default. Modes: FM Wide, FMN Narrow, DMR, P25 (conventional), NXDN/NXDN48 (4800) and NXDN96; AM, P25 Phase II and
 the rest are skipped and counted. Deprecated rows are skipped unless asked. A channel transmits only when
 RadioReference tags it Ham (or Amateur), both its frequencies are in an amateur band and neither is in 420-430 MHz
 (land mobile near the Canadian border, Line A), and the dialog allows that; the rest come in receive only (update 20:
@@ -335,7 +337,10 @@ default); the rest are counted.
 
 A RadioReference trunked system page copied whole (Ctrl+A, Ctrl+C) and pasted makes that trunked system
 (`parseRrSystem`, `previewRrSystem`, `importRrSystem` in rr.js). A paste is a system page when it has an info block with
-a System Type; anything else is read as tables, as above. The menus, buttons, notes and footers around the blocks are
+a System Type, or when it has the sites alone (a table with RFSS, Site and Freqs columns, or a site's card with
+frequencies: P25's own, so the type is known); anything else is read as tables, as above. Sites alone don't name the
+system or give its IDs: WACN and System ID are any, and the name is the dialog's zone name. A system of that name gets
+the sites and keeps its IDs; with no name typed a new system is made ("RR P25", "RR P25 2"). The menus, buttons, notes and footers around the blocks are
 ignored.
 
 | Block | What a copy gives | What it makes |

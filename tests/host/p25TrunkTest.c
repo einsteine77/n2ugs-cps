@@ -1905,6 +1905,8 @@ int main(void)
 	test_nid_dwell();
 	test_lcch_follow();
 	test_lcch_regroup();
+	test_patch_tsbk();
+	test_patch_lcch();
 	test_lcch_loss();
 	test_tdma_identity_kept();
 	test_mbt_follow();

@@ -300,8 +300,10 @@ bool radio_dstar_poll(radio_dstar_view_t *view)
 	if (r && air_session_tx_state(&r->engine.session) == AIR_TX_IDLE) {
 		v.rx = LOAD(r->call) != LOAD(r->ended);
 		bool queued = LOAD(r->rx.head) != LOAD(r->rx.tail);
-		if (!r->streaming && (v.rx || queued))
+		if (!r->streaming && (v.rx || queued)) {
+			digital_rx_trim_restart();
 			r->streaming = audio->start(pcm, r);
+		}
 		if (r->streaming && !v.rx && !queued && (!audio->spk_pending || !audio->spk_pending()))
 			pause(r);
 		v.played = LOAD(r->speaker);
@@ -339,7 +341,9 @@ static bool tx_prepare(void)
 	pause(r);
 	STORE(r->rx.tail, LOAD(r->rx.head));
 	STORE(r->tx_gen, (uint8_t)(LOAD(r->tx_gen) + 1u));
+#if !CONFIG_DSTAR_TX_GMSK	// ... which sends the bit sync to a repeater too: its receiver locks on it
 	if (!(r->header.flags[0] & DSTAR_FLAG_REPEATER))
+#endif
 		air_session_tx_preamble(&r->engine.session, DSTAR_IDLE_DIBITS, SIMPLEX_ACQUIRE_MS);
 	return dstar_engine_prime(&r->engine, &r->header);
 }
@@ -350,6 +354,7 @@ static bool tx_go(void)
 	if (!r || !air_session_tx_go(&r->engine.session))
 		return false;
 	STORE(r->keyed, true);
+	digital_rx_trim_restart();
 	r->streaming = audio->start(pcm, r);
 	if (!r->streaming) {
 		STORE(r->keyed, false);

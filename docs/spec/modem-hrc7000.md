@@ -1136,6 +1136,23 @@ with the symbols the radio queued (measured):
 The wrong symbols at 140-142 matched the chunk written into the same half two slots later. Outer deviation measured
 1610-1685 Hz against 1800 Hz asked (89-94 %) while the scaling took the bytes for 1944 Hz (10.3).
 
+#### GMSK (`CONFIG_DSTAR_TX_GMSK`)
+
+A two-level Gaussian profile at 4800 symbols/s and 1200 Hz (D-STAR) doesn't use the timeslot mode: its pulse is not
+Gaussian. The driver makes the waveform and the chip's FM transmitter sends it (ported from lyra XE1POC's GPL-3.0 firmware):
+
+1. `gmsk_begin`: WORK_MODE FM, FM_BANDWIDTH 0 (no band-pass or pre-emphasis), FM_MOD without its tones, the FM
+   transmitter's source set to TX RAM (AUDIO_CONTROL b0), two silent halves in TX RAM 0x30, SYS_INTERP b15 alone
+   unmasked, the RF ops, then FM_PTT 1.
+2. Each b15 interrupt: FM_ADDR_SW names the half the CPU may write (256 samples at 8 kHz, big-endian). A symbol is 5/3
+   samples: the pulse tables have five phases, each sample 3/5 of a symbol on.
+3. After the last symbol the pulse runs out in silence, then `gmsk_stop` puts every register back. No interrupt for
+   48 ms ends the transmission.
+
+`hrc7000_t.gmsk_rfa_raw` / `gmsk_rfb_raw`, set by the board, pick the pulse and drive measured for its RF section
+(`hrc7000_gmsk_rfb.inc`); neither set gives the general tables. While `gmsk_raw_active` is on, the board puts the RF chip
+in its FM transmit set-up for the burst. Host tested here; not checked on air with this firmware.
+
 ### 10.3 Deviation
 
 The modulation bytes of RF_MOD_BIAS (b15:8, b7:0), which the board writes for DMR at its TX on, are scaled by

@@ -34,6 +34,7 @@
 #include "hal_time.h"
 #include "radio/tones.h"
 #include "radio/mic_gain.h"
+#include "radio/digital_rx_trim.h"
 #include "radio/voice_audio.h"
 #include "radio/ref_trim.h"
 #include "radio/radio_am.h"
@@ -3287,7 +3288,9 @@ static void ced_build(void)
 		// M17: its CAN and destination. D-STAR: callsign routing on the channel being edited.
 		if (r >= CE_URCALL && r <= CE_RPT2 && (!dstar || into))
 			continue;
+		// P25's talker alias: our name in the low speed data (p25.md 4.1), the record's bit for timeslot 1
 		bool air_row = air && !dstar && ((!m17 && ((r == CE_CONTACT && CONFIG_DMR) || r == CE_ID)) || (r == CE_DMO && p25) ||
+				       (r == CE_ALIAS1 && p25 && CONFIG_P25_ALIAS) ||
 				       (r == CE_CODE && !into) || (r == CE_RATE && (nxdn || ysf) && !into) ||
 				       (r == CE_DEST && (ysf || m17) && !into) || (r == CE_TRUNK && nxdn && !into));
 		if (r == CE_CODE || r == CE_RATE || r == CE_DEST || r == CE_TRUNK ? !air_row : air && (fm_only || (dmr_only && !air_row)))
@@ -3555,6 +3558,7 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
 #endif
 	str_copy(it->label, sizeof it->label, r == CE_DMO && ced_is_p25(ch) ? TR(CHAN_LABEL_TALKAROUND, "Talkaround") :
 		r == CE_CONTACT && ced_is_p25(ch) ? TR(CHAN_LABEL_P25_TARGET, "Talkgroup / unit") :
+		CONFIG_P25_ALIAS && r == CE_ALIAS1 && ced_is_p25(ch) ? TR(CHAN_LABEL_TALKER_ALIAS, "Talker alias") :
 		r == CE_CODE && ced_is_nxdn(ch) ? "RAN" : r == CE_CODE && ced_is_ysf(ch) ? "DG-ID" :
 		r == CE_CODE && ced_is_m17(ch) ? "CAN" :
 		r == CE_RATE && ced_is_ysf(ch) ? TR(CHAN_LABEL_DATA_TYPE, "Data type") : tr(labels[r]));
@@ -8780,9 +8784,11 @@ static const int16_t v_permit[] = { RADIO_PERMIT_DEFAULT, RADIO_PERMIT_CHIRP, RA
 static const tr_id_t n_permit[] = { TRN(VALUE_DEFAULT, "Default"), TRN(SET_VALUE_PERMIT_CHIRP, "Chirp"),
 	TRN(SET_VALUE_PERMIT_TRIPLE, "Triple beep") };
 #if CONFIG_DIGITAL_RX_TRIM
-static const int16_t v_digital_rx_level[] = { 0, -6, -12, -18 };
+static const int16_t v_digital_rx_level[] = { 0, DIGITAL_RX_AUTO_LEVEL_VALUE, DIGITAL_RX_AUTO_VALUE, 12, 6, -6, -12, -18 };
 static const tr_id_t n_digital_rx_level[] = {
-	TRX(DIGITAL_RX_LEVEL_0_DB, "0 dB"), TRX(DIGITAL_RX_LEVEL_6_DB, "-6 dB"),
+	TRX(DIGITAL_RX_LEVEL_0_DB, "0 dB"), TRN(DIGITAL_RX_LEVEL_AUTO_LEVEL, "Auto level"),
+	TRN(DIGITAL_RX_LEVEL_AUTO_BOOST, "Auto boost"), TRX(DIGITAL_RX_LEVEL_PLUS12_DB, "+12 dB"),
+	TRX(DIGITAL_RX_LEVEL_PLUS6_DB, "+6 dB"), TRX(DIGITAL_RX_LEVEL_6_DB, "-6 dB"),
 	TRX(DIGITAL_RX_LEVEL_12_DB, "-12 dB"), TRX(DIGITAL_RX_LEVEL_18_DB, "-18 dB")
 };
 #endif
@@ -8821,7 +8827,7 @@ static const set_item_t s_sound[] = {
 #endif
 	TOGGLE(TRN(SET_LABEL_DMR_ROGER, "DMR Motorola roger"), "local PTT release tone", UI_SET_DMR_ROGER),
 #if CONFIG_DIGITAL_RX_TRIM
-	LIST(TRN(SET_LABEL_DIGITAL_RX_LEVEL, "Digital RX level"), "speaker loudness attenuation", UI_SET_DIGITAL_RX_TRIM,
+	LIST(TRN(SET_LABEL_DIGITAL_RX_LEVEL, "Digital RX level"), "speaker loudness AGC gain boost attenuation", UI_SET_DIGITAL_RX_TRIM,
 	     v_digital_rx_level, n_digital_rx_level),
 #endif
 };

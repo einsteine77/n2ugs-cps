@@ -910,11 +910,18 @@ static void wx_home(const radio_view_t *v, const ui_state_t *s, const wx_pal_t *
 	sb_u32(&b, hz / 1000000u, 1);
 	sb_chr(&b, '.');
 	sb_u32(&b, (hz % 1000000u) / 100u, 4);
+	// The VFO's frequency being typed: the digits so far in its place. In dual watch that is the selected side's, the
+	// one this card shows
+	bool typing = s->entry && v->vfo && !tx;
+	if (typing) {
+		ui_home_entry_text(s, buf, sizeof buf);
+		vc = false;
+	}
 	int fy = y + 10;
 	int fx = x0;
 	if (vc)	// small, on the frequency's baseline, so the frequency keeps its size
 		fx = gfx_text_bg(L->small, fx, fy + L->medium->h - L->small->h - 1, "VC", WX_GREEN, p->card) + 4;
-	fx = gfx_text_bg(L->medium, fx, fy, buf, tx ? WX_RED : p->text, p->card);
+	fx = gfx_text_bg(L->medium, fx, fy, buf, tx ? WX_RED : typing ? WX_ORANGE : p->text, p->card);
 	if (fx + 4 + gfx_text_width(L->small, "MHz") <= cx + cw - 26)
 		gfx_text_bg(L->small, fx + 4, fy + L->medium->h - L->small->h - 1, "MHz", p->dim, p->card);
 	if (f.rx || tx)
@@ -1140,7 +1147,7 @@ static void wx_home(const radio_view_t *v, const ui_state_t *s, const wx_pal_t *
 	} else {
 		label = f.scan && f.scan_name != NULL ? TR(TOP_CHIP_SCAN, "SCAN") : TR(WX_ZONE, "ZONE");
 		line = f.scan && f.scan_name != NULL ? f.scan_name : v->zone_name;
-		sub = f.info_r[0] && f.info_l[0] ? f.info_r : NULL;
+		sub = typing ? TR(FREQ_HINT_ENTRY, "OK tune  Back delete") : f.info_r[0] && f.info_l[0] ? f.info_r : NULL;
 	}
 	// N2UGS: a label too long for the card ("MUTED: waiting for page") in the tiny font, not off its edge
 	gfx_text_bg(gfx_text_width(L->small, label) <= iw ? L->small : L->tiny, x0, by + 5, label, lc, p->card);

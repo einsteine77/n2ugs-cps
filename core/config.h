@@ -401,6 +401,10 @@
 #ifndef CONFIG_DSTAR
 #define CONFIG_DSTAR			0
 #endif
+// D-STAR sent as true GMSK by the modem's FM transmitter (docs/spec/modem-hrc7000.md 10.2)
+#ifndef CONFIG_DSTAR_TX_GMSK
+#define CONFIG_DSTAR_TX_GMSK		CONFIG_DSTAR
+#endif
 #ifndef CONFIG_AIR
 #define CONFIG_AIR			(CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF)
 #endif
@@ -419,6 +423,11 @@
 // P25 Phase 2 (TDMA) heard on trunked channels, receive only (core/p25p2, core/radio/phase2_radio.inc)
 #ifndef CONFIG_P25_PHASE2
 #define CONFIG_P25_PHASE2		0
+#endif
+// The caller's name in a P25 Phase 1 call's low speed data (core/p25/p25_lsd.c), and ours sent the same way where the
+// channel asks
+#ifndef CONFIG_P25_ALIAS
+#define CONFIG_P25_ALIAS		0
 #endif
 #ifndef CONFIG_AIR_RAW
 #define CONFIG_AIR_RAW			0
@@ -666,6 +675,9 @@
 #endif
 #if CONFIG_P25_TRUNK && !CONFIG_P25
 #error "CONFIG_P25_TRUNK needs CONFIG_P25"
+#endif
+#if CONFIG_P25_ALIAS && !CONFIG_P25
+#error "CONFIG_P25_ALIAS needs CONFIG_P25"
 #endif
 #if CONFIG_P25_PHASE2 && !CONFIG_P25_TRUNK
 #error "CONFIG_P25_PHASE2 needs CONFIG_P25_TRUNK"

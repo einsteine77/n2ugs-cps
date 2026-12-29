@@ -638,6 +638,22 @@ static void testRxTrim(void)
 	digital_rx_trim_set(0);
 	ambeVoiceSetMixer(NULL);
 	sink->end(sink->ctx);
+
+	// Auto boost raises this quiet voice; a stream stopped and started again begins at unity
+	digital_rx_trim_set(DIGITAL_RX_AUTO_STEP);
+	sink->begin(NULL, sink->ctx);
+	for (unsigned i = 0; i < 30; i++) {
+		sink->frame(frame, sink->ctx);
+		block();
+	}
+	CHECK(digital_rx_trim_auto_gain() > 400, "Auto boost follows the DMR voice (%u)", digital_rx_trim_auto_gain());
+	sink->end(sink->ctx);
+	ambeVoiceStop();
+	ambeVoiceStart();
+	block();
+	// 304: a frame left in the queue plays, the first step up from unity
+	CHECK(digital_rx_trim_auto_gain() <= 304, "the next stream starts at unity (%u)", digital_rx_trim_auto_gain());
+	digital_rx_trim_set(0);
 	ambeVoiceStop();
 }
 #endif

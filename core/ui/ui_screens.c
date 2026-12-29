@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include "board.h"
 #include "ui_screens.h"
+#include "ui_nav.h"	// ui_st
 #include "fmt.h"
 #include "i18n.h"
 #include "ui_svc.h"
@@ -364,7 +365,7 @@ static const char *mode_word(const radio_view_t *v)
 	if (v->ch.kind != CODEPLUG_KIND_NONE) {
 		return codeplug_kind_name(v->ch.kind);
 	}
-	return v->ch.mode == RADIO_MODE_FM && v->am ? "AM" : ui_mode_name(v->ch.mode);
+	return ui_mode_name_am(v->ch.mode, v->am);
 }
 
 static int voice_lock_height(const font_t *f)
@@ -634,7 +635,7 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 	const char *mw = mode_word(v);
 #if CONFIG_DUAL_WATCH
 	if (s->dual.on && !v->aprs_tx)
-		mw = ui_mode_name(s->dual.pane[s->dual.sel].mode);
+		mw = ui_mode_name_am(s->dual.pane[s->dual.sel].mode, s->dual.pane[s->dual.sel].am);
 #endif
 	if (v->aprs_tx)
 		mw = "FM";
@@ -1487,7 +1488,7 @@ const char *ui_title(const radio_view_t *v)
 }
 
 // The frequency being typed on Home: MHz digits, then decimals, with blanks for the next digits.
-static void home_entry_text(const ui_state_t *s, char *buf, size_t len)
+void ui_home_entry_text(const ui_state_t *s, char *buf, size_t len)
 {
 	sbuf_t b;
 	sb_init(&b, buf, len);
@@ -1587,7 +1588,7 @@ static void draw_place(const radio_view_t *v, const ui_state_t *s)
 		bool tx = v->state == RS_TX && v->vfo;
 		sb_init(&b, buf, sizeof buf);
 		if (s->entry)
-			home_entry_text(s, buf, sizeof buf);
+			ui_home_entry_text(s, buf, sizeof buf);
 		else
 			sb_freq(&b, tx ? v->ch.tx_hz : v->ch.rx_hz);
 		int freq_w = gfx_text_width(L->large, buf), unit_w = L->small->w / 2 + gfx_text_width(L->small, "MHz");
@@ -2691,6 +2692,18 @@ static void draw_dmr_call(const radio_view_t *v, const ui_state_t *s)
 }
 #endif
 
+// The name of the P25 or NXDN caller src: the one a P25 caller sent with its voice (p25.md 4.1, under Show talker
+// alias), as a DMR talker alias goes first, else its contact's; "" none
+const char *ui_air_src_name(const radio_view_t *v, uint32_t src)
+{
+#if CONFIG_P25_ALIAS
+	if (v->p25.alias[0] != '\0' && ui_st.alias_show && v->ch.mode == RADIO_MODE_P25 && src != 0 && src == v->p25.src)
+		return v->p25.alias;
+#endif
+	(void)src;
+	return v->air_src_name;
+}
+
 #if CONFIG_AIR
 // A P25 or NXDN call coming in (air_call): whether one is heard now, and its fields
 typedef struct {
@@ -2708,7 +2721,7 @@ static bool air_call(const radio_view_t *v, air_call_t *c)
 		c->enc = (p->flags & RADIO_P25_ENC) != 0;
 		c->des = p->enc_alg == P25_ALGID_DES_OFB;
 		c->unit = (p->flags & RADIO_P25_UNIT) != 0;
-		c->name = v->air_src_name;
+		c->name = ui_air_src_name(v, p->src);
 		c->src = p->src;
 		c->dst = p->dst;
 		return true;
@@ -3137,14 +3150,16 @@ static void draw_home_large(const radio_view_t *v, const ui_state_t *s)
 	char form[48];
 	sb_init(&b, buf, sizeof buf);
 	bool tx = v->state == RS_TX && v->vfo;
-	if (v->vfo)
+	if (s->entry)	// the digits so far: this screen must show what is typed too
+		ui_home_entry_text(s, buf, sizeof buf);
+	else if (v->vfo)
 		sb_freq(&b, tx ? v->ch.tx_hz : v->ch.rx_hz);
 	else
 		sb_str(&b, v->ch.name);
 	const font_t *f = large_font(buf, room, form, sizeof form);
 	gfx_text_fit(f, form, w, fit, sizeof fit);
 	int x = centered_home() ? (w - gfx_text_width(f, fit)) / 2 : 0;
-	gfx_text(f, x, y, fit, tx ? ui_col.tx : ui_col.fg);
+	gfx_text(f, x, y, fit, s->entry ? ui_col.warn : tx ? ui_col.tx : ui_col.fg);
 	y += room;
 	sb_init(&b, buf, sizeof buf);
 	if (monitor_air_fields(&b, v)) {
@@ -3519,7 +3534,7 @@ static bool draw_w2_call(const radio_view_t *v, const ui_state_t *s)
 			dst_name = v->air_dst_name;
 		sb_init(&b, name, sizeof name);
 		if (src != 0 && src == v->air_src_id)
-			sb_str(&b, v->air_src_name);
+			sb_str(&b, ui_air_src_name(v, src));
 		if (!ac.played)
 			why = ac.enc ? TR(CALL_WHY_ENCRYPTED, "Encrypted: not played") : TR(CALL_WHY_OTHER_TG, "Other TG: not played");
 	}
@@ -3661,8 +3676,8 @@ static void draw_w2_nxdn_diag(const radio_view_t *v, const ui_state_t *s)
 static void draw_home(const radio_view_t *v, const ui_state_t *s)
 {
 #if CONFIG_W2_STYLES
-	// N2UGS: WaveX draws the VFO and dual watch too; typed entry, APRS and the hotspot keep the standard Home
-	if (s->w2_style == UI_W2_STYLE_WAVEX && !s->entry && !v->aprs_tx && !v->hotspot && ui_w2_style_home(v, s))
+	// N2UGS: WaveX draws the VFO, its typed digits and dual watch too; APRS and the hotspot keep the standard Home
+	if (s->w2_style == UI_W2_STYLE_WAVEX && !v->aprs_tx && !v->hotspot && ui_w2_style_home(v, s))
 		return;
 #endif
 #if CONFIG_DUAL_WATCH
@@ -3702,7 +3717,8 @@ static void draw_home(const radio_view_t *v, const ui_state_t *s)
 	}
 #if CONFIG_DMR
 	ui_st_dmr_off = s->dmr_off;
-	if (v->state == RS_RX && v->ch.mode == RADIO_MODE_DMR && v->dmr.active && !v->hotspot &&
+	// Not over a frequency being typed: the call would hide the digits
+	if (!s->entry && v->state == RS_RX && v->ch.mode == RADIO_MODE_DMR && v->dmr.active && !v->hotspot &&
 	    (v->dmr.state == RDMR_RX || v->dmr.state == RDMR_RX_OTHER)) {
 		draw_dmr_call(v, s);
 		ui_draw_banner(s);
@@ -3924,7 +3940,7 @@ static void dual_name(const ui_state_t *s, int i, char *buf, size_t len)
 {
 	const ui_dual_pane_t *p = &s->dual.pane[i];
 	if (p->vfo && s->entry && s->dual.sel == i) {
-		home_entry_text(s, buf, len);
+		ui_home_entry_text(s, buf, len);
 		return;
 	}
 	sbuf_t b;
@@ -4151,7 +4167,7 @@ static void dual_pane(const radio_view_t *v, const ui_state_t *s, int i, int y, 
 			sb_str(&rb, p->detail);
 	} else if (p->vfo) {
 		sb_str(&b, "VFO ");
-		sb_str(&b, ui_mode_name(p->mode));
+		sb_str(&b, ui_mode_name_am(p->mode, p->am));
 		if (ft->detail == NULL)
 			sb_str(&rb, p->detail);
 	} else {
@@ -6025,7 +6041,7 @@ void ui_w2_facts(const radio_view_t *v, const ui_state_t *s, ui_w2_facts_t *f)
 	memset(f, 0, sizeof *f);
 	// N2UGS: every mode by its own name. A list of its own here showed YSF, M17 and D-STAR channels as FM
 	// "P25 P2" while a trunked channel is on Phase 2, as the standard Home's strip says it
-	f->proto = p25_phase2(v) ? UI_P25_PHASE2 : ui_mode_name(v->ch.mode);
+	f->proto = p25_phase2(v) ? UI_P25_PHASE2 : ui_mode_name_am(v->ch.mode, v->am);
 	sb_init(&b, f->power, sizeof f->power);
 	sb_str(&b, ui_w2_power_word(v->power, board.power_count, v->ch.power, v->temp));
 	f->bars = rssi_bars(v->rssi_dbm);
@@ -6116,14 +6132,14 @@ void ui_w2_facts(const radio_view_t *v, const ui_state_t *s, ui_w2_facts_t *f)
 			dst_name = v->air_dst_name;
 		if (src != 0 && src == v->air_src_id) {
 			sb_init(&b, name, sizeof name);
-			sb_str(&b, v->air_src_name);
+			sb_str(&b, ui_air_src_name(v, src));
 		}
 #if CONFIG_NXDN
 		f->emergency = v->ch.mode == RADIO_MODE_NXDN && v->nxdn.emergency;
 #endif
 	}
 	if (v->ch.mode != RADIO_MODE_DMR && v->air_src_id != 0)
-		w2_who(f->last, sizeof f->last, v->air_src_name, v->air_src_id);
+		w2_who(f->last, sizeof f->last, ui_air_src_name(v, v->air_src_id), v->air_src_id);
 #endif
 	if (f->rx) {
 		w2_who(f->who, sizeof f->who, name, src);

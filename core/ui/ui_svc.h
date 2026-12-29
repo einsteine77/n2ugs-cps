@@ -120,6 +120,11 @@ static inline const char *ui_mode_name(uint8_t mode)
 	return mode == RADIO_MODE_DMR ? "DMR" : mode == RADIO_MODE_P25 ? "P25" : mode == RADIO_MODE_NXDN ? "NXDN" :
 	       mode == RADIO_MODE_M17 ? "M17" : mode == RADIO_MODE_DSTAR ? "D-STAR" : "FM";
 }
+// The same where the channel's AM reception is known: an AM channel runs as an FM one with the receiver in AM
+static inline const char *ui_mode_name_am(uint8_t mode, bool am)
+{
+	return am && mode == RADIO_MODE_FM ? "AM" : ui_mode_name(mode);
+}
 // Copy to VFO: the channel on view into the VFO, which opens (CONFIG_VFO). Returns a radio_vfo_copy_t: VFO_COPY_OK
 // when the request went to the radio core, else why nothing changed
 uint8_t ui_svc_vfo_copy(const radio_view_t *v);

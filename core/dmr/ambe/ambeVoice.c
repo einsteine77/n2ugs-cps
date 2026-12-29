@@ -103,6 +103,7 @@ static void ensure_streaming(void)
 		// The stream may be taken over from another user (a beep's own stream) that left the speaker route on: our
 		// first block sends our own route (ambeVoiceAudioBlock)
 		STORE(route_stale, true);
+		digital_rx_trim_restart();
 		streaming = aud->start(ambeVoiceAudioBlock, NULL);
 	}
 }

@@ -99,6 +99,12 @@ switch = "P25_PHASE2"
 spec = "docs/spec/p25-trunking.md"
 source = ["core/p25p2", "core/p25/p25_lcch_follow.inc", "core/radio/phase2_radio.inc", "core/radio/radio_p25.c"]
 
+# The caller's name in a P25 call's low speed data: and ours sent where the channel asks: needs a radio on the air
+[feature.p25_alias]
+switch = "P25_ALIAS"
+spec = "docs/spec/p25.md"
+source = ["core/p25/p25_lsd.c", "core/p25/p25_call.c", "core/radio/radio_p25.c"]
+
 [feature.nxdn]
 switch = "NXDN"
 spec = "docs/spec/nxdn.md"

@@ -100,10 +100,10 @@ fecTest: fecTest.c $(FEC) $(wildcard $(CORE)/fec/*.h)
 	$(CC) $(CFLAGS) -Wshadow -o $@ fecTest.c $(FEC)
 
 # P25 data units, their FEC and a call through the framer (core/p25)
-P25     := $(CORE)/p25/p25_unit.c $(CORE)/p25/p25_rx.c $(CORE)/p25/p25_call.c $(CORE)/p25/p25_aes.c $(CORE)/crypto/aes256.c
+P25     := $(CORE)/p25/p25_unit.c $(CORE)/p25/p25_lsd.c $(CORE)/p25/p25_rx.c $(CORE)/p25/p25_call.c $(CORE)/p25/p25_aes.c $(CORE)/crypto/aes256.c
 TESTS   += p25Test
 p25Test: p25Test.c $(P25) $(CORE)/p25/p25.h $(CORE)/air/air_framer.c $(CORE)/air/air_framer.h $(FEC)
-	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ p25Test.c $(P25) $(CORE)/air/air_framer.c $(FEC)
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_P25=1 -DCONFIG_P25_ALIAS=1 -o $@ p25Test.c $(P25) $(CORE)/air/air_framer.c $(FEC)
 
 # The HR_C6000 as an air interface provider (its physical layer mode) on a simulated chip
 HRCAIR  := $(ROOT)/drivers/modem/hrc_common/hrc6000_air.c $(ROOT)/drivers/modem/hrc_common/hrc6000_dmr.c \
@@ -212,6 +212,11 @@ TESTS   += p25VoiceTest
 P25VOICE := p25VoiceTest.c $(CORE)/p25/p25Voice.c $(CORE)/radio/digital_rx_trim.c $(CORE)/radio/voice_audio.c $(MBE)
 p25VoiceTest: $(P25VOICE) $(CORE)/p25/p25Voice.h $(CORE)/radio/digital_rx_trim.h $(wildcard $(CORE)/mbe/*.h)
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_P25=1 -DCONFIG_DIGITAL_RX_TRIM=1 -o $@ $(P25VOICE) -lm
+
+# Digital RX level: Auto level and Auto boost, and the fixed steps (core/radio/digital_rx_trim.c)
+TESTS   += digitalRxAgcTest
+digitalRxAgcTest: digitalRxAgcTest.c $(CORE)/radio/digital_rx_trim.c $(CORE)/radio/digital_rx_trim.h
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_DIGITAL_RX_TRIM=1 -o $@ digitalRxAgcTest.c $(CORE)/radio/digital_rx_trim.c -lm
 
 # The fixed-point kernels the signal code shares (core/dsp/fxp.h)
 TESTS   += fxpTest
@@ -330,6 +335,7 @@ run: $(TESTS)
 	./p25TrunkTest
 	./phase2ReceiveGateTest
 	./p25VoiceTest
+	./digitalRxAgcTest
 	./hrc6000AirTest
 	./radioKeysTest
 	./zoneShareTest
@@ -413,10 +419,10 @@ endif
 
 # N2UGS: the display styles' settings (test_w2_style_keys): no other build of the test has CONFIG_W2_STYLES
 TESTS += radioCoreTestW2
-radioCoreTestW2: $(RCORE) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/call/*.h) $(CORE)/dmr/dmrDataService.h \
+radioCoreTestW2: $(RCORE) $(CORE)/radio/digital_rx_trim.c $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/call/*.h) $(CORE)/dmr/dmrDataService.h \
                $(CORE)/ui/ui_svc.h
-	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
-		-DCONFIG_W2_STYLES=1 -o $@ $(RCORE) -lm
+	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DIGITAL_RX_TRIM=1 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
+		-DCONFIG_W2_STYLES=1 -o $@ $(RCORE) $(CORE)/radio/digital_rx_trim.c -lm
 
 TESTS += radioCoreTestCw
 RCCW := $(RCORE) $(CORE)/radio/cw_rx.c
@@ -444,7 +450,7 @@ RCP25   := $(RCORE) $(CORE)/radio/radio_p25.c $(CORE)/p25/p25_engine.c $(CORE)/a
 radioCoreTestP25: $(RCP25) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/call/*.h) $(CORE)/dmr/dmrDataService.h \
                   $(CORE)/ui/ui_svc.h $(wildcard $(CORE)/p25/*.h) $(wildcard $(CORE)/air/*.h)
 	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
-		-DCONFIG_P25=1 -DCONFIG_AIR_RAW=1 -DHAL_VOCODER_LEND_BYTES=0x4000 -o $@ $(RCP25) -lm
+		-DCONFIG_P25=1 -DCONFIG_P25_ALIAS=1 -DCONFIG_AIR_RAW=1 -DHAL_VOCODER_LEND_BYTES=0x4000 -o $@ $(RCP25) -lm
 
 # D-STAR in channel memory, on the same fake air provider.
 ifneq ($(wildcard $(CORE)/dstar/radio_dstar.c),)
@@ -471,7 +477,7 @@ radioCoreTestP25P2: $(RCP25P2) $(CORE)/radio/phase2_radio.inc test_tdma_receive.
                    p2_selftest_wave.inc p2_end_tail.inc $(wildcard $(CORE)/p25p2/*.h) $(wildcard $(CORE)/radio/*.h) \
                    $(wildcard $(CORE)/dmr/call/*.h) $(CORE)/ui/ui_svc.h $(wildcard $(CORE)/p25/*.h) $(wildcard $(CORE)/air/*.h)
 	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
-		-DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_PHASE2=1 -DCONFIG_AIR_RAW=1 -DHAL_VOCODER_LEND_BYTES=0x4000 \
+		-DCONFIG_P25=1 -DCONFIG_P25_ALIAS=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_PHASE2=1 -DCONFIG_AIR_RAW=1 -DHAL_VOCODER_LEND_BYTES=0x4000 \
 		-o $@ $(RCP25P2) -lm
 
 # The same with NXDN conventional (CONFIG_NXDN): the far end is an NXDN engine on the fake board.air; the voice goes
@@ -934,7 +940,7 @@ uiFlowTestReplay: uiFlowTest.c $(UIDEPS)
 	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_DMR_REPLAY=1 -o $@ uiFlowTest.c $(UIAPP) -lz -lm
 
 uiFlowTest: uiFlowTest.c $(UIDEPS)
-	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_PHASE2=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_W2_STYLES=1 -DCONFIG_W2_AUDIO=1 -o $@ uiFlowTest.c $(UIAPP) -lz -lm
+	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_ALIAS=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_PHASE2=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_W2_STYLES=1 -DCONFIG_W2_AUDIO=1 -o $@ uiFlowTest.c $(UIAPP) -lz -lm
 
 TESTS += uiFlowTestDstar
 uiFlowTestDstar: uiFlowTest.c $(UIDEPS) $(CORE)/dstar/dstar_codeplug.c $(CORE)/dstar/dstar_codeplug.h
@@ -947,8 +953,8 @@ uiFlowTestNxdnScrambler: uiFlowTest.c $(UIDEPS)
 # styles too, as the N2UGS DM-32 build has them all: the WaveX Home's status card with each (N2UGS)
 TESTS   += uiFlowTestMdc
 uiFlowTestMdc: uiFlowTest.c $(UIDEPS)
-	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_PHASE2=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_MDC1200=1 \
-		-DCONFIG_FIRE_TONES=1 -DCONFIG_DTMF_RX=1 -DCONFIG_DSTAR=1 -DCONFIG_W2_STYLES=1 -DCONFIG_W2_AUDIO=1 -DCONFIG_APRS_MAP=1 -o $@ uiFlowTest.c \
+	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_ALIAS=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_PHASE2=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_MDC1200=1 \
+		-DCONFIG_FIRE_TONES=1 -DCONFIG_DTMF_RX=1 -DCONFIG_DSTAR=1 -DCONFIG_W2_STYLES=1 -DCONFIG_W2_AUDIO=1 -DCONFIG_APRS_MAP=1 -DCONFIG_DIGITAL_RX_TRIM=1 -o $@ uiFlowTest.c \
 		$(UIAPP) $(CORE)/dstar/dstar_codeplug.c -lz -lm
 
 # The same flows built as a radio with only a monochrome screen builds them (CONFIG_UI_COLOR=n): no color rows;
@@ -993,7 +999,7 @@ UI_GALLERY_COLORS ?= $(shell sed -n 's/^ *UI_GALLERY_COLORS: *"\([^"]*\)".*/\1/p
 
 # W2WFP: the simulator with P25, P25 trunking and NXDN, for the DM-32UV's modes
 uiSimMm: uiSim.c $(UIDEPS) $(CJK)
-	$(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_PHASE2=1 -DCONFIG_NXDN=1 -DCONFIG_W2_STYLES=1 -o $@ uiSim.c $(UIAPP) $(CJK) -lz -lm
+	$(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_P25=1 -DCONFIG_P25_ALIAS=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_PHASE2=1 -DCONFIG_NXDN=1 -DCONFIG_W2_STYLES=1 -o $@ uiSim.c $(UIAPP) $(CJK) -lz -lm
 
 ui-gallery: uiSim
 	rm -rf $(ROOT)/docs/ux/screens/*/
@@ -1458,8 +1464,8 @@ hrc7000DmrTest: hrc7000DmrTest.c $(HRC7)/hrc7000_dmr.c $(HRC7)/hrc7000_cach.c $(
 # chip (the soft modem is the test's own stand-in: airSoftmodemTest covers the real one)
 TESTS   += hrc7000AirTest
 hrc7000AirTest: hrc7000AirTest.c fuzz.h $(HRC7)/hrc7000_air.c $(HRC7)/hrc7000_air.h $(HRC7)/hrc7000_dmr.c $(HRC7)/hrc7000.c $(ROOT)/hal/hal_air.h
-	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_P25=1 -o $@ hrc7000AirTest.c $(HRC7)/hrc7000_air.c $(HRC7)/hrc7000_dmr.c $(HRC7)/hrc7000.c \
-		$(CORE)/dmr/fec/dmrFec.c
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_P25=1 -DCONFIG_DSTAR=1 -o $@ hrc7000AirTest.c $(HRC7)/hrc7000_air.c $(HRC7)/hrc7000_dmr.c $(HRC7)/hrc7000.c \
+		$(CORE)/dmr/fec/dmrFec.c -lm
 
 # The HR_C7000 BS outbound (drivers/modem/hrc7000/hrc7000_bs.c, split duplex TX half), and the slot engine's suite again
 # with its hooks built in

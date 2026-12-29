@@ -37,7 +37,7 @@ Some settings are on the menu before the feature behind them exists, or don't ap
 |---|---|---|---|---|
 | Key tones | On, Off | On | A short beep on each key press | Works |
 | Volume | 0 to 16 | 8 | The speaker volume, on radios without a volume knob only (the row is not shown on the others). 0 is mute. The **Volume** key opens a screen that changes it faster ([Radio reference](23-radios.md#key-roles)) | Works |
-| Digital RX level | 0, −6, −12, −18 dB | 0 dB | Lowers received digital voice before the speaker knob. The knob and the tone level work as usual | Works where offered |
+| Digital RX level | 0 dB, Auto level, Auto boost, +12, +6, −6, −12, −18 dB | 0 dB | Sets how loud received digital voice is before the speaker knob. **Auto level** evens out talkers: quiet ones come up, loud ones come down. **Auto boost** only raises quiet ones. The knob and the tone level work as usual | Works where offered |
 | Tone volume | 0 to 10 | 5 | The loudest the radio's beeps get. Beeps follow the speaker volume up to this level, so turning the volume down makes them quieter too | Works |
 | Talk permit tone | On, Off | On | The tone when a DMR transmission starts (MOTOTRBO-style chirp), and before a P25 or NXDN one (three 910 Hz beeps) ([DMR](09-dmr.md#the-talk-permit-tone)) | Works |
 | Permit sound | Default, Chirp, Triple beep | Default | Pick a local sound for all supported modes. Chirp or Triple beep also enables a tone before the radio keys on FM. | Works |

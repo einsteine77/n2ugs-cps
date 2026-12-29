@@ -187,6 +187,15 @@ static void talk_lc(p25_lc_t *lc, bool unit, uint32_t dst)
 
 static bool monitor;		// digital monitor: radio_p25_monitor
 
+#if CONFIG_P25_ALIAS
+static char tx_name[P25_LSD_NAME_MAX + 1];	// radio_p25_set_name
+
+void radio_p25_set_name(const char *name)
+{
+	strncpy(tx_name, name, P25_LSD_NAME_MAX);	// (the last byte stays 0)
+}
+#endif
+
 void radio_p25_monitor(bool on)
 {
 	monitor = on;
@@ -240,6 +249,12 @@ static void params_channel(const channel_t *ch, uint16_t number, uint32_t own_id
 		cfg->unit_id = (ch->dmr_id == 0 && set.unit_id != 0 ? set.unit_id : cc.unit_id) & 0xFFFFFFu;
 		talk_lc(&cfg->tx_lc, cc.target_unit, cc.target);
 		cfg->talkaround = cc.talkaround;
+#if CONFIG_P25_ALIAS
+		// Our name in the low speed data where the channel's talker alias bit asks (the codeplug's for timeslot 1:
+		// P25 has one field)
+		if (ch->alias_tx & CODEPLUG_ALIAS_TS1_TEXT)
+			memcpy(cfg->tx_name, tx_name, sizeof tx_name);
+#endif
 		params_quick(cfg);
 		return;
 	}
@@ -492,6 +507,7 @@ static void trunk_service(p25_mem_t *m)
 		p25_engine_cfg_t c = m->eng.cfg;
 
 		c.rx_tgid = t->what == P25_FOLLOW_TUNE_GROUP || t->what == P25_FOLLOW_TUNE_TALK ? (uint16_t)t->id : 0u;
+		c.rx_alias = t->what == P25_FOLLOW_TUNE_GROUP ? t->f.view.alias : 0u;
 		t->done = want;
 #if CONFIG_P25_PHASE2
 		bool was_tdma = phase2.active;
@@ -1023,6 +1039,10 @@ bool radio_p25_poll(radio_p25_view_t *v)
 	n.heard_nac = ev.rx_active || ev.rx_calls != 0 ? ev.rx.nac : P25_NAC_ANY;
 	n.src = ev.rx.have_lc ? ev.rx.lc.src : 0;
 	n.dst = unit ? ev.rx.lc.dst : ev.rx.lc.tgid;
+#if CONFIG_P25_ALIAS
+	if (ev.rx.have_lc)	// (the name says no unit: it waits for the call's own word)
+		memcpy(n.alias, ev.rx.alias, sizeof n.alias);
+#endif
 #if CONFIG_P25_TRUNK
 	if (trunk) {
 		n.trunk = tview.v.state;
@@ -1033,6 +1053,9 @@ bool radio_p25_poll(radio_p25_view_t *v)
 			// The Phase 1 engine is closed: its last call's encryption, kind and caller are not this channel's
 			n.flags &= (uint8_t)~(RADIO_P25_RX | RADIO_P25_PLAYED | RADIO_P25_ENC | RADIO_P25_LATE | RADIO_P25_UNIT);
 			n.enc_alg = 0;
+#if CONFIG_P25_ALIAS
+			memset(n.alias, 0, sizeof n.alias);
+#endif
 			if (n.trunk == RADIO_P25_TRUNK_VOICE) {
 				n.nac = tview.v.nac;
 				n.src = phase2.source != 0 ? phase2.source : tview.v.src;
@@ -1061,6 +1084,10 @@ bool radio_p25_poll(radio_p25_view_t *v)
 			if (tview.v.unit_call)
 				n.flags |= RADIO_P25_UNIT;
 		}
+		// A patch's call shows as the talk group it is followed for, the one the user knows
+		if (n.trunk == RADIO_P25_TRUNK_VOICE && tview.v.patch_tg != 0 && !(n.flags & RADIO_P25_UNIT) &&
+		    n.dst == tview.v.tg)
+			n.dst = tview.v.patch_tg;
 	}
 #endif
 	settings_view(&n);

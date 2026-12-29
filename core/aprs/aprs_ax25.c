@@ -111,7 +111,20 @@ static uint8_t path_from_codeplug(const codeplug_aprs_t *cp)
 	return APRS_PATH_COUNT;
 }
 
-// A path or SSID in the codeplug we haven't taken yet (a CPS wrote it) replaces ours: they live in both places and the
+// The codeplug's frequency into region and freq_hz: a region's own frequency picks the region, any other is Custom
+static void freq_from_codeplug(uint32_t hz, uint8_t *region, uint32_t *freq_hz)
+{
+	for (uint8_t i = 0; i < APRS_REGION_COUNT; i++) {
+		if (region_hz[i] == hz) {
+			*region = i;
+			return;
+		}
+	}
+	*region = APRS_REGION_CUSTOM;
+	*freq_hz = hz;
+}
+
+// A path, SSID or frequency in the codeplug we haven't taken yet (a CPS wrote it) replaces ours: they live in both places and the
 // last one changed wins (aprs.md 11). Outside the lock. noinline: inlined, its frame sits under the codeplug read in
 // aprs_ax25_identity, the start-up task's deepest path
 static void __attribute__((noinline)) take_codeplug(const settings_t *st, const codeplug_aprs_t *cp)
@@ -123,7 +136,9 @@ static void __attribute__((noinline)) take_codeplug(const settings_t *st, const 
 	// and taking it would drop our SSID from every packet. Mark it taken and keep ours; a later CPS write of another
 	// SSID is taken as usual, and 0 can still be set on the radio
 	bool keep_ssid = new_ssid && cp->ssid == 0 && settings_aprs_cp_ssid(st) == 0;
-	if (!new_path && !new_ssid) {
+	// No frequency given leaves ours, and lets the one before it be taken again
+	bool new_freq = cp->freq_hz != st->aprs_cp_freq;
+	if (!new_path && !new_ssid && !new_freq) {
 		return;
 	}
 	settings_t *s = settings_begin();
@@ -140,6 +155,12 @@ static void __attribute__((noinline)) take_codeplug(const settings_t *st, const 
 		}
 		settings_set_aprs_cp_ssid(s, (uint8_t)(cp->ssid + 1u));
 	}
+	if (new_freq) {
+		if (cp->freq_hz != 0) {
+			freq_from_codeplug(cp->freq_hz, &s->aprs_region, &s->aprs_freq_hz);
+		}
+		s->aprs_cp_freq = cp->freq_hz;
+	}
 	settings_end(aprs_s.now);
 	LOCK();
 	if (new_path) {
@@ -150,6 +171,10 @@ static void __attribute__((noinline)) take_codeplug(const settings_t *st, const 
 		if (aprs_s.me_ok) {
 			aprs_s.me.ssid = cp->ssid;
 		}
+	}
+	if (new_freq && cp->freq_hz != 0) {
+		freq_from_codeplug(cp->freq_hz, &aprs_s.cfg.region, &aprs_s.cfg.freq_hz);
+		aprs_s.block = rf_block();
 	}
 	aprs_changed();
 	UNLOCK();

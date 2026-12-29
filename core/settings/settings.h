@@ -260,7 +260,7 @@ typedef struct {
 	uint8_t rs_permit_style;		// radio_permit_style_t; 0 = by mode
 	uint8_t home_flags;		// SETTINGS_HOME_* display bits
 	uint8_t home_text_color;	// ui accent index, 0 = theme's own text
-	uint8_t digital_rx_trim;	// decoded digital voice attenuation (0 unity, 1-3 in steps of 6 dB; was reserved_ui)
+	uint8_t digital_rx_trim;	// decoded digital voice level, a step of radio/digital_rx_trim.h (0 unity; was reserved_ui)
 	uint32_t pin_salt;		// zero leaves the startup PIN off
 	uint8_t pin_verifier[8];	// salted verifier, never the digits
 	uint8_t pin_protect_programming;	// explicitly lock CPS and backup interfaces at restart
@@ -279,6 +279,8 @@ typedef struct {
 	// (2) kept across restarts and codeplug writes, and the CPS's last clear request taken (u16 little endian, 0 none)
 	uint8_t dtmf_inhibit;
 	uint8_t dtmf_clear_token[2];
+	uint32_t aprs_cp_freq;	// N2UGS: the frequency last taken from the codeplug APRS record (aprs.md 11), 0 = none yet
+				// (appended: an older record reads none)
 } settings_t;
 
 // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size

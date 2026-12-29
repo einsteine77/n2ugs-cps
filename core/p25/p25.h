@@ -14,6 +14,9 @@
 
 #include "../config.h"
 #include "../air/air_framer.h"
+#if CONFIG_P25_ALIAS
+#include "p25_lsd.h"
+#endif
 #if CONFIG_AIR_AES
 #include "p25_aes.h"
 #if CONFIG_P25_DES
@@ -120,6 +123,9 @@ typedef struct {
 	uint16_t tgid;		// group calls
 	uint32_t dst;		// unit to unit calls
 	uint32_t src;
+#if CONFIG_P25_TRUNK
+	bool regroup_enc;	// a protected call of a Motorola supergroup (MFID 90)
+#endif
 } p25_lc_t;
 // False: a format this does not know (lc->lcf and mfid are still set)
 bool p25_lc_parse(const uint8_t raw[P25_LC_BYTES], p25_lc_t *lc);
@@ -169,6 +175,11 @@ typedef struct {
 	uint16_t kid;
 	bool decrypt;		// the algorithm, key id and message indicator are known: the call layer
 				// hands its voice on decrypted (CONFIG_AIR_AES)
+#if CONFIG_P25_ALIAS
+	// The caller's name from the low speed data (p25_lsd.h), "" none so far. It can come before the link control that
+	// names the caller (have_lc)
+	char alias[P25_LSD_NAME_MAX + 1];
+#endif
 	int16_t rssi_dbm;
 } p25_call_t;
 
@@ -196,6 +207,10 @@ typedef struct {
 	bool active;
 	p25_call_t call;
 	p25_call_stats_t stats;
+#if CONFIG_P25_ALIAS
+	p25_lsd_name_t lsd;	// the name message being collected from the call's low speed data
+	uint8_t lsd_duid;	// the LDU its last octets came in, 0xFF none: the same kind twice means one was lost between
+#endif
 #if CONFIG_AIR_AES
 	const uint8_t *enc_key;	// key for calls that match the algorithm and KID, or NULL
 	uint16_t enc_kid;
@@ -225,6 +240,10 @@ typedef struct {
 	bool ending;
 	uint16_t nsyms, ready, sent;	// of the unit in hand: its length, how far it is final, how far it went out
 	uint8_t unit[P25_UNIT_BYTES_MAX];
+#if CONFIG_P25_ALIAS
+	uint8_t lsd_msg[P25_LSD_NAME_BYTES];	// our name message (p25_call_tx_name); first octet 0: none, 00 00 go out
+	uint8_t lsd_at;		// its octet the next LDU starts with
+#endif
 #if CONFIG_AIR_AES
 	const uint8_t *enc_key;	// the call is encrypted with this key (NULL: clear)
 	uint16_t enc_kid;
@@ -235,6 +254,12 @@ typedef struct {
 } p25_call_tx_t;
 
 void p25_call_tx_begin(p25_call_tx_t *t, uint16_t nac, const p25_lc_t *lc, uint8_t ss);
+#if CONFIG_P25_ALIAS
+// Our name in the call's low speed data (docs/spec/p25.md 4.1): right after p25_call_tx_begin, before the first LDU.
+// The 12-octet name message (p25_lsd_name_message) goes out again and again, two octets to an LDU, its first octet in
+// the first LDU1. "" sends nothing, nor does an encrypted call: both keep 00 00
+void p25_call_tx_name(p25_call_tx_t *t, const char *name);
+#endif
 #if CONFIG_AIR_AES
 // An encrypted call uses a supported algorithm and key id in the HDU and in every LDU2. The key stays valid for the call.
 void p25_call_tx_begin_enc(p25_call_tx_t *t, uint16_t nac, const p25_lc_t *lc, uint8_t ss, const uint8_t *key,

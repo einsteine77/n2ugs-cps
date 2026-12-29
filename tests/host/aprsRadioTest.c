@@ -324,6 +324,7 @@ codeplug_source_t codeplug_source(void) { return CODEPLUG_OPENFW; }
 static uint32_t cp_serial = 1;
 static char cp_path[2][10];		// the APRS record's path entries
 static uint8_t cp_ssid;			// ... and its SSID
+static uint32_t cp_freq;		// ... and its frequency
 uint32_t codeplug_serial(void) { return cp_serial; }
 // The settings area holds at most the radio's MDC-1200 ID (kv_mdc_id below), which the radio core's key rows walk to
 void codeplug_kv_begin(codeplug_kv_cursor_t *c, uint16_t lo, uint16_t hi)
@@ -435,6 +436,7 @@ bool codeplug_aprs(uint8_t n, codeplug_aprs_t *out)
 	strcpy(out->path[0], cp_path[0]);
 	strcpy(out->path[1], cp_path[1]);
 	out->ssid = cp_ssid;
+	out->freq_hz = cp_freq;
 	return true;
 }
 bool codeplug_set_aprs_path(uint8_t n, const char *path1, const char *path2)
@@ -527,6 +529,7 @@ static void reset(void)
 	strcpy(cp_name, "");
 	strcpy(cp_path[0], "WIDE1-1");
 	strcpy(cp_path[1], "WIDE2-1");
+	cp_freq = 0;
 	cp_ssid = APRS_SSID_DEFAULT;
 	cp_ssid_writes = 0;
 	settings_init();
@@ -1772,6 +1775,52 @@ static void test_codeplug_path(void)
 	run(200);
 	aprs_get_cfg(&c);
 	CHECK(c.path == APRS_PATH_WIDE1);
+}
+
+// And the frequency: what the CPS writes is used (it was ignored, and the radio stayed on its region's), a change on the
+// radio stays until the CPS writes another
+static void test_codeplug_freq(void)
+{
+	aprs_cfg_t c;
+	aprs_view_t v;
+	settings_t st;
+	reset();
+	strcpy(cp_name, "Q1TST");
+	run(200);
+	aprs_get_cfg(&c);
+	CHECK(c.region == APRS_REGION_NA);	// none given: ours
+	cp_freq = 144990000u;
+	cp_serial++;
+	run(200);
+	aprs_get_cfg(&c);
+	aprs_get_view(&v);
+	settings_read(&st);
+	CHECK(c.region == APRS_REGION_CUSTOM && c.freq_hz == 144990000u && aprs_cfg_freq(&c) == 144990000u);
+	CHECK(v.freq_hz == 144990000u);
+	CHECK(st.aprs_region == APRS_REGION_CUSTOM && st.aprs_freq_hz == 144990000u && st.aprs_cp_freq == 144990000u);
+	c.region = APRS_REGION_EU;		// the menu changes it: the codeplug's unchanged one doesn't take it back
+	aprs_set_cfg(&c, now);
+	aprs_reload();
+	cp_serial++;
+	run(200);
+	aprs_get_cfg(&c);
+	CHECK(c.region == APRS_REGION_EU && c.freq_hz == 144990000u);
+	cp_freq = 144390000u;			// a region's own frequency is that region
+	cp_serial++;
+	run(200);
+	aprs_get_cfg(&c);
+	CHECK(c.region == APRS_REGION_NA && c.freq_hz == 144990000u);	// Custom keeps the one before
+	cp_freq = 0;				// cleared in the CPS: ours stays ...
+	cp_serial++;
+	run(200);
+	c.region = APRS_REGION_EU;
+	aprs_set_cfg(&c, now);
+	cp_freq = 144390000u;			// ... and the same one written again is taken again
+	cp_serial++;
+	run(200);
+	aprs_get_cfg(&c);
+	CHECK(c.region == APRS_REGION_NA);
+	cp_freq = 0;
 }
 
 // The SSID too: a CPS write of a new SSID is taken (it used to stay at the settings' 7), a change on the radio stays
@@ -3422,6 +3471,7 @@ int main(void)
 	test_cfg_store();
 	test_dmr_dst();
 	test_codeplug_path();
+	test_codeplug_freq();
 	test_codeplug_ssid();
 	test_codeplug_ssid_first_zero();
 	test_rf_failures();

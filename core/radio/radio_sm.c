@@ -10160,6 +10160,9 @@ static void apply_prefs(radio_sm_t *sm, const settings_t *st)
 		memcpy(gs.radio_name, st->radio_name, CODEPLUG_RADIO_NAME_LEN);
 	}
 	memcpy(sm->radio_name, gs.radio_name, sizeof(sm->radio_name));
+#if CONFIG_P25_ALIAS
+	radio_p25_set_name(sm->radio_name);	// P25 sends the same name in its low speed data
+#endif
 	sm->group_hang_ms = gs.group_hang_ms;
 	sm->private_hang_ms = gs.private_hang_ms;
 #if CONFIG_DMR_PRIVACY

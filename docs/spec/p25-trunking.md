@@ -95,7 +95,17 @@ Answers to one unit, read when the transmit side is on (5):
 RV and GAV: 0 accepted, 1 failed (try again), 2 denied, 3 refused. The service type of a deny or queued response is the
 opcode of the request it answers.
 
-Not decoded, counted by opcode in the view and skipped: every other opcode of the standard table; any block with a
+Patches (a supergroup that carries several talk groups' calls; `regroup_block` in `p25_follow.c`, after sm00Z's work on
+RadioFoundry), LB masked:
+
+| MFID | Opcode | Message | Octets 2-9 |
+|---|---|---|---|
+| `0x90` | `0x00`, `0x01` | patch group add, delete | supergroup (2-3), three member groups (4-9), 0 or repeated when unused |
+| `0x90` | `0x02` | patch group voice channel grant | service options, channel (3-4), supergroup (5-6), source (7-9) |
+| `0x90` | `0x03` | patch group voice channel update | channel, supergroup, twice; the second 0 when unused |
+| `0xA4` | `0x30` | group regrouping command | options (2: simulselect `0x80`, a group's `0x40`, active `0x20`, sequence `0x1F`), supergroup (3-4), key ID (5-6), member (7-9) |
+
+Not decoded, counted by opcode in the view and skipped: every other opcode of the standard table; any other block with a
 MFID other than `0x00` or `0x01` (a manufacturer's own message, whatever its opcode); any protected block (its
 arguments are encrypted). A multi-block trunking packet's header is recognized (format `0x15` or `0x17`, service
 access point 61 or 63) and its opcode kept in the view. The data block is decoded for three messages in the alternate
@@ -190,6 +200,13 @@ On the voice channel the follower watches the call layer's fields (`rx_call`): a
 it back (the channel was given to another call), an ALGID other than clear marks the call encrypted and, with
 `P25_FOLLOW_SKIP_ENC`, sends it back and skips that call's grants and updates as above. The engine never plays
 encrypted voice in any case.
+
+**Patches.** The follower keeps up to `P25_FOLLOW_PATCHES` (4) patches that have a member it listens to (`patch[]`). A
+grant or update to such a supergroup is followed as that member's call: the view's `tg` is the supergroup, `patch_tg` the
+member, and Home shows the member. A supergroup in the channel's own list needs no patch. On the voice channel the
+call's group may be the supergroup or the member (`alias`). A patch ends with its delete message, with a grant to the
+member itself (not on a simulselect), or `P25_FOLLOW_REGROUP_MS` (20 s) after it was last announced. A supergroup
+whose members were never announced is not followed. Transmit never goes to a supergroup.
 
 Timers (`p25_follow.h`): dwell 600 ms, identity 4 s, control channel lost 1 s, backoff 2 s to 30 s, rejoin 1.5 s,
 voice lost 1 s (`cfg.voice_lost_ms`), longest call 120 s (`cfg.call_max_ms`).
@@ -414,7 +431,9 @@ another 600 ms, then the next candidate has its turn. Once a Phase 2 control cha
 as Phase 2 first and as Phase 1 after it, and the wait between passes listens for Phase 2: always the kind held last. A
 Phase 2 try starts with no system identity; what Phase 1 had told of it is back when the try is over. So a pass over control channels that don't answer takes twice as
 long as in a Phase 1 build. The follower reads each checked signaling block and takes the same messages as from a Phase 1
-control channel (2), and grants for Motorola regrouped talk groups addressed to a group it follows. A Phase 2 control
+control channel (2), the patch messages of a Motorola system included (its
+MAC forms: `p25_lcch_follow.inc`). A Harris system's Phase 2 patch message (MAC opcode `0xB0`) is not read: its layout is
+not confirmed. A Phase 2 control
 channel is lost after 240 ms with nothing decoded (600 ms right after a call), and the hunt starts again.
 
 ### 10.3 A call

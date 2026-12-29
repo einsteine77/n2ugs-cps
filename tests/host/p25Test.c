@@ -558,6 +558,674 @@ static void testCallLayer(void)
 	CHECK(cs.nvoice == 9, "only the LDU before the encryption sync was played: %u frames", cs.nvoice);
 }
 
+#if CONFIG_P25_ALIAS
+// ── The caller's name in the low speed data (p25_lsd.h, p25.md 4.1) ──
+// A stream of low speed data octets, two to an LDU, into a collector. What a receiver sees of it:
+static struct {
+	p25_lsd_name_t s;
+	char name[P25_LSD_NAME_MAX + 1];
+	unsigned ldus, told, told_at;	// LDUs in; times a name was told; the LDU of the last time
+} ln;
+
+static void ln_reset(void)
+{
+	memset(&ln, 0, sizeof ln);
+	memset(&ln.s, 0xA5, sizeof ln.s);	// (whatever the memory held: the reset must do)
+	p25_lsd_name_reset(&ln.s);
+}
+
+static void ln_ldu(uint8_t a, uint8_t b)
+{
+	const uint8_t lsd[2] = { a, b };
+
+	ln.ldus++;
+	if (p25_lsd_name_put(&ln.s, lsd, ln.name)) {
+		ln.told++;
+		ln.told_at = ln.ldus;
+	}
+}
+
+// n octets (even) of a stream that repeats msg (len octets) without a gap, from its octet at
+static void ln_stream(const uint8_t *msg, unsigned len, unsigned at, unsigned n)
+{
+	for (unsigned i = 0; i < n; i += 2)
+		ln_ldu(msg[(at + i) % len], msg[(at + i + 1) % len]);
+}
+
+static void testLsdName(void)
+{
+	uint8_t a[P25_LSD_NAME_BYTES], b[P25_LSD_NAME_BYTES], m[P25_LSD_NAME_BYTES], k[2];
+	static const uint8_t blank[P25_LSD_NAME_BYTES] = { 0x02, 0x08, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x81, 0xFA };
+	static const uint8_t zeros[2] = { 0, 0 }, seven[7] = { 0x82, 0x88, 0xF1, 0x70, 0xAA, 0xAA, 0xAA };
+
+	CHECK(sizeof(p25_lsd_name_t) <= 12, "the collector is %u bytes", (unsigned)sizeof(p25_lsd_name_t));
+	// The check octets: the two worked examples (docs/spec/p25.md 4.1), and the messages built with them
+	p25_lsd_name_check((const uint8_t *)"N0CALL  ", k);
+	CHECK(k[0] == 0x63 && k[1] == 0xB7, "N0CALL: %02X %02X", k[0], k[1]);
+	p25_lsd_name_check((const uint8_t *)"        ", k);
+	CHECK(k[0] == 0x81 && k[1] == 0xFA, "eight spaces: %02X %02X", k[0], k[1]);
+	p25_lsd_name_message("N0CALL", a);
+	static const uint8_t a_is[P25_LSD_NAME_BYTES] = { 0x02, 0x08, 'N', '0', 'C', 'A', 'L', 'L', ' ', ' ', 0x63, 0xB7 };
+	CHECK(!memcmp(a, a_is, sizeof a), "the message built");
+	p25_lsd_name_message("", m);
+	CHECK(!memcmp(m, blank, sizeof m), "the blank name built");
+	p25_lsd_name_message("UNIT 7", b);
+	CHECK(b[10] == 0x34 && b[11] == 0x40, "UNIT 7: %02X %02X", b[10], b[11]);
+	p25_lsd_name_message("LONGERTHAN8", m);
+	p25_lsd_name_check((const uint8_t *)"LONGERTH", k);
+	CHECK(!memcmp(m + 2, "LONGERTH", 8) && m[10] == k[0] && m[11] == k[1], "a long name is cut at eight");
+	p25_lsd_name_message("q\x01\x7F\xE9~ z", m);
+	CHECK(!memcmp(m + 2, "q???~ z ", 8), "outside 0x20-0x7E is '?': \"%.8s\"", (const char *)m + 2);
+	// Any single octet changed changes a check octet (the code's distance is 3)
+	{
+		unsigned same = 0;
+
+		for (unsigned i = 0; i < P25_LSD_NAME_MAX; i++)
+			for (unsigned v = 0x20; v <= 0x7E; v++) {
+				uint8_t c[P25_LSD_NAME_MAX];
+
+				memcpy(c, a + 2, sizeof c);
+				if (c[i] == v)
+					continue;
+				c[i] = (uint8_t)v;
+				p25_lsd_name_check(c, k);
+				if (k[0] == a[10] || k[1] == a[11])
+					same++;
+			}
+		CHECK(same == 0, "one character changed, a check octet the same: %u", same);
+	}
+
+	// The stream entered at every octet of the message (a late entry; an odd one puts the message's first octet
+	// second in an LDU): the name is told once, with the LDU that completes the first whole copy, and never
+	// before. From octet at, the first whole copy starts (12 - at) % 12 octets in
+	for (unsigned at = 0; at < P25_LSD_NAME_BYTES; at++) {
+		unsigned need = ((P25_LSD_NAME_BYTES - at) % P25_LSD_NAME_BYTES + P25_LSD_NAME_BYTES + 1) / 2;
+
+		ln_reset();
+		ln_stream(a, sizeof a, at, 2 * (need - 1));
+		CHECK(ln.told == 0 && ln.name[0] == '\0', "entry at %u: nothing before LDU %u", at, need);
+		ln_stream(a, sizeof a, at + 2 * (need - 1), 2);
+		CHECK(ln.told == 1 && !strcmp(ln.name, "N0CALL"), "entry at %u: told %u, \"%s\"", at, ln.told, ln.name);
+		// ... and not again, however long the call goes on
+		ln_stream(a, sizeof a, at + 2 * need, 600);
+		CHECK(ln.told == 1 && ln.told_at == need && !strcmp(ln.name, "N0CALL"), "entry at %u: told once, at %u", at, ln.told_at);
+	}
+	// Whatever came before (noise read as octets, another stream), at either alignment
+	for (unsigned lead = 0; lead < 40; lead++) {
+		uint8_t st[40 + 2 * P25_LSD_NAME_BYTES + 1];
+
+		fill(st, lead);
+		for (unsigned i = 0; i < 2 * P25_LSD_NAME_BYTES + 1; i++)
+			st[lead + i] = a[i % P25_LSD_NAME_BYTES];
+		ln_reset();
+		for (unsigned i = 0; i + 1 < lead + 2 * P25_LSD_NAME_BYTES + 1; i += 2)
+			ln_ldu(st[i], st[i + 1]);
+		CHECK(ln.told == 1 && !strcmp(ln.name, "N0CALL"), "after %u other octets: told %u, \"%s\"", lead, ln.told, ln.name);
+	}
+	// A start that breaks off right before the message (02 08 and two characters, then the message's own 02)
+	static const uint8_t broken[4] = { 0x02, 0x08, 'Q', 'R' };
+	for (unsigned odd = 0; odd < 2; odd++) {
+		uint8_t st[1 + sizeof broken + P25_LSD_NAME_BYTES + 1] = { 0 };
+
+		memcpy(st + odd, broken, sizeof broken);
+		memcpy(st + odd + sizeof broken, a, sizeof a);
+		ln_reset();
+		for (unsigned i = 0; i + 1 < sizeof st; i += 2)
+			ln_ldu(st[i], st[i + 1]);
+		CHECK(ln.told == 1 && !strcmp(ln.name, "N0CALL"), "a broken start before it (%u): told %u", odd, ln.told);
+	}
+
+	// One whole copy is enough, whatever follows it
+	ln_reset();
+	ln_stream(a, sizeof a, 0, sizeof a);
+	CHECK(ln.told == 1 && !strcmp(ln.name, "N0CALL"), "one copy: told %u", ln.told);
+	for (unsigned i = 0; i < 50; i++)
+		ln_ldu(0, 0);
+	CHECK(ln.told == 1 && !strcmp(ln.name, "N0CALL"), "... and zeros after it: the name stays");
+
+	// A copy with any one octet wrong (a character, or a check octet): no name from it. The next copy is right
+	for (unsigned i = 2; i < P25_LSD_NAME_BYTES; i++) {
+		for (unsigned v = 0; v < 3; v++) {
+			memcpy(m, a, sizeof m);
+			m[i] = i < 10 ? (uint8_t)"Z0 "[v] : (uint8_t)(m[i] ^ (0x01u << (3 * v)));
+			if (m[i] == a[i])
+				continue;
+			ln_reset();
+			ln_stream(m, sizeof m, 0, sizeof m);
+			CHECK(ln.told == 0 && ln.name[0] == '\0', "octet %u wrong (%02X): told %u", i, m[i], ln.told);
+			ln_stream(a, sizeof a, 0, sizeof a);
+			CHECK(ln.told == 1 && !strcmp(ln.name, "N0CALL"), "... then a right copy: \"%s\"", ln.name);
+		}
+	}
+	// Two check octets swapped, the check octets of another name: no name
+	memcpy(m, a, sizeof m);
+	m[10] = a[11];
+	m[11] = a[10];
+	ln_reset();
+	ln_stream(m, sizeof m, 0, 10 * sizeof m);
+	m[10] = b[10];
+	m[11] = b[11];
+	ln_stream(m, sizeof m, 0, 10 * sizeof m);
+	CHECK(ln.told == 0 && ln.name[0] == '\0', "wrong check octets, again and again: told %u", ln.told);
+
+	// A character that is not printable ASCII, in any place, with check octets that are right for it: no name
+	static const uint8_t unprintable[] = { 0x00, 0x02, 0x08, 0x1F, 0x7F, 0x80, 0xC1, 0xFF };
+	for (unsigned i = 2; i < 10; i++) {
+		for (unsigned j = 0; j < sizeof unprintable; j++) {
+			memcpy(m, a, sizeof m);
+			m[i] = unprintable[j];
+			p25_lsd_name_check(m + 2, m + 10);
+			ln_reset();
+			ln_stream(m, sizeof m, 0, 10 * sizeof m);
+			CHECK(ln.told == 0 && ln.name[0] == '\0', "character %u is %02X: told %u", i - 2, unprintable[j], ln.told);
+		}
+	}
+	// The ends of the printable range are taken
+	p25_lsd_name_message("~!AZaz09", m);
+	ln_reset();
+	ln_stream(m, sizeof m, 0, sizeof m);
+	CHECK(ln.told == 1 && !strcmp(ln.name, "~!AZaz09"), "eight printable characters: \"%s\"", ln.name);
+	// Only the spaces at the end are cut
+	p25_lsd_name_message(" A B", m);
+	ln_reset();
+	ln_stream(m, sizeof m, 0, sizeof m);
+	CHECK(ln.told == 1 && !strcmp(ln.name, " A B"), "spaces inside stay: \"%s\"", ln.name);
+	// Other first octets are other messages
+	memcpy(m, a, sizeof m);
+	m[0] = 0x82;
+	ln_reset();
+	ln_stream(m, sizeof m, 0, 10 * sizeof m);
+	m[0] = 0x02;
+	m[1] = 0x06;
+	ln_stream(m, sizeof m, 0, 10 * sizeof m);
+	CHECK(ln.told == 0, "other marks: told %u", ln.told);
+
+	// A radio with no name set sends eight spaces: no name. After a real one it does not take that away
+	ln_reset();
+	ln_stream(blank, sizeof blank, 0, 20 * sizeof blank);
+	CHECK(ln.told == 0 && ln.name[0] == '\0', "a blank name: told %u", ln.told);
+	ln_stream(a, sizeof a, 0, sizeof a);
+	ln_stream(blank, sizeof blank, 0, 4 * sizeof blank);
+	CHECK(ln.told == 1 && !strcmp(ln.name, "N0CALL"), "a blank one after a name: told %u, \"%s\"", ln.told, ln.name);
+
+	// The streams of radios that send no name: zeros, and the seven-octet message, which walks through every
+	// alignment
+	ln_reset();
+	ln_stream(zeros, 2, 0, 2000);
+	ln_stream(seven, 7, 0, 7 * 2 * 200);
+	ln_stream(seven, 7, 1, 7 * 2 * 200);
+	CHECK(ln.told == 0 && ln.name[0] == '\0', "zeros and the short message: told %u", ln.told);
+	// ... and noise read as octets (a name would take 12 octets falling right, two of them the check)
+	for (unsigned i = 0; i < 200000; i++)
+		ln_ldu((uint8_t)rng(), (uint8_t)rng());
+	CHECK(ln.told == 0 && ln.name[0] == '\0', "random octets: told %u", ln.told);
+	// ... and messages of random printable characters with random check octets: about one in 65536 passes
+	{
+		unsigned told = 0, right = 0;
+
+		for (unsigned i = 0; i < 20000; i++) {
+			m[0] = 0x02;
+			m[1] = 0x08;
+			for (unsigned j = 2; j < 10; j++)
+				m[j] = (uint8_t)(0x21 + rng() % 94);
+			m[10] = (uint8_t)rng();
+			m[11] = (uint8_t)rng();
+			p25_lsd_name_check(m + 2, k);
+			right += k[0] == m[10] && k[1] == m[11];
+			ln_reset();
+			ln_stream(m, sizeof m, 0, sizeof m);
+			told += ln.told;
+		}
+		CHECK(told == right, "random messages: told %u, %u with right check octets", told, right);
+	}
+
+	// An LDU lost, at every place in the stream, and the receiver knows (p25_lsd_name_gap): the copy it broke is
+	// dropped, and the name comes with the first whole copy after the gap
+	for (unsigned at = 0; at < P25_LSD_NAME_BYTES; at++) {
+		for (unsigned lost = 0; lost < 12; lost++) {
+			unsigned after = at + 2 * (lost + 1);	// the stream's octet after the lost LDU
+			unsigned need = ((P25_LSD_NAME_BYTES - after % P25_LSD_NAME_BYTES) % P25_LSD_NAME_BYTES + P25_LSD_NAME_BYTES + 1) / 2;
+			unsigned before;
+
+			ln_reset();
+			ln_stream(a, sizeof a, at, 2 * lost);
+			before = ln.told;	// (where a whole copy came before the loss)
+			p25_lsd_name_gap(&ln.s);
+			ln.ldus = 0;
+			ln_stream(a, sizeof a, after, 2 * (need - 1));
+			CHECK(ln.told == before, "entry %u, LDU %u lost: nothing until a whole copy after it", at, lost);
+			ln_stream(a, sizeof a, after + 2 * (need - 1), 2);
+			CHECK(!strcmp(ln.name, "N0CALL") && ln.told == 1, "entry %u, LDU %u lost: told %u, \"%s\"", at, lost, ln.told, ln.name);
+		}
+	}
+	// ... and the receiver does not know (one LDU, or more, gone without a trace): octets that are not neighbors
+	// are then read as if they were. Never a wrong name: the name is none or the right one at every step
+	for (unsigned at = 0; at < P25_LSD_NAME_BYTES; at++) {
+		for (unsigned lost = 0; lost < 14; lost++) {
+			for (unsigned gone = 1; gone <= 7; gone++) {
+				unsigned wrong = 0;
+
+				ln_reset();
+				ln_stream(a, sizeof a, at, 2 * lost);
+				for (unsigned i = 0; i < 60; i += 2) {
+					ln_stream(a, sizeof a, at + 2 * (lost + gone) + i, 2);
+					if (ln.name[0] != '\0' && strcmp(ln.name, "N0CALL"))
+						wrong++;
+				}
+				CHECK(wrong == 0 && ln.told == 1 && !strcmp(ln.name, "N0CALL"), "entry %u, %u LDUs gone at %u unseen: wrong %u told %u",
+				      at, gone, lost, wrong, ln.told);
+			}
+		}
+	}
+	// A gap keeps a name already taken, and the same name after it is not told again
+	ln_reset();
+	ln_stream(a, sizeof a, 0, sizeof a);
+	p25_lsd_name_gap(&ln.s);
+	CHECK(ln.told == 1 && !strcmp(ln.name, "N0CALL"), "a gap keeps the name");
+	ln_stream(a, sizeof a, 0, 3 * sizeof a);
+	CHECK(ln.told == 1, "the same name after a gap: told %u", ln.told);
+
+	// The name changes: within a stream (never seen on the air, but nothing forbids it) the new one replaces the
+	// old with its first whole copy
+	ln_reset();
+	ln_stream(a, sizeof a, 0, 3 * sizeof a);
+	ln_stream(b, sizeof b, 0, sizeof b - 2);
+	CHECK(ln.told == 1 && !strcmp(ln.name, "N0CALL"), "the other name, not whole: still \"%s\"", ln.name);
+	ln_stream(b, sizeof b, sizeof b - 2, 2);
+	CHECK(ln.told == 2 && !strcmp(ln.name, "UNIT 7"), "the other name whole: \"%s\"", ln.name);
+	// ... and between calls: the call layer resets the collector and clears the name. Half a copy left over from
+	// the call before is not the first half of a copy in the next
+	ln_reset();
+	ln_stream(a, sizeof a, 0, sizeof a + 6);
+	CHECK(ln.told == 1, "the first call's name");
+	p25_lsd_name_reset(&ln.s);
+	ln.name[0] = '\0';
+	ln.told = 0;
+	ln_stream(b, sizeof b, 6, 6);
+	CHECK(ln.told == 0 && ln.name[0] == '\0', "the next call starts with no name");
+	ln_stream(b, sizeof b, 0, sizeof b);
+	CHECK(ln.told == 1 && !strcmp(ln.name, "UNIT 7"), "the next call's name, from a copy of its own: \"%s\"", ln.name);
+	// The same radio again in the next call: told again, since the call layer's name was cleared
+	p25_lsd_name_reset(&ln.s);
+	ln.name[0] = '\0';
+	ln_stream(b, sizeof b, 0, sizeof b);
+	CHECK(ln.told == 2 && !strcmp(ln.name, "UNIT 7"), "the same name in the call after: told %u", ln.told);
+}
+#endif
+
+// ── The name through the call layer: LDUs made one by one and handed to it as the framer would ──
+#define NAME_MSG	12	// octets of the name message (P25_LSD_NAME_BYTES, which a build without the switch has not)
+static uint16_t lsd_bit[32];	// where low speed data bits are in an LDU (found, not assumed), the first word's first
+static uint16_t lsd_spoil;	// which of the first twelve of them to flip for a word its code refuses
+static void lsd_find(void)
+{
+	uint8_t u0[P25_UNIT_BYTES_MAX], u1[P25_UNIT_BYTES_MAX], back[2], n = 0;
+	static const uint8_t lo[2] = { 0, 0 }, hi[2] = { 0xFF, 0xFF };
+
+	p25_unit_begin(u0, P25_LDU_SYMS, 0x293, P25_DUID_LDU1, P25_SS_UNKNOWN);
+	memcpy(u1, u0, sizeof u1);
+	p25_ldu_lsd_put(u0, lo);
+	p25_ldu_lsd_put(u1, hi);
+	// (the code word of FF differs from that of 00 in its eight data bits and some of its eight check bits: both
+	// words of the field are found by their data bits)
+	for (uint16_t i = 0; i < P25_LDU_SYMS * 2 && n < 32; i++)
+		if (p25_bits_get(u0, i, 1) != p25_bits_get(u1, i, 1))
+			lsd_bit[n++] = i;
+	CHECK(n >= 16, "low speed data bits found: %u", n);
+	// A word four bits off can be one bit from another word (the code's distance is 5): look for a pattern that is
+	// more than two bits from every word
+	for (lsd_spoil = 1; lsd_spoil < 0x1000; lsd_spoil++) {
+		memcpy(u1, u0, sizeof u1);
+		for (uint8_t i = 0; i < 12; i++)
+			if (lsd_spoil & (1u << i))
+				p25_bits_put(u1, lsd_bit[i], 1, p25_bits_get(u1, lsd_bit[i], 1) ^ 1);
+		if (p25_ldu_lsd_get(u1, back) < 0)
+			break;
+	}
+	CHECK(lsd_spoil < 0x1000, "a pattern the low speed data code refuses");
+}
+
+#define NAME_CALL_ENC	0x01u	// the header and the encryption sync say AES-256, key 7
+#define NAME_CALL_LATE	0x02u	// no header: the call is entered at its first LDU
+static struct {
+	p25_call_rx_t c;
+	uint8_t k;		// LDUs of the call so far: even an LDU1 next, odd an LDU2
+	unsigned what;
+	uint16_t tg;
+	uint32_t src;
+} nc;
+
+static void nc_unit(uint8_t duid, const uint8_t *unit, uint16_t nsyms)
+{
+	p25_rx_unit_t u = { .duid = duid, .nac = 0x293, .nsyms = nsyms, .air = unit, .rssi_dbm = -80 };
+
+	nc.c.rx.unit(&u, nc.c.rx.ctx);
+}
+
+static void nc_begin(uint32_t src, uint16_t tg, unsigned what)
+{
+	uint8_t unit[P25_UNIT_BYTES_MAX];
+	uint8_t hdr[P25_HDR_BYTES] = { 0 };
+
+	nc.k = 0;
+	nc.what = what;
+	nc.src = src;
+	nc.tg = tg;
+	if (what & NAME_CALL_LATE)
+		return;
+	hdr[10] = (what & NAME_CALL_ENC) ? 0x84 : P25_ALGID_CLEAR;
+	hdr[12] = (what & NAME_CALL_ENC) ? 7 : 0;
+	hdr[13] = (uint8_t)(tg >> 8);
+	hdr[14] = (uint8_t)tg;
+	if (what & NAME_CALL_ENC)
+		hdr[0] = 1;	// (a message indicator that is not all zeros)
+	p25_unit_begin(unit, P25_HDU_SYMS, 0x293, P25_DUID_HDU, P25_SS_UNKNOWN);
+	p25_hdu_put(unit, hdr);
+	nc_unit(P25_DUID_HDU, unit, P25_HDU_SYMS);
+}
+
+// The call's next LDU with these low speed data octets. spoil: its low speed data arrive past what their code
+// corrects. skip: the LDU is not received at all (the call's order moves on)
+static void nc_ldu(uint8_t l0, uint8_t l1, bool spoil, bool skip)
+{
+	uint8_t unit[P25_UNIT_BYTES_MAX], lsd[2] = { l0, l1 }, back[2];
+	bool ldu2 = (nc.k++ & 1u) != 0;
+
+	if (skip)
+		return;
+	p25_unit_begin(unit, P25_LDU_SYMS, 0x293, ldu2 ? P25_DUID_LDU2 : P25_DUID_LDU1, P25_SS_UNKNOWN);
+	for (uint8_t n = 0; n < P25_VOICE_FRAMES; n++)
+		p25_ldu_voice_put(unit, n, silence);
+	if (ldu2) {
+		uint8_t es[P25_ES_BYTES] = { 0 };
+
+		es[9] = (nc.what & NAME_CALL_ENC) ? 0x84 : P25_ALGID_CLEAR;
+		es[11] = (nc.what & NAME_CALL_ENC) ? 7 : 0;
+		es[0] = (nc.what & NAME_CALL_ENC) ? 1 : 0;
+		p25_ldu_es_put(unit, es);
+	} else {
+		p25_lc_t lc = { .lcf = P25_LCF_GROUP, .tgid = nc.tg, .src = nc.src };
+		uint8_t raw[P25_LC_BYTES];
+
+		p25_lc_build(&lc, raw);
+		if (nc.what & NAME_CALL_ENC)
+			raw[2] |= P25_SERVICE_ENCRYPTED;
+		p25_ldu_lc_put(unit, raw);
+	}
+	p25_ldu_lsd_put(unit, lsd);
+	if (spoil) {
+		// Bits of the first word wrong, more than its code corrects (the code is linear: the pattern found on
+		// the word of zeros does for every word)
+		for (uint8_t i = 0; i < 12; i++)
+			if (lsd_spoil & (1u << i))
+				p25_bits_put(unit, lsd_bit[i], 1, p25_bits_get(unit, lsd_bit[i], 1) ^ 1);
+		CHECK(p25_ldu_lsd_get(unit, back) < 0, "spoiled low speed data are refused");
+	} else {
+		CHECK(p25_ldu_lsd_get(unit, back) == 0 && back[0] == l0 && back[1] == l1, "low speed data in the LDU");
+	}
+	nc_unit(ldu2 ? P25_DUID_LDU2 : P25_DUID_LDU1, unit, P25_LDU_SYMS);
+}
+
+// n LDUs of a stream that repeats msg, from its octet at
+static void nc_stream(const uint8_t *msg, unsigned len, unsigned at, unsigned n)
+{
+	for (unsigned i = 0; i < n; i++)
+		nc_ldu(msg[(at + 2 * i) % len], msg[(at + 2 * i + 1) % len], false, false);
+}
+
+static void nc_end(void)
+{
+	uint8_t unit[P25_UNIT_BYTES_MAX];
+
+	p25_unit_begin(unit, P25_TDU_SYMS, 0x293, P25_DUID_TDU, P25_SS_UNKNOWN);
+	nc_unit(P25_DUID_TDU, unit, P25_TDU_SYMS);
+}
+
+#if CONFIG_P25_ALIAS
+#define ALIAS_IS(s)	(!strcmp(cs.call.alias, s))
+#define ALIAS_UPDATES	1u	// the updates a name makes
+#else
+#define ALIAS_IS(s)	true
+#define ALIAS_UPDATES	0u
+#endif
+
+// A radio that sends its name repeats a 12-octet message in the low speed data (p25.md 4.1). The call is what it was
+// without: its fields and every voice frame. With CONFIG_P25_ALIAS the name is a field of the call, told once, one
+// whole copy in; without, nothing of the stream is looked at
+static void testCallAlias(void)
+{
+	static const uint8_t a[NAME_MSG] = { 0x02, 0x08, 'N', '0', 'C', 'A', 'L', 'L', ' ', ' ', 0x63, 0xB7 };
+	static const uint8_t b[NAME_MSG] = { 0x02, 0x08, 'U', 'N', 'I', 'T', ' ', '7', ' ', ' ', 0x34, 0x40 };
+	static const uint8_t zeros[2] = { 0, 0 }, seven[7] = { 0x82, 0x88, 0xF1, 0x70, 0xAA, 0xAA, 0xAA };
+
+	lsd_find();
+	// A call from its header: the message starts in the first LDU1. Nothing after five LDUs, the name with the
+	// sixth, no further update for the copies after
+	memset(&cs, 0, sizeof cs);
+	p25_call_rx_init(&nc.c, 0x293, &cs_sink, &nc.c);
+	nc_begin(7654321, 4321, 0);
+	nc_stream(a, sizeof a, 0, 5);
+	CHECK(cs.starts == 1 && cs.updates == 1 && cs.call.have_lc && ALIAS_IS(""), "five LDUs: updates %u", cs.updates);
+	nc_stream(a, sizeof a, 10, 1);
+	CHECK(cs.updates == 1 + ALIAS_UPDATES && ALIAS_IS("N0CALL"), "the sixth LDU: updates %u", cs.updates);
+	nc_stream(a, sizeof a, 12, 24);
+	nc_end();
+	CHECK(cs.starts == 1 && cs.ends == 1 && cs.updates == 1 + ALIAS_UPDATES && ALIAS_IS("N0CALL"), "the call: updates %u", cs.updates);
+	CHECK(cs.call.lc.src == 7654321 && cs.call.lc.tgid == 4321 && cs.call.algid == P25_ALGID_CLEAR && nc.c.stats.voice == 30 * 9 &&
+	      nc.c.stats.lc_fail == 0 && nc.c.stats.es_fail == 0, "its fields and voice: %u frames", (unsigned)nc.c.stats.voice);
+
+	// The next call has no name until its own stream gave one; this one's stream is zeros and it never does
+	memset(&cs, 0, sizeof cs);
+	nc_begin(7654322, 4321, 0);
+	CHECK(cs.starts == 1 && ALIAS_IS(""), "the next call starts without a name");
+	nc_stream(zeros, 2, 0, 30);
+	nc_end();
+	CHECK(cs.updates == 1 && cs.call.lc.src == 7654322 && ALIAS_IS(""), "a call with zeros: updates %u", cs.updates);
+	// ... nor does the seven-octet message make one
+	memset(&cs, 0, sizeof cs);
+	nc_begin(7654322, 4321, 0);
+	nc_stream(seven, 7, 0, 70);
+	nc_end();
+	CHECK(cs.updates == 1 && ALIAS_IS(""), "a call with the short message: updates %u", cs.updates);
+
+	// A late entry in the middle of a copy, at an LDU2 (so the name may come before the link control that says
+	// whose it is, or with it): the first whole copy starts 5 LDUs in and is whole after 11
+	memset(&cs, 0, sizeof cs);
+	nc_begin(7654323, 4321, NAME_CALL_LATE);
+	nc.k = 1;
+	nc_stream(b, sizeof b, 2, 10);
+	CHECK(cs.starts == 1 && cs.call.late && cs.call.have_lc && ALIAS_IS(""), "late: ten LDUs");
+	nc_stream(b, sizeof b, 2 + 20, 1);
+	CHECK(ALIAS_IS("UNIT 7") && cs.call.lc.src == 7654323, "late: the name with the eleventh");
+	nc_end();
+
+	// An encrypted call without its key: no voice is handed on, and the name is read all the same (the low speed
+	// data are in the clear)
+	memset(&cs, 0, sizeof cs);
+	nc_begin(7654324, 4321, NAME_CALL_ENC);
+	nc_stream(a, sizeof a, 0, 14);
+	nc_end();
+	CHECK(cs.starts == 1 && cs.ends == 1 && cs.call.algid == 0x84 && cs.call.kid == 7 && !cs.call.decrypt && cs.nvoice == 0,
+	      "encrypted: algorithm %02X, %u voice frames", cs.call.algid, cs.nvoice);
+	CHECK(ALIAS_IS("N0CALL") && cs.call.lc.src == 7654324, "encrypted: the name");
+
+	// An LDU lost in the middle of the first copy (the fourth: an LDU2, so two LDU1 come in a row): the copy it
+	// broke does not count. The next whole copy: LDUs 7 to 12
+	memset(&cs, 0, sizeof cs);
+	nc_begin(7654325, 4321, 0);
+	for (unsigned i = 0; i < 11; i++)
+		nc_ldu(a[(2 * i) % 12], a[(2 * i + 1) % 12], false, i == 3);
+	CHECK(ALIAS_IS(""), "an LDU lost: no name from the copy it broke");
+	nc_ldu(a[10], a[11], false, false);
+	CHECK(ALIAS_IS("N0CALL") && cs.updates == 1 + ALIAS_UPDATES, "an LDU lost: the name with the next whole copy");
+	nc_end();
+	// Low speed data that failed their code (the fourth LDU's): not used, and what was collected is dropped
+	memset(&cs, 0, sizeof cs);
+	nc_begin(7654325, 4321, 0);
+	for (unsigned i = 0; i < 11; i++)
+		nc_ldu(a[(2 * i) % 12], a[(2 * i + 1) % 12], i == 3, false);
+	CHECK(ALIAS_IS(""), "spoiled octets: no name from the copy around them");
+	nc_ldu(a[10], a[11], false, false);
+	CHECK(ALIAS_IS("N0CALL"), "spoiled octets: the name with the next whole copy");
+	// The radio's name changes between calls: the next call brings the new one, and starts without the old
+	nc_end();
+	memset(&cs, 0, sizeof cs);
+	nc_begin(7654325, 4321, 0);
+	CHECK(ALIAS_IS(""), "the name does not carry over");
+	nc_stream(b, sizeof b, 0, 12);
+	nc_end();
+	CHECK(ALIAS_IS("UNIT 7"), "the new name");
+	// A header on top of a call whose terminator was missed starts a call too: no name left over
+	nc_begin(7654326, 4321, 0);
+	nc_stream(a, sizeof a, 0, 12);
+	CHECK(ALIAS_IS("N0CALL"), "a call's name");
+	memset(&cs, 0, sizeof cs);
+	nc_begin(7654327, 4321, 0);
+	nc_stream(a, sizeof a, 0, 5);
+	CHECK(cs.starts == 1 && cs.call.lc.src == 7654327 && ALIAS_IS(""), "a header without a terminator before it: no name yet");
+	nc_end();
+}
+
+
+#if CONFIG_P25_ALIAS
+// ── Our name in what we send (p25_call_tx_name, p25.md 4.1): a transmission of nframes voice frames, the low speed
+// data of each LDU recorded in the order sent; to_air: its symbols onto air[] as well ──
+#define TXN_LDUS	40
+static struct {
+	uint8_t n;			// LDUs sent
+	uint8_t duid[TXN_LDUS];
+	uint8_t lsd[TXN_LDUS][2];
+	uint8_t units;			// units of any kind
+} txn;
+
+static void tx_named(p25_call_tx_t *t, const char *name, bool enc, unsigned nframes, bool to_air)
+{
+	const p25_lc_t lc = { .lcf = P25_LCF_GROUP, .tgid = 4321, .src = 7654321 };
+	unsigned given = 0;
+	uint16_t first, n;
+
+	if (enc) {
+#if CONFIG_AIR_AES
+		static const uint8_t key[32] = { 1, 2, 3 }, mi[P25_MI_CIPHER_BYTES] = { 9, 8, 7, 6, 5, 4, 3, 2 };
+
+		p25_call_tx_begin_enc(t, 0x293, &lc, P25_SS_UNKNOWN, key, 7, P25_ALGID_AES256, mi);
+#endif
+	} else {
+		p25_call_tx_begin(t, 0x293, &lc, P25_SS_UNKNOWN);
+	}
+	p25_call_tx_name(t, name);
+	memset(&txn, 0, sizeof txn);
+	for (uint32_t guard = 0; guard < 400000 && !p25_call_tx_done(t); guard++) {
+		n = p25_call_tx_ready(t, &first);
+		if (n) {
+			if (first == 0) {
+				uint16_t nac;
+				uint8_t duid = 0xFF;
+
+				txn.units++;
+				if (p25_nid_get(t->unit, &nac, &duid) >= 0 && (duid == P25_DUID_LDU1 || duid == P25_DUID_LDU2) &&
+				    txn.n < TXN_LDUS) {
+					txn.duid[txn.n] = duid;
+					CHECK(p25_ldu_lsd_get(t->unit, txn.lsd[txn.n]) == 0, "our low speed data decode");
+					txn.n++;
+				}
+			}
+			if (to_air)
+				for (uint16_t i = 0; i < n && air_n < AIR_MAX; i++)
+					air[air_n++] = air_sym_get(t->unit, (uint16_t)(first + i));
+			p25_call_tx_sent(t, n);
+		} else if (given < nframes) {
+			p25_call_tx_voice(t, silence);
+			given++;
+		} else {
+			p25_call_tx_end(t, silence);
+		}
+	}
+	CHECK(p25_call_tx_done(t), "the transmission ended");
+}
+
+static void testCallTxName(void)
+{
+	static p25_call_tx_t t;
+	static uint8_t fbuf[P25_UNIT_BYTES_MAX];
+	uint8_t msg[P25_LSD_NAME_BYTES];
+	p25_call_rx_t c;
+	air_framer_t fr;
+	unsigned wrong = 0;
+
+	// The name message from the first LDU1 after the header, two octets to an LDU, copy after copy for the whole
+	// transmission (35 LDUs: almost six copies)
+	p25_lsd_name_message("N0CALL", msg);
+	CHECK(msg[10] == 0x63 && msg[11] == 0xB7, "the message's check octets");
+	tx_named(&t, "N0CALL", false, 35 * P25_VOICE_FRAMES, false);
+	CHECK(txn.n == 35 && txn.units == 37 && txn.duid[0] == P25_DUID_LDU1, "35 LDUs after the header: %u, %u units", txn.n,
+	      txn.units);
+	for (unsigned i = 0; i < txn.n; i++) {
+		if (txn.duid[i] != (i & 1 ? P25_DUID_LDU2 : P25_DUID_LDU1) || txn.lsd[i][0] != msg[(2 * i) % 12] ||
+		    txn.lsd[i][1] != msg[(2 * i + 1) % 12])
+			wrong++;
+	}
+	CHECK(wrong == 0, "the octets of each LDU: %u wrong", wrong);
+	CHECK(txn.lsd[0][0] == 0x02 && txn.lsd[0][1] == 0x08 && txn.lsd[6][0] == 0x02 && txn.lsd[5][0] == 0x63 &&
+	      txn.lsd[5][1] == 0xB7, "02 08 in LDUs 1 and 7, the check octets in LDU 6");
+	// The next transmission starts again at octet 0, also after one that ended inside a copy
+	tx_named(&t, "N0CALL", false, 4 * P25_VOICE_FRAMES, false);
+	tx_named(&t, "UNIT 7", false, 8 * P25_VOICE_FRAMES, false);
+	p25_lsd_name_message("UNIT 7", msg);
+	CHECK(txn.n == 8 && txn.lsd[0][0] == 0x02 && txn.lsd[0][1] == 0x08 && txn.lsd[2][0] == 'I' && txn.lsd[5][0] == 0x34 &&
+	      txn.lsd[5][1] == 0x40 && txn.lsd[6][0] == 0x02, "the next transmission: from the start of its own name");
+	// A name cut at eight characters, and characters outside 0x20-0x7E sent as '?'
+	tx_named(&t, "Q0\x01LONGERNAME", false, 6 * P25_VOICE_FRAMES, false);
+	p25_lsd_name_message("Q0?LONGE", msg);
+	wrong = 0;
+	for (unsigned i = 0; i < txn.n; i++)
+		wrong += txn.lsd[i][0] != msg[(2 * i) % 12] || txn.lsd[i][1] != msg[(2 * i + 1) % 12];
+	CHECK(txn.n == 6 && wrong == 0 && txn.lsd[2][0] == '?', "a long name with a control character: %u wrong", wrong);
+
+	// No name, and an encrypted call: 00 00 in every LDU, as before
+	tx_named(&t, "", false, 14 * P25_VOICE_FRAMES, false);
+	wrong = 0;
+	for (unsigned i = 0; i < txn.n; i++)
+		wrong += txn.lsd[i][0] != 0 || txn.lsd[i][1] != 0;
+	CHECK(txn.n == 14 && wrong == 0, "no name: 00 00 (%u wrong)", wrong);
+#if CONFIG_AIR_AES
+	tx_named(&t, "N0CALL", true, 14 * P25_VOICE_FRAMES, false);
+	wrong = 0;
+	for (unsigned i = 0; i < txn.n; i++)
+		wrong += txn.lsd[i][0] != 0 || txn.lsd[i][1] != 0;
+	CHECK(txn.n == 14 && wrong == 0, "encrypted: 00 00 (%u wrong)", wrong);
+#endif
+	// ... nor does a name given to a transmission begun before carry into the next one
+	tx_named(&t, "N0CALL", false, 2 * P25_VOICE_FRAMES, false);
+	p25_call_tx_begin(&t, 0x293, &(p25_lc_t){ .lcf = P25_LCF_GROUP, .tgid = 1, .src = 2 }, P25_SS_UNKNOWN);
+	CHECK(t.lsd_msg[0] == 0, "a new transmission has no name until given one");
+
+	// Round trip: what we send, through the framer and another radio's call layer, gives our name, from the
+	// first whole copy (six LDUs: 1.08 s), once
+	air_n = 0;
+	air_noise(100);
+	tx_named(&t, "Q0TEST", false, 7 * P25_VOICE_FRAMES, true);
+	air_noise(100);
+	CHECK(air_n < AIR_MAX, "the call fits the air buffer: %u symbols", air_n);
+	memset(&cs, 0, sizeof cs);
+	p25_call_rx_init(&c, 0x293, &cs_sink, &c);
+	air_framer_init(&fr, &p25_air_mode, &c.rx, fbuf, NULL, P25_UNIT_SYMS_MAX);
+	run(&fr, 100, 0, 0);
+	CHECK(cs.starts == 1 && cs.ends == 1 && cs.updates == 2 && !strcmp(cs.call.alias, "Q0TEST") && cs.call.lc.src == 7654321,
+	      "heard: \"%s\", %u updates", cs.call.alias, cs.updates);
+	// ... six LDUs are just one copy, five are none
+	air_n = 0;
+	air_noise(100);
+	tx_named(&t, "Q0TEST", false, 5 * P25_VOICE_FRAMES, true);
+	air_noise(100);
+	memset(&cs, 0, sizeof cs);
+	p25_call_rx_init(&c, 0x293, &cs_sink, &c);
+	air_framer_init(&fr, &p25_air_mode, &c.rx, fbuf, NULL, P25_UNIT_SYMS_MAX);
+	run(&fr, 100, 0, 0);
+	CHECK(cs.starts == 1 && cs.ends == 1 && cs.call.alias[0] == '\0', "five LDUs: no name");
+}
+#endif
+
 int main(void)
 {
 	testNid();
@@ -567,6 +1235,13 @@ int main(void)
 	testVoice();
 	testCall();
 	testCallLayer();
+#if CONFIG_P25_ALIAS
+	testLsdName();
+#endif
+	testCallAlias();
+#if CONFIG_P25_ALIAS
+	testCallTxName();
+#endif
 	printf("p25Test: %d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }

@@ -32,6 +32,8 @@
 #define P25_FOLLOW_REPLY_HANG_MS 1500	// W2WFP: a group call's simple terminator: stay this long for the reply on the same channel
 #define P25_FOLLOW_PROBE_MS	400	// W2WFP: an update of a call just left: a look at its channel this long for voice
 #define P25_FOLLOW_PROBE_GAP_MS	300	// ... and after a look that found none, the next no sooner than this
+#define P25_FOLLOW_REGROUP_MS	20000	// a patch not announced again for this long (on the control channel) is over
+#define P25_FOLLOW_PATCHES	4	// patches tracked at once
 #define P25_FOLLOW_VOICE_LOST_MS 1000	// defaults for the cfg's 0
 #define P25_FOLLOW_CALL_MAX_MS	120000
 
@@ -157,6 +159,8 @@ typedef struct {
 	// The call followed (now, or last)
 	bool unit_call, enc;
 	uint16_t tg;
+	uint16_t patch_tg;	// tg is a patch's supergroup: its member followed for, else 0
+	uint16_t alias;		// the other talk group this call may name on the air (the member, a simulselect's supergroup)
 	uint32_t src, dst;
 	uint16_t idens;		// bit n: identifier n known (programmed or learned)
 	uint8_t learned;	// control channels learned
@@ -206,6 +210,14 @@ typedef struct {
 	uint16_t reg_sysid;
 } p25_follow_acc_t;
 
+// A patch or simulselect the control channel announced: a supergroup and the one member of it followed
+typedef struct {
+	uint16_t sg;		// 0: unused
+	uint16_t member;
+	uint16_t t;		// announced last, in PATCH_TICK_MS (p25_follow.c)
+	uint8_t opts;		// MFID A4: its options and sequence as sent; 0 MFID 90
+} p25_follow_patch_t;
+
 typedef struct {
 	const p25_follow_cfg_t *cfg;		// the caller's, kept until p25_follow_end
 	const p25_follow_hooks_t *hooks;
@@ -238,6 +250,7 @@ typedef struct {
 	volatile uint8_t seq;	// odd while view is written
 	p25_follow_acc_t acc;
 	p25_follow_iden_e iden[P25_FOLLOW_IDENS];
+	p25_follow_patch_t patch[P25_FOLLOW_PATCHES];
 	p25_follow_view_t view;
 } p25_follow_t;
 

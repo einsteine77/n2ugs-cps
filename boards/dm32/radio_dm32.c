@@ -243,9 +243,43 @@ static bool ref_trim(int16_t ppb)
 
 // The LNA off and the FD6818 idle then TX, on the TX frequency (a split channel's one synthesizer moves for the burst
 // and back)
+#if CONFIG_DSTAR_TX_GMSK
+// The burst on air is GMSK from the modem's FM transmitter (hrc7000_air.c): the FD6818 is in its FM set-up, without the
+// microphone. The RF task's own, from the switch to TX to the one back
+static bool gmsk_fm;
+static void dec_in_clear(void);
+static void fd_rx(void);
+
+static void gmsk_switch(void)
+{
+	fd6818_set_freq(&fd, synth_hz(tx_hz));
+	fd6818_set_rx_tone(&fd, FD6818_TONE_NONE, 0);
+	fd6818_fm_tx_prepare(&fd);
+	dec_in_clear();
+	if (rf_b && bf_cal_valid()) {
+		fd6818_write(&fd, FD6818_REG_BAND_B, (uint16_t)(FD_REG40_BASE + bf_cal_tx_byte(tx_hz, BF_ROW_REG40)));
+	}
+	fd6818_set_bandwidth(&fd, fm_bw_reg(RADIO_BW_12K5));
+	if (rf_b) {
+		fd6818_write(&fd, FD_REG_TX_AUX, FD_TX_AUX_FM_PRE);
+	}
+	fd6818_set_state(&fd, FD6818_STATE_TX);
+	if (rf_b) {
+		fd6818_write(&fd, FD_REG_TX_AUX, FD_TX_AUX_FM);
+	}
+}
+#endif
+
 static void burst_switch(void)
 {
 	lna(tx_hz, false);
+#if CONFIG_DSTAR_TX_GMSK
+	gmsk_fm = modem.gmsk_raw_active;
+	if (gmsk_fm) {
+		gmsk_switch();
+		return;
+	}
+#endif
 	fd6818_dmr_burst_at(&fd, true, fd.variant->bw_dmr, synth_hz(tx_hz));
 	if (rf_b) {
 		fd6818_write(&fd, FD_REG_TX_AUX, FD_TX_AUX_DMR);
@@ -316,6 +350,16 @@ static void burst_on(hrc_rfburst_wait_fn at, hrc_rfburst_wait_fn wait)
 static void burst_off(void)
 {
 	pa_off();
+#if CONFIG_DSTAR_TX_GMSK
+	if (gmsk_fm) {
+		gmsk_fm = false;
+		fd6818_set_freq(&fd, synth_hz(rx_hz));	// on simplex too: the receive band word back
+		fd6818_set_bandwidth(&fd, fd6818_dmr_bw(&fd));
+		fd_rx();
+		lna(rx_hz, true);
+		return;
+	}
+#endif
 	fd6818_dmr_burst_at(&fd, false, fd6818_dmr_bw(&fd), synth_hz(rx_hz));
 	lna(rx_hz, true);
 }
@@ -413,6 +457,10 @@ static void rf_detect(void)
 	static const fd6818_variant_t *const v[] = { &fd6818_variant_default, &fd6818_variant_b_dmr6943 };
 	uint8_t i = fd6818_detect(&fd, &fd_bus.bus, v, 2, RF_PROBE_HZ, RF_LOCK_MS);
 	rf_b = i == 1;
+#if CONFIG_DSTAR_TX_GMSK
+	modem.gmsk_rfa_raw = i == 0;
+	modem.gmsk_rfb_raw = rf_b;
+#endif
 	rf_unlocked = i == 2;
 	fd6818_set_state(&fd, FD6818_STATE_IDLE);
 	if (rf_b) {

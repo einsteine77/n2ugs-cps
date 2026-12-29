@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Patches: after RadioFoundry d290b8a5 and sm00Z's GPL-3.0-or-later version of it (sm00Z/firmware)
 // The P25 trunking follower (p25_follow.h, docs/spec/p25-trunking.md 4) and its transmit side (5).
 #include "../config.h"
 #if CONFIG_P25_TRUNK	// the whole file
@@ -8,7 +9,8 @@
 #include <string.h>
 
 // It sits in memory the caller places, with the engine; the tightest radio lends both from its vocoder
-_Static_assert(sizeof(p25_follow_t) <= 504, "the trunking follower grew past its budget");
+// (its three pointers and their padding are wider on a 64-bit host)
+_Static_assert(sizeof(p25_follow_t) <= 504 + 4 * (sizeof(void *) - 4), "the trunking follower grew past its budget");
 
 #define IDEN_VALID	0x01
 #define IDEN_PROG	0x02	// programmed: never replaced off air
@@ -226,8 +228,87 @@ static void hunt_try(p25_follow_t *f, uint32_t now)
 
 static void acc_lost(p25_follow_t *f);
 
+// ── Patches and simulselects (TIA-102.AABH), receive only ──
+#define PATCH_TICK_MS	256u
+#define PATCH_SIMUL	0x80	// opts: a simulselect: its members keep their own calls
+
+// A talk group the channel names itself ("every talk group" names none)
+static bool group_listed(const p25_follow_cfg_t *c, uint16_t tg)
+{
+	if (!tg)
+		return false;
+	if (tg == c->talk_group)
+		return true;
+	for (uint8_t i = 0; i < c->ngroups; i++)
+		if (c->groups[i] == tg)
+			return true;
+	return false;
+}
+
+// Supergroup sg's patch of one kind (Motorola's has no opts), or NULL
+static p25_follow_patch_t *patch_find(p25_follow_t *f, uint16_t sg, bool opts)
+{
+	for (uint8_t i = 0; sg && i < P25_FOLLOW_PATCHES; i++)
+		if (f->patch[i].sg == sg && (f->patch[i].opts != 0) == opts)
+			return &f->patch[i];
+	return NULL;
+}
+
+// The member supergroup sg is followed for, 0: no patch of ours
+static uint16_t patch_member(const p25_follow_t *f, uint16_t sg)
+{
+	for (uint8_t i = 0; sg && i < P25_FOLLOW_PATCHES; i++)
+		if (f->patch[i].sg == sg)
+			return f->patch[i].member;
+	return 0;
+}
+
+static void patch_drop(p25_follow_t *f, p25_follow_patch_t *p)
+{
+	if (f->hold_tg == p->sg)
+		f->hold_tg = 0;
+	memset(p, 0, sizeof *p);
+}
+
+// Announced: kept or renewed; with every place taken the oldest goes
+static void patch_set(p25_follow_t *f, uint16_t sg, uint16_t member, uint8_t opts, uint32_t now)
+{
+	uint16_t t = (uint16_t)(now / PATCH_TICK_MS);
+	p25_follow_patch_t *p = patch_find(f, sg, opts != 0);
+
+	for (uint8_t i = 0; i < P25_FOLLOW_PATCHES && !p; i++)
+		if (!f->patch[i].sg)
+			p = &f->patch[i];
+	if (!p) {
+		p = &f->patch[0];
+		for (uint8_t i = 1; i < P25_FOLLOW_PATCHES; i++)
+			if ((uint16_t)(t - f->patch[i].t) > (uint16_t)(t - p->t))
+				p = &f->patch[i];
+		patch_drop(f, p);
+	}
+	*p = (p25_follow_patch_t){ .sg = sg, .member = member, .t = t, .opts = opts };
+}
+
+// On the control channel a patch not renewed runs out. Elsewhere its announcements can't be heard: it doesn't age
+static void patch_age(p25_follow_t *f, bool hears, uint32_t now)
+{
+	uint16_t t = (uint16_t)(now / PATCH_TICK_MS);
+
+	for (uint8_t i = 0; i < P25_FOLLOW_PATCHES; i++) {
+		p25_follow_patch_t *p = &f->patch[i];
+
+		if (!p->sg)
+			continue;
+		if (!hears)
+			p->t = t;
+		else if ((uint16_t)(t - p->t) >= P25_FOLLOW_REGROUP_MS / PATCH_TICK_MS)
+			patch_drop(f, p);
+	}
+}
+
 static void hunt_start(p25_follow_t *f, uint32_t now)
 {
+	memset(f->patch, 0, sizeof f->patch);	// the next control channel may be another system's
 	acc_lost(f);
 	f->view.state = P25_FOLLOW_HUNT;
 	count(&f->view.hunts);
@@ -262,14 +343,10 @@ static bool group_wanted(const p25_follow_t *f, uint16_t tg, uint32_t now)
 
 	if (!tg)
 		return false;
+	uint16_t member = patch_member(f, tg);
 	if (f->hold_tg && c->hold_ms && !elapsed(now, f->t_hold, c->hold_ms))
-		return tg == f->hold_tg;
-	if ((c->flags & P25_FOLLOW_ALL_GROUPS) || tg == c->talk_group)
-		return true;
-	for (uint8_t i = 0; i < c->ngroups; i++)
-		if (c->groups[i] == tg)
-			return true;
-	return false;
+		return tg == f->hold_tg || member == f->hold_tg || patch_member(f, f->hold_tg) == tg;
+	return (c->flags & P25_FOLLOW_ALL_GROUPS) || member || group_listed(c, tg);
 }
 
 static void refuse(p25_follow_t *f, uint8_t why, uint16_t tg)
@@ -346,6 +423,11 @@ static bool consider(p25_follow_t *f, uint8_t op, bool unit, uint16_t ch, uint16
 	f->view.enc = has_svc && (svc & P25_SVC_PROTECTED);
 	f->view.tg = unit ? 0 : tg;
 	f->view.dst = unit ? dst : 0;
+	// A patch's call may name its member, a member's during a simulselect the supergroup
+	f->view.patch_tg = f->view.alias = unit ? 0 : patch_member(f, tg);
+	for (uint8_t n = 0; !unit && n < P25_FOLLOW_PATCHES && !f->view.alias; n++)
+		if (f->patch[n].sg && (f->patch[n].opts & PATCH_SIMUL) && f->patch[n].member == tg)
+			f->view.alias = f->patch[n].sg;
 	f->view.src = src;
 	f->left_ch = ch;
 	f->tdu_wait = false;
@@ -735,6 +817,86 @@ static void cc_own_channel(p25_follow_t *f, uint16_t ch, int32_t inbound)
 	f->acc.cc_chan = ch;
 }
 
+// Supergroup calls the control channel grants (Motorola's messages). True if followed
+static bool regroup_grant(p25_follow_t *f, uint8_t op, uint16_t ch, uint16_t sg, uint32_t src, bool has_svc, uint8_t svc,
+			  uint32_t now)
+{
+	count(&f->view.grants);
+	// Our own request waits: nothing else is followed
+	if (f->view.req == P25_REQ_WAIT || f->view.req == P25_REQ_QUEUED)
+		return false;
+	return consider(f, op, false, ch, sg, 0, src, has_svc, svc, now);
+}
+
+// Motorola's patch add and delete: n members at p, high byte first. One we follow is enough
+static void regroup_members(p25_follow_t *f, bool add, uint16_t sg, const uint8_t *p, unsigned n, uint32_t now)
+{
+	p25_follow_patch_t *have = patch_find(f, sg, false);
+
+	for (unsigned i = 0; sg && i < n; i++, p += 2) {
+		uint16_t tg = (uint16_t)(p[0] << 8 | p[1]);
+
+		if (add && tg != sg && group_listed(f->cfg, tg)) {
+			// A patch in several blocks: the member first taken stays
+			patch_set(f, sg, have ? have->member : tg, 0, now);
+			return;
+		}
+		if (!add && have && tg && (tg == have->member || tg == sg)) {
+			patch_drop(f, have);
+			return;
+		}
+	}
+}
+
+static uint16_t group_word(const uint8_t *p) { return (uint16_t)(p[0] << 8 | p[1]); }
+
+// A manufacturer's block of the control channel held: MFID 90 opcodes 0-3 (patch add, delete, grant, grant update),
+// MFID A4 opcode 0x30 (regroup command: patch or simulselect)
+static void regroup_block(p25_follow_t *f, const uint8_t b[P25_TSBK_BYTES], uint32_t now)
+{
+	uint8_t op = b[0] & 0x3F;
+
+	if (b[0] & P25_TSBK_P)
+		return;		// its arguments are encrypted
+	if (b[1] == 0xA4 && op == 0x30) {
+		// Options: simulselect 0x80, a group's (not a unit's) 0x40, active 0x20, sequence 0x1F
+		uint8_t opts = b[2];
+		uint16_t sg = group_word(b + 3), tg = group_word(b + 8);
+		p25_follow_patch_t *have = patch_find(f, sg, true);
+		bool seq = have && !((opts ^ have->opts) & 0x1F);
+
+		if (!(opts & 0x20)) {
+			if (seq && (!(opts & 0x40) || tg == have->member))
+				patch_drop(f, have);
+			return;
+		}
+		if (have && !seq)
+			patch_drop(f, have);	// a new sequence replaces the old membership
+		if (sg && (opts & 0x40) && group_listed(f->cfg, tg))
+			patch_set(f, sg, tg, opts, now);
+		return;
+	}
+	if (b[1] != 0x90)
+		return;
+	switch (op) {
+	case 0:
+	case 1:
+		regroup_members(f, op == 0, group_word(b + 2), b + 4, 3, now);
+		break;
+	case 2:
+		regroup_grant(f, P25_OP_GRP_V_GRANT, group_word(b + 3), group_word(b + 5),
+			      (uint32_t)b[7] << 16 | (uint32_t)b[8] << 8 | b[9], true, b[2], now);
+		break;
+	case 3:
+		if (!regroup_grant(f, P25_OP_GRP_V_UPDT, group_word(b + 2), group_word(b + 4), 0, false, 0, now) &&
+		    group_word(b + 6))
+			regroup_grant(f, P25_OP_GRP_V_UPDT, group_word(b + 6), group_word(b + 8), 0, false, 0, now);
+		break;
+	default:
+		break;
+	}
+}
+
 static void on_block(p25_follow_t *f, const uint8_t blk[P25_TSBK_BYTES], int32_t inbound, uint16_t nac, uint32_t now)
 {
 	const p25_follow_cfg_t *c = f->cfg;
@@ -783,6 +945,8 @@ static void on_block(p25_follow_t *f, const uint8_t blk[P25_TSBK_BYTES], int32_t
 	}
 	f->t_good = now;
 	f->acc.heard = true;
+	if (m.kind == P25_TSBK_MFR)
+		regroup_block(f, blk, now);
 	if (!known)
 		return;
 	switch (m.kind) {
@@ -823,6 +987,13 @@ static void on_block(p25_follow_t *f, const uint8_t blk[P25_TSBK_BYTES], int32_t
 		const p25_grant_t *g = &m.u.grant;
 
 		count(&f->view.grants);
+		// A member granted its own call again: its patch is over (a simulselect's members keep theirs)
+		for (uint8_t i = 0; i < P25_FOLLOW_PATCHES && !g->unit; i++) {
+			p25_follow_patch_t *p = &f->patch[i];
+
+			if (p->sg && !(p->opts & PATCH_SIMUL) && (g->tg == p->member || (g->ch2 && g->tg2 == p->member)))
+				patch_drop(f, p);
+		}
 		// While we ask for a channel, nothing else is followed
 		if (acc_grant(f, m.opcode, g, inbound, nac, now) || f->view.req == P25_REQ_WAIT || f->view.req == P25_REQ_QUEUED)
 			break;
@@ -1018,11 +1189,12 @@ void p25_follow_call(p25_follow_t *f, const p25_call_t *c, uint32_t now)
 	if (f->tuning || f->view.state != P25_FOLLOW_VOICE || f->view.req == P25_REQ_TALK)
 		return;
 	view_begin(f);
-	if (c->have_lc && c->lc.lcf == P25_LCF_GROUP && !f->view.unit_call && c->lc.tgid != f->view.tg) {
+	if (c->have_lc && c->lc.lcf == P25_LCF_GROUP && !f->view.unit_call && c->lc.tgid != f->view.tg &&
+	    (!c->lc.tgid || c->lc.tgid != f->view.alias)) {
 		// Not the call granted (the channel was given to another one meanwhile)
 		count(&f->view.wrong_call);
 		leave(f, f->probe ? LEAVE_PROBE : LEAVE_OTHER, now);
-	} else if (c->have_alg && c->algid != P25_ALGID_CLEAR) {
+	} else if ((c->have_alg && c->algid != P25_ALGID_CLEAR) || (c->have_lc && c->lc.regroup_enc)) {
 		f->view.enc = true;
 		if (f->cfg->flags & P25_FOLLOW_SKIP_ENC) {
 			count(&f->view.enc_skip);
@@ -1081,6 +1253,7 @@ void p25_follow_tick(p25_follow_t *f, uint32_t now)
 	if (f->tuning || f->view.state == P25_FOLLOW_OFF)
 		return;
 	view_begin(f);
+	patch_age(f, f->view.state == P25_FOLLOW_CONTROL, now);
 	switch (f->view.state) {
 	case P25_FOLLOW_HUNT:
 		if (c->fallback_ms && !f->view.fallback && elapsed(now, f->t_nocc, c->fallback_ms)) {

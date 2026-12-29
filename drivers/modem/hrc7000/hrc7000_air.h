@@ -123,6 +123,16 @@ typedef struct hrc7000_air {
 	bool mod_saved;
 	uint32_t mod_bias;	// RF_MOD_BIAS before tx_begin
 
+#if CONFIG_DSTAR_TX_GMSK
+	struct {
+		uint32_t mask, bandwidth, coefficient, fm_mod, audio_source;
+		uint16_t symbol;
+		int8_t history[15];
+		uint8_t phase, idle_symbol, writable_half, start_half, end_half, zero_symbols;
+		bool on;
+	} gmsk;
+#endif
+
 	hrc7000_air_stats_t st;
 } __attribute__((may_alias)) hrc7000_air_t;
 

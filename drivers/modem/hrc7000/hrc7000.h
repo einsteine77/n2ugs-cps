@@ -12,6 +12,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include "config.h"	// CONFIG_DSTAR_TX_GMSK: hrc7000_t is the same in every file
 
 #define HRC7000_REG_BASE	0x11000000u
 #define HRC7000_BUF_BASE	0x16000000u
@@ -159,7 +160,12 @@ typedef struct {
 	uint8_t subaudio_dev;		// SUBVOICE_COEF b15:8 at 12.5 kHz (the chip's reset value, set by power_on_init)
 	// How far the modem advances its TX data, RF_CONTROL b20:16 in 100 us steps: the board's RF TX path delay. A larger
 	// value puts the inbound burst earlier against the outbound. Set before power_on_init; 0 = HRC7000_TX_PRE_ON_DEF
-	uint8_t tx_pre_on;		// here, in the padding before the pointers: no RAM of its own
+	uint8_t tx_pre_on;
+#if CONFIG_DSTAR_TX_GMSK
+	bool gmsk_rfb_raw;	// use the calibrated raw Gaussian PCM path on RF-B
+	bool gmsk_rfa_raw;	// use raw Gaussian PCM at RF-A drive
+	volatile bool gmsk_raw_active;	// read by the board RF burst task
+#endif
 	// Interrupts off around the AUDIO_CONTROL shadow's read-modify-write (hrc7000_set_crit); NULL = none
 	uint32_t (*crit_enter)(void);
 	void (*crit_exit)(uint32_t state);

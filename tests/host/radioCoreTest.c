@@ -9218,6 +9218,399 @@ static void test_p25_trunk_tx(void)
 #include "test_tdma_receive.inc"
 #endif
 
+#if CONFIG_IMBE
+// ---- The caller's name in a P25 call's low speed data (p25.md 4.1) ----
+// A far radio that is no engine: a transmission made unit by unit beforehand by the call layer, with the low speed data
+// of a radio that sends its name put in, played onto the fake air through the far provider's queue. After lyra XE1POC's
+// tests
+#define TAPE_SYMS	(P25_HDU_SYMS + 36u * P25_LDU_SYMS + P25_TDULC_SYMS)
+static struct {
+	uint8_t syms[TAPE_SYMS / 4 + 1];
+	uint32_t n, at;
+	// The low speed data of the tapes made next: the message lsd (lsd_len octets) again and again from its octet
+	// lsd_at, two octets to an LDU. NULL: zeros, as the call layer's transmitter sends
+	const uint8_t *lsd;
+	unsigned lsd_len, lsd_at;
+} tape;
+#define TAPE_NO_HDU	0x01u	// the header is not on the tape: the receiver enters late
+#define TAPE_ENC	0x04u	// the header and the encryption sync say AES-256, key 7 (the link control stays clear)
+
+// A group call from src to tg of nldu LDUs (28 at most: the voice frames are counted in a byte)
+static void tape_make(uint32_t src, uint16_t tg, uint8_t nldu, unsigned what)
+{
+	static p25_call_tx_t t;
+	p25_lc_t lc = { .lcf = P25_LCF_GROUP, .tgid = tg, .src = src };
+	uint8_t given = 0, duid = 0xFF;
+	uint16_t first, n, nac;
+	unsigned lsd_at = tape.lsd_at;
+
+	p25_call_tx_begin(&t, P25_NAC_DEFAULT, &lc, P25_SS_TALKAROUND);
+	tape.n = tape.at = 0;
+	for (uint32_t guard = 0; guard < 100000 && !p25_call_tx_done(&t); guard++) {
+		n = p25_call_tx_ready(&t, &first);
+		if (!n) {
+			if (given < nldu * P25_VOICE_FRAMES) {
+				p25_call_tx_voice(&t, imbe_silence);
+				given++;
+			} else {
+				p25_call_tx_end(&t, imbe_silence);
+			}
+			continue;
+		}
+		if (first == 0) {	// a unit starts: nothing of it went out yet
+			CHECK(p25_nid_get(t.unit, &nac, &duid) >= 0);
+			if ((what & TAPE_ENC) && duid == P25_DUID_HDU) {
+				uint8_t hdr[P25_HDR_BYTES] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 0x84, 0, 7, (uint8_t)(tg >> 8), (uint8_t)tg };
+				p25_hdu_put(t.unit, hdr);
+			}
+			if ((what & TAPE_ENC) && duid == P25_DUID_LDU2) {
+				static const uint8_t es[P25_ES_BYTES] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 0x84, 0, 7 };
+				p25_ldu_es_put(t.unit, es);
+			}
+			if (tape.lsd != NULL && (duid == P25_DUID_LDU1 || duid == P25_DUID_LDU2)) {
+				// (the low speed data sit behind the eighth voice frame: none of them went out yet)
+				const uint8_t lsd[2] = { tape.lsd[lsd_at % tape.lsd_len], tape.lsd[(lsd_at + 1) % tape.lsd_len] };
+				p25_ldu_lsd_put(t.unit, lsd);
+				lsd_at += 2;
+			}
+		}
+		for (uint16_t i = 0; i < n; i++) {
+			if (duid == P25_DUID_HDU && (what & TAPE_NO_HDU))
+				break;
+			CHECK(tape.n < TAPE_SYMS);
+			if (tape.n < TAPE_SYMS)
+				air_sym_put(tape.syms, tape.n++, air_sym_get(t.unit, (uint16_t)(first + i)));
+		}
+		p25_call_tx_sent(&t, n);
+	}
+	CHECK(p25_call_tx_done(&t));
+}
+
+// What the view showed while a tape played, looked at every chunk
+static struct {
+	uint32_t rx, played, unplayed_after;		// a call on, played; not played after it was
+	uint32_t src_other, dst_other;			// the caller or the talk group was not the tape's, once known
+	uint32_t named, name_anon, name_other;		// a name; one with the caller not known (never); not seen.name
+	const char *name;				// the name the tape's low speed data say, NULL none
+	bool was_played;
+} seen;
+
+// The tape on the air for ms (0: to its end and 300 ms of quiet after), the far radio's carrier with it
+static void tape_play(uint32_t ms, uint32_t src, uint32_t tg)
+{
+	const radio_p25_view_t *v = &sm.view.p25;
+
+	for (uint32_t t = 0; ms ? t < ms : (tape.at < tape.n || fair[1].on || t < 300); t += 30) {
+		while (tape.at < tape.n && fair[1].qn < AIR_DEPTH) {
+			air_tx_chunk_t c = { 0 };
+			c.nsyms = (uint16_t)(tape.n - tape.at < AIR_CHUNK ? tape.n - tape.at : AIR_CHUNK);
+			for (uint16_t i = 0; i < c.nsyms; i++)
+				air_sym_put(c.syms, i, air_sym_get(tape.syms, tape.at + i));
+			tape.at += c.nsyms;
+			if (tape.at == tape.n)
+				c.flags = AIR_TX_LAST;
+			fair[1].q[fair[1].qn++] = c;
+			fair[1].on = true;
+		}
+		if (ms == 0 && tape.at == tape.n && !fair[1].on)
+			ms = t + 300;
+		run(30);
+		if (!(v->flags & RADIO_P25_RX))
+			continue;
+		seen.rx++;
+		if (v->flags & RADIO_P25_PLAYED) {
+			seen.played++;
+			seen.was_played = true;
+		} else if (seen.was_played) {
+			seen.unplayed_after++;
+		}
+		if (v->src != 0 && v->src != src)
+			seen.src_other++;
+		if (v->dst != tg)
+			seen.dst_other++;
+#if CONFIG_P25_ALIAS
+		if (v->alias[0] != '\0') {
+			seen.named++;
+			if (v->src == 0)
+				seen.name_anon++;
+			if (seen.name == NULL || strcmp(v->alias, seen.name))
+				seen.name_other++;
+		}
+#endif
+	}
+}
+
+static void tape_start(void)
+{
+	memset(&seen, 0, sizeof seen);
+	tape.at = 0;
+}
+
+// Some radios repeat their name in the two low speed data octets of every LDU. The call must stay what it was, and
+// the caller gets the name: one whole copy in, only once the call named its caller, kept with the last call heard
+// and gone with the next. Without CONFIG_P25_ALIAS the same calls run and must stay whole
+#if CONFIG_P25_ALIAS
+#define NAMED(s)	(!strcmp(sm.view.p25.alias, s))
+#else
+#define NAMED(s)	true
+#endif
+#define TOLD		(CONFIG_P25_ALIAS != 0)
+
+// A name was in the view at n looks or more (a build that reads it), at none (one that does not); never another
+// name than the tape's, never with no caller
+static bool name_seen(uint32_t n)
+{
+	return seen.name_other == 0 && seen.name_anon == 0 && (TOLD ? seen.named >= n : seen.named == 0);
+}
+
+static void test_p25_alias(void)
+{
+	// The message for "N0CALL" and for "UNIT 7" with their check octets, a radio with no name set, and the stream
+	// of a radio that sends none on that channel
+	static const uint8_t n0call[12] = { 0x02, 0x08, 'N', '0', 'C', 'A', 'L', 'L', ' ', ' ', 0x63, 0xB7 };
+	static const uint8_t unit7[12] = { 0x02, 0x08, 'U', 'N', 'I', 'T', ' ', '7', ' ', ' ', 0x34, 0x40 };
+	static const uint8_t blank[12] = { 0x02, 0x08, ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', 0x81, 0xFA };
+	static const uint8_t seven[7] = { 0x82, 0x88, 0xF1, 0x70, 0xAA, 0xAA, 0xAA };
+	const radio_p25_view_t *v = &sm.view.p25;
+	radio_p25_settings_t s;
+	radio_p25_stats_t st;
+	p25_voice_stats_t vs;
+	char buf[2048];
+
+	setup_codeplug_p25();
+	start();
+	p25_defaults();
+	aud.feed = true;
+	far_stop();
+	req(RREQ_ZONE_POS, 2);
+	run(300);
+	CHECK(sm.view.ch.mode == RADIO_MODE_P25 && radio_p25_running() && NAMED(""));
+	radio_p25_stats(&st);
+	p25VoiceGetStats(&vs);
+	uint32_t calls = st.rx_calls, voice = st.voice, in = vs.rx_in;
+
+	// A call with zeros in the low speed data, as most radios send: the call as ever, no name
+	tape.lsd = NULL;
+	tape_make(2001, 77, 16, 0);
+	tape_start();
+	tape_play(0, 2001, 77);
+	CHECK(seen.rx > 80 && seen.played == seen.rx && seen.named == 0 && seen.src_other == 0 && seen.dst_other == 0);
+	CHECK(sm.view.state == RS_IDLE && v->src == 2001 && NAMED(""));
+
+	// The same call from a radio that sends its name: the message starts in the first LDU1. Its first copy ends
+	// with the sixth LDU, 1.08 s after the header: no name before, the name from then on
+	tape.lsd = n0call;
+	tape.lsd_len = sizeof n0call;
+	tape.lsd_at = 0;
+	tape_make(2001, 77, 20, 0);
+	tape_start();
+	seen.name = "N0CALL";
+	tape_play(1100, 2001, 77);
+	CHECK(sm.view.state == RS_RX && v->src == 2001 && v->dst == 77 && seen.named == 0 && NAMED(""));
+	tape_play(600, 2001, 77);
+	CHECK(sm.view.state == RS_RX && (v->flags & (RADIO_P25_RX | RADIO_P25_PLAYED)) == (RADIO_P25_RX | RADIO_P25_PLAYED));
+	CHECK(v->src == 2001 && v->dst == 77 && NAMED("N0CALL"));
+	p25_view_text(buf, sizeof buf);
+	CHECK((strstr(buf, "p25.alias=N0CALL\n") != NULL) == TOLD && (strstr(buf, "p25.alias=") != NULL) == TOLD);
+	tape_play(0, 2001, 77);
+	// Never another caller or talk group, never muted, every voice frame played
+	CHECK(seen.rx > 100 && seen.played == seen.rx && seen.unplayed_after == 0 && seen.src_other == 0 &&
+	      seen.dst_other == 0 && name_seen(30));
+	radio_p25_stats(&st);
+	p25VoiceGetStats(&vs);
+	CHECK(st.rx_calls == calls + 2 && st.voice == voice + 36 * 9 && st.lc_fail == 0 && vs.rx_in == in + 36 * 9);
+	// The last call heard stays, and its caller's name
+	CHECK(sm.view.state == RS_IDLE && v->flags == RADIO_P25_ON && v->src == 2001 && v->dst == 77 && NAMED("N0CALL"));
+
+	// The next call is another radio's and has no name: the name goes with the call it came in, at once
+	tape.lsd = NULL;
+	tape_make(2002, 78, 6, 0);
+	tape_start();
+	tape_play(600, 2002, 78);
+	CHECK(sm.view.state == RS_RX && v->src == 2002 && v->dst == 78 && NAMED(""));
+	tape_play(0, 2002, 78);
+	CHECK(seen.named == 0 && NAMED(""));
+
+	// A radio whose name was changed between two calls: the second call shows the new one, never the old
+	tape.lsd = unit7;
+	tape.lsd_len = sizeof unit7;
+	tape_make(2001, 77, 16, 0);
+	tape_start();
+	seen.name = "UNIT 7";
+	tape_play(0, 2001, 77);
+	CHECK(name_seen(10) && v->src == 2001 && NAMED("UNIT 7"));
+
+	// Late entry in the middle of a copy (a repeater's output often starts so): the header missed, the stream
+	// entered at the message's sixth octet. The caller comes with the first LDU1, the name later, never before it
+	tape.lsd = n0call;
+	tape.lsd_len = sizeof n0call;
+	tape.lsd_at = 5;
+	tape_make(2003, 77, 24, TAPE_NO_HDU);
+	tape_start();
+	seen.name = "N0CALL";
+	tape_play(0, 2003, 77);
+	CHECK(name_seen(20) && seen.played == seen.rx && seen.src_other == 0 && seen.rx > seen.named + 40);
+	CHECK(v->src == 2003 && (v->flags & RADIO_P25_LATE) && NAMED("N0CALL"));
+	tape.lsd_at = 0;
+
+	// With the selective squelch on another talk group: shown with its name, never played
+	p25VoiceGetStats(&vs);
+	in = vs.rx_in;
+	radio_p25_settings(&s);
+	s.rx_tgid = 5;
+	radio_req_p25_settings(&s);
+	tape_make(2004, 77, 16, 0);
+	tape_start();
+	seen.name = "N0CALL";
+	tape_play(0, 2004, 77);
+	p25VoiceGetStats(&vs);
+	CHECK(seen.rx > 80 && seen.played == 0 && name_seen(10) && vs.rx_in == in && v->src == 2004 && NAMED("N0CALL"));
+	s.rx_tgid = 0;
+	radio_req_p25_settings(&s);
+
+	// An encrypted call we have no key for: the low speed data are in the clear as the link control is, so who
+	// calls and its name are known; not played
+	tape_make(2005, 77, 16, TAPE_ENC);
+	tape_start();
+	seen.name = "N0CALL";
+	tape_play(0, 2005, 77);
+	p25VoiceGetStats(&vs);
+	CHECK(seen.rx > 80 && seen.played == 0 && seen.src_other == 0 && seen.dst_other == 0 && vs.rx_in == in);
+	CHECK((v->flags & RADIO_P25_ENC) && v->src == 2005 && name_seen(10) && NAMED("N0CALL"));
+
+	// No name: a radio with none set (eight spaces), and the seven-octet message the same radios send on other
+	// channels. The calls are whole
+	tape.lsd = blank;
+	tape.lsd_len = sizeof blank;
+	tape_make(2008, 77, 28, 0);
+	tape_start();
+	tape_play(0, 2008, 77);
+	CHECK(seen.rx > 150 && seen.played == seen.rx && seen.named == 0 && v->src == 2008 && NAMED(""));
+	tape.lsd = seven;
+	tape.lsd_len = sizeof seven;
+	tape_make(2009, 77, 28, 0);
+	tape_start();
+	tape_play(0, 2009, 77);
+	CHECK(seen.rx > 150 && seen.played == seen.rx && seen.named == 0 && seen.src_other == 0 && v->src == 2009 && NAMED(""));
+	radio_p25_stats(&st);
+	CHECK(st.lc_fail == 0 && st.es_fail == 0);
+
+	// A transmission too short for a whole copy (5 LDUs, just under a second): no name
+	tape.lsd = n0call;
+	tape.lsd_len = sizeof n0call;
+	tape_make(2010, 77, 5, 0);
+	tape_start();
+	tape_play(0, 2010, 77);
+	CHECK(seen.named == 0 && v->src == 2010 && NAMED(""));
+
+	// Off the channel: nothing of it is left running
+	tape.lsd = NULL;
+	p25_defaults();
+	aud.feed = false;
+	setup_codeplug();
+	req(RREQ_RELOAD, 0);
+	run(50);
+	if (radio_p25_running()) {
+		radio_p25_end();
+	}
+}
+
+#if CONFIG_P25_ALIAS
+// Our name in what we send (p25.md 4.1): a stored P25 channel whose talker alias bit is set sends the radio name
+// ("Q0TEST", the one DMR sends) in the low speed data, and the far radio's call layer reads it from the first whole
+// copy. Off by default and in the VFO; a press too short for a copy carries none
+static void test_p25_alias_tx(void)
+{
+	setup_codeplug_p25();
+	add(3, "P25 rptr", 446100000, RADIO_MODE_DMR, false, 2);	// zone Local, position 2
+	chans[3].kind = CODEPLUG_KIND_P25;
+	chans[3].system = 0xFF;
+	stored_p25[3] = (p25_conv_cfg_t){ .conv = { 0x2A0, 0x2A0, P25_SQUELCH_NORMAL }, .unit_id = 1234567, .target = 201,
+					  .target_unit = false, .talkaround = true };
+	start();
+	p25_defaults();
+	req(RREQ_ZONE_POS, 2);
+	run(100);
+	CHECK(sm.view.channel_number == 3 && radio_p25_running() && !strcmp(sm.radio_name, "Q0TEST"));
+
+	// The bit clear (the default): the call as ever, no name
+	far_begin(0x2A0, 1001, false, 201);
+	req(RREQ_PTT, 1);
+	run(1600);
+	req(RREQ_PTT, 0);
+	run(500);
+	CHECK(sm.view.state == RS_IDLE && far_heard.starts == 1 && far_heard.ends == 1 && far_heard.call.lc.src == 1234567);
+	CHECK(far_heard.call.alias[0] == '\0' && far_heard.voice >= 72);
+
+	// Set: the name comes 1.08 s after the header, and every voice frame still goes out
+	chans[3].alias_tx = CODEPLUG_ALIAS_TS1_TEXT;
+	req(RREQ_ZONE_POS, 1);
+	req(RREQ_ZONE_POS, 2);
+	run(100);
+	far_begin(0x2A0, 1001, false, 201);
+	req(RREQ_PTT, 1);
+	run(900);
+	CHECK(sm.view.state == RS_TX && far_heard.starts == 1 && far_heard.call.alias[0] == '\0');
+	run(700);
+	CHECK(sm.view.state == RS_TX && !strcmp(far_heard.call.alias, "Q0TEST"));
+	req(RREQ_PTT, 0);
+	run(500);
+	CHECK(sm.view.state == RS_IDLE && far_heard.ends == 1 && far_heard.call.lc.src == 1234567 && far_heard.voice >= 72 &&
+	      !strcmp(far_heard.call.alias, "Q0TEST"));
+	// ... and again in the next transmission, from its own first copy
+	far_begin(0x2A0, 1001, false, 201);
+	req(RREQ_PTT, 1);
+	run(1600);
+	req(RREQ_PTT, 0);
+	run(500);
+	CHECK(far_heard.starts == 1 && !strcmp(far_heard.call.alias, "Q0TEST"));
+	// A short press (under a second): no whole copy, no name
+	far_begin(0x2A0, 1001, false, 201);
+	req(RREQ_PTT, 1);
+	run(700);
+	req(RREQ_PTT, 0);
+	run(500);
+	CHECK(far_heard.starts == 1 && far_heard.ends == 1 && far_heard.call.alias[0] == '\0');
+	// The talker alias bit of timeslot 2 alone is not P25's
+	chans[3].alias_tx = CODEPLUG_ALIAS_TS2_TEXT;
+	req(RREQ_ZONE_POS, 1);
+	req(RREQ_ZONE_POS, 2);
+	run(100);
+	far_begin(0x2A0, 1001, false, 201);
+	req(RREQ_PTT, 1);
+	run(1600);
+	req(RREQ_PTT, 0);
+	run(500);
+	CHECK(far_heard.starts == 1 && far_heard.call.alias[0] == '\0');
+	// No radio name: nothing either
+	chans[3].alias_tx = CODEPLUG_ALIAS_TS1_TEXT;
+	char name0[sizeof(sm.radio_name)];
+	memcpy(name0, sm.radio_name, sizeof name0);
+	radio_p25_set_name("");
+	req(RREQ_ZONE_POS, 1);
+	req(RREQ_ZONE_POS, 2);
+	run(100);
+	far_begin(0x2A0, 1001, false, 201);
+	req(RREQ_PTT, 1);
+	run(1600);
+	req(RREQ_PTT, 0);
+	run(500);
+	CHECK(far_heard.starts == 1 && far_heard.call.alias[0] == '\0');
+	radio_p25_set_name(name0);
+	chans[3].alias_tx = 0;
+
+	// The VFO in P25 has no such bit: none
+	far_stop();
+	setup_codeplug();
+	req(RREQ_RELOAD, 0);
+	run(50);
+	if (radio_p25_running()) {
+		radio_p25_end();
+	}
+}
+#endif
+#endif
+
 static void test_p25(void)
 {
 #if CONFIG_P25_TRUNK
@@ -9234,6 +9627,12 @@ static void test_p25(void)
 #endif
 	test_p25_rx();
 	test_p25_monitor();
+#if CONFIG_IMBE
+	test_p25_alias();
+#if CONFIG_P25_ALIAS
+	test_p25_alias_tx();
+#endif
+#endif
 #if CONFIG_BEEP
 	test_air_permit();
 #endif
@@ -14092,6 +14491,27 @@ static void test_monitor_air(void)
 }
 #endif
 
+#if CONFIG_DIGITAL_RX_TRIM
+#include "radio/digital_rx_trim.h"
+// Settings > Sound > Digital RX level: every value of the menu is kept as its step, anything else is refused
+static void test_digital_rx_level(void)
+{
+	static const int16_t ok[] = { DIGITAL_RX_AUTO_LEVEL_VALUE, DIGITAL_RX_AUTO_VALUE, 12, 6, -6, -12, -18, 0 };
+	static const uint8_t step[] = { 7, 6, 5, 4, 1, 2, 3, 0 };
+	static const int16_t bad[] = { 3, 18, -24, 125, -127, 255 };
+	settings_t cur;
+
+	for (unsigned i = 0; i < sizeof ok / sizeof ok[0]; i++) {
+		CHECK(ui_svc_setting_set(UI_SET_DIGITAL_RX_TRIM, ok[i]));
+		settings_read(&cur);
+		CHECK(cur.digital_rx_trim == step[i] && ui_svc_setting_get(UI_SET_DIGITAL_RX_TRIM) == ok[i]);
+	}
+	for (unsigned i = 0; i < sizeof bad / sizeof bad[0]; i++)
+		CHECK(!ui_svc_setting_set(UI_SET_DIGITAL_RX_TRIM, bad[i]));
+	CHECK(ui_svc_setting_get(UI_SET_DIGITAL_RX_TRIM) == 0);
+}
+#endif
+
 int main(int argc, char **argv)
 {
 #if CONFIG_CW
@@ -14266,6 +14686,9 @@ int main(int argc, char **argv)
 #endif
 #if CONFIG_DSTAR
 	test_dstar_memory();
+#endif
+#if CONFIG_DIGITAL_RX_TRIM
+	test_digital_rx_level();
 #endif
 	printf("# radioCoreTest: %d checks, %s\n", checks, failures ? "FAILED" : "PASSED");
 	return failures != 0;

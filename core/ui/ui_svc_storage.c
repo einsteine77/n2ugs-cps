@@ -266,7 +266,7 @@ int32_t ui_svc_setting_get(uint8_t id)
 #if CONFIG_DIGITAL_RX_TRIM
 	case UI_SET_DIGITAL_RX_TRIM:
 		settings_read(&st);
-		return -DIGITAL_RX_TRIM_DB * (int32_t)digital_rx_trim_step(st.digital_rx_trim);
+		return digital_rx_trim_db(st.digital_rx_trim);
 #endif
 	case UI_SET_REF_TRIM:
 		settings_read(&st);
@@ -726,9 +726,11 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 		return true;
 #if CONFIG_DIGITAL_RX_TRIM
 	case UI_SET_DIGITAL_RX_TRIM: {
-		if (value < -DIGITAL_RX_TRIM_DB * DIGITAL_RX_TRIM_MAX || value > 0 || value % DIGITAL_RX_TRIM_DB != 0)
+		uint8_t step = 0;
+		while (step <= DIGITAL_RX_AUTO_LEVEL_STEP && digital_rx_trim_db(step) != value)
+			step++;
+		if (step > DIGITAL_RX_AUTO_LEVEL_STEP)
 			return false;
-		uint8_t step = (uint8_t)(value / -DIGITAL_RX_TRIM_DB);
 		st = settings_begin();
 		st->digital_rx_trim = step;
 		settings_end(hal_millis());

@@ -94,6 +94,12 @@ radio's. Whichever changed last is used. Only the first APRS configuration count
 SSID of 0 is not taken the first time: the radio keeps its own (7 by default). To send without an SSID, set 0 on the
 radio.
 
+## Frequency from the codeplug
+
+The first APRS configuration's frequency in the codeplug sets the radio's. If it is a region's frequency, the radio
+switches to that region; any other becomes **Custom**. You can still pick another region on the radio: it stays until you
+write a codeplug with a different APRS frequency. A change on the radio isn't written to the codeplug.
+
 ## Receiving
 
 On radios that can receive APRS, the radio decodes packets while you listen on the APRS frequency. Make a channel on

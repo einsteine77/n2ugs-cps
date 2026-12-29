@@ -595,11 +595,28 @@ hook; `hal_power_t.volume()` says where the level comes from (`radio_volume_src_
 | Knob position | `radio_view_t.volume_knob`: the knob's 0..100 % with the same 2 % filter, in force or not (also while held), -1 without a knob the MCU reads. While held, a change shows the unlock hint, as a key does. `radio_volume_knob()` (`UI_FEAT_VOLUME_KNOB`) says whether the board has such a knob; Settings > Key lock > Knob when locked (`UI_SET_KNOB_WHEN_LOCKED`) is shown only then |
 | Beeps | Key and status tones keep their own level (Tone volume, 4) and are mixed at the board's speaker path as before |
 
-**Digital RX level.** With `CONFIG_DIGITAL_RX_TRIM`, Settings > Sound offers 0, −6, −12, and −18 dB. The saved
-value takes effect on the next audio block. Each step halves the decoded receive PCM amplitude before tone mixing.
-The trim applies to AMBE (DMR, NXDN, and YSF), IMBE (P25), and Codec 2 (M17) on builds with those modes.
+**Digital RX level.** With `CONFIG_DIGITAL_RX_TRIM`, Settings > Sound offers 0 dB, **Auto level**, **Auto boost**, +12,
++6, −6, −12, and −18 dB. The saved value takes effect on the next audio block. Each fixed step doubles or halves the
+decoded receive PCM amplitude before tone mixing; a boost stops at the PCM limits.
+The trim applies to AMBE (DMR, NXDN, and YSF), IMBE (P25), Codec 2 (M17), and D-STAR on builds with those modes.
 The trim leaves the physical knob, analog reception, transmit samples, and tone level alone. Decoder peak
 statistics are measured before attenuation. The default 0 dB preserves every sample.
+
+The two Auto settings (after lyra XE1POC's firmware) follow the voice on each decoded 20 ms block. A block with a peak
+under −42 dBFS (256) is a pause and teaches nothing; any other updates the voice's level, which rises by half the
+difference and falls by 1/16. The gain closes 1/16 of the way to its target per block when it rises (about 0.3 s) and
+falls at once when the voice gets louder. A rising gain ramps across the block; a falling one holds its new value for all
+of it. No block is boosted past full scale. A pause keeps the gain. It returns to unity after a second of pauses (50
+blocks), when a voice stream starts (`digital_rx_trim_restart`: the stream stops between calls in some modes, so the
+pause is never seen), and when the setting changes. The EQ and the receive gate ([w2wfp.md](w2wfp.md) 36) come after it.
+
+| Setting | Level it follows | Target | Gain |
+|---|---|---|---|
+| Auto level | the mean of \|sample\| | −18 dBFS (4000) | −12 to +12 dB; a wanted gain within ±2 dB is unity. A block louder than the level so far counts at its own level, so a loud start is taken down at once |
+| Auto boost | the block peak | −12 dBFS (8192) | 0 to +12 dB: a voice at the target or louder is unchanged |
+
+The thresholds are the `AGC_*` and `AGC2_*` constants of `core/radio/digital_rx_trim.c`. They were chosen on synthetic
+signals (`tests/host/digitalRxAgcTest.c`) and are not yet tuned on real calls.
 
 **Debug link.** RADIO op 30 (`debuglink.md` 3.8) sets a step 0..16, or `0xFF` for "back to the knob". On a `soft` radio
 it stores the step as the UI does (`0xFF` stores the default); on a `knob` radio it sets the override; on a radio with

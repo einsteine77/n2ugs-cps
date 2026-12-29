@@ -2638,6 +2638,11 @@ msgid "Talkgroup / unit"
 msgstr "Gruppo / unità"
 
 #: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_TALKER_ALIAS"
+msgid "Talker alias"
+msgstr "Alias parlante"
+
+#: core/ui/ui_menus.c
 msgctxt "CHAN_LABEL_DATA_TYPE"
 msgid "Data type"
 msgstr "Tipo di dati"
@@ -4543,6 +4548,16 @@ msgid "Triple beep"
 msgstr "Triplo bip"
 
 #: core/ui/ui_menus.c
+msgctxt "DIGITAL_RX_LEVEL_AUTO_LEVEL"
+msgid "Auto level"
+msgstr "Livello auto"
+
+#: core/ui/ui_menus.c
+msgctxt "DIGITAL_RX_LEVEL_AUTO_BOOST"
+msgid "Auto boost"
+msgstr "Aumento auto"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_VALUE_FM_ROGER_CLASSIC"
 msgid "Classic"
 msgstr "Classico"
@@ -4738,11 +4753,6 @@ msgid "Default squelch"
 msgstr "Squelch predef."
 
 #: core/ui/ui_menus.c
-msgctxt "SET_LABEL_DEFAULT_POWER"
-msgid "Default power"
-msgstr "Potenza predef."
-
-#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_VFO_STEP"
 msgid "VFO step"
 msgstr "Passo VFO"
@@ -4786,6 +4796,11 @@ msgstr "ID CW SFR"
 msgctxt "SET_LABEL_DMR_RECORDING"
 msgid "Record calls"
 msgstr "Registra chiamate"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_DEFAULT_POWER"
+msgid "Default power"
+msgstr "Potenza predef."
 
 #: core/ui/ui_menus.c
 msgctxt "AUDIO_VALUE_LOW"
@@ -6047,7 +6062,7 @@ msgctxt "ACTIVITY_EMPTY"
 msgid "No activity yet"
 msgstr "Ancora nessuna attività"
 
-#: core/ui/ui_screens.c
+#: core/ui/ui_screens.c core/ui/ui_w2_styles.c
 msgctxt "FREQ_HINT_ENTRY"
 msgid "OK tune  Back delete"
 msgstr "OK sintonizza  Indietro canc."
@@ -6693,19 +6708,14 @@ msgid "No reply"
 msgstr "Nessuna risposta"
 
 #: core/ui/ui_wiresx.c
-msgctxt "YSF_WX_GARBLED"
-msgid "Heard, not read"
-msgstr "Sentito, non letto"
-
-#: core/ui/ui_wiresx.c
-msgctxt "YSF_WX_NARROW"
-msgid "Channel is Narrow: nodes use Wide"
-msgstr "Canale stretto: i nodi usano largo"
-
-#: core/ui/ui_wiresx.c
 msgctxt "YSF_WX_REFUSED"
 msgid "TX refused"
 msgstr "TX rifiutata"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_GARBLED"
+msgid "Heard, not read"
+msgstr "Sentito, non letto"
 
 #: core/ui/ui_wiresx.c
 msgctxt "YSF_WX_FIND"
@@ -6746,3 +6756,8 @@ msgstr "Inserisci un ID di 5 cifre"
 msgctxt "YSF_WX_NEEDS_YSF"
 msgid "WIRES-X needs a YSF channel"
 msgstr "WIRES-X richiede un canale YSF"
+
+#: core/ui/ui_wiresx.c
+msgctxt "YSF_WX_NARROW"
+msgid "Channel is Narrow: nodes use Wide"
+msgstr "Canale stretto: i nodi usano largo"

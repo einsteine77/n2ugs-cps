@@ -9,6 +9,7 @@
 // back, abort, the watchdog, suspend / resume, open / close / open, the DMR engine on the same memory after close, and
 // a seeded fuzz of interrupt and task order.
 #include <stdio.h>
+#include <math.h>
 #include <string.h>
 #include "modem/hrc7000/hrc7000_air.h"
 #include "fuzz.h"
@@ -1010,6 +1011,153 @@ static void test_fuzz(void)
 	CHECK(rf_ok && locks_ok);
 }
 
+#if CONFIG_DSTAR_TX_GMSK
+#define FM_TX_IRQ (1u << 15)
+#define GMSK_SYMBOLS (2u * HRC7000_AIR_SYMS + 29u)
+
+static void fm_tx_half(uint8_t writable)
+{
+	// The modem reads the opposite half while software services the interrupt.
+	const uint8_t *playing = &buf[C7_TX_RAM + 0x30u + (2u - writable) * HALF * 2u];
+	uint8_t before[HALF * 2u];
+	memcpy(before, playing, sizeof before);
+	now += HALF * 125u;
+	REG(C7_FM_ADDR_SW) = writable;
+	REG(C7_SYS_INTERP_LIST) = FM_TX_IRQ;
+	hrc7000_air_isr_sys(A);
+	CHECK(memcmp(before, playing, sizeof before) == 0);
+	REG(C7_SYS_INTERP_LIST) = 0;
+	hrc7000_air_poll(A);
+}
+
+static int gmsk_sign(int symbol)
+{
+	if (symbol < 0 || symbol >= (int)GMSK_SYMBOLS) {
+		return 0;
+	}
+	return symbol < 12 || symbol % 11 > 5 ? 1 : -1;
+}
+
+static double gmsk_expected(double t, double scale)
+{
+	double value = 0;
+	for (int j = 0; j < (int)GMSK_SYMBOLS; j++) {
+		value += gmsk_sign(j) * (erf((t - j) * scale) - erf((t - j - 1) * scale));
+	}
+	return value;
+}
+
+static void check_gmsk_samples(unsigned half, unsigned start)
+{
+	const uint8_t *ram = &buf[C7_TX_RAM + 0x30u + (half - 1u) * HALF * 2u];
+	const double scale = 6.283185307179586 * (prof.shape_param / 100.0) / sqrt(2.0 * log(2.0));
+	const unsigned eq[] = { 819, 2458, 9667, 2458, 819 };
+	for (unsigned i = 0; i < HALF; i++) {
+		const double t = (start + i) * 3.0 / 5.0 - 2.0;
+		double expected = 0;
+		if (prof.shape_param == 45u) {
+			for (unsigned k = 0; k < sizeof eq / sizeof *eq; k++) {
+				expected += eq[k] * gmsk_expected(t - k * 3.0 / 5.0, scale) / 16384.0;
+			}
+		} else {
+			expected = gmsk_expected(t, scale);
+		}
+		int16_t sample = (int16_t)((uint16_t)ram[i * 2u] << 8 | ram[i * 2u + 1u]);
+		CHECK(fabs(sample - expected * 8192.0) <= 3.0);
+	}
+}
+
+static void test_gmsk_tx(uint8_t bt)
+{
+	setup();
+	prof.levels = 2;
+	prof.shape = AIR_SHAPE_GAUSS;
+	prof.shape_param = bt;
+	prof.dev_outer_hz = 1200;
+	CHECK(hrc7000_air_tx_fit(&prof) == (AIR_FIT_TX | AIR_FIT_DEV_APPROX | AIR_FIT_UNTESTED));
+	CHECK(hrc7000_air_open(A, &prof, AIR_FIT_RX | AIR_FIT_TX, on_event, NULL));
+	hrc7000_audio_bits(&dev, C7_AUDIO_PCM_MIC | C7_AUDIO_RING_PLAY, 1u);
+	REG(C7_FM_MOD) = 0x20Eu;
+	for (unsigned pos = 0; pos < GMSK_SYMBOLS;) {
+		air_tx_chunk_t c = {0};
+		while (c.nsyms < HRC7000_AIR_SYMS && pos < GMSK_SYMBOLS) {
+			unsigned i = c.nsyms++;
+			unsigned dibit = gmsk_sign(pos++) > 0 ? 1u : 3u;
+			c.syms[i / 4u] |= dibit << (6u - 2u * (i % 4u));
+		}
+		c.flags = pos == GMSK_SYMBOLS ? AIR_TX_LAST : 0;
+		CHECK(hrc7000_air_tx_queue(A, &c));
+	}
+	CHECK(hrc7000_air_tx_begin(A));
+	CHECK(rf_state && REG(C7_FM_PTT) == 1 && REG(C7_SYS_INTERP_MASK) == FM_TX_IRQ);
+	CHECK(REG(C7_WORK_MODE) == C7_WORK_MODE_FM && REG(C7_FM_BANDWIDTH) == 0 && REG(C7_FM_MOD) == 0x200u);
+	CHECK((REG(C7_AUDIO_CONTROL) & (C7_AUDIO_PCM_MIC | C7_AUDIO_RING_PLAY | 1u)) == (C7_AUDIO_PCM_MIC | 1u));
+	phy_rdy(); // an old DMR interrupt must not write symbol RAM or advance the PCM stream
+	CHECK(A->st.tx_slots == 0 && A->txq_tail == 0);
+	fm_tx_half(2);
+	CHECK(rf_on == 1 && A->st.tx_slots == 0 && count_ev(AIR_EV_TX_STARTED) == 0);
+	fm_tx_half(1);
+	check_gmsk_samples(1, 0);
+	CHECK(count_ev(AIR_EV_TX_STARTED) == 0);
+	fm_tx_half(2);
+	check_gmsk_samples(2, HALF);
+	CHECK(count_ev(AIR_EV_TX_STARTED) == 1 && count_ev(AIR_EV_TX_DONE) == 0);
+	fm_tx_half(1);
+	check_gmsk_samples(1, 2u * HALF);
+	fm_tx_half(2);
+	CHECK(rf_state && count_ev(AIR_EV_TX_DONE) == 0);
+	fm_tx_half(1);
+	CHECK(!rf_state && rf_off == 1 && count_ev(AIR_EV_TX_DONE) == 1 && count_ev(AIR_EV_TX_UNDERRUN) == 0);
+	CHECK(copy_set_up() && (REG(C7_AUDIO_CONTROL) & 1u) == 0 && REG(C7_FM_MOD) == 0x20Eu);
+	CHECK(REG(C7_RF_MOD_BIAS) == DMR_MOD_BIAS);
+
+	air_tx_chunk_t c = { .nsyms = 5, .syms = { 0x55u, 0x40u } };
+	CHECK(hrc7000_air_tx_queue(A, &c) && hrc7000_air_tx_begin(A));
+	now += 50000u; // a dead PCM interrupt must unkey and restore receive
+	hrc7000_air_poll(A);
+	CHECK(!rf_state && A->st.stalls == 1 && count_ev(AIR_EV_TX_DONE) == 2 && copy_set_up());
+	CHECK(hrc7000_air_tx_queue(A, &c) && hrc7000_air_tx_begin(A));
+	hrc7000_air_tx_abort(A);
+	hrc7000_air_poll(A);
+	CHECK(!rf_state && count_ev(AIR_EV_TX_DONE) == 3 && copy_set_up());
+	CHECK(hrc7000_air_tx_queue(A, &c) && hrc7000_air_tx_begin(A));
+	hrc7000_air_close(A, true);
+	CHECK(!rf_state && dmr_set_up() && REG(C7_RF_MOD_BIAS) == DMR_MOD_BIAS);
+}
+
+static void test_gmsk_raw(bool rf_a)
+{
+	setup();
+	dev.gmsk_rfb_raw = !rf_a;
+	dev.gmsk_rfa_raw = rf_a;
+	dev.fm_tx_limit[0] = 5;
+	prof.levels = 2;
+	prof.shape = AIR_SHAPE_GAUSS;
+	prof.shape_param = 45;
+	prof.dev_outer_hz = 1200;
+	CHECK(hrc7000_air_open(A, &prof, AIR_FIT_RX | AIR_FIT_TX, on_event, NULL));
+	air_tx_chunk_t chunk = { .nsyms = HRC7000_AIR_SYMS };
+	memset(chunk.syms, 0x77, sizeof chunk.syms);
+	CHECK(hrc7000_air_tx_queue(A, &chunk));
+	CHECK(hrc7000_air_tx_queue(A, &chunk));
+	CHECK(hrc7000_air_tx_begin(A));
+	CHECK(dev.gmsk_raw_active && REG(C7_FM_BANDWIDTH) == 0x00u);
+	CHECK(REG(C7_FM_DEV_COEF) == 0x50A25u);
+	fm_tx_half(2);
+	fm_tx_half(1);
+	const uint8_t *ram = &buf[C7_TX_RAM + 0x30u];
+	CHECK(REG(C7_RF_MOD_BIAS) == (rf_a ? hrc7000_air_mod_bias(&prof, DMR_MOD_BIAS) : DMR_MOD_BIAS));
+	/* Raw bench PCM samples 600 and 601 after two silent 256-sample halves. */
+	const unsigned index = 600u - 2u * HALF;
+	CHECK((int16_t)((uint16_t)ram[2u * index] << 8 | ram[2u * index + 1u]) == (rf_a ? 1050 : 940));
+	CHECK((int16_t)((uint16_t)ram[2u * index + 2u] << 8 | ram[2u * index + 3u]) == (rf_a ? -1776 : -1532));
+	hrc7000_air_tx_abort(A);
+	hrc7000_air_poll(A);
+	CHECK(!rf_state && !dev.gmsk_raw_active && copy_set_up());
+	CHECK(REG(C7_RF_MOD_BIAS) == DMR_MOD_BIAS);
+}
+#endif
+
 int main(void)
 {
 	test_pure();
@@ -1025,6 +1173,12 @@ int main(void)
 	test_copy_watchdog();
 	test_open_close_dmr();
 	test_fuzz();
+#if CONFIG_DSTAR_TX_GMSK
+	test_gmsk_tx(45);
+	test_gmsk_tx(50);
+	test_gmsk_raw(false);
+	test_gmsk_raw(true);
+#endif
 	printf("hrc7000AirTest: %d checks, %d failures\n", checks, failures);
 	return failures != 0;
 }

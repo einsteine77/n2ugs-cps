@@ -386,6 +386,33 @@ on a computer ([P25 and NXDN in the editor](04-programming.md#p25-and-nxdn)). A 
 - Scan skips these channels and dual watch doesn't take them: a trunked channel follows its system instead.
 - This has run against a test control channel only, not yet on a working system.
 
+**Patched talkgroups.** A dispatcher can join several talkgroups into one (a patch). When one of them is yours, the
+radio follows the patch's calls and Home shows your talkgroup. Tested with simulated signals, not yet on a live system.
+
+#### Name in P25 calls
+
+Some P25 radios send the name set in them inside the voice call, eight characters at most (`P25_ALIAS` in the
+[feature matrix](../feature-matrix.md)). When the station you hear does, Home shows that name in place of its ID
+("N0CALL > TG 7"), in every display style.
+
+- **It takes about a second of the call.** The radio repeats its name about once a second, and it is shown once a whole
+  copy has come in without errors. Until then you see the contact's name or the ID. A shorter transmission shows no name.
+- It works on conventional and trunked P25 Phase 1 channels, direct and through a repeater. Phase 2 calls and the
+  talker alias a trunked system sends are other formats, and are not read.
+- A name the caller sends is shown before the one in your contacts, as on DMR. **Settings > Talk & listen > Show talker
+  alias** turns it off, together with the DMR talker alias.
+- The format is one manufacturer's own, so many radios send no name. Tested with made-up calls, not yet on the air
+  with this firmware.
+
+**Sending your name.** On a stored P25 channel, open its settings and set **Talker alias** to On, then hold **OK** to
+save. Each call you make on that channel then carries your radio name, the same one DMR sends as talker alias, cut to 8
+characters.
+
+- Off by default, on every channel. The VFO and trunked channels never send it, and encrypted calls never carry it.
+- Hold PTT for more than about a second: the name goes out about once a second, and a shorter press carries none.
+- Characters other than plain ASCII letters, digits and signs are sent as "?".
+- In the codeplug it is the channel's talker alias setting for timeslot 1.
+
 #### P25 Phase 2 (receive only, experimental)
 
 Some radios can also listen to P25 Phase 2 (TDMA) trunked systems (`P25_PHASE2` in the

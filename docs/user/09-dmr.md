@@ -354,7 +354,8 @@ talker alias.
 
 The receive screen shows the talker alias other radios send, as it arrives. **Settings > Talk & listen > Show talker
 alias** turns this off. The radio sends your callsign from the codeplug (8 characters) as your own alias when the
-channel's talker alias setting in the codeplug asks for it.
+channel's talker alias setting in the codeplug asks for it. The same setting shows the name some P25 radios send
+([Name in P25 calls](07-channels-zones-vfo.md#name-in-p25-calls)).
 
 ## Roaming
 

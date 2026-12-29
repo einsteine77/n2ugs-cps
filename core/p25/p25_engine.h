@@ -50,8 +50,12 @@ bool enc_tx;		// refuse PTT if this channel requires encryption and cannot encry
 	uint16_t enc_kid;
 	uint8_t enc_alg;
 #endif
+#if CONFIG_P25_ALIAS
+	char tx_name[P25_LSD_NAME_MAX + 1];	// our name in the low speed data of a clear call (p25_call_tx_name), "" none
+#endif
 #if CONFIG_P25_TRUNK
 	bool trunk;		// trunking signaling is received too (a control channel, or a voice channel it granted)
+	uint16_t rx_alias;	// a second talk group rx_tgid's call may name (a patch: p25_follow_view_t.alias), 0 none
 #endif
 } p25_engine_cfg_t;
 

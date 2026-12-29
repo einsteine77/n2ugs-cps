@@ -12,6 +12,22 @@
 > the RadioWorks scan lists, personalities, display styles, keys, audio and night mode, the SITE marker
 > for a trunked system's control channel, and the N2UGS start screen (`tools/n2ugs/`).
 >
+> **New in cp38:**
+>
+> - **P25 patches**: calls of a patch (supergroup) that includes your talkgroup are followed, Motorola and Harris on
+>   Phase I, Motorola on Phase II. After sm00Z's work on RadioFoundry. Tested with simulated signals.
+> - **D-STAR transmits true GMSK** (`CONFIG_DSTAR_TX_GMSK`), ported from lyra XE1POC's firmware: it went out with DMR's
+>   pulse shape before. Not yet checked on air.
+> - **Auto level for digital voice** (Settings > Sound > Digital RX level): quiet talkers come up and loud ones come down,
+>   on DMR, P25, NXDN, YSF, M17 and D-STAR; also Auto boost and fixed +6 / +12 dB. Ported from lyra XE1POC's firmware. Off
+>   by default; tested with synthetic signals.
+> - **Caller names on P25** (`CONFIG_P25_ALIAS`): the name some P25 radios send with a Phase I call is shown in place of
+>   the ID, on every Home style. **Talker alias** in a stored P25 channel's settings sends your radio name the same way, off
+>   by default. Ported from lyra XE1POC's firmware; tested with made-up calls, not on air.
+> - **APRS frequency from the CPS**: the first APRS configuration's frequency is used.
+> - **AM is shown as AM** on every Home style and in dual watch.
+> - **VFO digits show while you type** with Large text on; WaveX shows them in its own card.
+>
 > **New in cp37:**
 >
 > - **P25 Phase II (TDMA) trunking, receive only and experimental** (`core/p25p2`, `core/radio/phase2_radio.inc`,

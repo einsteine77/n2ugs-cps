@@ -51,6 +51,7 @@ The base record carries:
 | RX group list | Kept; for several receive talk groups later |
 | Per-channel DMR ID | This radio's unit ID on the channel; unset = the radio-wide one (1) |
 | Direct mode | Talkaround (2.2) |
+| Talker alias, timeslot 1 (flag byte 1, bit 1: `CODEPLUG_ALIAS_TS1_TEXT`) | Our name in the low speed data of the channel's clear calls ([p25.md](p25.md) 4.1), with `CONFIG_P25_ALIAS`. Clear by default. The timeslot 2 and position bits are kept and not read |
 | Mode, receive only | DMR, receive only, always (the safe stand-in) |
 
 ### 2.1 Selective squelch

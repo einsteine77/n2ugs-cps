@@ -16,6 +16,7 @@
 #include "i18n.h"
 #include "codeplug/codeplug.h"
 #include "codeplug/codeplug_modes.h"
+#include "radio/radio_am.h"
 #include "radio/radio_bands.h"
 #if CONFIG_NXDN
 #include "codeplug/codeplug_records.h"
@@ -225,6 +226,7 @@ static void pane_fill(uint8_t i)
 	if (s->valid)
 		ch = s->ch;	// as the radio has it: changes for now included
 	p->mode = shown_mode(&ch);
+	p->am = s->valid ? s->am : radio_am_channel(&ch);
 #if CONFIG_P25 || CONFIG_NXDN
 	sbuf_t target;
 	sb_init(&target, p->target, sizeof p->target);
@@ -1201,7 +1203,7 @@ __attribute__((noinline)) bool ui_dual_tick(const radio_view_t *v, uint32_t now)
 #if CONFIG_P25
 			if (i == rx_tuned && mode == RADIO_MODE_P25) {
 				src = v->p25.src;
-				name = v->air_src_name;
+				name = ui_air_src_name(v, src);
 			}
 #endif
 #if CONFIG_NXDN
@@ -1451,7 +1453,7 @@ static void pick_item(uint16_t i, ui_item_t *it)
 	sb_str(&b, TEXT_ALT_OPEN);
 	sb_freq(&b, ch.rx_hz);
 	sb_chr(&b, ' ');
-	sb_str(&b, ui_mode_name(shown_mode(&ch)));
+	sb_str(&b, ui_mode_name_am(shown_mode(&ch), radio_am_channel(&ch)));
 	sb_str(&b, TEXT_ALT_NEXT);
 	sb_freq(&b, ch.rx_hz);
 	sb_str(&b, TEXT_ALT_CLOSE);

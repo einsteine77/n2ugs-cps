@@ -136,6 +136,22 @@ static const flow_t flows[] = {
 	  false },
 	{ "P25 home: lock with decrypted voice", "dlmode:p25", "p25rx:3101234,7,a", "markbefore=AES hides=Encrypted:", 0, false },
 	{ "P25 home: another talk group", "dlmode:p25", "p25rx:3101234,7,o", "shows=Other_TG:_not_played", 0, false },
+#if CONFIG_P25_ALIAS
+	// The name the caller sent (p25.md 4.1): in the ID's place, before a contact's, under Show talker alias
+	{ "P25 home: the name the caller sent", "dlmode:p25", "p25rx:3101234,7 p25name:N0CALL",
+	  "screen=home shows=N0CALL shows=TG_7 hides=ID_3101234", 0, false },
+	{ "P25 home: no caller yet, no name", "dlmode:p25", "p25rx:0,7 p25name:N0CALL", "shows=TG_7 hides=N0CALL", 0, false },
+	{ "P25 home: the sent name before the contact's", "dlmode:p25", "p25rx:3101234,7 w2name:3101234,Engine_4 p25name:N0CALL",
+	  "shows=N0CALL hides=Engine_4", 0, false },
+	{ "P25 home: Show talker alias off, the ID", "dlmode:p25 aliasshow:off", "p25rx:3101234,7 p25name:N0CALL",
+	  "shows=ID_3101234 hides=N0CALL", 0, false },
+	{ "P25 home: Show talker alias off, the contact", "dlmode:p25 aliasshow:off",
+	  "p25rx:3101234,7 w2name:3101234,Engine_4 p25name:N0CALL", "shows=Engine_4 hides=N0CALL", 0, false },
+	{ "P25 home: not played, no name", "dlmode:p25", "p25rx:3101234,7,o p25name:N0CALL",
+	  "shows=Other_TG:_not_played hides=N0CALL", 0, false },
+	{ "P25 home: the next call has no name", "dlmode:p25 p25rx:3101234,7 p25name:N0CALL p25rxend", "p25rx:3101235,7",
+	  "shows=ID_3101235 hides=N0CALL", 0, false },
+#endif
 	{ "P25 home: the call ends", "dlmode:p25 p25rx:3101234,7", "p25rxend", "screen=home hides=ID_3101234", 0, false },
 	// Dual watch with A on P25: the pane names the mode, no tone or bandwidth for it
 	{ "P25 dual watch: A in P25", "dlmode:p25", "quick 7", "dual=1 sel=A shows=P25 hides=No_tone hides=12.5k", 2, false },
@@ -177,6 +193,17 @@ static const flow_t flows[] = {
 	  false },
 	{ "P25 NAC: saved with the channel", "dlmode:p25 ok 5 up up up ok down down down ok 1 9 up 5 ok", "long:ok",
 	  "writes=1 toast=Saved_as_channel_41", 1, true },
+#if CONFIG_P25_ALIAS
+	// Talker alias (p25.md 4.1): our name in the low speed data, off until set. The record's bit for timeslot 1, the
+	// row DMR's "Talker alias TS1" sets; P25 has one
+	{ "P25 new from current: talker alias, off", "dlmode:p25 ok 5 up up up ok", "down down down down down down down down down down down",
+	  "focus=Talker_alias hides=On hides=TS1 hides=TS2", 11, false },
+	{ "P25 talker alias: on", "dlmode:p25 ok 5 up up up ok down down down down down down down down down down down", "ok", "focus=Talker_alias shows=On", 1, false },
+	{ "P25 talker alias: off again, nothing to save", "dlmode:p25 ok 5 up up up ok down down down down down down down down down down down", "ok ok",
+	  "focus=Talker_alias hides=On hides=Save_changes", 2, false },
+	{ "P25 talker alias: saved with the channel", "dlmode:p25 ok 5 up up up ok down down down down down down down down down down down ok", "long:ok",
+	  "writes=1 toast=Saved_as_channel_41 saved_alias_tx=1", 1, true },
+#endif
 	{ "P25 new from current, saved", "dlmode:p25", "ok 5 up up up ok long:ok", "writes=1 toast=Saved_as_channel_41",
 	  7, true },
 	// Mode steps on through NXDN at both rates to FM, a plain FM channel with no NAC
@@ -190,6 +217,14 @@ static const flow_t flows[] = {
 	{ "P25 channel's mode: back to P25", "p25 nxdn dlmode:p25 ok 5 up up up ok down down", "ok ok ok ok ok",
 	  "focus=Mode shows=P25 shows=NAC shows=293", 5, false },
 	// A stored P25 channel: stepping all the way round (NXDN twice, FM, DMR) is back to it, nothing to save
+#if CONFIG_P25_ALIAS
+	// The same on a stored P25 channel: set and saved there, and off again
+	{ "stored P25 channel: talker alias on, saved", "chkind:3,p25 ok 5 ok down down down down down down down down down down down",
+	  "expect:focus=Talker_alias expect:hides=On ok expect:shows=On long:ok",
+	  "screen=channel writes=1 toast=Saved_channel_3 saved_alias_tx=1", 2, true },
+	{ "stored P25 channel: talker alias off, saved", "chkind:3,p25 ok 5 ok down down down down down down down down down down down ok long:ok", "ok long:ok",
+	  "writes=2 toast=Saved_channel_3 saved_alias_tx=0", 2, true },
+#endif
 	{ "P25 edit: pick and save talkgroup", "chkind:3,p25 ok 5 ok down down down down down down down down",
 	  "expect:focus=Talkgroup_/_unit expect:shows=TG_3100 ok expect:screen=chpick down ok long:ok",
 	  "screen=channel shows=TG_91 writes=1", 4, true },
@@ -1569,6 +1604,10 @@ static const flow_t flows_k[] = {
 	{ "V volume stays while keys come", "softvol volkey", "up wait:2000 up wait:2000", "screen=volume vol=10", 2, false },
 	{ "V volume from a menu, back returns to it", "softvol ok", "volkey back", "screen=hub", 2, false },
 	{ "V a knob radio: no editor", "", "volkey", "screen=home toast=Volume:_use", 1, false },
+#if CONFIG_DIGITAL_RX_TRIM
+	{ "Digital RX level: the last row of Settings > Sound", "ok 7 ok", "up", "focus=Digital_RX_level", 1, false },
+	{ "Digital RX level: Auto level can be picked", "ok 7 ok up", "ok", "focus=Digital_RX_level shows=Auto_level", 1, false },
+#endif
 	{ "V volume is in Settings > Sound", "softvol ok 7", "ok", "shows=Volume", 1, false },
 	// A volume knob the MCU reads ("knob:<percent>"): Settings > Key lock > Knob when locked, on by default
 	{ "V knob: the option is in Settings > Key lock", "knob:50 ok 7 9", "down down", "focus=Knob_when_locked", 2, false },
@@ -1705,6 +1744,16 @@ static const flow_t flows_w2[] = {
 	  "screen=home shows=PRESET_03 shows=P25 shows=NAC_293 shows=TG_1", 0, false },
 	{ "W2 Tactical Home: a call", W2_DARK "style:tactical " W2_P25, "p25rx:3101234,101",
 	  "screen=home shows=RX shows=ID_3101234 shows=TG_101", 0, false },
+#if CONFIG_P25_ALIAS
+	{ "W2 Tactical Home: the name the caller sent", W2_DARK "style:tactical " W2_P25, "p25rx:3101234,101 p25name:N0CALL",
+	  "screen=home shows=N0CALL hides=ID_3101234", 0, false },
+	{ "W2 Tactical simple: the last caller's sent name", W2_DARK "w2home style:tactical w2opt:4 " W2_P25
+	  "p25rx:3101234,101 p25name:N0CALL wait:500 p25rxend", "wait:300", "screen=home shows=LAST:_N0CALL", 0, false },
+	{ "W2 Modern Home: the name the caller sent", W2_DARK "style:modern " W2_P25, "p25rx:3101234,101 p25name:N0CALL",
+	  "screen=home centered=N0CALL", 0, false },
+	{ "W2 WaveX Home: the name the caller sent", W2_DARK "style:wavex " W2_P25, "p25rx:3101234,101 p25name:N0CALL",
+	  "screen=home shows=N0CALL", 0, false },
+#endif
 	{ "W2 Tactical simple: no preset, protocol or TG", W2_DARK "w2home style:tactical " W2_P25, "p25rx:3101234,101",
 	  "screen=home shows=ID_3101234 hides=PRESET hides=TG_101 hides=NAC", 0, false },
 	{ "W2 Tactical Home: transmitting", W2_DARK "style:tactical " W2_P25, "pttdown", "screen=home shows=TX", 1, false },
@@ -1771,6 +1820,19 @@ static const flow_t flows_w2[] = {
 	  "p25t:2,0,851012500", "screen=home shows=851.0125 hides=VC_", 0, false },
 	{ "Trunk P25: the control channel's NAC for F7E", W2_DARK "dlmode:p25 p25ch:F7E,1 p25t:2,0,851012500 p25heard:2C1",
 	  "", "screen=home shows=NAC_2C1 hides=NAC_F7E", 0, false },
+	// The VFO's typed digits show in every style and with Large text (Home kept the old frequency there), and a DMR call
+	// doesn't cover them; an AM receiver says AM
+	{ "VFO entry: WaveX shows the digits", W2_DARK "style:wavex vfokey", "1 4 6 5",
+	  "screen=home entry=1465 showsraw=146.5__ shows=SQ_", 4, false },
+	{ "VFO entry: WaveX, Back takes one back", W2_DARK "style:wavex vfokey", "1 4 6 5 back",
+	  "screen=home entry=146 showsraw=146.___", 5, false },
+	{ "VFO entry: WaveX, OK tunes and the frequency is back", W2_DARK "style:wavex vfokey", "1 4 6 5 5 0 0 ok wait:300",
+	  "screen=home entry=none shows=146.5500", 8, false },
+	{ "VFO entry: WaveX keys said", W2_DARK "style:wavex vfokey", "1 4 6", "shows=OK_tune__Back_delete", 3, false },
+	{ "VFO entry: Large text shows the digits", W2_DARK "ok 7 2 down down down down down ok long:back vfokey", "1 4 6 5",
+	  "screen=home entry=1465 showsraw=146.5__", 4, false },
+	{ "VFO AM: WaveX says AM", W2_DARK "amvfo style:wavex vfokey quick 4 4 4 back wait:4000", "",
+	  "screen=home shows=AM hides=FM", 0, false },
 	{ "Trunk P25 WaveX: VC and the voice channel", W2_DARK "style:wavex dlmode:p25 p25t:3,201,851537500", "",
 	  "screen=home shows=VC shows=851.5375", 0, false },
 	{ "Trunk P25 WaveX: the control channel held", W2_DARK "style:wavex dlmode:p25 p25t:2,0,851012500", "",
