@@ -9,6 +9,7 @@ import { exportTable, importTable, detect } from "../static/js/codeplug/csv.js?v
 import { empty, encode, decode, newChannel } from "../static/js/codeplug/model.js?v=89bf988ad1";
 import { importStock, detectStock, PAGE } from "../static/js/codeplug/stock_baofeng.js?v=c16ffd9bbf";
 import { setKind, validKeyHex, withoutSecrets } from "../static/js/codeplug/channelmodes.js";
+import { encodeChannel } from "../static/js/codeplug/records.js";
 import { bulkColumns, channelForm } from "../static/js/editor/views.js";
 
 let failed = 0;
@@ -109,6 +110,49 @@ const check = (name, ok) => {
 	check("bulk AES selection explicitly replaces DES on selected P25 channels",
 		encryption.get(ch) === "aes:5" && ch.params.des === false);
 
+}
+
+// A conventional P25 channel's Talker alias: the text bit of the record's timeslot 1 alias, the others left alone
+{
+	const m = empty();
+	const add = (name, kind, mode) => {
+		const ch = newChannel({ name, rxHz: 433000000, txHz: 433000000 });
+		setKind(m, ch, kind, mode);
+		m.channels.push(ch);
+		return ch;
+	};
+	const p25 = add("P25", 2), dmr = add("DMR", 0, "dmr"), fm = add("FM", 0, "fm"), others = [3, 4, 5, 6, 7, 9].map((k) => add(`K${k}`, k));
+	const text = (ch) => ch.rxHz / 1e6 + "";
+	const value = (k) => (k === "rxHz" ? text(p25) : "");
+	for (const features of [null, "", "P25"]) {
+		const f = channelForm(m, (s) => s, { features }).find((x) => x.key === "p25Alias");
+		check(`P25 Talker alias shown on conventional P25 only (features ${JSON.stringify(features)})`,
+			f?.type === "bool" && f.show(p25, value) && [dmr, fm, ...others].every((c) => !f.show(c, value)));
+	}
+	const form = channelForm(m, (s) => s, {}), f = form.find((x) => x.key === "p25Alias");
+	const rows = (c) => form.filter((x) => /^aliasTs/.test(x.key) && x.show(c, value)).map((x) => x.key).join();
+	check("the timeslot rows stay DMR's", rows(p25) === "" && rows(dmr) === "aliasTs1,aliasTs2");
+	check("off on a new P25 channel", f.get(p25) === false && p25.aliasTs1 === 0);
+	check("set returns no error", f.set(p25, true) === undefined);
+	p25.aliasTs2 = 3;
+	const back = () => decode(encode(m)).channels;
+	let c = back()[0];
+	check("on: written as text on timeslot 1 and read back", c.kind === 2 && c.aliasTs1 === 2 && c.aliasTs2 === 3 && f.get(c) === true);
+	check("the record's bit is the firmware's (byte 0x30, bit 1)", (encodeChannel(p25, new Uint8Array(0x38).fill(0xFF))[0x30] & 0x0F) === 0x0E);
+	p25.aliasTs1 = 3;
+	f.set(p25, false);
+	check("off again: the position bit is kept", p25.aliasTs1 === 1 && f.get(p25) === false && back()[0].aliasTs1 === 1);
+	f.set(p25, true);
+	check("the form's own export and import keep it", (() => {
+		const n = empty();
+		importTable(n, exportTable(m, "channels"));
+		return n.channels[0].kind === 2 && n.channels[0].aliasTs1 === 3;
+	})());
+	f.set(dmr, true);
+	check("a DMR channel is not touched by it", dmr.aliasTs1 === 0 && f.get(dmr) === false);
+	dmr.aliasTs1 = 2;
+	setKind(m, dmr, 2);
+	check("a DMR channel that sent its alias sends it as P25", f.show(dmr, value) && f.get(dmr) === true);
 }
 
 process.exit(failed);

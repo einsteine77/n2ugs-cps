@@ -72,6 +72,8 @@ function joinRows(lines) {
 		const n = out.length - 1, prev = out[n];
 		if (prev != null && /^\d+\s*$/.test(prev) && /^(ONLINE|OFFLINE)\t/i.test(l)) out[n] = prev.trim() + l.slice(l.indexOf("\t"));
 		else if (prev != null && /\t[A-Za-z]{1,2} $/.test(prev) && /^enc\t/i.test(l)) out[n] = prev + l;
+		// a DMR row's tone cell on lines of its own: "…\tRM\tCC 1" / "TG 100" / "SL 1\tAlpha tag\t…"
+		else if (prev != null && /(?:^|\t)[^\t]*\b(?:CC|TG|SL)\s*(?:\d+|\*)\s*\|?\s*$/i.test(prev) && /^\s*\|?\s*(?:TG|SL|CC)\s*(?:\d+|\*)\s*\|?\s*(?:\t|$)/i.test(l)) out[n] = `${prev.trimEnd()} ${l.trimStart()}`;
 		else out.push(l);
 	}
 	return out;
@@ -175,11 +177,32 @@ function mhz(s) {
 	return hz > 1e6 && hz < 1.3e9 ? hz : null;
 }
 
+// A conventional DMR row's tone cell, color code, talkgroup and slot in one: "CC 1|TG 100|SL 1", "CC 1 TG * SL *" (any),
+// parts left out or in another order. {cc, tg, slot}, each only when given; null for a cell that isn't one
+const DMR_PART = /^(CC|COLOR\s*CODE|TG|TGID|TALK\s*GROUP|SL|SLOT|TS|TIME\s*SLOT)\s*[:=]?\s*(\d{1,8}\b|\*|ANY\b)[\s|,;/]*/;
+function dmrTone(t) {
+	const out = {};
+	let parts = 0;
+	for (let m; t && (m = DMR_PART.exec(t)); t = t.slice(m[0].length)) {
+		parts++;
+		if (!/^\d/.test(m[2])) continue;	// any: the channel's default
+		const n = Number(m[2]);
+		if (/^C/.test(m[1])) {
+			if (n <= 15) out.cc = n;
+		} else if (/^(TG|TA)/.test(m[1])) {
+			if (n >= 1 && n <= 0xFFFFFF) out.tg = n;
+		} else if (n === 1 || n === 2) out.slot = n;
+	}
+	return parts && !t ? out : null;
+}
+
 // RadioReference's tone column: {tone (a channel tone), nac, cc, ran}; an empty object for none (CSQ) or one we
 // can't read. "114.8 PL", "023 DPL", "D023N", "NAC 293", "293 NAC", "$293", "CC 1", "ColorCode 1", "RAN 5"
 export function parseRrTone(s) {
 	const t = clean(s).toUpperCase();
 	if (!t || t === "CSQ") return {};
+	const dmr = dmrTone(t);
+	if (dmr) return dmr;
 	let m = /^(?:NAC\s*\$?([0-9A-F]{3})|\$?([0-9A-F]{3})\s*NAC|\$([0-9A-F]{3}))$/.exec(t);
 	if (m) return { nac: parseInt(m[1] || m[2] || m[3], 16) };
 	m = /^(?:CC|COLOR\s*CODE|COLORCODE)\s*(\d{1,2})$/.exec(t);
@@ -255,6 +278,20 @@ export function importRr(m, p, opts = {}) {
 	m.w2systems ??= [];
 	if (p.kind === "tg") return result(importTalkgroups(m, p, o, note));
 
+	const fresh = [];
+	// a DMR row's talkgroup: the contact of that number, else a new one with the row's name
+	const groupFor = (id, name) => {
+		let g = [...m.contacts, ...fresh].find((x) => x.type === "group" && x.id === id && !x.trunk && ["any", "dmr"].includes(x.mode ?? "any"));
+		if (!g) {
+			if (m.contacts.length + fresh.length >= LIMITS.contacts) {
+				note("too_many_contacts");
+				return null;
+			}
+			g = newContact({ name, id, type: "group" });
+			fresh.push(g);
+		}
+		return g;
+	};
 	const made = [];	// [{section, c}]
 	for (const s of p.sections) {
 		for (const r of s.rows) {
@@ -293,6 +330,9 @@ export function importRr(m, p, opts = {}) {
 				c.txTone = inp.tone ?? "";
 			} else if (md.kind === 0) {
 				c.colorCode = out.cc ?? inp.cc ?? 1;
+				c.timeslot = out.slot ?? inp.slot ?? 1;
+				const tg = out.tg ?? inp.tg;
+				if (tg != null) c.contact = groupFor(tg, name);
 			} else {
 				setKind(m, c, md.kind);
 				c.tagTx = !c.rxOnly;
@@ -309,6 +349,7 @@ export function importRr(m, p, opts = {}) {
 		}
 	}
 	if (!made.length) throw new RrError("empty", { notes: [...notes].map(([code, n]) => ({ code, n })) });
+	m.contacts.push(...fresh);
 	for (const { c } of made) m.channels.push(c);
 	placeSystems(m, made.map((x) => x.c), o);
 	syncModes(m);
@@ -316,7 +357,7 @@ export function importRr(m, p, opts = {}) {
 
 	const zones = makeZones(m, made, o, note);
 	numberAll(m);
-	return result({ channels: made.length, zones, contacts: 0 });
+	return result({ channels: made.length, zones, contacts: fresh.length });
 }
 
 // Zones for new channels ([{section, c}]): one per section (split at 80 channels), or one. With o.mergeZones a zone of
@@ -522,7 +563,18 @@ export function parseRrSystem(text) {
 		info[k] = v;
 		after = i;
 	}
-	if (!info.type) return null;
+	// The sites table copied by itself, without the page's top: its RFSS column (or card) is P25's alone, so the type is
+	// known. The system's IDs aren't in it: any
+	const bare = !info.type && lines.slice(0, tgAt).some((l, i) => {
+		const low = l.map((c) => c.toLowerCase());
+		return (low.includes("rfss") && low.includes("site") && low.some((c) => /^freq/.test(c))) ||
+			(/^RFSS\s+\d+/i.test(l.find((c) => c !== "") ?? "") && lines.slice(i + 1, tgAt).some((x) => x.some((c) => FREQ.test(c))));
+	});
+	if (!info.type && !bare) return null;
+	if (bare) {
+		info.type = "Project 25";
+		after = -1;
+	}
 
 	// The sites: a table (RFSS, Site, NAC, Name, County, Frequencies) or one site's card ("RFSS 1", "SITE 001", "NAC
 	// 2A3"); each frequency on a line of its own, a control channel's followed by "CTRL", or in the row's cells
@@ -594,6 +646,7 @@ export function parseRrSystem(text) {
 		if (!(e instanceof RrError)) throw e;
 	}
 	return {
+		partial: bare,	// the sites only: no name or IDs
 		name: info.name ?? "", location: info.location ?? "", type: info.type, proto: trunkProto(info.type, info.voice ?? ""),
 		phase2: /phase\s*(ii|2)\b/i.test(info.type),
 		wacn: own("wacn", 5, 0xFFFFF) ?? hexIn(ids, /\bWACN\s*:?\s*([0-9A-F]{5})\b/i, 0xFFFFF),
@@ -631,15 +684,21 @@ export function previewRrSystem(sp, opts = {}) {
 // A system page into the model: the KPG system (p25t) and the trunked system behind it, made or, when one with the
 // same WACN and System ID (else name) is there, updated: its identity, and its sites and control channels replaced (a
 // band plan and other entries kept). The talkgroups become its receive-only channels, a zone per category. opts:
-// {skipDeprecated (true), skipEncrypted (true), zones (true)}. Returns importRr's {counts (+ sites, controls, system),
+// {skipDeprecated (true), skipEncrypted (true), zones (true), name (for sites pasted alone)}. Returns importRr's {counts (+ sites, controls, system),
 // notes}; throws RrError("trunk_dmr" / "trunk_other") for a system that isn't P25
 export function importRrSystem(m, sp, opts = {}) {
 	if (sp.proto !== "p25") throw new RrError(sp.proto === "dmr" ? "trunk_dmr" : "trunk_other");
-	const name = systemName(sp.name);
+	m.w2systems ??= [];
+	// Sites pasted alone: the name typed in the dialog, a system of that name getting them; none typed: a new system
+	const typed = opts.name && opts.name !== "RadioReference" ? opts.name : "";
+	let name = systemName(sp.partial ? typed : sp.name);
+	if (sp.partial && !typed) {
+		const stem = name;
+		for (let n = 2; m.w2systems.some((s) => s.name === name); n++) name = `${stem} ${n}`;
+	}
 	const o = { skipDeprecated: true, skipEncrypted: true, zones: true, zoneName: name, mergeZones: true, ...opts };
 	const notes = new Map();
 	const note = (code, n = 1) => notes.set(code, (notes.get(code) ?? 0) + n);
-	m.w2systems ??= [];
 	m.systems ??= [];
 	const same = (s) => s.proto === "p25t" && s.trunk && m.systems.includes(s.trunk) &&
 		(sp.wacn != null && sp.sysid != null ? s.trunk.fields?.wacn === sp.wacn && s.trunk.fields?.sysid === sp.sysid : s.name === name);
@@ -655,7 +714,8 @@ export function importRrSystem(m, sp, opts = {}) {
 		note("updated");
 	}
 	const x = m.w2systems[k].trunk;
-	Object.assign(x.fields, { wacn: sp.wacn ?? x.fields.wacn, sysid: sp.sysid ?? x.fields.sysid, ccNac: sp.ccNac });
+	Object.assign(x.fields, { wacn: sp.wacn ?? x.fields.wacn, sysid: sp.sysid ?? x.fields.sysid,
+		ccNac: sp.partial ? sp.ccNac ?? x.fields.ccNac : sp.ccNac });
 
 	// Sites and control channels, as many as the radio's mode entries hold (all systems share them), and of the
 	// settings area at most half when the talkgroups need the rest: a statewide system's hundreds of sites would

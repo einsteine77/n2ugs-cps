@@ -1877,6 +1877,8 @@
   "editor.p25.encryption": "Encryption",
   "editor.p25.key_id": "Key ID (hex)",
   "editor.p25.nac_any": "Iwanang blangko para sa 293, ang karaniwang NAC. Tinatanggap ng F7E ang bawat NAC.",
+  "editor.p25.talker_alias": "Talker Alias",
+  "editor.p25.talker_alias_help": "Ipinapadala ang pangalan ng radyo ninyo (unang 8 character) sa bawat hindi naka-encrypt na call sa channel na ito. Ilang P25 radio lang ang nagpapakita nito. Kailangan ng firmware cp38 o mas bago.",
   "editor.p25.unit_id": "Unit ID",
   "editor.p25.unit_id_help": "Iwanang blangko para gamitin ang DMR ID. Mas inuuna ang ID na naka-set sa channel o sa system.",
   "editor.p25.wacn": "WACN (hex)",

@@ -640,7 +640,12 @@ export function channelForm(m, t, { features = null, record = null } = {}) {
 			get: keyId,
 			set: (r, id) => { if (plainDmr(r)) r.dmrPrivacyKey = id ?? 0; },
 		}),
-		dmr(sel("aliasTs1", "editor.col.alias_ts1", () => aliasOptions(t))),
+		// (the dialog writes its hidden lists too: this one leaves a P25 channel's bits to the box below)
+		dmr(sel("aliasTs1", "editor.col.alias_ts1", () => aliasOptions(t), { set: (r, v) => { if (r.kind !== 2) r.aliasTs1 = v; } })),
+		// a conventional P25 channel sends the radio's name with its calls: the same bits' text one (the APRS one is kept)
+		{ ...chk("p25Alias", "editor.p25.talker_alias"), show: (r) => r.kind === 2, help: t("editor.p25.talker_alias_help"),
+			get: (r) => r.kind === 2 && (r.aliasTs1 & 2) !== 0,
+			set: (r, v) => { if (r.kind === 2) r.aliasTs1 = v ? r.aliasTs1 | 2 : r.aliasTs1 & ~2; } },
 		dmr(sel("aliasTs2", "editor.col.alias_ts2", () => aliasOptions(t))),
 		dmr(chk("noBeep", "editor.col.no_beep")),
 		{ group: t("editor.form.scan") },

@@ -1877,6 +1877,8 @@
   "editor.p25.encryption": "Κρυπτογράφηση",
   "editor.p25.key_id": "ID κλειδιού (hex)",
   "editor.p25.nac_any": "Αφήστε κενό για 293, το συνηθισμένο NAC. Το F7E λαμβάνει κάθε NAC.",
+  "editor.p25.talker_alias": "Talker Alias",
+  "editor.p25.talker_alias_help": "Στέλνει το όνομα του ασυρμάτου σας (τους πρώτους 8 χαρακτήρες) με κάθε μη κρυπτογραφημένη κλήση σε αυτό το κανάλι. Μόνο ορισμένοι ασύρματοι P25 το δείχνουν. Απαιτεί firmware cp38 ή νεότερο.",
   "editor.p25.unit_id": "Unit ID",
   "editor.p25.unit_id_help": "Αφήστε κενό για χρήση του DMR ID. Ένα ID ορισμένο στο κανάλι ή στο σύστημα έχει προτεραιότητα.",
   "editor.p25.wacn": "WACN (hex)",

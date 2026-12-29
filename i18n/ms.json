@@ -1877,6 +1877,8 @@
   "editor.p25.encryption": "Penyulitan",
   "editor.p25.key_id": "ID Kunci (heks)",
   "editor.p25.nac_any": "Biarkan kosong untuk 293, NAC biasa. F7E menerima setiap NAC.",
+  "editor.p25.talker_alias": "Alias Penutur",
+  "editor.p25.talker_alias_help": "Menghantar nama radio anda (8 aksara pertama) dengan setiap panggilan tanpa penyulitan pada saluran ini. Hanya sesetengah radio P25 menunjukkannya. Memerlukan perisian tegar cp38 atau lebih baharu.",
   "editor.p25.unit_id": "ID Unit",
   "editor.p25.unit_id_help": "Biarkan kosong untuk menggunakan ID DMR. ID yang ditetapkan pada saluran atau sistem diutamakan.",
   "editor.p25.wacn": "WACN (heks)",

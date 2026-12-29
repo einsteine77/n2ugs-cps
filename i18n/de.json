@@ -1909,6 +1909,8 @@
   "editor.p25.encryption": "Verschlüsselung",
   "editor.p25.key_id": "Schlüssel-ID (hex)",
   "editor.p25.nac_any": "Leer lassen für 293, den üblichen NAC. F7E empfängt jeden NAC.",
+  "editor.p25.talker_alias": "Talker Alias",
+  "editor.p25.talker_alias_help": "Sendet Ihren Funkgerätenamen (die ersten 8 Zeichen) mit jedem unverschlüsselten Ruf auf diesem Kanal. Nur manche P25-Funkgeräte zeigen ihn an. Benötigt Firmware cp38 oder neuer.",
   "editor.p25.unit_id": "Unit-ID",
   "editor.p25.unit_id_help": "Leer lassen, um die DMR-ID zu verwenden. Eine am Kanal oder System gesetzte ID hat Vorrang.",
   "editor.p25.wacn": "WACN (hex)",

@@ -1890,6 +1890,8 @@
   "editor.p25.encryption": "Šifrovanje",
   "editor.p25.key_id": "ID ključa (hex)",
   "editor.p25.nac_any": "Ostavite prazno za 293, uobičajeni NAC. F7E prima svaki NAC.",
+  "editor.p25.talker_alias": "Talker Alias",
+  "editor.p25.talker_alias_help": "Šalje naziv Vašeg radija (prvih 8 znakova) uz svaki nešifrovani poziv na ovom kanalu. Prikazuju ga samo neki P25 radiji. Potreban je firmver cp38 ili noviji.",
   "editor.p25.unit_id": "ID jedinice",
   "editor.p25.unit_id_help": "Ostavite prazno da biste koristili DMR ID. ID podešen na kanalu ili sistemu ima prednost.",
   "editor.p25.wacn": "WACN (hex)",

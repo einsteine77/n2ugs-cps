@@ -5,9 +5,9 @@
 // written back to the radio. Everything runs in the page; the codeplug never leaves it unless the user puts it in a
 // bug report (report.js). The working codeplug is kept in this browser (IndexedDB) so a reload doesn't lose edits.
 
-import { openRrImport } from "./rrpart.js?v=b41ce1ebfd";
+import { openRrImport } from "./rrpart.js?v=acf05bbdc3";
 import { w2RadioPart } from "./w2radio.js?v=047dc77568";
-import { personalityTab } from "./kpg.js?v=136d087a3e";
+import { personalityTab } from "./kpg.js?v=494d89b384";
 import { scanTab } from "./scan.js?v=eac23e24b6";
 import { talkgroupsTab } from "./talkgroups.js?v=71cee2c240";
 import { isTalkgroup } from "../codeplug/contactfolders.js?v=d191f8a229";
@@ -34,13 +34,13 @@ import { FIRE_MAX, QC2_GROUPS, newFireTone, playFire } from "../codeplug/fireton
 import { ID_RANGE_MAX, newIdRange } from "../codeplug/idranges.js?v=8682bc2c6b";
 import { WX_ROOM_MAX, newWxRoom } from "../codeplug/wxrooms.js?v=04d1fd2a58";
 import { DTMF_DIGITS, DTMF_MS_MIN, DTMF_MS_MAX, emptyDtmf, dtmfDigitsOk, normDigits, newClearToken } from "../codeplug/dtmfsig.js";
-import { bulkColumns, columns, channelForm, formDialog, membersDialog, refLabel, parseAreaKey } from "./views.js?v=1a82a671f9";
-import { systemsTab, systemsShown, modeSettingsPart, keyringPart } from "./modesview.js?v=915c41d082";
+import { bulkColumns, columns, channelForm, formDialog, membersDialog, refLabel, parseAreaKey } from "./views.js?v=d0d57346a3";
+import { systemsTab, systemsShown, modeSettingsPart, keyringPart } from "./modesview.js?v=a4fca4283a";
 import { drawBootPreview, BOOT_PREVIEW_WIDTH, BOOT_PREVIEW_HEIGHT } from "./bootpreview.js?v=c3488d51c2";
 import { syncModes, withoutSecrets, MODE_KEY } from "../codeplug/channelmodes.js?v=2baba3f0ea";
 import { openFile, saveBytes, secretFreeBytes, stockAesAreaForWrite, tftpBytes, datedName, FileError, imageFrom, saveDraft, loadDraft, clearDraft } from "./files.js?v=0ac7b70285";
 import { extensions } from "./extensions.js?v=f1b127df20";
-import "./parts.js?v=f914f6dfb3";
+import "./parts.js?v=726fe1bb5f";
 import { aprsMapTab } from "./aprsmappart.js?v=be7784c691";
 import * as diag from "../diag.js?v=0363cffb3c";
 import { initReporting, reportedLine } from "../report.js?v=f731d27c9a";

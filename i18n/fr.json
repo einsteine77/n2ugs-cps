@@ -1922,6 +1922,8 @@
   "editor.p25.encryption": "Chiffrement",
   "editor.p25.key_id": "ID de clé (hex)",
   "editor.p25.nac_any": "Laissez vide pour 293, le NAC habituel. F7E reçoit tous les NAC.",
+  "editor.p25.talker_alias": "Talker Alias",
+  "editor.p25.talker_alias_help": "Envoie le nom de votre radio (les 8 premiers caractères) avec chaque appel non chiffré sur ce canal. Seules certaines radios P25 l'affichent. Nécessite le firmware cp38 ou ultérieur.",
   "editor.p25.unit_id": "ID d'unité",
   "editor.p25.unit_id_help": "Laissez vide pour utiliser l'ID DMR. Un ID défini sur le canal ou le système est prioritaire.",
   "editor.p25.wacn": "WACN (hex)",

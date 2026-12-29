@@ -6,7 +6,7 @@
 // pasted makes (or updates) that trunked system: its identity, sites, control channels and talkgroups.
 
 import { register } from "./extensions.js?v=f1b127df20";
-import { parseRr, importRr, previewRr, parseRrSystem, previewRrSystem, importRrSystem, parseSheet, importSheet, RrError } from "../codeplug/rr.js?v=6e0c0cd186";
+import { parseRr, importRr, previewRr, parseRrSystem, previewRrSystem, importRrSystem, parseSheet, importSheet, RrError } from "../codeplug/rr.js?v=7af07af00f";
 import { TRUNK } from "../codeplug/kpg.js?v=e7528c7fc2";
 
 // A CSV that is a RadioReference table (and not one of the editor's own tables or a CHIRP file): RadioReference's
@@ -95,7 +95,8 @@ export function openRrImport(api, text = "", zoneName = "RadioReference") {
 		}
 		const sp = parseRrSystem(area.value);
 		if (sp) {
-			zoneRow.hidden = hamRow.hidden = true;
+			zoneRow.hidden = !sp.partial;	// the sites alone don't name the system
+			hamRow.hidden = true;
 			if (sp.proto !== "p25") {
 				preview.textContent = t(`editor.rr.err.trunk_${sp.proto}`, { type: sp.type });
 				preview.className = "small ed-err";
@@ -156,7 +157,7 @@ export function openRrImport(api, text = "", zoneName = "RadioReference") {
 				result = sheet
 					? importSheet(api.model, sheet, { zones: perSection.checked, zoneName: zoneIn.value.trim() || "Spreadsheet" })
 					: system
-					? importRrSystem(api.model, system, { skipDeprecated: skipDep.checked, skipEncrypted: skipEnc.checked, zones: perSection.checked })
+					? importRrSystem(api.model, system, { skipDeprecated: skipDep.checked, skipEncrypted: skipEnc.checked, zones: perSection.checked, name: zoneIn.value.trim() })
 					: importRr(api.model, parsed, {
 						skipDeprecated: skipDep.checked, hamTx: hamTx.checked, zones: perSection.checked, skipEncrypted: skipEnc.checked,
 						zoneName: zoneIn.value.trim() || "RadioReference", trunk: Number(trunkSel.value), tgChannels: tgCh.checked,
