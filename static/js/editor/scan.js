@@ -7,8 +7,8 @@
 //   N2UGS: no zone names a list. A zone scan uses the first list (by number) that holds the channel the radio is on;
 //   a channel in no list scans its zone.
 // ctx: { model, t, h, button, change, refresh }
-import { LIMITS } from "../codeplug/records.js?v=a1dcdc05fa";
-import { LISTS_MAX, CHANNELS_MAX, PRI, REVERT, newScanList } from "../codeplug/scanlists.js?v=e30c71115a";
+import { LIMITS } from "../codeplug/records.js?v=06530d204a";
+import { LISTS_MAX, CHANNELS_MAX, PRI, REVERT, newScanList } from "../codeplug/scanlists.js?v=4cd98a1136";
 
 const sel = { list: 0 };
 const revertKey = (r) => "editor.w2s.revert_" + r;
@@ -57,9 +57,9 @@ export function scanTab(ctx) {
 		if (v !== "" && !(Number.isInteger(n) && n >= 0 && n <= 60)) return void (resumeIn.value = g.scanResume ?? "");
 		setG("scanResume", v === "" ? null : n);
 	});
-	const showSel = h("select", {}, h("option", { value: "" }, t("editor.w2s.show_static")), h("option", { value: "1" }, t("editor.w2s.show_each")));
-	showSel.value = g.scanShow === 1 ? "1" : "";
-	showSel.addEventListener("change", () => setG("scanShow", showSel.value === "1" ? 1 : null));
+	const showSel = h("select", {}, h("option", { value: "1" }, t("editor.w2s.show_each")), h("option", { value: "0" }, t("editor.w2s.show_static")));
+	showSel.value = g.scanShow === 0 ? "0" : "1";	// N2UGS: none stored shows each channel, from cp38 on
+	showSel.addEventListener("change", () => setG("scanShow", Number(showSel.value)));
 	const all = h("div", { class: "w2-box" }, h("h4", {}, t("editor.w2s.all_title")),
 		h("div", { class: "form-grid" },
 			h("div", { class: "form-row" }, h("label", {}, t("editor.w2s.resume")), resumeIn),

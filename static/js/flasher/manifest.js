@@ -3,8 +3,8 @@
 // Release manifests (rfoundry-release/1): checking one against its image and the radio. A port of verify() in
 // tools/n2ugsflash/n2ugsflash/manifest.py; the format is described in docs/dev/release.md.
 
-import { hex, sha256, startsWith } from "./bytes.js?v=b13dcbcbc9";
-import { codecSectors } from "./plan.js?v=60b41549c4";
+import { hex, sha256, startsWith } from "./bytes.js?v=f8ce7ad275";
+import { codecSectors } from "./plan.js?v=c6d63ff1b9";
 
 export class ManifestError extends Error {}
 

@@ -6,9 +6,9 @@
 // stock file the user gave, and a README.txt with this radio's commands, file names filled in. The README is English,
 // as n2ugs-flash's own output is. docs/dev/web-flasher.md "The manual install kit".
 
-import { sha256 } from "./bytes.js?v=b13dcbcbc9";
-import { zip, unzip } from "./zip.js?v=1a8b14e683";
-import { h, t, button, download, filePicker } from "./dom.js?v=e2c534bcab";
+import { sha256 } from "./bytes.js?v=f8ce7ad275";
+import { zip, unzip } from "./zip.js?v=b3470d0483";
+import { h, t, button, download, filePicker } from "./dom.js?v=404b7c358d";
 
 export class KitError extends Error {}
 

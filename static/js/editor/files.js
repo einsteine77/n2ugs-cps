@@ -5,17 +5,17 @@
 // stock TYT-family codeplug, docs/spec/codeplug-stock-tyt.md, or a stock DM-32UV one, dm32-stock-codeplug.md) is
 // converted, or reported as foreign.
 
-import { CodeplugImage, CODEPLUG_SPAN, TFTP_SIZE } from "../codeplug/image.js?v=703fd88836";
-import { recordSize, extent, convert, readHeader } from "../codeplug/iddb.js?v=b839c43e04";
-import { openBundle, bundleFolder } from "../flasher/backup.js?v=e584bd0a0f";
-import { unzip } from "../flasher/zip.js?v=1a8b14e683";
-import { equal, startsWith, toHex } from "../flasher/bytes.js?v=b13dcbcbc9";
-import { classify } from "../codeplug/detect.js?v=b542a06ee0";
-import { importStock, STOCK, RDT_MD380 } from "../codeplug/stock_tyt.js?v=c24f0b1684";
-import { DM32_STOCK, importStock as importDm32 } from "../codeplug/stock_baofeng.js?v=54b05a4c25";
-import { empty, encode } from "../codeplug/model.js?v=90c753a3d8";
-import { KEY_BASE, KEY_MAX, withoutSecrets } from "../codeplug/channelmodes.js?v=2baba3f0ea";
-import { areaForWrite, decodeArea, putArea, KV_ADDR, KV_SIZE } from "../codeplug/kv.js?v=a246801c71";
+import { CodeplugImage, CODEPLUG_SPAN, TFTP_SIZE } from "../codeplug/image.js?v=d97c37d829";
+import { recordSize, extent, convert, readHeader } from "../codeplug/iddb.js?v=c6bcec0b8c";
+import { openBundle, bundleFolder } from "../flasher/backup.js?v=ebfe1d7435";
+import { unzip } from "../flasher/zip.js?v=b3470d0483";
+import { equal, startsWith, toHex } from "../flasher/bytes.js?v=f8ce7ad275";
+import { classify } from "../codeplug/detect.js?v=cd2c6d01ff";
+import { importStock, STOCK, RDT_MD380 } from "../codeplug/stock_tyt.js?v=00bb70e28e";
+import { DM32_STOCK, importStock as importDm32 } from "../codeplug/stock_baofeng.js?v=645ab2a8e3";
+import { empty, encode } from "../codeplug/model.js?v=ac5530a3b3";
+import { KEY_BASE, KEY_MAX, withoutSecrets } from "../codeplug/channelmodes.js?v=74448e6c53";
+import { areaForWrite, decodeArea, putArea, KV_ADDR, KV_SIZE } from "../codeplug/kv.js?v=6bc116ec2c";
 
 // code: the editor.err.* text; params: what the file was, for the error report (never its contents)
 export class FileError extends Error {

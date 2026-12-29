@@ -19,8 +19,8 @@
 // (references into m.fireTones, so a reorder keeps them), and c.fireMute, its speaker's mode (0-2, as in
 // the flags).
 
-import { EE } from "./image.js?v=703fd88836";
-import { decodeArea, getValue, deleteValue, dedupe, putArea } from "./kv.js?v=a246801c71";
+import { EE } from "./image.js?v=d97c37d829";
+import { decodeArea, getValue, deleteValue, dedupe, putArea } from "./kv.js?v=6bc116ec2c";
 
 export const FIRE_AREA = [EE + 0xB000, EE + 0xE000];
 const AREA_BYTES = FIRE_AREA[1] - FIRE_AREA[0];

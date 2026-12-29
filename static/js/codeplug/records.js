@@ -5,12 +5,12 @@
 // field covers survive an edit. Addresses are image addresses (image.js). References between records (a channel's
 // contact, a zone's channels) are 1-based numbers here; model.js turns them into objects.
 
-import { EE, FL } from "./image.js?v=703fd88836";
+import { EE, FL } from "./image.js?v=d97c37d829";
 import {
 	getFreq, putFreq, getBcdId, putBcdId, getTone, putTone, getName, putName, getCoord, coordBytes, u16, put16,
-} from "./fields.js?v=2d61ba04a4";
-import { decodeArea, getKey, getValue, getRecord, KEYS, RECORD_KEYS } from "./kv.js?v=a246801c71";
-import { BOOT_IMAGE_KEY, bootImageValid } from "./bootimage.js?v=5a5454a96c";
+} from "./fields.js?v=ef48ae02ae";
+import { decodeArea, getKey, getValue, getRecord, KEYS, RECORD_KEYS } from "./kv.js?v=6bc116ec2c";
+import { BOOT_IMAGE_KEY, bootImageValid } from "./bootimage.js?v=319e4f860d";
 
 export const LIMITS = {
 	// N2UGS: rxListContacts is a whole list's, 32 a slot and up to 4 slots (rxchain.js)
@@ -47,7 +47,7 @@ const KEYS_MARKER = 0x4B02, KEYS_MARKER_V1 = 0x4B01;
 // keyfn_t (keyassign.h), in its order: append only
 export const KEY_FNS = ["default", "none", "monitor", "talkTarget", "power", "zoneUp", "zoneDown", "scan", "emergency",
 	"hearAll", "monitorLatch", "keyLock", "callBack", "homeZone", "copyVfo", "dualWatch", "ab", "vfoToggle", "toneBurst", "talkLabel",
-	"dmrReplay", "nightMode", "scanMode", "brightDark", "aprsMap", "wiresx"];	// this fork's order: lyra's DMR replay is 20, W2WFP's after it; N2UGS: the APRS Map 24, WIRES-X 25
+	"dmrReplay", "nightMode", "scanMode", "brightDark", "aprsMap", "wiresx", "talkaround"];	// this fork's order: lyra's DMR replay is 20, W2WFP's after it; N2UGS: the APRS Map 24, WIRES-X 25, Talkaround 26
 export const KEY_FN_RETIRED = [9, 10];		// read as Default
 export const KEY_FN_PRESS_ONLY = [2, 18];	// Monitor, Tone burst: no long press (and never on a home key)
 export const KEY_FN_HOLD_ONLY = [8];		// Emergency: hold only

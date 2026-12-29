@@ -8,8 +8,8 @@
 //   then    24 bytes a range: u32 first ID, u32 last ID, the name in 16 bytes, NUL padded (Latin-1)
 // In the model: m.idRanges = [{ name, lo, hi }].
 
-import { ID_RANGE_AREA } from "./image.js?v=703fd88836";
-import { crc32 } from "./firetones.js?v=e99a48d3cb";
+import { ID_RANGE_AREA } from "./image.js?v=d97c37d829";
+import { crc32 } from "./firetones.js?v=153ec702c7";
 
 export { ID_RANGE_AREA };
 const AREA_BYTES = ID_RANGE_AREA[1] - ID_RANGE_AREA[0];

@@ -5,9 +5,9 @@
 // as one undoable change. Open File sends a CSV with RadioReference's columns here too. A whole P25 trunked system page
 // pasted makes (or updates) that trunked system: its identity, sites, control channels and talkgroups.
 
-import { register } from "./extensions.js?v=f1b127df20";
-import { parseRr, importRr, previewRr, parseRrSystem, previewRrSystem, importRrSystem, parseSheet, importSheet, RrError } from "../codeplug/rr.js?v=7af07af00f";
-import { TRUNK } from "../codeplug/kpg.js?v=e7528c7fc2";
+import { register } from "./extensions.js?v=5b14859727";
+import { parseRr, importRr, previewRr, parseRrSystem, previewRrSystem, importRrSystem, parseSheet, importSheet, RrError } from "../codeplug/rr.js?v=5729567d7e";
+import { TRUNK } from "../codeplug/kpg.js?v=96deca56fa";
 
 // A CSV that is a RadioReference table (and not one of the editor's own tables or a CHIRP file): RadioReference's
 // "Alpha Tag" column, and a table parseRr reads

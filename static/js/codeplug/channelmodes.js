@@ -16,13 +16,13 @@
 // fields, raw}], secret (the module's fields, {raw} for a type without, null for none), flagsRaw, raw}.
 // m.modeSettings: {kind id: the module's fields}.
 
-import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea, KV_ADDR, KV_SIZE, KV_HDR, KEYS, getKey, keyValid, keyValue, RECORD_KEYS, getRecord, sameRecord, recordValid, recordValue } from "./kv.js?v=a246801c71";
-import { BOOT_IMAGE_KEY, bootImageValid } from "./bootimage.js?v=5a5454a96c";
-import { getName, putName } from "./fields.js?v=2d61ba04a4";
-import { redactDmrBasicKeys } from "./records.js?v=a1dcdc05fa";
-import { KINDS, kindRow, typeRow, radioRuns } from "./modes.js?v=7001f20df9";
-import { u16, u32, put16, put32, sameBytes, sameValue, nameCheck } from "./modebytes.js?v=911c91886b";
-import { SCRAMBLER_ALG, SCRAMBLER_SEED_MAX } from "./mode_nxdn.js?v=82d3d990d3";
+import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea, KV_ADDR, KV_SIZE, KV_HDR, KEYS, getKey, keyValid, keyValue, RECORD_KEYS, getRecord, sameRecord, recordValid, recordValue } from "./kv.js?v=6bc116ec2c";
+import { BOOT_IMAGE_KEY, bootImageValid } from "./bootimage.js?v=319e4f860d";
+import { getName, putName } from "./fields.js?v=ef48ae02ae";
+import { redactDmrBasicKeys } from "./records.js?v=06530d204a";
+import { KINDS, kindRow, typeRow, radioRuns } from "./modes.js?v=e8c59e01b7";
+import { u16, u32, put16, put32, sameBytes, sameValue, nameCheck } from "./modebytes.js?v=500f389405";
+import { nxdnKind, SCRAMBLER_KIND, SCRAMBLER_ALG, SCRAMBLER_SEED_MAX } from "./mode_nxdn.js?v=2245f16057";
 
 export const MODE_KEY = { system: 0x0100, entry: 0x0200, secret: 0x0300, tag: 0x0400, setting: 0x0A00 };
 export const MODE_LIMITS = { systems: 255, entries: 256, tags: 1024, name: 16 };
@@ -197,12 +197,15 @@ export function setKind(m, c, kind, mode = "dmr") {
 	}
 	if (c.kind === kind) return;
 	const mod = kindRow(kind).module;
+	// NXDN to its scrambler and back keeps the settings of the link, which the two share; never a key
+	const link = (c.kind === nxdnKind.id && kind === SCRAMBLER_KIND) || (c.kind === SCRAMBLER_KIND && kind === nxdnKind.id) ? c.params : null;
 	const tx = c.kind ? c.tagTx : !c.rxOnly;
 	setKind(m, c, 0);
 	Object.assign(c, { kind, system: null, tagTx: mod.defaultTx && tx, baseOwn: false, fallback: null, params: mod.newParams(), tagRaw: null });
 	for (const k of Object.keys(mod.flags ?? {})) c[k] = false;
 	if (mod.systemType) c.system = m.systems.find((s) => s.type === mod.systemType) ?? null;
 	Object.assign(c, standIn(m, c));
+	for (const f of ["rate9600", "rxRan", "txRan", "squelch"]) if (link?.[f] != null) c.params[f] = link[f];
 }
 
 export function newSystem(m, type, name) {
@@ -523,6 +526,7 @@ export const KEY_RING_SYSTEM = 0xFF;			// "no system": the radio's own keyring
 export const KEY_ALGS = [
 	{ alg: 0x84, token: "p25", idMax: 0xFFFF, hex: true },
 	{ alg: 0x81, token: "p25des", idMax: 0xFFFF, hex: true, bytes: 8, feature: "P25_DES" },
+	{ alg: 0xAA, token: "p25adp", idMax: 0xFFFF, hex: true, bytes: 5, feature: "P25_ADP" },	// ARC4-40
 	{ alg: 3, token: "nxdn", idMax: 63, hex: false },
 	{ alg: 0x25, token: "dmr", idMin: 1, idMax: 255, hex: false },	// DMR AES-256, Motorola layout
 	{ alg: 0x24, token: "dmr128", idMin: 1, idMax: 255, hex: false, bytes: 16 },

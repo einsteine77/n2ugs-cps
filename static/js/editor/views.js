@@ -4,19 +4,19 @@
 // membership editor for zones and RX group lists. Setters parse what was typed and return an error text, or
 // nothing when the value was taken.
 
-import { unitHex } from "../codeplug/mdcunits.js?v=d5595761ae";
-import { mdcHex, parseMdcId } from "../codeplug/mdctx.js?v=ff86c20cf0";
-import { FIRE_NAME, FIRE_HZ_MIN, FIRE_HZ_MAX, FIRE_S_MAX, FIRE_PER_CHANNEL, fireDtmfOk, FIRE_DTMF_MIN, FIRE_DTMF_MAX } from "../codeplug/firetones.js?v=e99a48d3cb";
-import { ID_RANGE_NAME, ID_MAX, idRangeSize } from "../codeplug/idranges.js?v=8682bc2c6b";
-import { WX_ROOM_NAME, WX_ID_MAX } from "../codeplug/wxrooms.js?v=04d1fd2a58";
-import { h, button } from "../flasher/dom.js?v=e2c534bcab";
-import { parseFreq, parseTone, mhz, CHANNEL_MAX_HZ } from "../codeplug/fields.js?v=2d61ba04a4";
-import { LIMITS, POWER_NAMES, DMR_PRIV, FM_SQUELCH_OPEN } from "../codeplug/records.js?v=a1dcdc05fa";
-import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=90c753a3d8";
-import { keyValid } from "../codeplug/kv.js?v=a246801c71";
-import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js?v=7001f20df9";
-import { KEY_ALGS, validKeyHex, setKind } from "../codeplug/channelmodes.js?v=2baba3f0ea";
-import { specField } from "./modefields.js?v=43704414d0";
+import { unitHex } from "../codeplug/mdcunits.js?v=13da41c0b6";
+import { mdcHex, parseMdcId } from "../codeplug/mdctx.js?v=e0ce75c173";
+import { FIRE_NAME, FIRE_HZ_MIN, FIRE_HZ_MAX, FIRE_S_MAX, FIRE_PER_CHANNEL, fireDtmfOk, FIRE_DTMF_MIN, FIRE_DTMF_MAX } from "../codeplug/firetones.js?v=153ec702c7";
+import { ID_RANGE_NAME, ID_MAX, idRangeSize } from "../codeplug/idranges.js?v=6ed59caae6";
+import { WX_ROOM_NAME, WX_ID_MAX } from "../codeplug/wxrooms.js?v=9b094b5509";
+import { h, button } from "../flasher/dom.js?v=404b7c358d";
+import { parseFreq, parseTone, mhz, CHANNEL_MAX_HZ } from "../codeplug/fields.js?v=ef48ae02ae";
+import { LIMITS, POWER_NAMES, DMR_PRIV, FM_SQUELCH_OPEN } from "../codeplug/records.js?v=06530d204a";
+import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=ac5530a3b3";
+import { keyValid } from "../codeplug/kv.js?v=6bc116ec2c";
+import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js?v=e8c59e01b7";
+import { KEY_ALGS, validKeyHex, setKind } from "../codeplug/channelmodes.js?v=74448e6c53";
+import { specField } from "./modefields.js?v=509631815d";
 
 // --- Parsers shared by the columns and the forms ---
 
@@ -185,8 +185,10 @@ export function bulkColumns(table, m, t, { rows = [], ...opts } = {}) {
 			options: () => aesOptions(m, t, a, null, "editor.none"),
 			set: (r, id) => {
 				if (!dmr) {
+					// None takes AES away, not another cipher the channel uses
+					if (id == null && (r.params?.des || r.params?.adp)) return;
 					r.params = { ...r.params, aes: id != null, keyId: id ?? 0 };
-					if (token === "p25") r.params.des = false;
+					if (token === "p25") r.params.des = r.params.adp = false;
 				} else if (id != null || r.dmrPrivacy === privacy || (!is128 && r.dmrAesKid)) {
 					r.dmrPrivacy = id != null ? privacy : DMR_PRIV.off;
 					r.dmrPrivacyKey = id ?? 0;
@@ -195,6 +197,7 @@ export function bulkColumns(table, m, t, { rows = [], ...opts } = {}) {
 			},
 		});
 	}
+	if (first.kind === 2) out.push(p25AliasField(t));
 	return out;
 }
 
@@ -642,10 +645,7 @@ export function channelForm(m, t, { features = null, record = null } = {}) {
 		}),
 		// (the dialog writes its hidden lists too: this one leaves a P25 channel's bits to the box below)
 		dmr(sel("aliasTs1", "editor.col.alias_ts1", () => aliasOptions(t), { set: (r, v) => { if (r.kind !== 2) r.aliasTs1 = v; } })),
-		// a conventional P25 channel sends the radio's name with its calls: the same bits' text one (the APRS one is kept)
-		{ ...chk("p25Alias", "editor.p25.talker_alias"), show: (r) => r.kind === 2, help: t("editor.p25.talker_alias_help"),
-			get: (r) => r.kind === 2 && (r.aliasTs1 & 2) !== 0,
-			set: (r, v) => { if (r.kind === 2) r.aliasTs1 = v ? r.aliasTs1 | 2 : r.aliasTs1 & ~2; } },
+		p25AliasField(t),
 		dmr(sel("aliasTs2", "editor.col.alias_ts2", () => aliasOptions(t))),
 		dmr(chk("noBeep", "editor.col.no_beep")),
 		{ group: t("editor.form.scan") },
@@ -670,6 +670,14 @@ export function channelForm(m, t, { features = null, record = null } = {}) {
 	];
 }
 
+// A conventional P25 channel sends the radio's name with its calls: the text bit of the same field (the APRS one is
+// kept). The channel's form and Bulk Edit
+const p25AliasField = (t) => ({
+	key: "p25Alias", label: t("editor.p25.talker_alias"), type: "bool", help: t("editor.p25.talker_alias_help"),
+	show: (r) => r.kind === 2,
+	get: (r) => r.kind === 2 && (r.aliasTs1 & 2) !== 0,
+	set: (r, v) => { if (r.kind === 2) r.aliasTs1 = v ? r.aliasTs1 | 2 : r.aliasTs1 & ~2; },
+});
 const aliasOptions = (t) => [[0, t("editor.alias.off")], [1, "APRS"], [2, t("editor.alias.text")], [3, t("editor.alias.both")]];
 
 const coord = (t, max) => (r, k, v) => {

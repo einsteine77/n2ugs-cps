@@ -8,7 +8,7 @@
 // Per channel an FM channel's signaling ID of type 2 (mdctx.js): dtmfTx, dtmfDecode, dtmfSelcall.
 // In the model: m.dtmf = { ani, selcall, stun, kill, revive, toneMs, gapMs, token }.
 
-import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=a246801c71";
+import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=6bc116ec2c";
 
 export const DTMF_KEY = 0x7E06;
 export const DTMF_DIGITS = 16;

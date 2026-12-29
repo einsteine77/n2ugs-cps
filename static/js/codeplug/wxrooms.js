@@ -6,7 +6,7 @@
 //   the name (Latin-1, no terminator)
 // In the model: m.wxRooms = [{ room, name }].
 
-import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=a246801c71";
+import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=6bc116ec2c";
 
 export const WX_ROOMS_KEY = 0x7E05;
 export const WX_ROOM_MAX = 16;

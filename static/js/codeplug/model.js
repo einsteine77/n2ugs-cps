@@ -7,30 +7,30 @@
 // the image it came from and touches only records whose fields changed, so an unedited codeplug round-trips byte for
 // byte.
 
-import { CodeplugImage } from "./image.js?v=703fd88836";
+import { CodeplugImage } from "./image.js?v=d97c37d829";
 import {
 	LIMITS, CH_SIZE, DMR_PRIV, bankBitmap, channelAddr, decodeChannel, encodeChannel, zoneLayout, decodeZone, encodeZone,
 	ZONE_BITMAP, ZONE_DATA, ZONE_RECORD, CONTACTS, CONTACT_SIZE, decodeContact, encodeContact, LIST_COUNTS, LISTS,
 	LIST_SIZE, decodeList, encodeList, DTMF_CONTACTS, decodeDtmf, encodeDtmf, validDtmf, APRS_BASE, APRS_SIZE,
 	decodeAprs, encodeAprs, decodeGeneral, encodeGeneral, VFO, LUCZ,
-} from "./records.js?v=a1dcdc05fa";
-import { parseTone, nameBytes, CHANNEL_MAX_HZ } from "./fields.js?v=2d61ba04a4";
-import { readHeader } from "./iddb.js?v=b839c43e04";
-import { decodeChannelMdc, mdcDmrId, validateChannelMdc } from "./mdctx.js?v=ff86c20cf0";
-import { decodeMdc, withMdcContacts, encodeMdcTable, encodeMdcIddb, validateMdc } from "./mdcunits.js?v=d5595761ae";
-import { decodeFire, encodeFire, OLD_FIRE_KEYS, validateFire } from "./firetones.js?v=e99a48d3cb";
-import { decodeIdRanges, encodeIdRanges, validateIdRanges } from "./idranges.js?v=8682bc2c6b";
-import { decodeWxRooms, encodeWxRooms, validateWxRooms } from "./wxrooms.js?v=04d1fd2a58";
+} from "./records.js?v=06530d204a";
+import { parseTone, nameBytes, CHANNEL_MAX_HZ } from "./fields.js?v=ef48ae02ae";
+import { readHeader } from "./iddb.js?v=c6bcec0b8c";
+import { decodeChannelMdc, mdcDmrId, validateChannelMdc } from "./mdctx.js?v=e0ce75c173";
+import { decodeMdc, withMdcContacts, encodeMdcTable, encodeMdcIddb, validateMdc } from "./mdcunits.js?v=13da41c0b6";
+import { decodeFire, encodeFire, OLD_FIRE_KEYS, validateFire } from "./firetones.js?v=153ec702c7";
+import { decodeIdRanges, encodeIdRanges, validateIdRanges } from "./idranges.js?v=6ed59caae6";
+import { decodeWxRooms, encodeWxRooms, validateWxRooms } from "./wxrooms.js?v=9b094b5509";
 import { decodeDtmfSig, encodeDtmfSig, validateDtmfSig } from "./dtmfsig.js";
 import { readLinks, chainOf, listStarts, placeLists, writeLinks, LIST_RECORD, LIST_SLOTS } from "./rxchain.js";
-import { decodeArea, keyValid, KEYS, RECORD_KEYS, recordValid, getValue, setValue, deleteValue, dedupe, putArea, moveArea } from "./kv.js?v=a246801c71";
-import { decodeModes, encodeModes, syncModes, setKind, removeModes, validateModes, modeAreaUse, MODE_LIMITS } from "./channelmodes.js?v=2baba3f0ea";
+import { decodeArea, keyValid, KEYS, RECORD_KEYS, recordValid, getValue, setValue, deleteValue, dedupe, putArea, moveArea } from "./kv.js?v=6bc116ec2c";
+import { decodeModes, encodeModes, syncModes, setKind, removeModes, validateModes, modeAreaUse, MODE_LIMITS } from "./channelmodes.js?v=74448e6c53";
 
-import { decodeKpg, encodeKpg, syncKpg } from "./kpg.js?v=e7528c7fc2";
-import { decodeContactModes, encodeContactModes, idOutOfRange, decodeContactSystems, encodeContactSystems } from "./contactmodes.js?v=68f91c2663";
-import { decodeNxdnAlias, encodeNxdnAlias } from "./nxdnalias.js?v=245c24cbb9";
-import { decodeFolders, encodeFolders } from "./contactfolders.js?v=d191f8a229";
-import { decodeScans, encodeScans, scanEntries, tidyScanLists, LISTS_MAX as SCAN_LISTS_MAX, CHANNELS_MAX as SCAN_CHANNELS_MAX } from "./scanlists.js?v=e30c71115a";
+import { decodeKpg, encodeKpg, syncKpg } from "./kpg.js?v=96deca56fa";
+import { decodeContactModes, encodeContactModes, idOutOfRange, decodeContactSystems, encodeContactSystems } from "./contactmodes.js?v=6208bd6de4";
+import { decodeNxdnAlias, encodeNxdnAlias } from "./nxdnalias.js?v=9313a1d6da";
+import { decodeFolders, encodeFolders } from "./contactfolders.js?v=02b1eb0c69";
+import { decodeScans, encodeScans, scanEntries, tidyScanLists, LISTS_MAX as SCAN_LISTS_MAX, CHANNELS_MAX as SCAN_CHANNELS_MAX } from "./scanlists.js?v=4cd98a1136";
 
 const REFS = ["contact", "rxList", "aprs"];
 

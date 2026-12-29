@@ -6,16 +6,16 @@
 // their references cleared. A file may hold only some columns: the others keep their values. Problems come back as
 // {row, column, code, params}, and the page words them.
 
-import { unitHex } from "./mdcunits.js?v=d5595761ae";
-import { mdcHex, parseMdcId } from "./mdctx.js?v=ff86c20cf0";
-import { parseFreq, parseTone, mhz, CHANNEL_MAX_HZ } from "./fields.js?v=2d61ba04a4";
-import { LIMITS, POWER_NAMES, CALL_TYPES, validDtmf, FM_SQUELCH_OPEN } from "./records.js?v=a1dcdc05fa";
-import { newChannel, newContact, remove, assignNumbers, applyLowFm } from "./model.js?v=90c753a3d8";
-import { setKind } from "./channelmodes.js?v=2baba3f0ea";
-import { dstarCallValid } from "./mode_dstar.js?v=f0216504ef";
-import { kindName } from "./modes.js?v=7001f20df9";
-import { callOk } from "./mode_m17.js?v=659500a487";
-import { SCRAMBLER_KIND } from "./mode_nxdn.js?v=82d3d990d3";
+import { unitHex } from "./mdcunits.js?v=13da41c0b6";
+import { mdcHex, parseMdcId } from "./mdctx.js?v=e0ce75c173";
+import { parseFreq, parseTone, mhz, CHANNEL_MAX_HZ } from "./fields.js?v=ef48ae02ae";
+import { LIMITS, POWER_NAMES, CALL_TYPES, validDtmf, FM_SQUELCH_OPEN } from "./records.js?v=06530d204a";
+import { newChannel, newContact, remove, assignNumbers, applyLowFm } from "./model.js?v=ac5530a3b3";
+import { setKind } from "./channelmodes.js?v=74448e6c53";
+import { dstarCallValid } from "./mode_dstar.js?v=f7a0ca30b8";
+import { kindName } from "./modes.js?v=e8c59e01b7";
+import { callOk } from "./mode_m17.js?v=e24aa97f34";
+import { SCRAMBLER_KIND } from "./mode_nxdn.js?v=2245f16057";
 
 // --- RFC 4180 ---
 
@@ -184,7 +184,7 @@ const modeCol = {
 		if (!v) return;
 		if (["nxdn scrambler", "nxdn-s", "nxdn 9600 scrambler", "nxdn 4800 scrambler"].includes(v)) {
 			setKind(m, r, SCRAMBLER_KIND);
-			r.params = { ...r.params, rate9600: v !== "nxdn 4800 scrambler" };
+			if (/^nxdn \d/.test(v)) r.params = { ...r.params, rate9600: v === "nxdn 9600 scrambler" };
 			return;
 		}
 		if (["nxdn48", "nxdn96", "nxdn 4800", "nxdn 9600"].includes(v)) {

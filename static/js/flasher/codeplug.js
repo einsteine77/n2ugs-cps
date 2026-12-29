@@ -4,12 +4,12 @@
 // recognize a file; a converter turns one format into another. Converters with status "planned" are listed so users
 // see what's coming; only "ready" ones run. Adding a conversion is adding an entry here with a convert() function.
 
-import { openBundle, CODEPLUG_SPAN } from "./backup.js?v=e584bd0a0f";
-import { startsWith } from "./bytes.js?v=b13dcbcbc9";
-import { classify } from "../codeplug/detect.js?v=b542a06ee0";
-import { CodeplugImage, TFTP_SIZE } from "../codeplug/image.js?v=703fd88836";
-import { STOCK, RDT_MD380, RDT_UV380 } from "../codeplug/stock_tyt.js?v=c24f0b1684";
-import { DM32_STOCK } from "../codeplug/stock_baofeng.js?v=54b05a4c25";
+import { openBundle, CODEPLUG_SPAN } from "./backup.js?v=ebfe1d7435";
+import { startsWith } from "./bytes.js?v=f8ce7ad275";
+import { classify } from "../codeplug/detect.js?v=cd2c6d01ff";
+import { CodeplugImage, TFTP_SIZE } from "../codeplug/image.js?v=d97c37d829";
+import { STOCK, RDT_MD380, RDT_UV380 } from "../codeplug/stock_tyt.js?v=00bb70e28e";
+import { DM32_STOCK } from "../codeplug/stock_baofeng.js?v=645ab2a8e3";
 
 // A stock TYT-family codeplug in a dump or memory image (docs/spec/codeplug-stock-tyt.md): its family, or null
 const stockLayout = (b) => {
@@ -68,7 +68,7 @@ export const CONVERTERS = [
 		id: "stock-to-yaml", from: "tyt-stock", to: "yaml", status: "ready",
 		name: "Stock codeplug to qdmr YAML (through the N2UGS Firmware layout)",
 		async convert(bytes, name) {
-			const { exportQdmr } = await import("../codeplug/qdmr.js?v=ef44327110");
+			const { exportQdmr } = await import("../codeplug/qdmr.js?v=ebd87e6944");
 			const { decode, CodeplugImage } = await codeplugModules();
 			const data = await fromStock(bytes, stockLayout(bytes));
 			const { text } = exportQdmr(decode(CodeplugImage.from(data)));
@@ -98,7 +98,7 @@ export const CONVERTERS = [
 		id: "dm32-stock-to-yaml", from: "dm32-stock", to: "yaml", status: "ready",
 		name: "Stock DM-32UV codeplug to qdmr YAML (through the N2UGS Firmware layout)",
 		async convert(bytes, name) {
-			const { exportQdmr } = await import("../codeplug/qdmr.js?v=ef44327110");
+			const { exportQdmr } = await import("../codeplug/qdmr.js?v=ebd87e6944");
 			const { decode, CodeplugImage } = await codeplugModules();
 			const { text } = exportQdmr(decode(CodeplugImage.from(await fromDm32(bytes))));
 			return { name: `${base(name)}.yaml`, data: new TextEncoder().encode(text) };
@@ -110,8 +110,8 @@ export const CONVERTERS = [
 		name: "qdmr YAML to an N2UGS Firmware codeplug image (open-firmware layout)",
 		async convert(bytes, name) {
 			// the codeplug modules load only when a conversion runs
-			const { importQdmr } = await import("../codeplug/qdmr.js?v=ef44327110");
-			const { empty, encode } = await import("../codeplug/model.js?v=90c753a3d8");
+			const { importQdmr } = await import("../codeplug/qdmr.js?v=ebd87e6944");
+			const { empty, encode } = await import("../codeplug/model.js?v=ac5530a3b3");
 			const m = empty();
 			try {
 				importQdmr(m, new TextDecoder().decode(bytes));
@@ -126,9 +126,9 @@ export const CONVERTERS = [
 		id: "rfoundry-to-yaml", from: "openfw-image", to: "yaml", status: "ready",
 		name: "N2UGS Firmware codeplug image to qdmr YAML",
 		async convert(bytes, name) {
-			const { exportQdmr } = await import("../codeplug/qdmr.js?v=ef44327110");
-			const { decode } = await import("../codeplug/model.js?v=90c753a3d8");
-			const { CodeplugImage } = await import("../codeplug/image.js?v=703fd88836");
+			const { exportQdmr } = await import("../codeplug/qdmr.js?v=ebd87e6944");
+			const { decode } = await import("../codeplug/model.js?v=ac5530a3b3");
+			const { CodeplugImage } = await import("../codeplug/image.js?v=d97c37d829");
 			const { text } = exportQdmr(decode(CodeplugImage.from(bytes.subarray(0, CODEPLUG_SPAN))));
 			return { name: `${base(name)}.yaml`, data: new TextEncoder().encode(text) };
 		},
@@ -136,9 +136,9 @@ export const CONVERTERS = [
 ];
 
 async function codeplugModules() {
-	const { empty, encode, decode } = await import("../codeplug/model.js?v=90c753a3d8");
-	const { importStock, detectStock } = await import("../codeplug/stock_tyt.js?v=c24f0b1684");
-	const { CodeplugImage } = await import("../codeplug/image.js?v=703fd88836");
+	const { empty, encode, decode } = await import("../codeplug/model.js?v=ac5530a3b3");
+	const { importStock, detectStock } = await import("../codeplug/stock_tyt.js?v=00bb70e28e");
+	const { CodeplugImage } = await import("../codeplug/image.js?v=d97c37d829");
 	return { empty, encode, decode, importStock, detectStock, CodeplugImage };
 }
 
@@ -154,7 +154,7 @@ async function fromStock(bytes, layout) {
 // An open-firmware codeplug image converted from a stock DM-32UV one
 async function fromDm32(bytes) {
 	const { empty, encode } = await codeplugModules();
-	const { detectStock, importStock } = await import("../codeplug/stock_baofeng.js?v=54b05a4c25");
+	const { detectStock, importStock } = await import("../codeplug/stock_baofeng.js?v=645ab2a8e3");
 	if (detectStock(bytes) !== DM32_STOCK) throw fail("no_stock", "this file holds no stock codeplug this page can read");
 	const m = empty();
 	importStock(m, bytes);

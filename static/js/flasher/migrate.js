@@ -8,14 +8,14 @@
 // N2UGS Firmware's codeplug (codeplug/stock_baofeng.js): the install converts the read its check step took and writes it
 // through the codeplug interface (writeConverted).
 
-import { CODEPLUG_SPAN } from "./backup.js?v=e584bd0a0f";
-import { codeplugSectors } from "./restore.js?v=8ff0ea6401";
-import { classify } from "../codeplug/detect.js?v=b542a06ee0";
-import { STOCK, detectStock, importStock } from "../codeplug/stock_tyt.js?v=c24f0b1684";
-import { empty, encode, decode } from "../codeplug/model.js?v=90c753a3d8";
-import { CodeplugImage } from "../codeplug/image.js?v=703fd88836";
-import { writeRanges, VFOS } from "../codeplug/transport.js?v=a9ad1039b2";
-import { DM32_STOCK, detectStock as detectPaged, importStock as importPaged } from "../codeplug/stock_baofeng.js?v=54b05a4c25";
+import { CODEPLUG_SPAN } from "./backup.js?v=ebfe1d7435";
+import { codeplugSectors } from "./restore.js?v=9b50685ebf";
+import { classify } from "../codeplug/detect.js?v=cd2c6d01ff";
+import { STOCK, detectStock, importStock } from "../codeplug/stock_tyt.js?v=00bb70e28e";
+import { empty, encode, decode } from "../codeplug/model.js?v=ac5530a3b3";
+import { CodeplugImage } from "../codeplug/image.js?v=d97c37d829";
+import { writeRanges, VFOS } from "../codeplug/transport.js?v=a81f5b15e4";
+import { DM32_STOCK, detectStock as detectPaged, importStock as importPaged } from "../codeplug/stock_baofeng.js?v=645ab2a8e3";
 
 // The stock family a memory chip read holds, or null (a N2UGS Firmware codeplug, a blank one, or one not read here)
 export function stockLayoutOf(bytes) {

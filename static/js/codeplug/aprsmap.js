@@ -9,7 +9,7 @@
 // own coordinates (meters east and north of its south-west corner, in the level's unit), so the radio reads only the
 // cells it shows. Level 0: 16 km cells, 16 m units, the major roads; level 1: 4 km, 4 m, down to tertiary roads;
 // level 2: 1 km, 1 m, everything. Each simplified to its level's resolution.
-import { crc32 } from "../flasher/bytes.js?v=b13dcbcbc9";
+import { crc32 } from "../flasher/bytes.js?v=f8ce7ad275";
 
 export const MAGIC = 0x504D324E;	// "N2MP"
 export const VERSION = 1;
