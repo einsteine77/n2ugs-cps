@@ -13,8 +13,8 @@ import { equal, startsWith, toHex } from "../flasher/bytes.js?v=f8ce7ad275";
 import { classify } from "../codeplug/detect.js?v=cd2c6d01ff";
 import { importStock, STOCK, RDT_MD380 } from "../codeplug/stock_tyt.js?v=00bb70e28e";
 import { DM32_STOCK, importStock as importDm32 } from "../codeplug/stock_baofeng.js?v=645ab2a8e3";
-import { empty, encode } from "../codeplug/model.js?v=c25a7cf76e";
-import { KEY_BASE, KEY_MAX, withoutSecrets } from "../codeplug/channelmodes.js?v=2a8e2e7538";
+import { empty, encode } from "../codeplug/model.js?v=82055078ae";
+import { KEY_BASE, KEY_MAX, withoutSecrets } from "../codeplug/channelmodes.js?v=2bb96c1abe";
 import { areaForWrite, decodeArea, putArea, KV_ADDR, KV_SIZE } from "../codeplug/kv.js?v=6bc116ec2c";
 
 // code: the editor.err.* text; params: what the file was, for the error report (never its contents)

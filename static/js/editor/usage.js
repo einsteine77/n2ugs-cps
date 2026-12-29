@@ -8,7 +8,7 @@
 
 import { h, t, ROOT } from "../flasher/dom.js?v=404b7c358d";
 import { REPORTING } from "../report.js?v=4c767cea88";
-import { kindName } from "../codeplug/modes.js?v=c97082a248";
+import { kindName } from "../codeplug/modes.js?v=c5b667b22f";
 
 const OFF_KEY = "n2ugs-reporting-off";
 const off = () => { try { return localStorage.getItem(OFF_KEY) === "1"; } catch { return false; } };

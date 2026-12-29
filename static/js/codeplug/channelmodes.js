@@ -20,7 +20,7 @@ import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea, KV_ADDR, 
 import { BOOT_IMAGE_KEY, bootImageValid } from "./bootimage.js?v=319e4f860d";
 import { getName, putName } from "./fields.js?v=ef48ae02ae";
 import { redactDmrBasicKeys } from "./records.js?v=06530d204a";
-import { KINDS, kindRow, typeRow, radioRuns } from "./modes.js?v=c97082a248";
+import { KINDS, kindRow, typeRow, radioRuns } from "./modes.js?v=c5b667b22f";
 import { u16, u32, put16, put32, sameBytes, sameValue, nameCheck } from "./modebytes.js?v=500f389405";
 import { nxdnKind, SCRAMBLER_KIND, SCRAMBLER_ALG, SCRAMBLER_SEED_MAX } from "./mode_nxdn.js?v=2245f16057";
 
@@ -460,6 +460,11 @@ export function validateModes(m, err, warn, { features = null, baseNames } = {})
 		if (!(Number.isInteger(s.ownId) && s.ownId >= 0 && s.ownId <= 0xFFFFFFFF)) err(S, s, "ownId", "range", { min: 0, max: 0xFFFFFFFF });
 		const problem = { err: (f, code, p = {}) => err(S, s, f, code, p), warn: (f, code, p = {}) => warn(S, s, f, code, p) };
 		mod.validate(s, s.fields, s.entries, problem);
+		if (s.fields.playEnc) {
+			const n = p25Keys(m).length;
+			if (!n) warn(S, s, "fields", "p25_keys_missing");
+			else if (n > P25_TRUNK_KEYS) warn(S, s, "fields", "p25_keys_many", { max: P25_TRUNK_KEYS });
+		}
 		if (mod.classes.some((c) => c.control) && !s.entries.some((e) => e.cls === 0 && e.control)) warn(S, s, "entries", "mode_no_control");
 		if (s.needsKey && !s.secret) warn(S, s, "secret", "mode_no_secret");
 		if (s.secret && !s.secret.raw && mod.secret && !mod.secret.valid(s.secret)) err(S, s, "secret", "mode_secret_bad");
@@ -533,6 +538,10 @@ export const KEY_ALGS = [
 	{ alg: 0x21, token: "arc4", idMin: 1, idMax: 255, hex: false, bytes: 5 },
 	{ alg: SCRAMBLER_ALG, token: "nxdn_scrambler", idMax: 63, hex: false, bytes: 2, decimalSeed: true },
 ];
+// The keys a P25 trunked system may play encrypted calls with (air-encryption.md 2.7): the P25 ones that are whole, in the
+// order the radio reads them, of which it uses the first P25_TRUNK_KEYS
+export const P25_TRUNK_KEYS = 16;
+export const p25Keys = (m) => (m.keyring ?? []).filter((k) => keyAlg(k.alg)?.token.startsWith("p25") && validKeyHex(k.alg, k.key));
 export const keyAlg = (alg) => KEY_ALGS.find((a) => a.alg === alg) ?? null;
 export const keyBytes = (alg) => keyAlg(alg)?.bytes ?? 32;
 const hexToBytes = (s) => Uint8Array.from(s.match(/../g) ?? [], (x) => parseInt(x, 16));

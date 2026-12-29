@@ -10,10 +10,10 @@ import { unitHex } from "./mdcunits.js?v=13da41c0b6";
 import { mdcHex, parseMdcId } from "./mdctx.js?v=e0ce75c173";
 import { parseFreq, parseTone, mhz, CHANNEL_MAX_HZ } from "./fields.js?v=ef48ae02ae";
 import { LIMITS, POWER_NAMES, CALL_TYPES, validDtmf, FM_SQUELCH_OPEN } from "./records.js?v=06530d204a";
-import { newChannel, newContact, remove, assignNumbers, applyLowFm } from "./model.js?v=c25a7cf76e";
-import { setKind } from "./channelmodes.js?v=2a8e2e7538";
+import { newChannel, newContact, remove, assignNumbers, applyLowFm } from "./model.js?v=82055078ae";
+import { setKind } from "./channelmodes.js?v=2bb96c1abe";
 import { dstarCallValid } from "./mode_dstar.js?v=f7a0ca30b8";
-import { kindName } from "./modes.js?v=c97082a248";
+import { kindName } from "./modes.js?v=c5b667b22f";
 import { callOk } from "./mode_m17.js?v=e24aa97f34";
 import { SCRAMBLER_KIND } from "./mode_nxdn.js?v=2245f16057";
 

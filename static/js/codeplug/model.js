@@ -24,7 +24,7 @@ import { decodeWxRooms, encodeWxRooms, validateWxRooms } from "./wxrooms.js?v=9b
 import { decodeDtmfSig, encodeDtmfSig, validateDtmfSig } from "./dtmfsig.js";
 import { readLinks, chainOf, listStarts, placeLists, writeLinks, LIST_RECORD, LIST_SLOTS } from "./rxchain.js";
 import { decodeArea, keyValid, KEYS, RECORD_KEYS, recordValid, getValue, setValue, deleteValue, dedupe, putArea, moveArea } from "./kv.js?v=6bc116ec2c";
-import { decodeModes, encodeModes, syncModes, setKind, removeModes, validateModes, modeAreaUse, MODE_LIMITS } from "./channelmodes.js?v=2a8e2e7538";
+import { decodeModes, encodeModes, syncModes, setKind, removeModes, validateModes, modeAreaUse, MODE_LIMITS } from "./channelmodes.js?v=2bb96c1abe";
 
 import { decodeKpg, encodeKpg, syncKpg } from "./kpg.js?v=96deca56fa";
 import { decodeContactModes, encodeContactModes, idOutOfRange, decodeContactSystems, encodeContactSystems } from "./contactmodes.js?v=6208bd6de4";

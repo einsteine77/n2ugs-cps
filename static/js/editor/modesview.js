@@ -6,13 +6,13 @@
 // channels, plan rows) in a table per class, and its secret behind a button. What a type holds comes from its mode
 // module (codeplug/mode_*.js); no mode is named here.
 
-import { formDialog, fallbackOptions } from "./views.js?v=3fb6fd3439";
+import { formDialog, fallbackOptions, p25KeysNote } from "./views.js?v=0210565b2f";
 import { specField, parseSpec, formatSpec, label } from "./modefields.js?v=509631815d";
-import { SYSTEM_TYPES, typeRow, typeName, offeredTypes, offeredKinds } from "../codeplug/modes.js?v=c97082a248";
-import { newSystem, syncModes, SHARE, MODE_LIMITS, KEY_ALGS, KEY_MAX, keyAlg, keyBytes, validKeyHex, newKey, scramblerSeed, scramblerKeyHex } from "../codeplug/channelmodes.js?v=2a8e2e7538";
+import { SYSTEM_TYPES, typeRow, typeName, offeredTypes, offeredKinds } from "../codeplug/modes.js?v=c5b667b22f";
+import { newSystem, syncModes, SHARE, MODE_LIMITS, KEY_ALGS, KEY_MAX, keyAlg, keyBytes, validKeyHex, newKey, scramblerSeed, scramblerKeyHex } from "../codeplug/channelmodes.js?v=2bb96c1abe";
 import { SCRAMBLER_ALG, SCRAMBLER_KIND } from "../codeplug/mode_nxdn.js?v=2245f16057";
 import { DMR_PRIV } from "../codeplug/records.js?v=06530d204a";
-import { remove, assignNumbers } from "../codeplug/model.js?v=c25a7cf76e";
+import { remove, assignNumbers } from "../codeplug/model.js?v=82055078ae";
 
 const SHARE_LEVELS = [SHARE.off, SHARE.identity, SHARE.whole];
 
@@ -121,6 +121,8 @@ export function systemDialog(api, s, isNew) {
 	const fields = sections.flatMap((sec) => {
 		const items = [...(own[sec.id] ?? []), ...specs.filter((x) => (x.section ?? "identity") === sec.id).map((x) => specField(x, t, holder, "sys"))].filter(Boolean);
 		if (!items.length) return [];
+		const enc = items.findIndex((x) => x.key === "sys.playEnc");
+		if (enc >= 0) items.splice(enc + 1, 0, { type: "note", key: "sys.keys", text: () => p25KeysNote(m, t) });
 		const intro = sec.intro ? [{ type: "note", key: `sys.intro.${sec.id}`, text: () => t(sec.intro) }] : [];
 		return [{ group: t(`editor.modes.sec.${sec.id}`), ...(sec.advanced ? { collapsed: true } : {}) }, ...intro, ...items];
 	});

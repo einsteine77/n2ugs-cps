@@ -12,10 +12,10 @@ import { WX_ROOM_NAME, WX_ID_MAX } from "../codeplug/wxrooms.js?v=9b094b5509";
 import { h, button } from "../flasher/dom.js?v=404b7c358d";
 import { parseFreq, parseTone, mhz, CHANNEL_MAX_HZ } from "../codeplug/fields.js?v=ef48ae02ae";
 import { LIMITS, POWER_NAMES, DMR_PRIV, FM_SQUELCH_OPEN } from "../codeplug/records.js?v=06530d204a";
-import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=c25a7cf76e";
+import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=82055078ae";
 import { keyValid } from "../codeplug/kv.js?v=6bc116ec2c";
-import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js?v=c97082a248";
-import { KEY_ALGS, validKeyHex, setKind } from "../codeplug/channelmodes.js?v=2a8e2e7538";
+import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js?v=c5b667b22f";
+import { KEY_ALGS, keyAlg, p25Keys, validKeyHex, setKind } from "../codeplug/channelmodes.js?v=2bb96c1abe";
 import { specField } from "./modefields.js?v=509631815d";
 
 // --- Parsers shared by the columns and the forms ---
@@ -464,6 +464,12 @@ function aesOptions(m, t, alg, current, fallback) {
 	return [[null, t(fallback)], ...[...ids].sort((a, b) => a - b).map((id) => [id, format(id)])];
 }
 
+// N2UGS: the P25 keys a trunked system can use, by type and ID, or where to add one
+export function p25KeysNote(m, t) {
+	const keys = p25Keys(m).map((k) => `${t(`editor.keys.alg.${keyAlg(k.alg).token}`)} · ${k.id.toString(16).toUpperCase().padStart(4, "0")}`);
+	return keys.length ? t("editor.p25.keys_list", { keys: keys.join(", ") }) : t("editor.p25.keys_none");
+}
+
 // features: the connected radio's (null: none), which says the kinds a channel may be made
 // FM squelch stores the qdmr scale. The DM-32 shows levels 0–9, with 0 explicitly open.
 function fmSquelchLevel({ squelch }) {
@@ -493,6 +499,9 @@ export function channelForm(m, t, { features = null, record = null } = {}) {
 			kindFields.push({ ...sel(`k${k.id}.fallback`, "editor.modes.fallback", (r) => fallbackOptions(m, t, r.fallback, r)), get: (r) => r.fallback, set: (r, v) => on(r) && (r.fallback = v), show: (r) => on(r) && !r.noFallback });
 		}
 		const alg = KEY_ALGS.find((a) => a.token.toUpperCase() === k.token);
+		// N2UGS: a P25 trunked channel has no key of its own: where its system's setting is, and what it says
+		if (k.id === 3) kindFields.push({ type: "note", key: `k${k.id}.keys`, show: on, text: (value, w) => (on(w) && w.system?.fields ?
+			t(`editor.p25.channel_keys_${w.system.fields.playEnc ? "on" : "off"}`, { name: w.system.name, setting: t("editor.p25.play_enc") }) : "") });
 		for (const spec of mod.fields()) {
 			if (alg && spec.key === "keyId") {
 				if (mod.requiredKeyAlg) {

@@ -9,7 +9,7 @@
 // mode is offered (validation warns once a radio that lacks one connects).
 
 import { t3Kind, t3System } from "./mode_t3.js?v=e1106021ce";
-import { p25Kind, p25TrunkKind, p25System } from "./mode_p25.js?v=ac0aa1161e";
+import { p25Kind, p25TrunkKind, p25System } from "./mode_p25.js?v=f8299ef55a";
 import { nxdnKind, nxdnScramblerKind } from "./mode_nxdn.js?v=2245f16057";
 import { amKind } from "./mode_am.js?v=5b91b69d99";
 import { ysfKind } from "./mode_ysf.js?v=b3ed43e8e6";

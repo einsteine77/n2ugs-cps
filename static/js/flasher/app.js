@@ -41,7 +41,7 @@ import { codecSegments, loadCodec, readCodec, saveCodec } from "./codecsave.js?v
 import { FakeRadio, simulation, randomBytes, rng } from "./fake.js?v=affd357b6c";
 import { t, tOr, num, LANG, ROOT, HOME, h, download, filePicker, progressBar, stopBars, logBox, notice, button, spinner, panel, localTime, partNames, barsRunning, barStats } from "./dom.js?v=404b7c358d";
 import { stepHistory } from "./stephistory.js?v=af6ad9a00e";
-import * as c7ui from "./c7000ui.js?v=1e347cbbac";
+import * as c7ui from "./c7000ui.js?v=0c23e0d69b";
 import { variantWarning, variantVerdict } from "./iapui.js?v=af3426e644";
 import { groups as variantGroups } from "./variant.js?v=ad7ce194ab";
 import { FakeC7000, c7000Simulation, fakeC7000Options } from "./fakec7000.js?v=059fed863e";
@@ -2735,7 +2735,7 @@ async function bringChannels(status, { finish }) {
 	const saved = S.backupDone ? S.backupParts?.find((x) => x.what === "spi-flash")?.data : null;
 	let m;
 	try {
-		m = await import("./migrate.js?v=d9479e8b67");
+		m = await import("./migrate.js?v=1548f1a168");
 	} catch (e) {
 		diag.error("flash/channels load", e);
 	}
