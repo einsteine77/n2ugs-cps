@@ -587,6 +587,103 @@ static void testDes(void)
 }
 #endif
 
+#if CONFIG_P25_ADP
+static void testAdp(void)
+{
+	static const uint8_t key[P25_ADP_KEY_BYTES] = { 0x01, 0x23, 0x45, 0x67, 0x89 };
+	static const uint8_t iv[P25_MI_CIPHER_BYTES] = { 0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF };
+	// Independent OpenSSL RC4_set_key (13 bytes), zero input, offsets 267/357 and 368/458.
+	static const uint8_t expected[2][2][P25_IMBE_BYTES] = {
+		{ { 0x79, 0x8F, 0x85, 0x6F, 0x4C, 0x4E, 0x4A, 0xD6, 0x2C, 0xC9, 0x80 },
+		  { 0xC4, 0x8C, 0x29, 0xA7, 0x72, 0x2E, 0x75, 0x81, 0x49, 0x58, 0x4C } },
+		{ { 0x10, 0xF2, 0x5E, 0xCC, 0x23, 0x28, 0xE8, 0x21, 0x17, 0x10, 0x2F },
+		  { 0x6B, 0xBA, 0x46, 0xD0, 0xEF, 0x96, 0xDD, 0xAE, 0x72, 0x42, 0x84 } }
+	};
+	const p25_lc_t lc = { .lcf = P25_LCF_GROUP, .tgid = 77 };
+	static const uint8_t lsd_mask[2][P25_LSD_OCTETS] = { { 0x3A, 0x3D }, { 0x05, 0x2A } };	// offsets 355 and 456
+	static const uint8_t zero[P25_IMBE_BYTES];
+	uint8_t hdu[P25_HDR_BYTES], es[P25_ES_BYTES], imbe[P25_IMBE_BYTES], mi[P25_MI_CIPHER_BYTES];
+	p25_call_tx_t call;
+	uint16_t first;
+
+	p25_call_tx_begin_enc(&call, 0x293, &lc, P25_SS_UNKNOWN, key, 0x4321, P25_ALGID_ADP, iv);
+	CHECK(p25_hdu_get(call.unit, hdu) == 0 && memcmp(hdu, iv, sizeof iv) == 0 && hdu[8] == 0 &&
+	      hdu[10] == P25_ALGID_ADP && hdu[11] == 0x43 && hdu[12] == 0x21, "ADP header");
+	p25_call_tx_sent(&call, p25_call_tx_ready(&call, &first));
+	for (unsigned ldu = 0; ldu < 2; ldu++) {
+		for (unsigned n = 0; n < P25_VOICE_FRAMES; n++)
+			p25_call_tx_voice(&call, zero);
+		for (unsigned n = 0; n < P25_VOICE_FRAMES; n += P25_VOICE_FRAMES - 1) {
+			CHECK(p25_ldu_voice_get(call.unit, n, imbe) == 0 &&
+			      memcmp(imbe, expected[ldu][n != 0], sizeof imbe) == 0,
+			      "ADP on-air vector LDU%u frame %u", ldu + 1, n);
+		}
+		uint8_t lsd[P25_LSD_OCTETS];
+		CHECK(p25_ldu_lsd_get(call.unit, lsd) == 0 && memcmp(lsd, lsd_mask[ldu], sizeof lsd) == 0,
+		      "ADP covers the low speed data, LDU%u", ldu + 1);
+		if (ldu == 0) {
+			uint8_t link[P25_LC_BYTES];
+			CHECK(p25_ldu_lc_get(call.unit, link) == 0 && (link[2] & P25_SERVICE_ENCRYPTED), "ADP link control protection flag");
+			p25_call_tx_sent(&call, p25_call_tx_ready(&call, &first));
+		}
+	}
+	memcpy(mi, iv, sizeof mi);
+	p25_aes_mi_next(mi);
+	CHECK(p25_ldu_es_get(call.unit, es) == 0 && memcmp(es, mi, sizeof mi) == 0 && es[8] == 0 &&
+	      es[9] == P25_ALGID_ADP && es[10] == 0x43 && es[11] == 0x21, "ADP LDU2 announces next MI and key");
+
+	p25_engine_cfg_t tx = {
+		.rx_nac = 0x293, .tx_nac = 0x293, .unit_id = 1001, .silence = silence, .tx_lc = lc,
+		.enc_key = key, .enc_alg = P25_ALGID_ADP, .enc_kid = 5, .enc_tx = true,
+	};
+	p25_engine_cfg_t rx = tx;
+	rx.enc_tx = false;
+	begin(0, &tx, &hooks_aes);
+	begin(1, &rx, &hooks);
+	over(100, 0, 0);
+	CHECK(r[1].call.algid == P25_ALGID_ADP && r[1].call.decrypt &&
+	      r[1].nvoice >= 90 && heard_in_order() == r[0].enc_made, "ADP loopback across superframes");
+
+	// Join after the HDU. A valid LDU2 arms the next superframe.
+	begin(0, &tx, &hooks_aes);
+	begin(1, &rx, &hooks);
+	CHECK(p25_engine_tx_prepare(&r[0].e), "ADP late entry: prepare");
+	prov[0].keyed = true;
+	CHECK(p25_engine_tx_go(&r[0].e), "ADP late entry: go");
+	for (unsigned tick = 0; tick < 110; tick++) {
+		if (tick == 30)
+			begin(1, &rx, &hooks);
+		if (tick < 90)
+			encode(&r[0], (uint8_t)(1 + (tick & 1)));
+		if (tick == 90)
+			p25_engine_tx_stop(&r[0].e);
+		step(0);
+		step(1);
+	}
+	CHECK(r[1].call.late && r[1].call.decrypt && r[1].nvoice >= 40, "ADP late entry acquires the next MI");
+	uint16_t matched = 0;
+	for (uint16_t i = 0; i < r[1].nvoice; i++) {
+		for (uint16_t k = 0; k < r[0].enc_made; k++) {
+			if (!voice_memcmp(r[1].voice[i], r[0].enc[k], P25_IMBE_BYTES)) {
+				matched++;
+				break;
+			}
+		}
+	}
+	CHECK(matched >= 40, "ADP late entry recovers transmitted frames");
+
+	rx.enc_alg = P25_ALGID_AES256;
+	rx.enc_key = keyA;
+	begin(0, &tx, &hooks_aes);
+	begin(1, &rx, &hooks);
+	over(30, 0, 0);
+	CHECK(r[1].starts == 0 && r[1].nvoice == 0 && r[1].call.alias[0] == '\0', "ADP stays muted against an AES key with the same key ID");
+	tx.enc_key = NULL;
+	begin(0, &tx, &hooks_aes);
+	CHECK(!p25_engine_tx_prepare(&r[0].e), "ADP with no key refuses PTT");
+}
+#endif
+
 static void testDesDisabled(void)
 {
 #if !CONFIG_P25_DES
@@ -611,6 +708,9 @@ int main(void)
 	testCall();
 	testSquelch();
 	testDesDisabled();
+#if CONFIG_P25_ADP
+	testAdp();
+#endif
 #if CONFIG_P25_DES
 	testDes();
 #endif

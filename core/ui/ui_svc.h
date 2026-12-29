@@ -128,6 +128,9 @@ static inline const char *ui_mode_name_am(uint8_t mode, bool am)
 // Copy to VFO: the channel on view into the VFO, which opens (CONFIG_VFO). Returns a radio_vfo_copy_t: VFO_COPY_OK
 // when the request went to the radio core, else why nothing changed
 uint8_t ui_svc_vfo_copy(const radio_view_t *v);
+// Talkaround on or off for the channel on view. Returns a radio_talkaround_t: RADIO_TALKAROUND_OK when the request went to
+// the radio core, else why it can't be turned on
+uint8_t ui_svc_talkaround(const radio_view_t *v, bool on);
 bool ui_svc_hear_all(bool on);
 bool ui_svc_privacy(bool on);			// false also when there is no key: the UI says how to add one
 bool ui_svc_monitor(bool on);			// FM monitor latch
@@ -194,6 +197,7 @@ bool ui_svc_scan_skip(void);			// nuisance delete of the channel that stopped th
 const char *ui_svc_scan_list_name(uint8_t list);
 // W2WFP (w2wfp.md 19): the next scan scans the zone's own channels (zone_only) or the list the codeplug gives the zone;
 // the list zone index names (0: its own channels); and the scan display, 0 static (the start channel), 1 each channel
+#define UI_SCAN_SHOW_DEFAULT 1	// N2UGS: a name that never changed read as a scan that didn't run
 void ui_svc_scan_zone_only(bool zone_only);
 uint8_t ui_svc_scan_list_for(uint16_t channel);	// N2UGS: the first list naming it, 0 none
 uint8_t ui_svc_w2_scan_show(void);
@@ -205,6 +209,9 @@ typedef struct {
 	uint16_t zone, pos;	// a channel: zone index and position in it; a VFO: pos is which, 0 or 1
 } ui_dual_ref_t;
 bool ui_svc_dual(const ui_dual_ref_t ref[2], uint8_t sel);
+// Whether dual watch can have this channel: false for one that isn't there, a trunked one (it follows its system) and
+// one this radio doesn't run now
+bool ui_svc_dual_ok(const ui_dual_ref_t *ref);
 // The radio's dual watch now: the pair and the selected one. False: it isn't watching
 bool ui_svc_dual_get(ui_dual_ref_t ref[2], uint8_t *sel);
 // How many channels the radio hears at once: 1 = dual watch alternates between them (no radio in the tree has more)

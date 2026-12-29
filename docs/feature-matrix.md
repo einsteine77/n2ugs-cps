@@ -327,6 +327,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `P25_PHASE2` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `P25_ALIAS` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `P25_DES` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
+| `P25_ADP` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `NXDN` | ● | ● | ● | ● | … | ● | ● | ● |
 | `NXDN_SCRAMBLER` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `YSF` | ● | ● | ● | ● | ● | ● | ● | ● |
@@ -508,6 +509,7 @@ off by default, the image with it on minus the default; measured 2026-12-20 at a
 | Receive past the bands on at the first start | `RX_EXT_ON` | 0 | A default only: no code of its own |
 | AES-256 voice encryption of the air modes | `AIR_AES` | 10,940 | Includes `P25_DES` ([air-encryption.md](spec/air-encryption.md)) |
 | Legacy DES-OFB voice on P25 channels | `P25_DES` | 1,984 |  |
+| Legacy ARC4-40 (ADP) voice on P25 channels | `P25_ADP` | — | Not measured yet on the ARM radios. Ported from lyra XE1POC's firmware ([air-encryption.md](spec/air-encryption.md) 2.6) |
 | NXDN 15-bit voice scrambler | `NXDN_SCRAMBLER` | 1,320 |  |
 | P25 Phase 2 (TDMA) control and group voice channels of trunked systems, receive only (experimental) | `P25_PHASE2` | — | Not measured yet. Ported from lyra XE1POC's firmware. Never transmits on Phase 2, plays no encrypted calls. Tested with simulated signals, not on a live Phase 2 system ([p25-trunking.md](spec/p25-trunking.md) 10) |
 | Name sent by the caller in P25 Phase 1 calls; ours sent where the channel asks | `P25_ALIAS` | — | Not measured yet. Ported from lyra XE1POC's firmware. Host tested ([p25.md](spec/p25.md) 4.1) |

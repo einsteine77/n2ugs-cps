@@ -24,7 +24,18 @@
 > - **Caller names on P25** (`CONFIG_P25_ALIAS`): the name some P25 radios send with a Phase I call is shown in place of
 >   the ID, on every Home style. **Talker alias** in a stored P25 channel's settings sends your radio name the same way, off
 >   by default. Ported from lyra XE1POC's firmware; tested with made-up calls, not on air.
+> - **Talkaround key**: a side key set to Talkaround (Settings > Keys) transmits on the repeater's output, direct, until
+>   you press it again or change channel; Home shows TA. Tested on the host, not on air.
+> - **ARC4 on P25** (`CONFIG_P25_ADP`): a stored P25 channel can use a 40-bit ARC4 (ADP) key from the CPS, to talk to older
+>   radios. Ported from lyra XE1POC's firmware; tested against known vectors, not on air. Weak: not for real secrecy, and
+>   not legal on amateur frequencies in most countries.
+> - **NXDN scrambler**: voice now carries on through a lost signaling block and a damaged frame is concealed, after
+>   RadioFoundry; a key added during a call takes effect at once and the padlock shows, after lyra XE1POC.
 > - **APRS frequency from the CPS**: the first APRS configuration's frequency is used.
+> - **Dual watch after a trunked channel**: going to a P25 trunked channel no longer leaves dual watch refusing to start on
+>   DMR, FM and NXDN channels, and Up / Down and the first B pass over trunked channels.
+> - **Scan shows each channel**: Home names the channel the scan is on. Before, it kept the name of the channel you
+>   started on, unless the codeplug asked otherwise. The CPS can still set the static display (Scan Lists > Every scan).
 > - **AM is shown as AM** on every Home style and in dual watch.
 > - **VFO digits show while you type** with Large text on; WaveX shows them in its own card.
 >

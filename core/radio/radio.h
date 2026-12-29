@@ -563,6 +563,7 @@ typedef struct {
 	uint16_t temp;		// which settings are temporary changes: RADIO_TEMP_* bits (temporary == (temp != 0))
 	uint8_t squelch;	// 0 = open .. 9 = tight
 	bool monitor;		// squelch held open by the user
+	bool talkaround;	// transmitting on the receive frequency for now (radio_req_talkaround); ch.tx_hz and ch.dmo say so too
 #if CONFIG_MONITOR_SCAN
 	radio_monitor_view_t monitor_scan;
 #endif
@@ -749,6 +750,18 @@ typedef enum {
 radio_vfo_copy_t radio_vfo_copy_check(const channel_t *ch, bool in_vfo);
 // The check on the shared view, then the request when it passes (the debug link); returns the check's answer
 radio_vfo_copy_t radio_req_vfo_copy_checked(void);
+// Talkaround (docs/spec/radio-features.md 3.9): transmit on the frequency received, in direct mode, until it is turned off
+// or the channel or frequency changes. Never stored
+typedef enum {
+	RADIO_TALKAROUND_OK,
+	RADIO_TALKAROUND_BUSY,		// transmitting, scanning, dual watch or a hotspot
+	RADIO_TALKAROUND_SIMPLEX,	// the channel already transmits where it receives
+	RADIO_TALKAROUND_TRUNKED,	// the system picks the frequencies
+	RADIO_TALKAROUND_RX_ONLY,
+} radio_talkaround_t;
+// Whether it can be turned on for what v shows; implemented in radio_sm.c, safe to call from any task
+radio_talkaround_t radio_talkaround_check(const radio_view_t *v);
+void radio_req_talkaround(bool on);
 // The VFO's step (Up / Down, VFO scan), kept in the settings: 1 kHz .. 1 MHz; RADIO_AM_STEP_833 (8333) is the exact
 // 8.33 kHz air band grid (radio/radio_am.h); 0 = auto, the width's: 12.5 kHz, 25 kHz wide or in the air band
 void radio_req_vfo_step_size(uint32_t hz);

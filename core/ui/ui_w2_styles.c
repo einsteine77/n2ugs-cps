@@ -90,16 +90,15 @@ static int center_x(const font_t *f, const char *s)
 	return x < 0 ? 0 : x;
 }
 
-// Text fitted to w and centered on the screen
+// Text centered on the screen, scrolling when it is wider than w
 static void text_center(const font_t *f, int y, const char *s, int w, color_t c)
 {
-	char fit[40];
-	gfx_text_fit(f, s, w, fit, sizeof fit);
+	const char *fit = ui_name_fit(f, s, s, w);
 	gfx_text(f, center_x(f, fit), y, fit, c);
 }
 
 // Text centered in the largest font from first down (large, medium, small) that fits w whole, kept on the line first
-// would sit on; only text too long even for the small font is cut (W2WFP: Modern scales a long name to fit)
+// would sit on; only text too long even for the small font scrolls (W2WFP: Modern scales a long name to fit)
 static void text_center_scaled(const font_t *first, int y, const char *s, int w, color_t c)
 {
 	const ui_layout_t *L = &ui_layout;
@@ -259,11 +258,10 @@ static void tac_info(const radio_view_t *v, const ui_state_t *s, const ui_w2_fac
 		gfx_text(ft, right, y, f->power, p->ink);
 	}
 	if (mid != NULL && mid[0]) {
-		char fit[40];
 		strncpy(line, mid, sizeof line - 1);
 		line[sizeof line - 1] = '\0';
 		upper(line);
-		gfx_text_fit(ft, line, right - x - ft->w, fit, sizeof fit);
+		const char *fit = ui_name_fit(ft, line, line, right - x - ft->w);
 		int mx = x + (right - x - gfx_text_width(ft, fit)) / 2;
 		gfx_text(ft, mx < x ? x : mx, y, fit, p->ink);
 	}
@@ -293,7 +291,7 @@ static void tac_home(const radio_view_t *v, const ui_state_t *s, const w2_pal_t 
 	int x = block(ft, 0, y, "PT", p->ink, p->bg) + 8;
 	x = boxed(ft, x, y, f.power, p->ink) + 8;
 	if (ui_cc_shown(f.cc, s->now_ms))	// N2UGS: the trunked system's control channel, steady when locked
-		gfx_text(ft, x, y + 1, "SITE", p->ink);
+		gfx_text(ft, x, y + 1, ui_cc_word(f.cc), p->ink);
 	gfx_text(ft, (w - gfx_text_width(ft, "SQ")) / 2 + 12, y + 1, "SQ", p->ink);
 	if (!s->no_battery) {
 		sb_init(&b, buf, sizeof buf);
@@ -389,7 +387,7 @@ static void fut_icons(const ui_state_t *s, const ui_w2_facts_t *f, const w2_pal_
 	int n = 0, total = 0;
 	bool scan = f->scan, lock = s->locked, gps = f->gps_fix;
 	// N2UGS: SITE for a trunked system's control channel; its place is kept while it blinks, so nothing moves
-	int cc_w = f->cc != UI_CC_NONE ? gfx_text_width(ft, "SITE") : 0;
+	int cc_w = f->cc != UI_CC_NONE ? gfx_text_width(ft, ui_cc_word(f->cc)) : 0;
 	total += cc_w;
 	n += cc_w ? 1 : 0;
 	total += scan ? 16 : 0;
@@ -416,7 +414,7 @@ static void fut_icons(const ui_state_t *s, const ui_w2_facts_t *f, const w2_pal_
 	}
 	if (cc_w) {
 		if (ui_cc_shown(f->cc, s->now_ms))
-			gfx_text(ft, x, y, "SITE", p->ink);
+			gfx_text(ft, x, y, ui_cc_word(f->cc), p->ink);
 		x += cc_w + gap;
 	}
 	if (gps)
@@ -592,10 +590,12 @@ int ui_w2_style_top(const radio_view_t *v, const ui_state_t *s, radio_state_t st
 		}
 		// "P25 P2" (Phase 2) is longer than any mode SITE stood beside: smaller then, where the battery leaves less
 		const font_t *sf = f;
-		if (strcmp(fa.proto, UI_P25_PHASE2) == 0 && px + 6 + gfx_text_width(f, "SITE") + 6 > w - bat_w)
-			sf = ui_strip_site_font(w - bat_w - px - 12);
+		const char *cw = ui_cc_word(fa.cc);
+		if ((strcmp(fa.proto, UI_P25_PHASE2) == 0 || fa.cc == UI_CC_TALKAROUND) &&
+		    px + 6 + gfx_text_width(f, cw) + 6 > w - bat_w)
+			sf = ui_strip_site_font(w - bat_w - px - 12, cw);
 		if (sf != NULL && ui_cc_shown(fa.cc, s->now_ms))
-			gfx_text(sf, px + 6, ty + f->ascent - sf->ascent, "SITE", p->ink);
+			gfx_text(sf, px + 6, ty + f->ascent - sf->ascent, cw, p->ink);
 		if (!s->no_battery) {
 			if (batt_low(v, s))
 				strip_chip(f, w - bat_w, h, buf, p->ink, p->bg, false);
@@ -761,7 +761,9 @@ static void wx_status(const radio_view_t *v, const ui_state_t *s, const ui_w2_fa
 	int lx = 8 + gfx_text_width(L->small, buf) + 8;
 	// The trunked system's control channel (P25 trunking, DMR Tier III): a tower and SITE, green and steady once
 	// locked, gray and blinking while the radio hunts for it
-	if (f->cc != UI_CC_NONE) {
+	if (f->cc == UI_CC_TALKAROUND) {
+		lx = gfx_text(L->small, lx, 2, ui_cc_word(f->cc), WX_ORANGE) + 8;
+	} else if (f->cc != UI_CC_NONE) {
 		if (ui_cc_shown(f->cc, s->now_ms)) {
 			color_t c = f->cc == UI_CC_LOCKED ? WX_GREEN : p->dim;
 			// A lattice mast: a beacon on top, legs spreading to the ground, a brace, and two waves each side
@@ -1152,12 +1154,11 @@ static void wx_home(const radio_view_t *v, const ui_state_t *s, const wx_pal_t *
 	// N2UGS: a label too long for the card ("MUTED: waiting for page") in the tiny font, not off its edge
 	gfx_text_bg(gfx_text_width(L->small, label) <= iw ? L->small : L->tiny, x0, by + 5, label, lc, p->card);
 	if (line != NULL && line[0]) {
-		gfx_text_fit(L->medium, line, iw, fit, sizeof fit);
-		gfx_text_bg(L->medium, x0, by + 5 + L->small->h + 1, fit, p->text, p->card);
+		gfx_text_bg(L->medium, x0, by + 5 + L->small->h + 1, ui_name_fit(L->medium, line, line, iw), p->text,
+			    p->card);
 	}
 	if (sub != NULL && sub[0]) {
-		gfx_text_fit(L->small, sub, iw, fit, sizeof fit);
-		gfx_text_bg(L->small, x0, by + bh - L->small->h - 4, fit, p->dim, p->card);
+		gfx_text_bg(L->small, x0, by + bh - L->small->h - 4, ui_name_fit(L->small, sub, sub, iw), p->dim, p->card);
 	}
 
 	// The status card at the foot: the last caller (an MDC-1200 ID, a fire tone page, a DMR call) or GPS; the battery
@@ -1223,8 +1224,7 @@ static void wx_home(const radio_view_t *v, const ui_state_t *s, const wx_pal_t *
 	} else
 #endif
 	{
-		gfx_text_fit(L->small, buf, cw - 20 - rw - 10, fit, sizeof fit);
-		gfx_text_bg(L->small, x0, ty, fit, gc, p->card);
+		gfx_text_bg(L->small, x0, ty, ui_name_fit(L->small, buf, buf, cw - 20 - rw - 10), gc, p->card);
 	}
 	// A fire tone page takes the status card for 15 s (any key ends it), red: the page and the department; no popup
 	if (s->banner.kind == UI_BANNER_FIRE) {

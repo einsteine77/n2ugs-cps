@@ -38,6 +38,10 @@ uint8_t p25_cipher_key_bytes(uint8_t alg)
 	case P25_ALGID_DES_OFB:
 		return DES_KEY_BYTES;
 #endif
+#if CONFIG_P25_ADP
+	case P25_ALGID_ADP:
+		return P25_ADP_KEY_BYTES;
+#endif
 	default:
 		return 0;
 	}
@@ -45,6 +49,12 @@ uint8_t p25_cipher_key_bytes(uint8_t alg)
 
 static void ofb_start(p25_ofb_t *o, uint8_t alg, const uint8_t *key, const uint8_t *mi, bool ldu2)
 {
+#if CONFIG_P25_ADP
+	if (alg == P25_ALGID_ADP) {
+		p25_adp_start(&o->adp, key, mi, ldu2);
+		return;
+	}
+#endif
 #if CONFIG_P25_DES
 	if (alg == P25_ALGID_DES_OFB) {
 		des_ofb_init(&o->des, key, mi);
@@ -61,6 +71,12 @@ static void ofb_start(p25_ofb_t *o, uint8_t alg, const uint8_t *key, const uint8
 
 static void ofb_voice(p25_ofb_t *o, uint8_t alg, uint8_t voice[P25_IMBE_BYTES], bool after_lsd)
 {
+#if CONFIG_P25_ADP
+	if (alg == P25_ALGID_ADP) {
+		p25_adp_voice(&o->adp, voice, after_lsd);
+		return;
+	}
+#endif
 #if CONFIG_P25_DES
 	if (alg == P25_ALGID_DES_OFB) {
 		if (after_lsd)
@@ -212,14 +228,15 @@ static void on_unit(const p25_rx_unit_t *u, void *ctx)
 #if CONFIG_P25_ALIAS
 		{
 			// The low speed data of both kinds of LDU are one stream, in which a radio may repeat its name
-			// (p25_lsd.h). It is in the clear in an encrypted call too. Octets that failed their code, and
-			// those after an LDU that never came (two of one kind in a row), do not continue the stream
+			// (p25_lsd.h). It is in the clear in an encrypted call too, but for ARC4, which covers it. Octets
+			// that failed their code, and those after an LDU that never came (two of one kind in a row), do
+			// not continue the stream
 			uint8_t lsd[P25_LSD_OCTETS];
 
 			if (u->duid == c->lsd_duid)
 				p25_lsd_name_gap(&c->lsd);
 			c->lsd_duid = u->duid;
-			if (p25_ldu_lsd_get(u->air, lsd) < 0)
+			if (c->call.algid == P25_ALGID_ADP || p25_ldu_lsd_get(u->air, lsd) < 0)
 				p25_lsd_name_gap(&c->lsd);
 			else if (p25_lsd_name_put(&c->lsd, lsd, c->call.alias))
 				changed = true;
@@ -364,6 +381,11 @@ static void tx_unit(p25_call_tx_t *t, uint8_t state)
 #endif
 			p25_ldu_es_put(t->unit, es);
 		}
+#if CONFIG_P25_ADP
+		// ARC4 covers the low speed data too: its two octets of the keystream, over zeros
+		if (t->enc_key != NULL && t->enc_alg == P25_ALGID_ADP)
+			memcpy(lsd, &t->ofb.adp.mask[(P25_VOICE_FRAMES - 1) * P25_IMBE_BYTES], sizeof lsd);
+#endif
 		p25_ldu_lsd_put(t->unit, lsd);
 	} else if (state == TX_TERM) {
 		t->nsyms = t->ready = P25_TDU_SYMS;

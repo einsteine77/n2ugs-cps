@@ -52,6 +52,8 @@ typedef struct {
 	uint8_t flags;		// RADIO_NXDN_*
 	uint8_t tx;		// air_tx_state_t of the engine
 	bool tx_aes_ready;	// an active AES voice configuration has its key
+	bool tx_scramble_ready;	// a scrambler channel has its key
+	bool enc_scramble;	// the call heard is scrambled, not AES
 	uint8_t ran;		// the RAN of the call heard
 	uint8_t rx_ran;		// the settings' (0: any)
 	uint8_t tx_ran;

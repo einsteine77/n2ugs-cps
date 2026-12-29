@@ -262,6 +262,9 @@ typedef struct {
 	nxdn_call_stats_t stats;
 #if CONFIG_NXDN_SCRAMBLER
 	uint16_t scramble_key;	// the seed of this call; 0 means unavailable
+	int8_t sr_part;		// the superframe part of the frame before, for the scrambler's sequence; -1 none
+	bool sr_sure;		// ... a valid SACCH followed the one before it in order
+	volatile bool scramble_recheck;	// the keyring changed: the call is judged again at the next frame
 #endif
 #if CONFIG_AIR_AES
 	const uint8_t *aes_key;		// the AES-256 key of calls with aes_kid (32 octets), NULL: none

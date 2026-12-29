@@ -168,6 +168,10 @@ On a build with legacy DES-OFB, use the codeplug editor for a conventional P25 m
 editor select the algorithm and key ID in **Encryption**.
 The radio refuses PTT if the programmed DES key is unavailable. Use this mode for legacy interoperability.
 
+**P25 ARC4-40 (ADP)** works the same way with a key of 10 hexadecimal digits. Both radios need the same key and key ID. A
+40-bit key gives little protection: use AES-256 where every radio has it. The law in most countries forbids encryption
+on amateur frequencies.
+
 
 ### Text entry
 
@@ -298,6 +302,21 @@ In the VFO, **\***, **5** (**\***, **6** in the DMR VFO) is **TX freq** (the spl
 
 <img src="../ux/screens/160x120i5/home_vfo_dmr_tx.png" width="200" alt="Transmitting from a split DMR VFO">
 
+### Talkaround
+
+Talkaround lets you talk straight to a nearby station on a repeater channel, without the repeater: the radio transmits on
+the frequency it receives, the repeater's output. Set a side key to it first: **Settings > Keys**, a key's press or hold,
+**Talkaround**.
+
+- Press the key: "Talkaround on". **TA** shows at the top of Home for as long as it is on. Press it again to turn it off.
+- Another channel, zone or VFO frequency, a scan or dual watch, and switching the radio off all turn it off. The stored
+  channel never changes.
+- Your transmit tone, color code, timeslot and power stay the channel's. DMR and P25 go out as direct calls, so the radio
+  doesn't try to wake the repeater.
+- "Already simplex": the channel has no separate transmit frequency. It also can't be used on trunked and receive only
+  channels, or during a scan or dual watch.
+- Others hear you on the repeater's output, so listen first and use low power where you can.
+
 ### DMR in the VFO
 
 **\***, **4** in the VFO switches it between FM and DMR on the same frequency ("VFO: DMR"), and to P25, NXDN and YSF after DMR on a
@@ -383,7 +402,8 @@ on a computer ([P25 and NXDN in the editor](04-programming.md#p25-and-nxdn)). A 
   the CPS, or on the radio: open the channel's settings and press **OK** on **Follow every group** (On, Off), then
   **Save**. The radio takes it at once, without leaving the channel.
 - Calls to one unit and emergency are not there yet.
-- Scan skips these channels and dual watch doesn't take them: a trunked channel follows its system instead.
+- Scan skips these channels and dual watch doesn't take them: a trunked channel follows its system instead. Going to one
+  ends dual watch. Back on another channel, turn it on again: it watches the same two channels as before.
 - This has run against a test control channel only, not yet on a working system.
 
 **Patched talkgroups.** A dispatcher can join several talkgroups into one (a patch). When one of them is yours, the

@@ -30,6 +30,7 @@
 #define P25_CP_ENC_AES		0x01u	// byte 5: AES-256 (docs/spec/air-encryption.md): sent encrypted, heard decrypted; bytes 6-7
 					// the key id (LE) of a key of the keyring (codeplug_traffic_key, system 0xFF). Absent bytes: clear
 #define P25_CP_ENC_DES		0x02u	// with bit 0 set so legacy firmware will still require a key
+#define P25_CP_ENC_ADP		0x04u	// ... the same: ARC4-40
 enum { P25_SQUELCH_NORMAL, P25_SQUELCH_SELECTIVE };
 typedef struct {
 	uint16_t rx_nac;	// P25_NAC_ANY: every NAC
@@ -37,6 +38,7 @@ typedef struct {
 	uint8_t squelch;	// P25_SQUELCH_*
 	bool aes;		// AES-256 on this channel
 	bool des;		// DES-OFB on this channel, superseding the legacy AES flag
+	bool adp;		// ARC4-40 on this channel, superseding both
 	uint16_t kid;		// its key id
 } p25_conv_t;
 

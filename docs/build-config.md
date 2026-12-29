@@ -158,6 +158,7 @@ below are for an STM32F4 radio.
 | `CONFIG_DSTAR_TX_GMSK` | = DSTAR | D-STAR transmitted as true GMSK by the modem's FM transmitter ([modem-hrc7000.md](spec/modem-hrc7000.md) 10.2). Off: the 4FSK modulator, whose pulse is not Gaussian. No effect on a modem without the path. Host tested, not checked on air in this firmware. Needs `DSTAR` |
 | `CONFIG_AIR_AES` | `CONFIG_AIR` | AES-256 voice encryption of the air modes: a P25 or NXDN channel names a key of the radio's keyring (`core/crypto`, [air-encryption.md](spec/air-encryption.md)). Needs P25 or NXDN |
 | `CONFIG_P25_DES` | Board default, otherwise `n` | Legacy DES-OFB voice in conventional P25 memory channels. Needs P25 and AIR_AES. Set the channel's key in the CPS |
+| `CONFIG_P25_ADP` | Board default, otherwise `n` | Legacy ARC4-40 (ADP) voice in conventional P25 memory channels. Needs P25 and AIR_AES. Set the channel's key in the CPS |
 | `CONFIG_AIR_RAW` | n | diagnostics: debug link commands that open an air interface session and move raw symbols and tap samples, for bench tests (`docs/spec/debuglink.md`). Needs P25 or NXDN (an air-framed mode) and DEBUGLINK |
 | `CONFIG_SFR` | = DMR (n where the modem can't) | single frequency repeater: MMDVM SFR (the hotspot, duplex with RX = TX) and Standalone SFR (the repeater and user roles of a channel, `docs/spec/sfr.md`) |
 | `CONFIG_SFR_CWID` | = SFR | the standalone SFR repeater's periodic CW ID: the callsign from the radio name in Morse, in FM on the channel (`sfr.md` 4). Off: the setting isn't offered |

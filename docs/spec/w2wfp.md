@@ -519,7 +519,8 @@ Problems).
   or zone step, the VFO, dual watch) or any scan request ends the wait; Back and the scan key end it too, since the UI
   shows the paused scan as scanning (`radio_view_t.scan_resume`). Key 0x7D23, seconds, 0-60: 0 PTT ends the scan as
   before, absent 5.
-- **Static scan screen.** Key 0x7D24: 0 (or absent) static, 1 each channel. Static: while a zone scan searches
+- **Static scan screen.** Key 0x7D24: 0 static, 1 (or absent, `UI_SCAN_SHOW_DEFAULT`) each channel: Home names the
+  channel the scan is on. Absent was static up to cp37, and read as a scan that never moved. Static: while a zone scan searches
   (listen or probe), Home shows the channel the scan started from (its name, zone, frequencies and mode, kept by the
   UI while the radio isn't scanning, `ui_app_scan_view`), with the strip's scan chip; a stop holding a call shows as it
   is. The radio core's view is never changed: the UI's copy is.

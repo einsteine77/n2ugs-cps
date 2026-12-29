@@ -22,10 +22,16 @@
 #if CONFIG_P25_DES
 #include "crypto/des.h"
 #endif
+#if CONFIG_P25_ADP
+#include "p25_adp.h"
+#endif
 typedef union {
 	aes_ofb_t aes;
 #if CONFIG_P25_DES
 	des_ofb_t des;
+#endif
+#if CONFIG_P25_ADP
+	p25_adp_t adp;
 #endif
 } p25_ofb_t;
 uint8_t p25_cipher_key_bytes(uint8_t alg);
@@ -66,6 +72,7 @@ uint8_t p25_cipher_key_bytes(uint8_t alg);
 #define P25_HDR_BYTES		15	// MI 9, MFID 1, ALGID 1, KID 2, TGID 2
 #define P25_ALGID_CLEAR		0x80
 #define P25_ALGID_DES_OFB	0x81
+#define P25_ALGID_ADP		0xAA	// ARC4, 40-bit key
 
 // The unit's length in symbols for a data unit ID; 0 for one whose length is not fixed (a packet) or not known
 uint16_t p25_unit_syms(uint8_t duid);

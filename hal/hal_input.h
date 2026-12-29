@@ -35,6 +35,7 @@ typedef enum {
 	ACT_DMR_REPLAY,		// play the most recent locally retained DMR voice
 	ACT_APRS_MAP,		// N2UGS: the APRS Map (a side key function)
 	ACT_WIRESX,		// N2UGS: WIRES-X room control on a YSF channel (a side key function)
+	ACT_TALKAROUND,		// N2UGS: transmit on the receive frequency, on / off (a side key function)
 	ACT_COUNT
 } input_action_t;
 

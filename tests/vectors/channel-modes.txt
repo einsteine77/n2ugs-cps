@@ -48,6 +48,9 @@ p25aesenc 293 293 0 0 1234 0000000000000000
 # p25des <block> <key id>: DES-OFB sets the legacy encryption bit and a second algorithm bit
 p25des 0000000000033412 1234
 p25des 0000000000030000 0
+# p25adp <block> <key id>: ARC4-40 (ADP) sets the legacy encryption bit and the third algorithm bit
+p25adp 0000000000053412 1234
+p25adp 0000000000050000 0
 #
 # p25unit <record> <DMR ID> <unit ID>
 p25unit - 2F5C9C 2F5C9C

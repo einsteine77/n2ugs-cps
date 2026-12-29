@@ -44,7 +44,7 @@
 #define CODEPLUG_KEY_W2_SCANLIST	0x7D12u	// bytes: scan list n (0x7D12-0x7D21): its channels, priority channels, revert channel and timing
 #define CODEPLUG_SCANLIST_HDR		17u	// the fields before a scan list's name: the channels follow them (w2wfp.md 18.2)
 #define CODEPLUG_KEY_W2_SCAN_RESUME	0x7D23u	// uint: W2WFP scan resume after transmit, s (0 off; absent: 5)
-#define CODEPLUG_KEY_W2_SCAN_SHOW	0x7D24u	// enum: W2WFP scan display, 0 static (the start channel), 1 each channel
+#define CODEPLUG_KEY_W2_SCAN_SHOW	0x7D24u	// enum: W2WFP scan display, 0 static (the start channel), 1 each channel; absent = 1
 #define CODEPLUG_KEY_W2_CONTACT_MODE	0x7D25u	// bytes: W2WFP contact n's mode in bits 2(n-1)..+1: 0 any, 1 DMR, 2 NXDN, 3 P25
 #define CODEPLUG_KEY_W2_NXDN_ALIAS	0x7D26u	// string: W2WFP NXDN alias sent with our calls, Kenwood format, up to 14 characters
 #define CODEPLUG_KEY_W2_TALK_CONFIRM	0x7D27u	// enum: W2WFP NXDN talk confirmation, 0 off, else on: the LED, the screen outside simple mode (absent: on)

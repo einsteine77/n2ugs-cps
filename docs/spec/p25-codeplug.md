@@ -35,7 +35,7 @@ The tag ([channel-modes.md](channel-modes.md) 2): no system, flag bit 0 transmit
 | 0 | 1 | Bits 0-1 squelch: 0 normal (every call of the RX NAC), 1 selective (2.1); 2 and 3 read as normal. Bits 2-7: 0 |
 | 1 | 2 | RX NAC: bit 15 set = bits 11-0 hold the NAC, 0xF7E = any NAC; clear = 0x293. Bits 12-14: 0 |
 | 3 | 2 | TX NAC: the same encoding; clear = the RX NAC, 0x293 when the RX NAC is any |
-| 5 | 1 | Bit 0 requires encryption. Bit 1 selects DES-OFB when bit 0 is set. Bit 0 alone selects AES-256 ([air-encryption.md](air-encryption.md) 2). Bits 2-7 reserved |
+| 5 | 1 | Bit 0 requires encryption. Bit 1 selects DES-OFB and bit 2 ARC4-40 when bit 0 is set (bit 2 wins if both are). Bit 0 alone selects AES-256 ([air-encryption.md](air-encryption.md) 2). Bits 3-7 reserved |
 | 6 | 2 | Key ID of the key in the radio's keyring (little endian); read only with bit 0 of byte 5 set |
 
 A zeroed block, or none, is normal squelch on NAC 0x293 both ways; with the tag's flag bit 0 clear, receive only.

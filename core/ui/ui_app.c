@@ -1112,6 +1112,30 @@ static void copy_to_vfo(void)
 	}
 }
 
+// The Talkaround key: transmit on the receive frequency, and back to the channel's own
+static void talkaround_key(void)
+{
+	bool on = !view->talkaround;	// taken first: the view may change at once (the host simulator)
+	switch (ui_svc_talkaround(view, on)) {
+	case RADIO_TALKAROUND_OK:
+		ui_toast(on ? TR(TALKAROUND_TOAST_ON, "Talkaround on") : TR(TALKAROUND_TOAST_OFF, "Talkaround off"));
+		break;
+	case RADIO_TALKAROUND_SIMPLEX:
+		ui_toast(TR(TALKAROUND_WHY_SIMPLEX, "Already simplex"));
+		break;
+	case RADIO_TALKAROUND_TRUNKED:
+		ui_toast(TR(TALKAROUND_WHY_TRUNKED, "No talkaround on trunking"));
+		break;
+	case RADIO_TALKAROUND_RX_ONLY:
+		ui_toast(TR(TALKAROUND_WHY_RX_ONLY, "Receive only channel"));
+		break;
+	default:
+		ui_toast(view->scan != 0 ? TR(TALKAROUND_WHY_SCANNING, "Stop the scan first") :
+			TR(TALKAROUND_WHY_BUSY, "Not while transmitting"));
+		break;
+	}
+}
+
 // The VFO/MR key: between the channel and the VFO
 static void vfo_key(void)
 {
@@ -2865,6 +2889,10 @@ void ui_app_key(const input_event_t *ev)
 		vfo_key();
 		return;
 	}
+	if (ev->action == ACT_TALKAROUND && (ev->gesture == GESTURE_PRESS || ev->gesture == GESTURE_LONG)) {
+		talkaround_key();
+		return;
+	}
 	if (ev->action == ACT_USER_2 && ev->gesture == GESTURE_LONG) {
 #if CONFIG_DUAL_WATCH
 		ui_dual_key();		// long SK2: dual watch on / off
@@ -3185,6 +3213,8 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 		ui_st.toast = NULL;
 		dirty = true;
 	}
+	if (ui_name_due(now))	// a long name scrolls on
+		dirty = true;
 	knob_moved(v);
 #if CONFIG_VOLUME_BAR
 	if (ui_st.volbar >= 0 && (int32_t)(now - volbar_until) >= 0) {
@@ -3388,6 +3418,7 @@ void ui_app_draw(void)
 	uint32_t hints = ui_hint_draws;
 #endif
 	ui_home_frame_clear();
+	ui_name_frame(now, view->state != RS_IDLE);
 	draw_screen();
 #if CONFIG_VOLUME_BAR
 	volbar_top = ui_hint_draws == hints;

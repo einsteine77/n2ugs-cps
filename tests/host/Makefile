@@ -125,6 +125,10 @@ p25EngineTestAes: p25EngineTest.c $(CORE)/p25/p25_engine.c $(CORE)/p25/p25_engin
 TESTS += p25EngineTestDes
 p25EngineTestDes: p25EngineTest.c $(CORE)/p25/p25_engine.c $(CORE)/p25/p25_engine.h $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(P25) $(FEC) $(CORE)/crypto/des.c $(CORE)/crypto/des.h
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_P25=1 -DCONFIG_AIR_AES=1 -DCONFIG_P25_DES=1 -o $@ $(filter %.c,$^)
+# ARC4-40 (ADP) beside the others, with the talker alias, whose low speed data it covers.
+TESTS += p25EngineTestAdp
+p25EngineTestAdp: p25EngineTest.c $(CORE)/p25/p25_engine.c $(CORE)/p25/p25_engine.h $(CORE)/p25/p25_adp.h $(CORE)/crypto/arc4.h $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(P25) $(FEC) $(CORE)/crypto/des.c $(CORE)/crypto/des.h
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_P25=1 -DCONFIG_AIR_AES=1 -DCONFIG_P25_DES=1 -DCONFIG_P25_ADP=1 -DCONFIG_P25_ALIAS=1 -o $@ $(filter %.c,$^)
 
 # NXDN frames, their FEC and calls through the framer (core/nxdn); the engine on two made-up providers
 NXDN    := $(CORE)/nxdn/nxdn_frame.c $(CORE)/nxdn/nxdn_rx.c $(CORE)/nxdn/nxdn_call.c $(CORE)/nxdn/nxdn_fm.c $(CORE)/nxdn/nxdn_aes.c $(CORE)/crypto/aes256.c \
@@ -147,6 +151,10 @@ SCRAMBLE := $(CORE)/nxdn/nxdn_scramble.c $(CORE)/dmr/ambe/ambeFec.c
 TESTS   += nxdnScrambleTest nxdnEngineTestScramble
 nxdnScrambleTest: nxdnScrambleTest.c $(SCRAMBLE) $(wildcard $(CORE)/nxdn/*.h)
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_NXDN=1 -DCONFIG_NXDN_SCRAMBLER=1 -o $@ nxdnScrambleTest.c $(SCRAMBLE)
+# ... and a scrambled call at the call layer, through lost SACCHs
+TESTS   += nxdnTestScramble
+nxdnTestScramble: nxdnTest.c $(NXDN) $(CORE)/nxdn/nxdn_scramble.c $(wildcard $(CORE)/nxdn/*.h) $(CORE)/air/air_framer.c $(FEC) $(CORE)/dmr/ambe/ambeFec.c
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_NXDN=1 -DCONFIG_AIR_AES=1 -DCONFIG_NXDN_SCRAMBLER=1 -o $@ nxdnTest.c $(NXDN) $(CORE)/nxdn/nxdn_scramble.c $(CORE)/air/air_framer.c $(FEC) $(CORE)/dmr/ambe/ambeFec.c
 nxdnEngineTestScramble: nxdnEngineTest.c $(CORE)/nxdn/nxdn_engine.c $(NXDN) $(SCRAMBLE) $(wildcard $(CORE)/nxdn/*.h) $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c $(FEC)
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_NXDN=1 -DCONFIG_AIR_AES=1 -DCONFIG_NXDN_SCRAMBLER=1 -o $@ nxdnEngineTest.c $(CORE)/nxdn/nxdn_engine.c $(NXDN) $(SCRAMBLE) $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c $(FEC) -lm
 
@@ -450,7 +458,7 @@ RCP25   := $(RCORE) $(CORE)/radio/radio_p25.c $(CORE)/p25/p25_engine.c $(CORE)/a
 radioCoreTestP25: $(RCP25) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/call/*.h) $(CORE)/dmr/dmrDataService.h \
                   $(CORE)/ui/ui_svc.h $(wildcard $(CORE)/p25/*.h) $(wildcard $(CORE)/air/*.h)
 	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
-		-DCONFIG_P25=1 -DCONFIG_P25_ALIAS=1 -DCONFIG_AIR_RAW=1 -DHAL_VOCODER_LEND_BYTES=0x4000 -o $@ $(RCP25) -lm
+		-DCONFIG_P25=1 -DCONFIG_P25_ADP=1 -DCONFIG_P25_ALIAS=1 -DCONFIG_AIR_RAW=1 -DHAL_VOCODER_LEND_BYTES=0x4000 -o $@ $(RCP25) -lm
 
 # D-STAR in channel memory, on the same fake air provider.
 ifneq ($(wildcard $(CORE)/dstar/radio_dstar.c),)

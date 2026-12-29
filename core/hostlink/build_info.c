@@ -45,6 +45,11 @@ const char *build_start_now(void) { return lang_code(lang_find(0)); }
 #else
 #define P25_DES_FEATURE	""
 #endif
+#if CONFIG_P25_ADP
+#define P25_ADP_FEATURE	"P25_ADP,"
+#else
+#define P25_ADP_FEATURE	""
+#endif
 
 static const char features[] =
 #if CONFIG_FM
@@ -238,11 +243,11 @@ static const char features[] =
 // P25, NXDN and YSF run where the board's air interface carries them: the Codeplug Editor offers their channels only there
 const char *build_modes_now(void)
 {
-	static char modes[64];
+	static char modes[80];
 	modes[0] = '\0';
 #if CONFIG_P25
 	if (radio_p25_fits())
-		strcat(modes, P25_FEATURES P25_DES_FEATURE);
+		strcat(modes, P25_FEATURES P25_DES_FEATURE P25_ADP_FEATURE);
 #endif
 #if CONFIG_NXDN
 	if (radio_nxdn_fits()) {

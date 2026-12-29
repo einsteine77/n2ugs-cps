@@ -12,6 +12,6 @@
 bool nxdn_scramble_ehr(uint16_t key, uint8_t frame, uint8_t vch, uint8_t bits[49]);
 
 // Transform an EHR frame around its FEC. Returns false for an uncorrectable frame or invalid key/position.
-bool nxdn_scramble_vch(uint16_t key, uint8_t frame, uint8_t vch, uint8_t ehr[9]);
+bool nxdn_scramble_vch(uint16_t key, uint8_t frame, uint8_t vch, uint8_t ehr[9], bool keep_errors);
 
 #endif

@@ -699,6 +699,9 @@ static void settings_view(radio_nxdn_view_t *n)
 #if CONFIG_AIR_AES
 	n->tx_aes_ready = eng != NULL && eng->cfg.aes_tx && eng->cfg.aes_key != NULL;
 #endif
+#if CONFIG_NXDN_SCRAMBLER
+	n->tx_scramble_ready = eng != NULL && eng->cfg.scramble_tx && !eng->cfg.trunk && v_key(eng->cfg.scramble_kid, NULL) != 0;
+#endif
 	n->talk = s.tx_dst;
 	n->unit_id = s.unit_id;
 	n->fit = (uint16_t)radio_nxdn_fit(s.rate9600);
@@ -725,8 +728,10 @@ bool radio_nxdn_poll(radio_nxdn_view_t *v)
 		n.tx = AIR_TX_IDLE;
 	} else {
 #if CONFIG_NXDN_SCRAMBLER
-		if (scramble_keys[scramble_slot].serial != codeplug_kv_serial())
+		if (scramble_keys[scramble_slot].serial != codeplug_kv_serial()) {
 			scramble_refresh();
+			eng->rx.scramble_recheck = true;
+		}
 #endif
 		nxdn_engine_view(eng, &ev);
 		count(&ev);
@@ -741,6 +746,7 @@ bool radio_nxdn_poll(radio_nxdn_view_t *v)
 		}
 		if (ev.rx.iv || (ev.rx.have_vcall && ev.rx.vcall.cipher != NXDN_CIPHER_NONE))
 			n.flags |= RADIO_NXDN_ENC;
+		n.enc_scramble = ev.rx.have_vcall && ev.rx.vcall.cipher == NXDN_CIPHER_SCRAMBLE;
 		if (ev.rx.late)
 			n.flags |= RADIO_NXDN_LATE;
 		if (ev.rx.have_vcall && ev.rx.vcall.call_type == NXDN_CALL_INDIVIDUAL)

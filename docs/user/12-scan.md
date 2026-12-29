@@ -16,6 +16,10 @@ is in ("Scanning the band"). The status line shows SCAN, and the channel name ch
 For more room for the name on Home, set **Settings > Display > Scan channel number** to **Off**.
 The number comes back when you stop the zone scan.
 
+To keep the name of the channel you started on until the scan stops for a signal, set **Scan display** to
+**Static** in the Codeplug Editor (**Scan Lists > Every scan**). Up to cp37 this was how a scan looked unless the codeplug said otherwise.
+On a P25 trunked channel the scan covers the system's talkgroups, so the channel name stays.
+
 For a narrower VFO scan, tune the lower frequency and press **OK** on **Tools > Scan low**. Tune the upper frequency
 and press **OK** on **Tools > Scan high**. The radio remembers both. When the limits are in the active band and at least
 one VFO step apart, scanning stays within them. Set the step under **Settings > Talk & listen > VFO step**. Hold **OK**

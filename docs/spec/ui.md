@@ -79,7 +79,7 @@ Text is shortened with a middle ellipsis only as a last resort (P5 allows it for
   places in place of the old frequency, including on Large text Home. The other pane keeps its frequency. Back removes
   a digit; OK or # tunes the selected pane.
 - The DMR RX screen shows the destination in its title (for example, "TG 91", "Private to you" or "Private to Joe
-  Smith"). A talker alias takes two lines when it needs them.
+  Smith"). A talker alias takes two lines when it needs them, or scrolls where there is room for one.
 - During voice PTT on single-channel Home, FM, DMR, P25, NXDN and YSF share the same screen. It shows the TX state,
   elapsed time and any timeout, the destination, the mode's details and the transmit power. A private DMR call
   keeps its contact name on the destination line and identifies the private call in the details. "ENC" indicates
@@ -88,6 +88,17 @@ Text is shortened with a middle ellipsis only as a last resort (P5 allows it for
 The Zone name on Home setting applies independently of Large text.
 When Scan channel number is off, the Home layouts omit the channel number prefix
 throughout a zone scan, including while held on a channel. The channel name can use the space the prefix occupied.
+
+A caller's name (a talker alias, a contact, a call sign), the last caller's, and the name of what PTT calls on the DMR
+talk line scroll when they are too long for their line (`ui_name_fit`, `ui_screens.c`):
+
+| | |
+|---|---|
+| Before it scrolls | the text alternates (the name alone), then the smaller fonts where the screen has them |
+| Movement | one character every 300 ms (`UI_NAME_STEP_MS`), 1.5 s still at the start and at the end (`UI_NAME_HOLD_MS`), then from the start again |
+| While a call is on | until it ends |
+| Idle | twice (`UI_NAME_PASSES`), then shortened as other text, so a quiet radio stops redrawing |
+| Drawing | whole characters, no pixel steps: about three frames a second while a call is decoded |
 
 `uiSim --ellipsis` (section 7) lists what is still shortened; `uiSim --layout` fails the build on a middle ellipsis
 with ordinary content.
@@ -491,8 +502,9 @@ position in the list is its role. Each role has a press and a long press, and ea
 | VFO/Channel (17) | VFO_TOGGLE: between the channel and the VFO, as a VFO / MR key does ("VFO", "Back to channels"; in dual watch, the selected side). Offered in builds with a VFO | yes | yes |
 | Tone burst (18) | TONE_BURST raw edges: FM repeater access, at least 1 s; offered with `CONFIG_FM_TX_TONES` | yes | no |
 | TG name / number (19) | TALK_LABEL: Home's talk line puts the talkgroup's name first, or back to its number first; the same as Settings > Display > Talkgroup name first, and saved. Toast "Talkgroup name first" / "Talkgroup number first". Offered in builds with DMR | yes | yes |
+| Talkaround (26, N2UGS) | TALKAROUND: transmit on the receive frequency, on / off ([radio-features.md](radio-features.md) 3.9). Toast "Talkaround on" / "Talkaround off", or why not: "Already simplex", "No talkaround on trunking", "Receive only channel", "Stop the scan first", "Not while transmitting" | yes | yes |
 
-POWER, ZONE_UP, ZONE_DOWN, SCAN, CALL_BACK, HOME_ZONE, COPY_VFO, VFO_TOGGLE and TALK_LABEL do the same on a press and a long
+POWER, ZONE_UP, ZONE_DOWN, SCAN, CALL_BACK, HOME_ZONE, COPY_VFO, VFO_TOGGLE, TALK_LABEL and TALKAROUND do the same on a press and a long
 press and work on any screen. LOCK also gets through while the keys are locked, to unlock them. TALK_TARGET opens the picker on
 a long press too. A monitor key given a press of its own loses its hold: its long press is nothing until set. A Monitor press with a hold
 function: the input engine sends DOWN, the LONG (value 1) at the threshold and UP (value 1 when the LONG ran); the

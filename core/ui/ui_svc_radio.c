@@ -7,6 +7,7 @@
 #include "ui_svc.h"
 #include "board.h"
 #include "radio/radio.h"
+#include "radio/radio_bands.h"
 #include "radio/radio_sm.h"	// radio_sm_scan_list_of
 #include "radio/beep.h"
 #include "radio/vibe.h"
@@ -107,6 +108,15 @@ bool ui_svc_vox(bool on)
 	return true;
 }
 #endif
+
+uint8_t ui_svc_talkaround(const radio_view_t *v, bool on)
+{
+	radio_talkaround_t r = on ? radio_talkaround_check(v) : RADIO_TALKAROUND_OK;
+	if (r == RADIO_TALKAROUND_OK) {
+		radio_req_talkaround(on);
+	}
+	return (uint8_t)r;
+}
 
 // Outside the DMR block: an FM-only build has a VFO too, and the weak stub would refuse every copy as "no VFO"
 uint8_t ui_svc_vfo_copy(const radio_view_t *v)
@@ -535,6 +545,18 @@ const char *ui_svc_scan_list_name(uint8_t list)
 }
 
 #if CONFIG_DUAL_WATCH
+bool ui_svc_dual_ok(const ui_dual_ref_t *ref)
+{
+	static zone_t z;	// static: not on the UI task's stack
+	static channel_t ch;
+	if (ref->vfo)
+		return CONFIG_VFO_FM || CONFIG_VFO_DMR;
+	return ref->pos < CODEPLUG_ZONE_MAX && codeplug_zone(ref->zone, &z) && ref->pos < z.count &&
+	       codeplug_channel(z.channels[ref->pos], &ch) && ch.kind != CODEPLUG_KIND_P25_TRUNK &&
+	       ch.kind != CODEPLUG_KIND_DMR_TRUNK && (ch.kind == CODEPLUG_KIND_NONE || codeplug_kind_built(ch.kind)) &&
+	       radio_channel_usable(&ch);
+}
+
 // The radio core alternates the one receiver between the two channels (radio-features.md 2.1). The same pair again
 // only changes the selection there, so this is cheap to call on every change. Refused here, where the answer is
 // needed now (the request itself is queued): the same channel twice, a channel that can't be read
@@ -544,19 +566,12 @@ bool ui_svc_dual(const ui_dual_ref_t ref[2], uint8_t sel)
 		radio_req_dual(NULL, 0);
 		return true;
 	}
-	static zone_t z;	// static: not on the UI task's stack
-	static channel_t ch;
 	radio_dual_ref_t r[2];
 	for (uint8_t i = 0; i < 2; i++) {
 		r[i] = (radio_dual_ref_t){ ref[i].vfo, ref[i].vfo ? 0 : ref[i].zone,
 					   ref[i].vfo ? (uint16_t)(ref[i].pos & 1u) : ref[i].pos };	// a VFO: which
-		if (r[i].vfo) {
-			if (!(CONFIG_VFO_FM || CONFIG_VFO_DMR))
-				return false;
-		} else if (r[i].pos >= CODEPLUG_ZONE_MAX || !codeplug_zone(r[i].zone, &z) || r[i].pos >= z.count ||
-			   !codeplug_channel(z.channels[r[i].pos], &ch) || ch.kind == CODEPLUG_KIND_P25_TRUNK) {
-			return false;	// a trunked channel follows its system: not one to watch
-		}
+		if (!ui_svc_dual_ok(&ref[i]))
+			return false;
 	}
 	if (sel > 1 || (r[0].vfo == r[1].vfo && r[0].zone == r[1].zone && r[0].pos == r[1].pos))
 		return false;

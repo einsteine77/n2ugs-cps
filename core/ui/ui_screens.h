@@ -242,12 +242,24 @@ extern uint32_t ui_hint_draws;
 int ui_draw_top(const radio_view_t *v, const ui_state_t *s, const char *prefix, const char *name);
 
 // A trunked channel's hold on its system's control channel (N2UGS): P25 trunking and DMR Tier III / Connect Plus.
+// Talkaround takes the same place with "TA", steady: a trunked channel has none.
 // The strips show "SITE" (not CC, which is DMR's color code), steady when locked, blinking while the radio looks for it, nothing on a conventional channel
-enum { UI_CC_NONE, UI_CC_HUNT, UI_CC_LOCKED };
+enum { UI_CC_NONE, UI_CC_HUNT, UI_CC_LOCKED, UI_CC_TALKAROUND };
+const char *ui_cc_word(uint8_t cc);	// "SITE", or "TA" for talkaround
 uint8_t ui_cc_lock(const radio_view_t *v);
 // Whether "SITE" shows now: always when locked, every other second while hunting, as the GPS mark blinks while it searches
 bool ui_cc_shown(uint8_t cc, uint32_t now_ms);
 void ui_draw_title(const font_t *f, int x, int y, int max_w, const char *prefix, const char *name, color_t c);
+// N2UGS: a caller's or contact's name in w pixels: whole (the longest of its text alternates that fits), else the part
+// a scroll shows now, a character at a time from the start to the end and again. Idle, it scrolls UI_NAME_PASSES times,
+// then rest (shortened as gfx_text_fit does) stays. The text returned holds until the next call. ui_name_frame before
+// each frame; ui_name_due: a name on the screen has moved on, draw again
+#define UI_NAME_HOLD_MS		1500u	// at the start, and again at the end
+#define UI_NAME_STEP_MS		300u	// a character
+#define UI_NAME_PASSES		2u
+const char *ui_name_fit(const font_t *f, const char *s, const char *rest, int w);
+void ui_name_frame(uint32_t now_ms, bool live);	// live: a call is on, names scroll until it ends
+bool ui_name_due(uint32_t now_ms);
 void ui_draw_hint(const char *text, bool toast);
 // The bottom row: the toast if there is one, else the hint (unless hints are off)
 void ui_draw_bottom(const ui_state_t *s, const char *hint);
@@ -329,7 +341,7 @@ uint16_t ui_p25_nac(const radio_view_t *v);
 // The mode word of a P25 trunked channel while it is on Phase 2 (docs/spec/p25-trunking.md 10)
 #define UI_P25_PHASE2	"P25 P2"
 // The font SITE is drawn in on a status strip that "P25 P2" leaves room pixels of: the tiny one, a smaller one, or NULL
-const font_t *ui_strip_site_font(int room);
+const font_t *ui_strip_site_font(int room, const char *word);
 #if CONFIG_W2_STYLES
 // W2WFP display styles (docs/spec/w2wfp.md 30): Home drawn as a one-channel radio of another kind, in the light
 // (Bright mode) or dark (Dark mode) theme. Standard is the Home above, untouched
@@ -356,11 +368,11 @@ typedef struct {
 	char power[4];			// the power: "D" for the channel's default level, else "L", "M", "H"
 	uint8_t bars;			// 0..4 from the RSSI
 	bool rx, tx, emergency, waiting;
-	char who[24];			// the caller: a name, else "ID n" (RX, emergency), our ID (TX)
+	char who[RADIO_ALIAS_MAX + 1];	// the caller: a name, else "ID n" (RX, emergency), our ID (TX)
 	char target[24];		// what the call is to ("TG 101"); empty when hidden or none
-	char last[24];			// the last caller heard: a name or "ID n", empty when none
+	char last[RADIO_ALIAS_MAX + 1];	// the last caller heard: a name or "ID n", empty when none
 	bool last_mdc;			// last is an MDC-1200 ID: the styles show it idle without the extras switch
-	uint8_t cc;			// UI_CC_*: the trunked system's control channel
+	uint8_t cc;			// UI_CC_*: the trunked system's control channel, or talkaround
 	bool scan;
 	const char *scan_name;		// the scan list's name, or NULL (the zone's own channels)
 	bool clock;			// hh, mm valid (GPS time and the offset)

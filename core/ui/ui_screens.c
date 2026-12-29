@@ -414,7 +414,7 @@ bool ui_voice_lock_for_tx(const radio_view_t *v)
 #endif
 #if CONFIG_NXDN
 	case RADIO_MODE_NXDN:
-		return (v->nxdn.flags & RADIO_NXDN_ON) && v->nxdn.tx_aes_ready &&
+		return (v->nxdn.flags & RADIO_NXDN_ON) && (v->nxdn.tx_aes_ready || v->nxdn.tx_scramble_ready) &&
 		       (v->state != RS_TX || v->nxdn.tx == AIR_TX_ON || v->nxdn.tx == AIR_TX_ENDING);
 #endif
 	default:
@@ -461,13 +461,13 @@ static bool strip_fits(const font_t *f, int lx, int rx, const char *word)
 	return lx + gfx_text_width(f, word) + 2 * f->w <= rx;
 }
 
-// Beside "P25 P2", the larger of the two small fonts SITE fits room in, or NULL
-const font_t *ui_strip_site_font(int room)
+// Beside "P25 P2", the larger of the two small fonts SITE (or TA) fits room in, or NULL
+const font_t *ui_strip_site_font(int room, const char *word)
 {
 	const font_t *sf = ui_layout.tiny;
-	if (gfx_text_width(sf, "SITE") > room)
+	if (gfx_text_width(sf, word) > room)
 		sf = &font_aa_6x12;
-	return gfx_text_width(sf, "SITE") <= room ? sf : NULL;
+	return gfx_text_width(sf, word) <= room ? sf : NULL;
 }
 
 // Small dish, feed and two radio waves, scaled by the normal status font.
@@ -709,18 +709,19 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 	// The trunked system's control channel (N2UGS): SITE steady in the receive color once locked, blinking while hunting
 	{
 		uint8_t cc = ui_cc_lock(v);
-		if (cc != UI_CC_NONE && strip_fits(f, lx, rx, "SITE")) {
+		const char *mark = ui_cc_word(cc);
+		color_t cw = cc == UI_CC_TALKAROUND ? swarn : cc == UI_CC_LOCKED && !filled ? ui_col.rx : sfg;
+		if (cc != UI_CC_NONE && strip_fits(f, lx, rx, mark)) {
 			if (ui_cc_shown(cc, s->now_ms))
-				gfx_text(f, lx + f->w, ty, "SITE", cc == UI_CC_LOCKED && !filled ? ui_col.rx : sfg);
-			lx += f->w + gfx_text_width(f, "SITE");
-		} else if (cc != UI_CC_NONE && p25_phase2(v)) {
+				gfx_text(f, lx + f->w, ty, mark, cw);
+			lx += f->w + gfx_text_width(f, mark);
+		} else if (cc == UI_CC_TALKAROUND || (cc != UI_CC_NONE && p25_phase2(v))) {
 			// "P25 P2" takes two characters of the room "P25T" leaves: SITE smaller then, on the same baseline
-			const font_t *sf = ui_strip_site_font(rx - lx - f->w);
+			const font_t *sf = ui_strip_site_font(rx - lx - f->w, mark);
 			if (sf != NULL) {
 				if (ui_cc_shown(cc, s->now_ms))
-					gfx_text(sf, lx + f->w / 2, ty + f->ascent - sf->ascent, "SITE",
-						 cc == UI_CC_LOCKED && !filled ? ui_col.rx : sfg);
-				lx += f->w / 2 + gfx_text_width(sf, "SITE");
+					gfx_text(sf, lx + f->w / 2, ty + f->ascent - sf->ascent, mark, cw);
+				lx += f->w / 2 + gfx_text_width(sf, mark);
 			}
 		}
 	}
@@ -740,8 +741,15 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 	return y + f->h + 2;
 }
 
+const char *ui_cc_word(uint8_t cc)
+{
+	return cc == UI_CC_TALKAROUND ? "TA" : "SITE";
+}
+
 uint8_t ui_cc_lock(const radio_view_t *v)
 {
+	if (v->talkaround)
+		return UI_CC_TALKAROUND;
 #if CONFIG_P25_TRUNK
 	if (v->ch.mode == RADIO_MODE_P25 && v->ch.kind == CODEPLUG_KIND_P25_TRUNK && v->p25.trunk != RADIO_P25_TRUNK_OFF)
 		return v->p25.trunk == RADIO_P25_TRUNK_HUNT ? UI_CC_HUNT : UI_CC_LOCKED;
@@ -760,7 +768,7 @@ uint8_t ui_cc_lock(const radio_view_t *v)
 
 bool ui_cc_shown(uint8_t cc, uint32_t now_ms)
 {
-	return cc == UI_CC_LOCKED || (cc == UI_CC_HUNT && (now_ms / 1000u) % 2u == 0);
+	return cc == UI_CC_LOCKED || cc == UI_CC_TALKAROUND || (cc == UI_CC_HUNT && (now_ms / 1000u) % 2u == 0);
 }
 
 int ui_draw_top(const radio_view_t *v, const ui_state_t *s, const char *prefix, const char *name)
@@ -1502,14 +1510,114 @@ void ui_home_entry_text(const ui_state_t *s, char *buf, size_t len)
 	}
 }
 
+// Names too long for their line scroll (N2UGS). One slot for each name on the screen: a name not in the frame before
+// starts over
+#define NAME_SLOTS	4u
+static struct {
+	uint32_t key, t0, frame;
+} name_slots[NAME_SLOTS];
+static uint32_t name_frame, name_now, name_next;	// frames drawn, this one's time, when the next step is due
+static bool name_moving, name_live;	// name_next holds a time; a call is on
+
+void ui_name_frame(uint32_t now_ms, bool live)
+{
+	name_frame++;
+	name_now = now_ms;
+	name_live = live;
+	name_moving = false;
+}
+
+bool ui_name_due(uint32_t now_ms)
+{
+	if (!name_moving || (int32_t)(now_ms - name_next) < 0)
+		return false;
+	name_moving = false;
+	return true;
+}
+
+static int name_char_len(const char *s)
+{
+#if CONFIG_LANG_ZH
+	int n;
+	(void)gfx_utf8_next(s, &n);
+	return n;
+#else
+	(void)s;
+	return 1;
+#endif
+}
+
+const char *ui_name_fit(const font_t *f, const char *s, const char *rest, int w)
+{
+	// Static: Home's deepest chain ends here, and only the UI task draws
+	static char full[96], out[96];
+	bool more = true;
+	for (int level = 0; more; level++) {
+		gfx_text_alt(s, level, full, sizeof full, &more);
+		if (gfx_text_width(f, full) <= w)
+			return full;
+	}
+	// The first character of the last step: from there the rest fits
+	uint32_t steps = 0;
+	const char *p = full;
+	while (*p && gfx_text_width(f, p) > w) {
+		p += name_char_len(p);
+		steps++;
+	}
+	uint32_t key = name_live ? 2166136261u : 2166136262u;
+	key = (key ^ (uint32_t)w) * 16777619u;
+	for (p = full; *p; p++)
+		key = (key ^ (uint8_t)*p) * 16777619u;
+	unsigned k = 0, old = 0;
+	for (; k < NAME_SLOTS && name_slots[k].key != key; k++)
+		if (name_frame - name_slots[k].frame > name_frame - name_slots[old].frame)
+			old = k;
+	if (k == NAME_SLOTS || name_frame - name_slots[k].frame > 1u) {
+		if (k == NAME_SLOTS)
+			k = old;
+		name_slots[k].key = key;
+		name_slots[k].t0 = name_now;
+	}
+	name_slots[k].frame = name_frame;
+
+	uint32_t cycle = 2u * UI_NAME_HOLD_MS + (steps - 1u) * UI_NAME_STEP_MS;
+	uint32_t t = name_now - name_slots[k].t0;
+	if (w < f->w || (!name_live && t >= UI_NAME_PASSES * cycle)) {
+		if (!name_live)	// stays at rest, however long the clock runs
+			name_slots[k].t0 = name_now - UI_NAME_PASSES * cycle;
+		gfx_text_fit(f, rest, w, out, sizeof out);
+		return out;
+	}
+	t %= cycle;
+	uint32_t at = t < UI_NAME_HOLD_MS ? 0 : (t - UI_NAME_HOLD_MS) / UI_NAME_STEP_MS + 1u;
+	if (at > steps)
+		at = steps;
+	uint32_t due = name_now - t + (at == steps ? cycle : UI_NAME_HOLD_MS + at * UI_NAME_STEP_MS);
+	if (!name_moving || (int32_t)(due - name_next) < 0)
+		name_next = due;
+	name_moving = true;
+	for (p = full; at > 0; at--)
+		p += name_char_len(p);
+	size_t n = 0;
+	for (int used = 0; p[n]; ) {
+		int len = name_char_len(p + n);
+		used += len > 1 ? CJK_FONT_W : f->w;
+		if (used > w)
+			break;
+		n += (size_t)len;
+	}
+	memcpy(out, p, n);
+	out[n] = '\0';
+	return out;
+}
+
 // One text line of the call screens, if it still fits above the hint row; returns the next y
 static int call_line_marked(const font_t *f, int y, const char *text, color_t c, bool lock)
 {
-	char fit[48];
 	if (y + f->h > ui_layout.hint_y)
 		return y;
 	int room = gfx_width() - (lock ? voice_lock_width(f) : 0), x = 0;
-	gfx_text_fit(f, text, room, fit, sizeof fit);
+	const char *fit = ui_name_fit(f, text, text, room);
 	if (lock)
 		x = draw_voice_lock(f, x, y, ui_col.priv);
 	gfx_text(f, x, y, fit, c);
@@ -2396,7 +2504,7 @@ static void draw_talk_dmr(const radio_view_t *v, bool label_first)
 	const ui_layout_t *L = &ui_layout;
 	const font_t *f = L->medium;
 	const radio_dmr_view_t *d = &v->dmr;
-	char buf[88], fit[48];
+	char buf[88], name[40] = "";
 	sbuf_t b;
 	color_t c = ui_col.fg;
 
@@ -2435,9 +2543,17 @@ static void draw_talk_dmr(const radio_view_t *v, bool label_first)
 		}
 		// and last without the reply seconds (the hint still says the reply is on)
 		sb_talk_alts(&b, d->target_id, d->target_private, d->target_name, secs, room, label_first);
+		// N2UGS: a named target whose name isn't whole in any of them scrolls first, the number with a talkgroup's
+		if (d->target_name[0] != '\0' && d->target_id != 0xFFFFFFu) {
+			sb_init(&b, name, sizeof name);
+			if (d->target_private || label_first)
+				sb_target_short(&b, d->target_id, true, d->target_name);
+			else
+				sb_target(&b, d->target_id, false, d->target_name);
+		}
 	}
 	// Too wide: the shorter alternate (a talkgroup's label cut, then dropped; a contact its ID), never a smaller font
-	gfx_text_fit(f, buf, w - icon_w, fit, sizeof fit);
+	const char *fit = ui_name_fit(f, gfx_text_width(f, name) > w - icon_w ? name : buf, buf, w - icon_w);
 	int start = centered_home() ? (w - icon_w - gfx_text_width(f, fit)) / 2 : 0;
 	int x = d->reply_active ? gfx_text_bg(f, start, L->talk_y, icon, ui_col.bg, ui_col.warn)
 		: gfx_text(f, start, L->talk_y, icon, ui_col.dim);
@@ -2586,8 +2702,7 @@ static void draw_last_heard(const radio_view_t *v, const ui_state_t *s, int y)
 	sb_chr(&b, ' ');
 	sb_age(&b, s->now_ms - d->last_ms);
 	if (ui_layout.activity_h >= 2 * sm->h) {
-		gfx_text_fit(sm, who, w, fit, sizeof fit);
-		gfx_text(sm, 0, y, fit, ui_col.fg);
+		gfx_text(sm, 0, y, ui_name_fit(sm, who, who, w), ui_col.fg);
 		gfx_text_fit(sm, where, w, fit, sizeof fit);
 		gfx_text(sm, 0, y + sm->h, fit, ui_col.dim);
 		return;
@@ -2597,8 +2712,7 @@ static void draw_last_heard(const radio_view_t *v, const ui_state_t *s, int y)
 	gfx_text_fit(sm, where, w - 7 * sm->w, fit, sizeof fit);
 	int ww = gfx_text_width(sm, fit);
 	gfx_text(sm, w - ww, y, fit, ui_col.dim);
-	gfx_text_fit(sm, who, w - ww - sm->w, fit, sizeof fit);
-	gfx_text(sm, 0, y, fit, ui_col.fg);
+	gfx_text(sm, 0, y, ui_name_fit(sm, who, who, w - ww - sm->w), ui_col.fg);
 }
 
 // A DMR reception takes the screen below the status strip.
@@ -2652,7 +2766,9 @@ static void draw_dmr_call(const radio_view_t *v, const ui_state_t *s)
 		sb_str(&b, d->alias);
 		sb_chr(&b, '"');
 		int room = (L->hint_y - y) / L->small->h - 2;	// the talkgroup and signal lines stay
-		int n = wrap_lines(L->small, buf, w, room >= 2 ? 2 : 1, lines, false);
+		int n = room >= 2 ? wrap_lines(L->small, buf, w, 2, lines, false) : 0;
+		if (n == 0)	// one line: a long one scrolls
+			y = call_line(L->small, y, buf, ui_col.fg);
 		for (int i = 0; i < n; i++)
 			y = call_line(L->small, y, lines[i], ui_col.fg);
 	}
@@ -2708,7 +2824,8 @@ const char *ui_air_src_name(const radio_view_t *v, uint32_t src)
 // A P25 or NXDN call coming in (air_call): whether one is heard now, and its fields
 typedef struct {
 	const char *name;
-	bool played, enc, unit, des;
+	const char *cipher;	// what an encrypted call that plays uses, shown before the caller
+	bool played, enc, unit;
 	uint32_t src, dst;
 } air_call_t;
 
@@ -2719,7 +2836,7 @@ static bool air_call(const radio_view_t *v, air_call_t *c)
 		const radio_p25_view_t *p = &v->p25;
 		c->played = (p->flags & RADIO_P25_PLAYED) != 0;
 		c->enc = (p->flags & RADIO_P25_ENC) != 0;
-		c->des = p->enc_alg == P25_ALGID_DES_OFB;
+		c->cipher = p->enc_alg == P25_ALGID_ADP ? "ARC4 " : p->enc_alg == P25_ALGID_DES_OFB ? "DES-OFB " : "AES ";
 		c->unit = (p->flags & RADIO_P25_UNIT) != 0;
 		c->name = ui_air_src_name(v, p->src);
 		c->src = p->src;
@@ -2732,7 +2849,7 @@ static bool air_call(const radio_view_t *v, air_call_t *c)
 		const radio_nxdn_view_t *n = &v->nxdn;
 		c->played = (n->flags & RADIO_NXDN_PLAYED) != 0;
 		c->enc = (n->flags & RADIO_NXDN_ENC) != 0;
-		c->des = false;
+		c->cipher = n->enc_scramble ? "SCR " : "AES ";
 		c->unit = (n->flags & RADIO_NXDN_UNIT) != 0;
 		c->name = v->air_src_name;
 		c->src = n->src;
@@ -2749,21 +2866,22 @@ static bool air_call(const radio_view_t *v, air_call_t *c)
 // missing until the call's link control is read)
 static void air_call_line(const air_call_t *c, const font_t *f, int y)
 {
-	char buf[64], fit[48];
+	char buf[64];
 	sbuf_t b;
 
 	if (!c->played) {
+		char fit[48];
 		gfx_text_fit(f, c->enc ? TR(CALL_WHY_ENCRYPTED, "Encrypted: not played") :
 			TR(CALL_WHY_OTHER_TG, "Other TG: not played"), gfx_width(), fit, sizeof fit);
 		gfx_text(f, 0, y, fit, ui_col.warn);
 		return;
 	}
-	// Too wide: the caller's ID goes first, then the target is cut. Reserve the padlock for a call that plays.
+	// Too wide: a caller's ID goes first; a name stays without the target, and scrolls when still too long. Reserve the padlock for a call that plays.
 	int x = c->enc ? draw_voice_lock(f, 0, y, ui_col.priv) : 0, room = gfx_width() - x;
 	for (int with_id = c->src != 0; with_id >= 0; with_id--) {
 		sb_init(&b, buf, sizeof buf);
 		if (c->enc)
-			sb_str(&b, c->des ? "DES-OFB " : "AES ");
+			sb_str(&b, c->cipher);
 		if (with_id) {
 			if (c->name[0]) {
 				sb_str(&b, c->name);
@@ -2787,8 +2905,7 @@ static void air_call_line(const air_call_t *c, const font_t *f, int y)
 		if (gfx_text_width(f, buf) <= room)
 			break;
 	}
-	gfx_text_fit(f, buf, room, fit, sizeof fit);
-	gfx_text(f, x, y, fit, ui_col.rx);
+	gfx_text(f, x, y, ui_name_fit(f, buf, buf, room), ui_col.rx);
 }
 #endif
 
@@ -3557,7 +3674,7 @@ static bool draw_w2_call(const radio_view_t *v, const ui_state_t *s)
 	const font_t *f = gfx_text_width(L->large, big) <= w ? L->large : L->medium;
 	if (gfx_text_width(f, big) > w && strchr(big, ' ') != NULL) {
 		// Too long for one medium line (a talker alias, "W2WFP Base - Station One"): two lines, broken at the
-		// space nearest the middle, the second cut if it must be
+		// space nearest the middle, each scrolling if it must
 		const char *mid = big + strlen(big) / 2, *cut = NULL;
 		for (const char *p = big; *p; p++)
 			if (*p == ' ' && (cut == NULL || abs((int)(p - mid)) < abs((int)(cut - mid))))
@@ -3566,14 +3683,11 @@ static bool draw_w2_call(const radio_view_t *v, const ui_state_t *s)
 		size_t n = (size_t)(cut - big) < sizeof first - 1 ? (size_t)(cut - big) : sizeof first - 1;
 		memcpy(first, big, n);
 		first[n] = '\0';
-		gfx_text_fit(f, first, w, fit, sizeof fit);
-		gfx_text(f, 0, y, fit, ui_col.rx);
+		gfx_text(f, 0, y, ui_name_fit(f, first, first, w), ui_col.rx);
 		y += f->h;
-		gfx_text_fit(f, cut + 1, w, fit, sizeof fit);
-		gfx_text(f, 0, y, fit, ui_col.rx);
+		gfx_text(f, 0, y, ui_name_fit(f, cut + 1, cut + 1, w), ui_col.rx);
 	} else {
-		gfx_text_fit(f, big, w, fit, sizeof fit);
-		gfx_text(f, 0, y, fit, ui_col.rx);
+		gfx_text(f, 0, y, ui_name_fit(f, big, big, w), ui_col.rx);
 	}
 	y += f->h + 2;
 	if (name[0] != '\0' && src != 0) {
@@ -4205,8 +4319,12 @@ static void dual_pane(const radio_view_t *v, const ui_state_t *s, int i, int y, 
 			r2 = nx - sm->w;
 	}
 	int x2 = rx && p->rx_voice_lock ? draw_voice_lock(tf, x0, y2, ui_col.priv) : x0;
-	gfx_text_fit(tf, buf, r2 - x2, fit, sizeof fit);
-	gfx_text(tf, x2, y2, fit, c2);
+	const char *who = buf;
+	if (rx)
+		who = ui_name_fit(tf, buf, buf, r2 - x2);
+	else
+		gfx_text_fit(tf, buf, r2 - x2, fit, sizeof fit);
+	gfx_text(tf, x2, y2, rx ? who : fit, c2);
 
 	// Row 3: the frequency and the chips, the zone at the right (B may be in another zone than A)
 	if (ft->detail != NULL) {
@@ -4292,7 +4410,7 @@ static void dual_call(int y, uint8_t pane, const char *caller, uint32_t age_ms, 
 {
 	const font_t *sm = ui_layout.small;
 	int w = gfx_width();
-	char age[16], fit[48];
+	char age[16];
 	sbuf_t ab;
 	int tw = sm->w + 4;
 	gfx_rect(0, y, tw, sm->h, ui_col.line);
@@ -4300,8 +4418,7 @@ static void dual_call(int y, uint8_t pane, const char *caller, uint32_t age_ms, 
 	sb_init(&ab, age, sizeof age);
 	sb_age(&ab, age_ms);
 	int ax = dual_right(sm, w, y, sm->h, tw + 8 * sm->w, age, ui_col.dim);
-	gfx_text_fit(sm, caller, ax - sm->w - tw - sm->w / 2, fit, sizeof fit);
-	gfx_text(sm, tw + sm->w / 2, y, fit, c);
+	gfx_text(sm, tw + sm->w / 2, y, ui_name_fit(sm, caller, caller, ax - sm->w - tw - sm->w / 2), c);
 }
 
 // The lines under the panes: what is happening, then the last calls, each with its pane
@@ -4458,8 +4575,8 @@ static void dual_compact(const ui_state_t *s)
 	const font_t *f = gfx_text_width(l->large, buf) <= w ? l->large : l->medium;
 	gfx_text_fit(f, buf, w, fit, sizeof fit);
 	gfx_text(f, centered_home() ? (w - gfx_text_width(f, fit)) / 2 : 0, y, fit, ui_col.fg);
-	gfx_text_fit(l->medium, target, w, fit, sizeof fit);
-	gfx_text(l->medium, centered_home() ? (w - gfx_text_width(l->medium, fit)) / 2 : 0, l->talk_y, fit,
+	const char *who = ui_name_fit(l->medium, target, target, w);
+	gfx_text(l->medium, centered_home() ? (w - gfx_text_width(l->medium, who)) / 2 : 0, l->talk_y, who,
 		 p->rx ? ui_col.rx : ui_col.fg);
 	dual_row3(p, buf, sizeof buf);
 	gfx_text_fit(l->small, buf, w, fit, sizeof fit);
@@ -5153,8 +5270,7 @@ void ui_draw_emergency(const radio_view_t *v, const ui_state_t *s, uint32_t id, 
 		sb_str(&b, name);
 	else
 		sb_u32(&b, id, 1);
-	char fit[40];
-	gfx_text_fit(L->medium, buf, w, fit, sizeof fit);
+	const char *fit = ui_name_fit(L->medium, buf, buf, w);
 	gfx_text(L->medium, (w - gfx_text_width(L->medium, fit)) / 2, y, fit, ui_col.fg);
 	y += L->medium->h;
 	if (name != NULL && name[0] && y + L->small->h <= L->hint_y) {

@@ -415,6 +415,9 @@
 #ifndef CONFIG_P25_DES
 #define CONFIG_P25_DES			0
 #endif
+#ifndef CONFIG_P25_ADP
+#define CONFIG_P25_ADP			0
+#endif
 // P25 trunked: the codec of its systems and channels (docs/spec/p25-codeplug.md 3), the control channel decoded, voice
 // channel grants followed and, where the system allows it, registration and transmit on a grant (core/p25/p25_follow.c)
 #ifndef CONFIG_P25_TRUNK
@@ -600,6 +603,9 @@
 #endif
 #if CONFIG_P25_DES && (!CONFIG_P25 || !CONFIG_AIR_AES)
 #error "CONFIG_P25_DES needs CONFIG_P25 and CONFIG_AIR_AES"
+#endif
+#if CONFIG_P25_ADP && (!CONFIG_P25 || !CONFIG_AIR_AES)
+#error "CONFIG_P25_ADP needs CONFIG_P25 and CONFIG_AIR_AES"
 #endif
 #if CONFIG_AIR_AES && !CONFIG_AIR
 #error "CONFIG_AIR_AES needs CONFIG_P25, CONFIG_NXDN or CONFIG_YSF (an air-framed mode)"

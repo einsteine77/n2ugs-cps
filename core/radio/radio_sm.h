@@ -235,6 +235,7 @@ typedef enum {
 #endif
 	RREQ_FIRE_QUIET,	// N2UGS: a key after a fire tone page: the volume set is in force again (radio/fire_loud.h)
 	RREQ_FIRE_RESET,	// N2UGS: shut the speaker a page opened until reset
+	RREQ_TALKAROUND,	// N2UGS: arg 1 transmit on the receive frequency, 0 as the channel says
 } radio_req_type_t;
 
 // RREQ_TONE's argument: which (RADIO_TONE_*) in bits 25:24, the tone type in 23:16, the value in 15:0
@@ -352,6 +353,8 @@ typedef struct {
 	bool have_channels;		// some zone holds a readable channel
 
 	uint8_t base_squelch;		// squelch without the temporary change
+	uint32_t ta_tx_hz;		// view.talkaround: the transmit frequency and direct mode it stands in for
+	bool ta_dmo;
 	bool temp_power;
 	bool temp_squelch;
 	bool temp_air;		// a P25/NXDN/YSF Quick change on a stored channel (the module holds the values)

@@ -1258,6 +1258,101 @@ static void test_channel_step(void)
 	CHECK(sm.view.zone_index == 1);
 }
 
+// Talkaround (docs/spec/radio-features.md 3.9): TX on the RX frequency and back, what turns it off, what refuses it
+static void run(uint32_t ms);
+static void test_talkaround(void)
+{
+	setup_codeplug();
+	start();
+	// Simplex, receive only and the air band: refused, nothing changes
+	CHECK(radio_talkaround_check(&sm.view) == RADIO_TALKAROUND_SIMPLEX);
+	req(RREQ_TALKAROUND, 1);
+	CHECK(!sm.view.talkaround && !sm.view.ch.dmo && sm.view.ch.tx_hz == 146520000);
+	req(RREQ_ZONE_POS, 1);
+	CHECK(radio_talkaround_check(&sm.view) == RADIO_TALKAROUND_RX_ONLY);
+	req(RREQ_TALKAROUND, 1);
+	CHECK(!sm.view.talkaround);
+	// An FM repeater: PTT on the output with the channel's tone and width, then on the input again
+	req(RREQ_ZONE, 2);
+	CHECK(sm.view.channel_number == 7 && radio_talkaround_check(&sm.view) == RADIO_TALKAROUND_OK);
+	req(RREQ_TALKAROUND, 1);
+	CHECK(sm.view.talkaround && hw.rx_hz == 146940000 && !sm.view.temporary && sm.view.temp == 0);
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.state == RS_TX && hw.tx_hz == 146940000 && hw.tx_tone.value == 1000 && hw.tx_bw == RADIO_BW_25K);
+	CHECK(radio_talkaround_check(&sm.view) == RADIO_TALKAROUND_BUSY);
+	req(RREQ_TALKAROUND, 0);		// not while transmitting
+	CHECK(sm.view.talkaround && hw.tx_hz == 146940000);
+	req(RREQ_PTT, 0);
+	run(200);
+	req(RREQ_CLEAR_TEMP, 0);		// not one of the changes Back undoes
+	CHECK(sm.view.talkaround && sm.view.ch.tx_hz == 146940000);
+	req(RREQ_TALKAROUND, 0);
+	CHECK(!sm.view.talkaround && !sm.view.ch.dmo && sm.view.ch.tx_hz == 146340000);
+	req(RREQ_PTT, 1);
+	CHECK(hw.tx_hz == 146340000);
+	req(RREQ_PTT, 0);
+	run(200);
+	CHECK(chans[7].tx_hz == 146340000 && !chans[7].dmo);
+	// Another channel turns it off, and it stays off on the way back
+	req(RREQ_TALKAROUND, 1);
+	CHECK(sm.view.talkaround);
+	req(RREQ_CH_STEP, 1);
+	CHECK(!sm.view.talkaround && sm.view.channel_number == 8);
+	req(RREQ_CH_STEP, -1);
+	CHECK(!sm.view.talkaround && sm.view.ch.tx_hz == 146340000 && !sm.view.ch.dmo);
+#if CONFIG_VFO_FM
+	// A split VFO: its own TX frequency is kept, a new frequency turns talkaround off
+	req(RREQ_VFO, 1);
+	req(RREQ_VFO_SET, 146940000);
+	req(RREQ_VFO_TX, 146340000);
+	CHECK(sm.view.vfo && sm.view.ch.tx_hz == 146340000);
+	req(RREQ_TALKAROUND, 1);
+	CHECK(sm.view.talkaround && sm.view.ch.tx_hz == 146940000 && sm.vfo_ch.tx_hz == 146340000 && !sm.vfo_ch.dmo);
+	req(RREQ_VFO_SET, 146820000);
+	CHECK(!sm.view.talkaround && sm.view.ch.tx_hz == 146220000 && !sm.view.ch.dmo);
+	req(RREQ_TALKAROUND, 1);
+	req(RREQ_VFO, 0);
+	CHECK(!sm.view.talkaround && !sm.view.vfo && sm.view.ch.tx_hz == 146340000);
+#endif
+#if CONFIG_SCAN
+	// Refused in a scan; a scan started with it on turns it off
+	req(RREQ_TALKAROUND, 1);
+	req(RREQ_SCAN, RSCAN_ZONE);
+	CHECK(!sm.view.talkaround && sm.view.scan == SCAN_ZONE && radio_talkaround_check(&sm.view) == RADIO_TALKAROUND_BUSY);
+	req(RREQ_SCAN, RSCAN_STOP);
+	CHECK(!sm.view.ch.dmo && sm.view.ch.tx_hz == chans[sm.view.channel_number].tx_hz);
+#endif
+	// A trunked channel: the system picks the frequencies
+	radio_view_t v = sm.view;
+	v.scan = 0;
+	v.state = RS_IDLE;
+	v.ch.kind = CODEPLUG_KIND_P25_TRUNK;
+	CHECK(radio_talkaround_check(&v) == RADIO_TALKAROUND_TRUNKED);
+#if CONFIG_DMR
+	// DMR: direct mode, so PTT keys at once with no repeater to wake; then the repeater again
+	setup_codeplug();
+	chans[4].tx_hz = 433500000;
+	codec_present = true;
+	start();
+	req(RREQ_ZONE_POS, 3);
+	run(50);
+	CHECK(sm.view.ch.mode == RADIO_MODE_DMR && sm.view.dmr.rmo);
+	req(RREQ_TALKAROUND, 1);
+	run(50);
+	CHECK(sm.view.talkaround && !sm.view.dmr.rmo && sm.view.ch.tx_hz == 438500000 && sm.view.dmr.cc == 2);
+	int n = hw.tx_calls;
+	req(RREQ_PTT, 1);
+	run(200);
+	CHECK(sm.view.state == RS_TX && hw.tx_calls == n + 1 && hw.tx_hz == 438500000);
+	req(RREQ_PTT, 0);
+	run(1000);
+	req(RREQ_TALKAROUND, 0);
+	run(50);
+	CHECK(!sm.view.talkaround && sm.view.dmr.rmo && sm.view.ch.tx_hz == 433500000);
+	codec_present = false;		// as the tests after this one expect it
+#endif
+}
+
 // A channel of a kind this build doesn't run (docs/spec/channel-modes.md 6): tuned in FM with the modem off, the squelch
 // never opens, PTT refused for the mode (before receive only), never a VFO copy, the next channel works as before
 static void test_parked_kind(void)
@@ -4302,6 +4397,7 @@ void radio_req_reload(void) { req(RREQ_RELOAD, 0); }
 void radio_req_volume(uint8_t step) { req(RREQ_VOLUME, step); }
 void radio_req_volume_override(int8_t step) { req(RREQ_VOLUME_OVERRIDE, step); }
 void radio_req_volume_hold(bool hold) { req(RREQ_VOLUME_HOLD, hold); }
+void radio_req_talkaround(bool on) { req(RREQ_TALKAROUND, on); }
 void radio_req_clear_temporary(void) { req(RREQ_CLEAR_TEMP, 0); }
 void radio_req_retune(void) { req(RREQ_RETUNE, 0); }
 #if CONFIG_NXDN
@@ -7307,6 +7403,7 @@ static void far_end(void *ctx) { (void)ctx; far_heard.ends++; }
 #if CONFIG_AIR_AES
 static const uint8_t *far_key;		// the far radio's AES-256 key (NULL: none), its key id
 static uint16_t far_kid;
+static uint8_t far_alg = P25_ALGID_AES256;
 static uint8_t far_mi_calls;
 static bool far_mi(uint8_t mi[P25_MI_CIPHER_BYTES], void *ctx)
 {
@@ -7338,7 +7435,7 @@ static void far_begin(uint16_t nac, uint32_t unit, bool unit_call, uint32_t dst)
 	p25_engine_cfg_t c = { .rx_nac = P25_NAC_ANY, .tx_nac = nac, .unit_id = unit, .silence = imbe_silence,
 			       .talkaround = true };
 #if CONFIG_AIR_AES
-	c.enc_alg = P25_ALGID_AES256;
+	c.enc_alg = far_alg;
 	c.enc_key = far_key;
 	c.enc_kid = far_kid;
 	c.enc_tx = far_key != NULL;
@@ -7596,6 +7693,31 @@ static void test_p25_monitor(void)
 	p25_defaults();
 	far_stop();
 	aud.feed = false;
+}
+
+// Talkaround on a P25 repeater channel: keyed on the output, the status symbols say direct
+static void test_p25_talkaround(void)
+{
+	radio_p25_settings_t s;
+
+	setup_codeplug_p25();
+	chans[3].tx_hz = 441100000;
+	start();
+	p25_defaults();
+	req(RREQ_ZONE_POS, 2);
+	run(50);
+	CHECK(radio_p25_in_force(&s) && s.talkaround == RADIO_P25_TA_OFF);
+	req(RREQ_TALKAROUND, 1);
+	run(50);
+	CHECK(sm.view.talkaround && radio_p25_in_force(&s) && s.talkaround == RADIO_P25_TA_ON);
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.state == RS_TX && hw.tx_hz == 446100000);
+	run(500);
+	req(RREQ_PTT, 0);
+	run(1000);
+	req(RREQ_TALKAROUND, 0);
+	run(50);
+	CHECK(!sm.view.talkaround && radio_p25_in_force(&s) && s.talkaround == RADIO_P25_TA_OFF && sm.view.ch.tx_hz == 441100000);
 }
 
 static void test_p25_tx(void)
@@ -8144,6 +8266,41 @@ static void test_p25_dual(void)
 	CHECK(ui_svc_dual(pair, 1) && sm.view.scan == SCAN_DUAL);
 	run(500);
 	CHECK(ui_svc_dual(NULL, 0) && sm.view.channel_number == 3 && radio_p25_running());
+	// N2UGS: off the P25 channel to another, or out of P25 on the VFO: the watch starts and alternates each time
+	const ui_dual_ref_t c = { false, 0, 1 }, vfo = { true, 0, 0 };
+	const ui_dual_ref_t after[2] = { a, c }, on_vfo[2] = { vfo, a };
+	static const uint8_t modes[] = { RADIO_MODE_FM, RADIO_MODE_DMR,
+#if CONFIG_NXDN
+					 RADIO_MODE_NXDN,
+#endif
+	};
+	for (unsigned m = 0; m <= sizeof modes; m++) {
+		const bool stored = m == sizeof modes;
+		req(RREQ_ZONE_POS, 2);
+		run(300);
+		CHECK(radio_p25_running());
+		if (stored) {
+			req(RREQ_ZONE_POS, 0);
+		} else {
+			req(RREQ_VFO, 1);
+			req(RREQ_MODE, RADIO_MODE_P25);
+			run(300);
+			CHECK(sm.view.vfo && sm.view.ch.mode == RADIO_MODE_P25);
+			req(RREQ_MODE, modes[m]);
+			CHECK(sm.view.ch.mode == modes[m]);
+		}
+		run(300);
+		CHECK(ui_svc_dual(stored ? after : on_vfo, 0) && sm.view.scan == SCAN_DUAL);
+		unsigned hops = 0;
+		for (int i = 0; i < 3000; i += 10) {
+			uint8_t at = sm.dual_at;
+			run(10);
+			hops += at != sm.dual_at;
+		}
+		CHECK(hops >= 4 && sm.view.scan == SCAN_DUAL);
+		CHECK(ui_svc_dual(NULL, 0) && sm.view.scan == SCAN_OFF);
+		req(RREQ_VFO, 0);
+	}
 	req(RREQ_ZONE_POS, 0);
 	// Refused: no fit on the board (by the radio core), a trunked channel
 	air_nofit = true;
@@ -8152,6 +8309,34 @@ static void test_p25_dual(void)
 	air_nofit = false;
 	chans[3].kind = CODEPLUG_KIND_P25_TRUNK;
 	CHECK(!ui_svc_dual(pair, 0) && sm.view.scan == SCAN_OFF);	// refused at once
+	CHECK(ui_svc_dual_ok(&a) && !ui_svc_dual_ok(&b));		// ... and never offered
+#if CONFIG_P25_TRUNK
+	// N2UGS: from the trunked channel back to another: the watch of two others starts
+	req(RREQ_ZONE_POS, 2);
+	run(1000);
+	CHECK(sm.view.channel_number == 3 && sm.view.scan == SCAN_OFF);
+	const ui_dual_ref_t other = { false, 0, 1 }, back[2] = { a, other };
+	req(RREQ_ZONE_POS, 0);
+	run(300);
+	CHECK(ui_svc_dual_ok(&other) && ui_svc_dual(back, 0) && sm.view.scan == SCAN_DUAL);
+	uint16_t looks = 0;
+	for (int i = 0; i < 3000; i += 10) {
+		uint16_t was = sm.view.channel_number;
+		run(10);
+		looks += was != sm.view.channel_number;
+	}
+	CHECK(looks >= 4 && sm.view.scan == SCAN_DUAL);	// the receiver alternates
+	CHECK(ui_svc_dual(NULL, 0) && sm.view.scan == SCAN_OFF);
+	// Straight from the trunked channel, without a stop between
+	req(RREQ_ZONE_POS, 2);
+	run(1000);
+	CHECK(ui_svc_dual(back, 0) && sm.view.scan == SCAN_DUAL);
+	run(500);
+	CHECK(sm.view.scan == SCAN_DUAL && sm.view.channel_number != 3 && !radio_p25_running());
+	CHECK(ui_svc_dual(NULL, 0));
+#endif
+	chans[3].kind = CODEPLUG_KIND_DMR_TRUNK;
+	CHECK(!ui_svc_dual_ok(&b) && !ui_svc_dual(pair, 0));
 	far_hz = 0;
 	far_stop();
 	p25_defaults();
@@ -8163,12 +8348,13 @@ static void test_p25_dual(void)
 // AES-256 on a stored P25 channel (docs/spec/air-encryption.md): the channel names key id 7 of the keyring. A call
 // encrypted with that key plays; one with another key id is shown as encrypted and silent; PTT sends encrypted, which a
 // far radio holding the key hears and one without it does not; a channel whose key is not in the keyring is refused PTT
-static void test_p25_aes(void)
+static void p25_encrypted(uint8_t alg, uint8_t key_bytes)
 {
+	const uint8_t other = alg == P25_ALGID_AES256 ? P25_ALGID_ADP : P25_ALGID_AES256;
 	static const uint8_t key[AES256_KEY_BYTES] = { 0x60, 0x3D, 0xEB, 0x10, 0x15, 0xCA, 0x71, 0xBE, 0x2B, 0x73, 0xAE, 0xF0, 0x85,
 						       0x7D, 0x77, 0x81, 0x1F, 0x35, 0x2C, 0x07, 0x3B, 0x61, 0x08, 0xD7, 0x2D, 0x98,
 						       0x10, 0xA3, 0x09, 0x14, 0xDF, 0xF4 };
-	uint8_t rec[CODEPLUG_TRAFFIC_HDR + AES256_KEY_BYTES] = { CODEPLUG_SYSTEM_NONE, P25_ALGID_AES256, 7, 0, 0 };
+	uint8_t rec[CODEPLUG_TRAFFIC_HDR + AES256_KEY_BYTES] = { CODEPLUG_SYSTEM_NONE, alg, 7, 0, 0 };
 	const radio_p25_view_t *v = &sm.view.p25;
 	p25_voice_stats_t vs;
 
@@ -8177,13 +8363,14 @@ static void test_p25_aes(void)
 	chans[3].kind = CODEPLUG_KIND_P25;
 	chans[3].system = 0xFF;
 	stored_p25[3] = (p25_conv_cfg_t){ .conv = { .rx_nac = 0x2A0, .tx_nac = 0x2A0, .squelch = P25_SQUELCH_NORMAL,
-						    .aes = true, .kid = 7 },
+						    .aes = alg == P25_ALGID_AES256,
+						    .adp = alg == P25_ALGID_ADP, .kid = 7 },
 					  .unit_id = 1234567, .target = 201, .target_unit = false, .talkaround = true };
 	start();
 	p25_defaults();
 	kv_t3_clear();
-	memcpy(&rec[CODEPLUG_TRAFFIC_HDR], key, sizeof key);
-	kv_t3_set(CODEPLUG_KEY_TRAFFIC, rec, sizeof rec);
+	memcpy(&rec[CODEPLUG_TRAFFIC_HDR], key, key_bytes);
+	kv_t3_set(CODEPLUG_KEY_TRAFFIC, rec, CODEPLUG_TRAFFIC_HDR + key_bytes);
 	aud.feed = true;
 	req(RREQ_ZONE_POS, 2);
 	run(100);
@@ -8194,13 +8381,14 @@ static void test_p25_aes(void)
 
 	// A call encrypted with key id 7: played, its voice reaches the voice path
 	far_key = key;
+	far_alg = alg;
 	far_kid = 7;
 	far_begin(0x2A0, 1001, false, 201);
 	CHECK(p25_engine_tx_prepare(&far_eng) && p25_engine_tx_go(&far_eng));
 	far_tx = true;
 	run(800);
 	CHECK(sm.view.state == RS_RX && (v->flags & (RADIO_P25_ENC | RADIO_P25_PLAYED)) == (RADIO_P25_ENC | RADIO_P25_PLAYED));
-	CHECK(v->src == 1001 && v->dst == 201 && hw.led[LED_GREEN]);
+	CHECK(v->src == 1001 && v->dst == 201 && hw.led[LED_GREEN] && v->enc_alg == alg);
 	p25_engine_tx_stop(&far_eng);
 	run(600);
 	p25VoiceGetStats(&vs);
@@ -8219,6 +8407,21 @@ static void test_p25_aes(void)
 	p25VoiceGetStats(&vs);
 	CHECK(vs.rx_in == heard);
 
+	// The same key id with another algorithm: not played either
+	far_kid = 7;
+	far_alg = other;
+	far_begin(0x2A0, 1001, false, 201);
+	if (p25_engine_tx_prepare(&far_eng) && p25_engine_tx_go(&far_eng)) {	// (refused where the build lacks it)
+		far_tx = true;
+		run(800);
+		CHECK((v->flags & (RADIO_P25_ENC | RADIO_P25_PLAYED)) == RADIO_P25_ENC);
+		p25_engine_tx_stop(&far_eng);
+		run(600);
+		p25VoiceGetStats(&vs);
+		CHECK(vs.rx_in == heard);
+	}
+	far_alg = alg;
+
 	// PTT: the call is encrypted. The far radio with the key hears it decrypted, voice and all
 	far_kid = 7;
 	far_begin(0x2A0, 1002, false, 201);
@@ -8229,7 +8432,7 @@ static void test_p25_aes(void)
 	req(RREQ_PTT, 0);
 	run(500);
 	CHECK(sm.view.state == RS_IDLE && far_heard.starts == 1);
-	CHECK(far_heard.call.algid == P25_ALGID_AES256 && far_heard.call.kid == 7 && far_heard.call.decrypt && far_heard.voice >= 45);
+	CHECK(far_heard.call.algid == alg && far_heard.call.kid == 7 && far_heard.call.decrypt && far_heard.voice >= 45);
 	// ... and one without it hears an encrypted call and none of its voice
 	far_key = NULL;
 	far_begin(0x2A0, 1002, false, 201);
@@ -8237,7 +8440,7 @@ static void test_p25_aes(void)
 	run(1000);
 	req(RREQ_PTT, 0);
 	run(500);
-	CHECK(far_heard.starts == 0 && far_heard.voice == 0 && far_heard.call.algid != P25_ALGID_AES256);	// not even played
+	CHECK(far_heard.starts == 0 && far_heard.voice == 0 && far_heard.call.algid != alg);	// not even played
 
 	// The key is not in the keyring: no call plays, and PTT is refused rather than sent in the clear
 	kv_t3_clear();
@@ -8251,8 +8454,17 @@ static void test_p25_aes(void)
 	req(RREQ_PTT, 0);
 	run(100);
 	far_key = NULL;
+	far_alg = P25_ALGID_AES256;
 	far_stop();
 	aud.feed = false;
+}
+
+static void test_p25_aes(void)
+{
+	p25_encrypted(P25_ALGID_AES256, AES256_KEY_BYTES);
+#if CONFIG_P25_ADP
+	p25_encrypted(P25_ALGID_ADP, P25_ADP_KEY_BYTES);	// ARC4-40 the same way
+#endif
 }
 #endif
 
@@ -9648,6 +9860,7 @@ static void test_p25(void)
 #endif
 #endif
 	test_p25_tx();
+	test_p25_talkaround();
 	test_p25_denied();
 	test_p25_leave();
 	test_p25_vfo();
@@ -11164,6 +11377,7 @@ static void test_nxdn_scrambler(void)
 #if CONFIG_NXDN_SCRAMBLER
 	const uint8_t key4[] = { CODEPLUG_SYSTEM_NONE, NXDN_CIPHER_SCRAMBLE, 4, 0, 0, 0x34, 0x12 };
 	const uint8_t key7[] = { CODEPLUG_SYSTEM_NONE, NXDN_CIPHER_SCRAMBLE, 7, 0, 0, 0x10, 0x32 };
+	const uint8_t key8[] = { CODEPLUG_SYSTEM_NONE, NXDN_CIPHER_SCRAMBLE, 8, 0, 0, 0x2B, 0x1A };
 	kv_t3_clear();
 	kv_t3_set(CODEPLUG_KEY_TRAFFIC, key4, sizeof key4);
 	kv_t3_set(CODEPLUG_KEY_TRAFFIC + 1, key7, sizeof key7);
@@ -11183,6 +11397,18 @@ static void test_nxdn_scrambler(void)
 		nfar_tx = true;
 		run(1100);
 		CHECK((sm.view.nxdn.flags & (RADIO_NXDN_ENC | RADIO_NXDN_PLAYED)) == (RADIO_NXDN_ENC | RADIO_NXDN_PLAYED));
+		CHECK(sm.view.nxdn.enc_scramble && sm.view.nxdn.tx_scramble_ready && !sm.view.nxdn.tx_aes_ready);
+		// The channel stays tuned while the keyring changes during a call
+		kv_t3_clear();
+		run(450);
+		CHECK(!sm.view.nxdn.tx_scramble_ready);
+		CHECK((sm.view.nxdn.flags & (RADIO_NXDN_ENC | RADIO_NXDN_PLAYED)) == RADIO_NXDN_ENC);
+		kv_t3_set(CODEPLUG_KEY_TRAFFIC, key4, sizeof key4);
+		run(450);
+		CHECK((sm.view.nxdn.flags & (RADIO_NXDN_ENC | RADIO_NXDN_PLAYED)) == RADIO_NXDN_ENC);
+		kv_t3_set(CODEPLUG_KEY_TRAFFIC + 1, key7, sizeof key7);
+		run(450);
+		CHECK((sm.view.nxdn.flags & (RADIO_NXDN_ENC | RADIO_NXDN_PLAYED)) == (RADIO_NXDN_ENC | RADIO_NXDN_PLAYED));
 		nxdn_engine_tx_stop(&nfar);
 		run(550);
 #if CONFIG_DMR_REPLAY
@@ -11194,8 +11420,16 @@ static void test_nxdn_scrambler(void)
 		nfar_tx = true;
 		run(1100);
 		CHECK((sm.view.nxdn.flags & (RADIO_NXDN_ENC | RADIO_NXDN_PLAYED)) == RADIO_NXDN_ENC);
+		// A call that started without the key recovers in place too
+		kv_t3_set(CODEPLUG_KEY_TRAFFIC + 2, key8, sizeof key8);
+		run(450);
+		CHECK((sm.view.nxdn.flags & (RADIO_NXDN_ENC | RADIO_NXDN_PLAYED)) == (RADIO_NXDN_ENC | RADIO_NXDN_PLAYED));
 		nxdn_engine_tx_stop(&nfar);
 		run(550);
+		kv_t3_clear();
+		kv_t3_set(CODEPLUG_KEY_TRAFFIC, key4, sizeof key4);
+		kv_t3_set(CODEPLUG_KEY_TRAFFIC + 1, key7, sizeof key7);
+		run(100);
 		nfar_scramble_tx = false;
 		nfar_begin(rate != 0, 1, 2001, false, 20);
 		req(RREQ_PTT, 1);
@@ -14536,6 +14770,7 @@ int main(int argc, char **argv)
 #endif
 	test_persist();
 	test_channel_step();
+	test_talkaround();
 	test_vfo_step_auto();
 	test_squelch();
 	test_fm_squelch_level_one_margin();

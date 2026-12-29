@@ -17,7 +17,6 @@
 #include "codeplug/codeplug.h"
 #include "codeplug/codeplug_modes.h"
 #include "radio/radio_am.h"
-#include "radio/radio_bands.h"
 #if CONFIG_NXDN
 #include "codeplug/codeplug_records.h"
 #endif
@@ -121,12 +120,13 @@ static bool find_code(int32_t code, uint16_t first, ui_dual_ref_t *r)
 // False: none, or its channel is gone
 static bool b_last(void)
 {
-	if (b_known)
+	if (b_known && ui_svc_dual_ok(&ref[1]))
 		return true;
+	b_known = false;	// N2UGS: none, or it can't be watched (now a trunked channel): kept, it would refuse every start
 	int32_t code = ui_svc_setting_get(UI_SET_DUAL_B);
 	if (code & UI_DUAL_B_SEL)
 		return false;	// the code is A's (a watch with B selected that didn't come back)
-	return b_known = find_code(code & UI_DUAL_CODE, ui_view()->zone_index, &ref[1]);
+	return b_known = find_code(code & UI_DUAL_CODE, ui_view()->zone_index, &ref[1]) && ui_svc_dual_ok(&ref[1]);
 }
 
 static int32_t pane_code(uint8_t i)
@@ -488,7 +488,6 @@ static void watch_on(ui_dual_t *d)
 static bool b_default(const ui_dual_ref_t *a, ui_dual_ref_t *out)
 {
 	static zone_t z;	// static: not on the UI task's stack
-	static channel_t ch;
 	uint16_t n = codeplug_zone_count();
 	uint16_t first = a->vfo ? ui_view()->zone_index : a->zone;
 	for (uint16_t k = 0; k < n; k++) {
@@ -498,7 +497,7 @@ static bool b_default(const ui_dual_ref_t *a, ui_dual_ref_t *out)
 		uint16_t start = k == 0 && !a->vfo ? (uint16_t)(a->pos + 1u) : 0;
 		for (uint16_t j = 0; j < z.count && j < CODEPLUG_ZONE_MAX; j++) {
 			ui_dual_ref_t r = { false, zi, (uint16_t)((start + j) % z.count) };
-			if (!ref_same(&r, a) && codeplug_channel(z.channels[r.pos], &ch)) {
+			if (!ref_same(&r, a) && ui_svc_dual_ok(&r)) {
 				*out = r;
 				return true;
 			}
@@ -520,7 +519,7 @@ bool ui_dual_start(const ui_dual_ref_t *b)
 	ref_here(ui_view(), &ref[0]);
 	ref[1] = *b;
 	// The last B is where the radio is now (moved there since): the last A takes its place, else the next channel
-	if (ref_same(&ref[0], &ref[1]) && a_known && !ref_same(&keep[0], &ref[0]))
+	if (ref_same(&ref[0], &ref[1]) && a_known && !ref_same(&keep[0], &ref[0]) && ui_svc_dual_ok(&keep[0]))
 		ref[1] = keep[0];
 	else if (ref_same(&ref[0], &ref[1]) && !b_default(&ref[0], &ref[1]))
 		ref[1] = ref[0];
@@ -712,10 +711,11 @@ static void step_selected(int dir)
 	ui_dual_ref_t next = *r;
 	for (uint16_t n = 0; n < z.count; n++) {
 		next.pos = (uint16_t)((next.pos + z.count + dir) % z.count);
-		if (!ref_same(&next, &ref[!d->sel]))
+		// The other pane's channel and one that can't be watched (trunked) are passed over
+		if (ref_same(&next, r) || (!ref_same(&next, &ref[!d->sel]) && ui_svc_dual_ok(&next)))
 			break;
 	}
-	if (ref_same(&next, r)) {	// the zone's only other channel is the other pane's
+	if (ref_same(&next, r)) {	// the zone's only other channel to watch is the other pane's
 		ui_toast(d->sel ? TR(DUAL_TOAST_A_HAS_OTHER_CHANNEL, TEXT_ALT_OPEN "No other channel here: A has it"
 				     TEXT_ALT_NEXT "A has the other channel" TEXT_ALT_CLOSE) :
 				  TR(DUAL_TOAST_B_HAS_OTHER_CHANNEL, TEXT_ALT_OPEN "No other channel here: B has it"
@@ -784,14 +784,8 @@ void ui_dual_ab_key(void)
 }
 
 // The zone keys while it runs: the selected channel goes to the next or previous zone (from the VFO, the zone the
-// radio was last on), on its first channel that isn't the other one. A zone with no such channel is passed over
-// N2UGS: the radio can use this channel now (radio_channel_usable): the zone step passes over the rest
-static bool pos_usable(uint16_t number)
-{
-	static channel_t ch;	// static: not on the UI task's stack
-	return codeplug_channel(number, &ch) && radio_channel_usable(&ch);
-}
-
+// radio was last on), on its first channel that can be watched and isn't the other one. A zone with no such channel is
+// passed over
 static void zone_to(uint16_t zi, int dir)
 {
 	ui_dual_t *d = dual();
@@ -802,7 +796,7 @@ static void zone_to(uint16_t zi, int dir)
 		if (!codeplug_zone(zi, &z))
 			continue;
 		ui_dual_ref_t r = { false, zi, 0 };
-		while (r.pos < z.count && (ref_same(&r, &ref[!d->sel]) || !pos_usable(z.channels[r.pos])))
+		while (r.pos < z.count && (ref_same(&r, &ref[!d->sel]) || !ui_svc_dual_ok(&r)))
 			r.pos++;
 		if (r.pos >= z.count)
 			continue;
@@ -959,8 +953,13 @@ static bool watch_again(ui_dual_t *d, const radio_view_t *v)
 			ui_toast(t ? TR(DUAL_TOAST_TALKING_ON_B, "Talking on B") :
 				TR(DUAL_TOAST_TALKING_ON_A, "Talking on A"));
 		} else {
-			ui_dual_ref_t old = ref[d->sel];
-			ref_here(v, &ref[d->sel]);
+			ui_dual_ref_t old = ref[d->sel], here;
+			ref_here(v, &here);
+			if (!ui_svc_dual_ok(&here)) {
+				watch_lost(d, v);	// N2UGS: on a trunked channel. The pair stays as it was for the next start
+				return false;
+			}
+			ref[d->sel] = here;
 			d->back_to = UI_DUAL_NONE;
 			pane_changed(d->sel, &old);
 		}

@@ -44,6 +44,7 @@ WEAK bool ui_svc_vfo_sfr(uint8_t a) { (void)a; return false; }
 WEAK bool ui_svc_mode(uint8_t mode) { (void)mode; return false; }
 WEAK bool ui_svc_vfo_mode(uint8_t mode, uint8_t variant) { (void)mode; (void)variant; return false; }
 WEAK bool ui_svc_vfo_aes(uint8_t mode, int32_t kid) { (void)mode; (void)kid; return false; }
+WEAK uint8_t ui_svc_talkaround(const radio_view_t *v, bool on) { (void)v; (void)on; return RADIO_TALKAROUND_BUSY; }
 WEAK uint8_t ui_svc_vfo_copy(const radio_view_t *v) { (void)v; return VFO_COPY_NO_VFO; }
 WEAK bool ui_svc_hear_all(bool on) { (void)on; return false; }
 WEAK bool ui_svc_privacy(bool on) { (void)on; return false; }
@@ -74,7 +75,7 @@ WEAK bool ui_svc_scan(bool on) { (void)on; return false; }
 WEAK const char *ui_svc_scan_list_name(uint8_t list) { (void)list; return ""; }
 WEAK void ui_svc_scan_zone_only(bool zone_only) { (void)zone_only; }
 WEAK uint8_t ui_svc_scan_list_for(uint16_t channel) { (void)channel; return 0; }
-WEAK uint8_t ui_svc_w2_scan_show(void) { return 0; }
+WEAK uint8_t ui_svc_w2_scan_show(void) { return UI_SCAN_SHOW_DEFAULT; }
 WEAK bool ui_svc_roam(uint8_t cmd) { (void)cmd; return false; }
 #if CONFIG_DMR_TRUNK
 WEAK int ui_svc_t3_channel(uint16_t num, const channel_t *ch, bool *usable) { (void)num; (void)ch; (void)usable; return -1; }
@@ -85,6 +86,7 @@ WEAK bool ui_svc_t3_cli(uint32_t gw, char *out, size_t len) { (void)gw; (void)ou
 #endif
 WEAK bool ui_svc_scan_skip(void) { return false; }
 WEAK bool ui_svc_dual(const ui_dual_ref_t ref[2], uint8_t sel) { (void)ref; (void)sel; return false; }
+WEAK bool ui_svc_dual_ok(const ui_dual_ref_t *ref) { (void)ref; return false; }
 WEAK bool ui_svc_dual_get(ui_dual_ref_t ref[2], uint8_t *sel) { (void)ref; (void)sel; return false; }
 WEAK bool ui_svc_vfo_get(uint8_t index, channel_t *out) { (void)index; (void)out; return false; }
 WEAK uint8_t ui_svc_receivers(void) { return 1; }

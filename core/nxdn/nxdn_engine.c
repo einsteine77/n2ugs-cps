@@ -60,9 +60,7 @@ static void rx_fields(nxdn_engine_t *e, const nxdn_call_t *c, bool start)
 	bool readable = clear(c);
 #if CONFIG_NXDN_SCRAMBLER
 	if (!e->cfg.trunk && c->have_vcall && c->vcall.cipher == NXDN_CIPHER_SCRAMBLE && !c->iv) {
-		if (start || !e->view.rx.have_vcall || c->vcall.cipher != e->view.rx.vcall.cipher ||
-		    c->vcall.key_id != e->view.rx.vcall.key_id)
-			e->rx.scramble_key = scramble_key(e, c->vcall.key_id);
+		e->rx.scramble_key = scramble_key(e, c->vcall.key_id);
 		readable = e->rx.scramble_key != 0;
 	} else
 		e->rx.scramble_key = 0;
@@ -198,6 +196,17 @@ static void fix_dst(nxdn_engine_cfg_t *c)
 	}
 }
 
+// W2WFP (w2wfp.md 22): a late entry plays before its VCALL is in, as clear voice. Not on a scrambler channel (N2UGS):
+// what is heard there is scrambled, noise until the call's key is known
+static bool plays_unread(const nxdn_engine_cfg_t *c)
+{
+#if CONFIG_NXDN_SCRAMBLER
+	if (c->scramble_tx)
+		return false;
+#endif
+	return c->rx_gid == 0;
+}
+
 bool nxdn_engine_begin(nxdn_engine_t *e, const hal_air_t *air, const nxdn_engine_cfg_t *cfg,
 		       const nxdn_engine_hooks_t *hooks, void *ctx)
 {
@@ -213,7 +222,7 @@ bool nxdn_engine_begin(nxdn_engine_t *e, const hal_air_t *air, const nxdn_engine
 #if CONFIG_AIR_AES
 	nxdn_call_rx_set_key(&e->rx, cfg->aes_key, cfg->aes_kid);
 #endif
-	e->rx.fast = cfg->rx_gid == 0;	// W2WFP (w2wfp.md 22)
+	e->rx.fast = plays_unread(cfg);
 	return air_session_open(&e->session, air, e->mode, &e->rx.rx, e->frame, e->soft, NXDN_FRAME_SYMS, &ops, e);
 }
 
@@ -238,7 +247,7 @@ void nxdn_engine_set(nxdn_engine_t *e, const nxdn_engine_cfg_t *cfg)
 #if CONFIG_AIR_AES
 	nxdn_call_rx_set_key(&e->rx, cfg->aes_key, cfg->aes_kid);
 #endif
-	e->rx.fast = cfg->rx_gid == 0;	// W2WFP (w2wfp.md 22)
+	e->rx.fast = plays_unread(cfg);
 	e->recheck = true;
 }
 
@@ -264,7 +273,7 @@ bool nxdn_engine_tx_prepare(nxdn_engine_t *e)
 			uint8_t silence[NXDN_EHR_BYTES];
 
 			memcpy(silence, e->cfg.silence, sizeof silence);
-			if (e->cfg.trunk || !nxdn_scramble_vch(key, 0, 0, silence))
+			if (e->cfg.trunk || !nxdn_scramble_vch(key, 0, 0, silence, false))
 				return false;
 #if CONFIG_AIR_AES
 			if (e->cfg.aes_tx)

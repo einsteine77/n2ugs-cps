@@ -135,7 +135,7 @@ continuation keeps the reserved bytes and the header length as it found them.
 | 0x7D12 | Scan lists (W2WFP) | record list | 0x7D12-0x7D21: scan list n: its channels, priority channels, revert channel and timing ([w2wfp.md](w2wfp.md) 18.2) | none | read in every build |
 | 0x7D22 | Zone scan map (W2WFP, retired) | record | The old per-zone list map; no longer read, removed by the editor's next write | none | none |
 | 0x7D23 | Scan resume (W2WFP) | uint | Seconds after transmit before a paused scan resumes, 0-60; 0 = PTT ends the scan, absent = 5 | `radio_w2_t.scan_resume_s` (RAM) | read in every build |
-| 0x7D24 | Scan display (W2WFP) | enum | 0 static (the start channel), 1 each channel | `w2_ui_keys_t.scan_show` (RAM) | read in every build |
+| 0x7D24 | Scan display (W2WFP) | enum | 0 static (the start channel), 1 each channel; absent = 1 | `w2_ui_keys_t.scan_show` (RAM) | read in every build |
 | 0x7D25 | Contact modes (W2WFP) | record | Contact n's mode in bits 2(n-1)..+1: 0 any, 1 DMR, 2 NXDN, 3 P25 | none | read in every build |
 | 0x7D26 | NXDN alias (W2WFP) | string | The alias sent with our NXDN calls, Kenwood format, up to 14 printable ASCII characters | none | NXDN in the build (`CONFIG_NXDN`) |
 | 0x7D27 | NXDN talk confirmation (W2WFP) | enum | 0 off, else on (2, once "screen and tone", is on); absent = on | `radio_w2_t.talk_confirm` (RAM) | `CONFIG_NXDN` |

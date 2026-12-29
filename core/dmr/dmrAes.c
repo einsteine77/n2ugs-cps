@@ -5,6 +5,7 @@
 #if CONFIG_AIR_AES && CONFIG_DMR_PRIVACY	// the whole file
 #include "dmrAes.h"
 #include "crypto/aes256.h"
+#include "crypto/arc4.h"
 #include "dmr/ambe/ambeFec.h"
 
 #include <string.h>
@@ -43,31 +44,11 @@ uint32_t dmrVoiceCipherNextMi(uint8_t alg, uint32_t mi)
 // Drop 256 bytes, then use seven per AMBE frame, including erased or silent frames.
 static void arc4_generate(dmr_aes_t *a)
 {
-	uint8_t state[256], seed[DMR_ARC4_KEY_BYTES + 4];
+	uint8_t seed[DMR_ARC4_KEY_BYTES + 4];
 	memcpy(seed, a->key, DMR_ARC4_KEY_BYTES);
 	for (unsigned i = 0; i < 4; i++)
 		seed[DMR_ARC4_KEY_BYTES + i] = (uint8_t)(a->mi >> (24 - 8 * i));
-	for (unsigned i = 0; i < sizeof state; i++)
-		state[i] = (uint8_t)i;
-	uint8_t j = 0;
-	for (unsigned i = 0; i < sizeof state; i++) {
-		uint8_t x = state[i];
-		j = (uint8_t)(j + x + seed[i % sizeof seed]);
-		state[i] = state[j];
-		state[j] = x;
-	}
-	j = 0;
-	for (unsigned n = 0; n < 256 + DMR_AES_SF_BYTES; n++) {
-		uint8_t i = (uint8_t)(n + 1);
-		uint8_t x = state[i];
-		j = (uint8_t)(j + x);
-		uint8_t y = state[j];
-		state[i] = y;
-		state[j] = x;
-		if (n >= 256)
-			a->ks[n - 256] = state[(uint8_t)(x + y)];
-	}
-	wipe(state, sizeof state);
+	arc4_drop256(seed, sizeof seed, 0, a->ks, DMR_AES_SF_BYTES);
 	wipe(seed, sizeof seed);
 }
 

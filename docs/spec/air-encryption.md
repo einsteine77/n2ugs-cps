@@ -30,7 +30,7 @@ modes). Not checked against another maker's radio on air: section 6 lists what t
 
 | Field | Value |
 |---|---|
-| Algorithm id | `0x84` (AES-256) or `0x81` (DES-OFB), in the header (HDU) and in every LDU2's encryption sync |
+| Algorithm id | `0x84` (AES-256), `0x81` (DES-OFB) or `0xAA` (ARC4-40), in the header (HDU) and in every LDU2's encryption sync |
 | Key id | 16 bits, in the same places |
 | Message indicator | 72 bits on air: the first 64 are the cipher's, the last 8 are sent as 0 (and ignored on receive). The HDU carries the first superframe's; each LDU2 carries the **next** superframe's |
 | Next indicator | The LFSR x^64 + x^62 + x^46 + x^38 + x^27 + x^15 + 1 shifted 64 times: what an LDU2 sends, and what a receiver steps to when an LDU2's encryption sync is lost |
@@ -84,6 +84,30 @@ unchanged. Changing the NAC or destination on the radio preserves the CPS select
 Host vectors compare voice frames before and after the low-speed-data intervals in both LDUs against OpenSSL
 DES-OFB. Loopback tests exercise encrypted RX and TX across superframes, matching key IDs and disabled builds.
 Over-the-air interoperability with a second radio is unverified.
+
+### 2.6 Legacy ARC4-40 (`CONFIG_P25_ADP`)
+
+A conventional P25 Phase 1 memory channel in the CPS can use ARC4 with a five-octet traffic key of algorithm `0xAA`
+(Motorola calls it ADP). It is for interoperability: a 40-bit key can be found by trying them all, so it keeps casual
+listeners out and no more. The code is `core/p25/p25_adp.h` over `core/crypto/arc4.h`, ported from lyra XE1POC's
+firmware. DMR's Enhanced Privacy uses the same ARC4 function.
+
+| Item | Rule |
+|---|---|
+| Seed | the 5 key octets, then the first 8 octets of the message indicator |
+| Skipped | the first 256 octets of the stream, then 11 (the interval before the first voice frame) |
+| LDU1 | the next 101 octets: voice frames 1-8, two low speed data octets, voice frame 9 |
+| LDU2 | the 101 octets after those, the same way |
+| Next indicator | as in 2.1 |
+| Low speed data | covered by the keystream. Ours sends the encryption of zeros; no caller's name is read from such a call or sent in one ([p25.md](p25.md) 4.1) |
+
+Byte 5 of the channel's parameter block has bits 0 and 2 set. As with DES-OFB, a missing key or a build without the
+switch refuses PTT, and older firmware reads the block as AES-256 with no such key, so it refuses too. The call line says
+`ARC4`. Trunked channels have no key setting: an encrypted call there is shown, not played.
+
+`p25EngineTestAdp` compares both LDUs, low speed data included, with ARC4 vectors made outside this code, and checks a
+loopback, late entry, a key of another algorithm with the same ID, and PTT without a key. Over-the-air interoperability
+with a second radio is unverified.
 
 ## 3. NXDN (`CODEPLUG_KIND_NXDN`)
 

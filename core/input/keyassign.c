@@ -27,6 +27,7 @@ static const uint8_t fn_action[KEYFN_COUNT] = {
 	[KEYFN_BRIGHT_DARK] = ACT_BRIGHT_DARK,
 	[KEYFN_APRS_MAP] = ACT_APRS_MAP,
 	[KEYFN_WIRESX] = ACT_WIRESX,
+	[KEYFN_TALKAROUND] = ACT_TALKAROUND,
 };
 
 bool keyassign_allowed(uint8_t fn, bool hold)

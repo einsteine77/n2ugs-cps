@@ -3260,8 +3260,8 @@ static void ced_build(void)
 		if (r == CE_AES && (!CONFIG_AIR_AES || into || !(p25 || nxdn)))
 			continue;
 #if CONFIG_P25
-		// DES-OFB is provisioned in the CPS and preserved during edits on the radio.
-		if (r == CE_AES && p25 && ced_air.p25.des)
+		// DES-OFB and ARC4 are provisioned in the CPS and preserved during edits on the radio.
+		if (r == CE_AES && p25 && (ced_air.p25.des || ced_air.p25.adp))
 			continue;
 #endif
 		if (r == CE_NXDN_SCRAMBLER) {
@@ -8601,6 +8601,7 @@ static const int16_t v_keyfn_press[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_MONITO
 #if CONFIG_YSF
 					 KEYFN_WIRESX,
 #endif
+					 KEYFN_TALKAROUND,
 };
 static const tr_id_t n_keyfn_press[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN_VALUE_NOTHING, "Nothing"),
 	TRN(KEYFN_VALUE_MONITOR, "Monitor"), TRN(KEYFN_VALUE_TALK_TARGET, "Talk target"),
@@ -8636,6 +8637,7 @@ static const tr_id_t n_keyfn_press[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYF
 #if CONFIG_YSF
 					     TRX(YSF_WX_TITLE, "WIRES-X"),
 #endif
+					     TRN(KEYFN_VALUE_TALKAROUND, "Talkaround"),
 };
 static const int16_t v_keyfn_hold[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_TALK_TARGET, KEYFN_POWER, KEYFN_ZONE_UP,
 					KEYFN_ZONE_DOWN, KEYFN_SCAN,
@@ -8665,6 +8667,7 @@ static const int16_t v_keyfn_hold[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_TALK_TA
 #if CONFIG_YSF
 					KEYFN_WIRESX,
 #endif
+					KEYFN_TALKAROUND,
 };
 static const tr_id_t n_keyfn_hold[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN_VALUE_NOTHING, "Nothing"),
 	TRN(KEYFN_VALUE_TALK_TARGET, "Talk target"), TRN(KEYFN_VALUE_POWER_LEVEL, "Power level"),
@@ -8699,6 +8702,7 @@ static const tr_id_t n_keyfn_hold[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN
 #if CONFIG_YSF
 					     TRX(YSF_WX_TITLE, "WIRES-X"),
 #endif
+					     TRN(KEYFN_VALUE_TALKAROUND, "Talkaround"),
 };
 #endif
 static const int16_t v_updown[] = { 0, 1, 2 };

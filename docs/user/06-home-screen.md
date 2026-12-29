@@ -12,10 +12,10 @@ is OK.
 
 | Region | Shows |
 |---|---|
-| Status line | Left: the state (IDLE, RX, TX, or NO TX when a transmission is refused; RX whenever the squelch is open, monitor included), the mode (DMR or FM; "P25T" on a P25 trunked channel, "P25 P2" while it is on [Phase 2](07-channels-zones-vfo.md#p25-phase-2-receive-only-experimental)), SCAN or MON when scan or monitor is on, and IP while USB is a network adapter, with an up and a down arrow after it once the computer has connected to it. Right: "L" when the keys are locked, "M" and a number for unread messages, the signal bars, the battery icon and the battery percentage. On a color screen the line is filled with the highlight color, its text black (Settings > Display > Filled status bar) |
+| Status line | Left: the state (IDLE, RX, TX, or NO TX when a transmission is refused; RX whenever the squelch is open, monitor included), the mode (DMR or FM; "P25T" on a P25 trunked channel, "P25 P2" while it is on [Phase 2](07-channels-zones-vfo.md#p25-phase-2-receive-only-experimental)), SCAN or MON when scan or monitor is on, TA while [talkaround](07-channels-zones-vfo.md#talkaround) is on, and IP while USB is a network adapter, with an up and a down arrow after it once the computer has connected to it. Right: "L" when the keys are locked, "M" and a number for unread messages, the signal bars, the battery icon and the battery percentage. On a color screen the line is filled with the highlight color, its text black (Settings > Display > Filled status bar) |
 | Place | The zone name and the channel's position in the zone ("3/16"). In the VFO: "VFO" |
 | Channel | The channel number and name, as large as they fit. In the VFO: the frequency |
-| Talk target | An arrow and where **PTT** goes. DMR: a talkgroup or person, as "TG 91 World"; a name too long to fit is cut ("TG 201 Main O…") before it is dropped. FM: the transmit frequency. During the reply window: a return arrow in a filled box, and a countdown. To read the talkgroup's name first ("World TG 91"), turn on **Settings > Display > Talkgroup name first**, or give a side key **TG name / number** (Settings > Keys) |
+| Talk target | An arrow and where **PTT** goes. DMR: a talkgroup or person, as "TG 91 World"; a name too long to fit scrolls past twice, then is cut ("TG 201 Main O…") before it is dropped. FM: the transmit frequency. During the reply window: a return arrow in a filled box, and a countdown. To read the talkgroup's name first ("World TG 91"), turn on **Settings > Display > Talkgroup name first**, or give a side key **TG name / number** (Settings > Keys) |
 | Chips | DMR: timeslot, color code, "Rpt" on a repeater channel, power (the signal bars show when the repeater is heard). FM: tone, bandwidth, power, squelch level. P25: power and NAC; on a channel set to receive every NAC (F7E), the NAC actually heard instead (a call's, kept after the call, or a trunked channel's control channel), F7E until one is heard. A running trunked channel (P25, NXDN or DMR Tier III) ends the row with where its receiver really is: the control channel in use ("851.0125"), or during a call "VC" and the voice channel ("VC 851.5375"), when the row has room |
 | Activity | Idle: the last station heard and how long ago, or "No calls heard yet". A setting the radio needs before it can transmit comes first, in the warning color ("Set: Board revision", or "Restart to apply"), with the hint row saying where to set it. Receiving or transmitting: see below |
 | Hint row | What the nearest keys do now |
@@ -64,6 +64,9 @@ During a DMR call, Home shows the caller:
 
 <img src="../ux/screens/160x120i5/rx_group.png" width="200" alt="Receiving a group call">
 <img src="../ux/screens/160x120i5/rx_private.png" width="200" alt="Receiving a private call">
+
+A name or alias too long for its line scrolls: it waits a moment at the start, moves along to the end, and starts again
+until the call ends. The last caller's name on the idle screen scrolls twice, then stays still, shortened.
 
 A call that the radio hears but doesn't play shows why. The reasons are "Other TG: not played" (a talkgroup you don't
 listen to), "Encrypted: not played" and "No codec: voice off". Hold **Monitor** to hear a call on another talkgroup.

@@ -1490,6 +1490,7 @@ static void t3_follow(radio_sm_t *sm);
 static void load_channel(radio_sm_t *sm, const channel_t *ch)
 {
 	sm->view.ch = *ch;
+	sm->view.talkaround = false;
 	sm->view.ch.name[CODEPLUG_NAME_LEN] = '\0';
 #if !CONFIG_SUBTONE
 	sm->view.ch.rx_tone = sm->view.ch.tx_tone = (subtone_t){ TONE_NONE, 0 };	// built without CTCSS / DCS
@@ -1581,8 +1582,10 @@ static void vfo_set_hz(radio_sm_t *sm, uint32_t hz)
 	if (sm->view.vfo) {
 		if (board_nfm_rx_only(sm->view.ch.rx_hz))
 			sm->view.ch.rx_only = sm->vfo_ch.rx_only;
+		sm->view.talkaround = false;	// it was for the frequency before
 		sm->view.ch.rx_hz = hz;
 		sm->view.ch.tx_hz = tx;
+		sm->view.ch.dmo = sm->vfo_ch.dmo;
 	}
 }
 
@@ -1597,6 +1600,7 @@ static void load_vfo(radio_sm_t *sm)
 	t3_off(sm);
 #endif
 	sm->activity_reset = true;
+	sm->view.talkaround = false;
 	sm->view.ch = sm->vfo_ch;
 	sm->view.vfo = true;
 #if RADIO_MDC_RX
@@ -3832,7 +3836,8 @@ static void data_tick(radio_sm_t *sm, uint32_t now_ms)
 		.canTransmit = data_can_send(sm),
 	};
 	uint32_t h = 2166136261u;	// FNV-1a of what a registration is for
-	uint32_t vals[] = { ch->rx_hz, ch->tx_hz, sm->view.dmr.ts, sm->view.dmr.cc };
+	// Talkaround is the same registration: turning it on or off sends nothing by itself
+	uint32_t vals[] = { ch->rx_hz, sm->view.talkaround ? sm->ta_tx_hz : ch->tx_hz, sm->view.dmr.ts, sm->view.dmr.cc };
 #if CONFIG_DMR_TRUNK
 	if (sm->t3_on) {
 		// A trunked system: the call's talkgroup; one registration for the system, whichever channel it is on
@@ -6782,7 +6787,7 @@ static uint8_t roam_blocked(const radio_sm_t *sm, uint32_t now_ms)
 	if (now_ms - sm->roam_quiet_ms < ROAM_QUIET_MS) {
 		return RROAM_BLOCK_QUIET;
 	}
-	if (sm->view.temporary || sm->manual || sm->hear_all_latch || sm->view.monitor) {
+	if (sm->view.temporary || sm->view.talkaround || sm->manual || sm->hear_all_latch || sm->view.monitor) {
 		return RROAM_BLOCK_OVERRIDE;
 	}
 #if CONFIG_DMR_EMERGENCY
@@ -11037,6 +11042,49 @@ static void channel_burst(radio_sm_t *sm, uint32_t now_ms)
 }
 #endif
 
+radio_talkaround_t radio_talkaround_check(const radio_view_t *v)
+{
+	const channel_t *ch = &v->ch;
+	if (v->state == RS_TX || v->state == RS_TX_DENIED || v->scan != 0 || v->hotspot) {
+		return RADIO_TALKAROUND_BUSY;
+	}
+	if (codeplug_kind_trunked(ch->kind)) {
+		return RADIO_TALKAROUND_TRUNKED;
+	}
+#if CONFIG_DMR_TRUNK
+	if (v->t3.sys != 0) {
+		return RADIO_TALKAROUND_TRUNKED;	// its fallback channel too: the radio still looks for the system
+	}
+#endif
+#if CONFIG_NXDN
+	if (ch->mode == RADIO_MODE_NXDN && radio_nxdn_trunked()) {
+		return RADIO_TALKAROUND_TRUNKED;
+	}
+#endif
+	if (ch->rx_only || v->am || v->bcast) {
+		return RADIO_TALKAROUND_RX_ONLY;
+	}
+	return ch->tx_hz == 0 || ch->tx_hz == ch->rx_hz || ch->dmo ? RADIO_TALKAROUND_SIMPLEX : RADIO_TALKAROUND_OK;
+}
+
+// Talkaround on or off. The view's channel is what every mode keys on, so its transmit frequency and direct mode are
+// all it takes; tune() sets the digital engines up again (DMR direct sync, P25 status symbols)
+static void talkaround_set(radio_sm_t *sm, bool on, uint32_t now_ms)
+{
+	if (on == sm->view.talkaround || (on && radio_talkaround_check(&sm->view) != RADIO_TALKAROUND_OK)) {
+		return;
+	}
+	if (on) {
+		sm->ta_tx_hz = sm->view.ch.tx_hz;
+		sm->ta_dmo = sm->view.ch.dmo;
+	}
+	sm->view.ch.tx_hz = on ? sm->view.ch.rx_hz : sm->ta_tx_hz;
+	sm->view.ch.dmo = on || sm->ta_dmo;
+	sm->view.talkaround = on;
+	tune(sm, now_ms);
+	changed(sm);
+}
+
 // A request that changes what the receiver is tuned to ends a scan first (it stays where it is)
 static bool retunes(uint8_t type)
 {
@@ -12133,6 +12181,9 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 	if (retunes(req->type)) {
 		scan_stop(sm, dual_running(sm), now_ms);	// dual watch: the change starts from the selected one
 	}
+	if (!busy && !sm->ptt && (req->type == RREQ_SCAN || req->type == RREQ_SCAN_VFO || req->type == RREQ_DUAL)) {
+		talkaround_set(sm, false, now_ms);	// a scan moves between channels: each transmits as it is stored
+	}
 #if CONFIG_SCAN && CONFIG_DUAL_WATCH
 	if (vfo_pick >= 0) {
 		vfo_use(sm, (uint8_t)vfo_pick);
@@ -12202,6 +12253,11 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 			leave_vfo(sm, now_ms);
 		}
 		break;
+	case RREQ_TALKAROUND:
+		if (!busy && !sm->ptt) {
+			talkaround_set(sm, req->arg != 0, now_ms);
+		}
+		break;
 	case RREQ_VFO_COPY:
 		if (!busy) {
 			vfo_copy(sm, now_ms);
@@ -12228,6 +12284,8 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 		}
 		sm->vfo_ch.tx_hz = tx;
 		sm->view.ch.tx_hz = tx;
+		sm->view.ch.dmo = sm->vfo_ch.dmo;
+		sm->view.talkaround = false;
 #if CONFIG_DMR
 		dmr_reconfigure_sfr(sm);
 #else

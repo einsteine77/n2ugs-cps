@@ -2030,7 +2030,7 @@ uint8_t ui_svc_w2_night_level(void)
 	return w2_night_level;
 }
 
-static uint8_t w2_scan_show;	// w2wfp.md 19: 0 static, 1 each channel
+static uint8_t w2_scan_show = UI_SCAN_SHOW_DEFAULT;	// w2wfp.md 19: 0 static, 1 each channel
 
 uint8_t ui_svc_w2_scan_show(void)
 {
@@ -2089,7 +2089,7 @@ static void w2_ui_keys(void)
 {
 	memset(w2_hide_tg, 0, sizeof w2_hide_tg);
 	(void)codeplug_kv_get(CODEPLUG_KEY_W2_HIDE_TG, w2_hide_tg, sizeof w2_hide_tg);	// shorter: the rest show it
-	w2_ui_keys_t k = { 0xFFu, 0xFFFFu, 0, 0, 0xFFu, 0, 0, 0,
+	w2_ui_keys_t k = { 0xFFu, 0xFFFFu, 0, 0, 0xFFu, 0, 0, UI_SCAN_SHOW_DEFAULT,
 #if CONFIG_W2_STYLES
 		W2_STYLE_DEFAULT, 0xFFu, 0, 0,
 #endif

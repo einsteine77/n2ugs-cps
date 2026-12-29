@@ -239,9 +239,9 @@ static void params_channel(const channel_t *ch, uint16_t number, uint32_t own_id
 		// us; a channel that calls a unit or everyone keeps only the last two
 		cfg->rx_nac = cc.conv.rx_nac;
 		cfg->tx_nac = cc.conv.tx_nac;
-		cfg->enc_tx = cc.conv.aes || cc.conv.des;
+		cfg->enc_tx = cc.conv.aes || cc.conv.des || cc.conv.adp;
 #if CONFIG_AIR_AES
-		cfg->enc_alg = cc.conv.des ? P25_ALGID_DES_OFB : P25_ALGID_AES256;
+		cfg->enc_alg = cc.conv.adp ? P25_ALGID_ADP : cc.conv.des ? P25_ALGID_DES_OFB : P25_ALGID_AES256;
 		cfg->enc_kid = cc.conv.kid;
 #endif
 		if (cc.conv.squelch == P25_SQUELCH_SELECTIVE)

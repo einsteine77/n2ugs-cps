@@ -160,7 +160,9 @@ A P25, NXDN or YSF channel (a stored one, or the VFO in that mode) can be either
 is one only where the board receives that mode at the channel's rate, never as a trunked channel, and a look there
 starts its engine, probes a carrier for up to 700 ms and holds for a call that plays. The air interface runs one engine
 at a time, so with two different air modes on the sides each hop stops one engine and starts the other. The UI
-refuses a trunked channel at once; a mode the board can't receive is refused by the radio core, and the watch doesn't
+refuses a trunked channel at once (`ui_svc_dual_ok`) and never offers one: it isn't picked as B, Up / Down and the zone
+keys pass over it, and a watch that ends because the radio went to one keeps the pair it had, so the next start works. A
+saved B that has become a trunked channel is dropped. A mode the board can't receive is refused by the radio core, and the watch doesn't
 start. The panes name the mode and show no tone or bandwidth for it, and don't show the caller of a P25, NXDN or YSF call.
 
 ### 2.2 A second receiver
@@ -485,6 +487,28 @@ ID heard in the reception in progress, `last_source` and `last_ms` the last one 
 | Channel change | The last ID is forgotten |
 
 The ID is 4 hex digits. There are no names for IDs yet. Untested on a radio.
+
+### 3.9 Talkaround (a side key function; N2UGS)
+
+`radio_req_talkaround(on)` (`RREQ_TALKAROUND`) makes the radio transmit on the frequency it receives, until it is turned
+off. The key function Talkaround (`KEYFN_TALKAROUND`, `ACT_TALKAROUND`; ui.md 3.1) sends it.
+
+| Item | Behavior |
+| --- | --- |
+| What changes | `view.ch.tx_hz` = `view.ch.rx_hz` and `view.ch.dmo` set, `view.talkaround` true; `tune()` sets the digital engine up again. DMR: direct sync, no wake-up of the repeater. P25: the status symbols say talkaround |
+| What stays | The receive frequency, the transmit tone or code, color code, timeslot, NAC, power. NXDN keeps the channel's frame type and D-STAR its call routing |
+| Not stored | It isn't one of the temporary changes (`view.temp`): Back doesn't undo it and saving the channel doesn't write it. The stored channel and the VFO's own split are untouched |
+| Turned off by | The key again, another channel, zone or VFO frequency, the VFO's TX frequency, a scan or dual watch starting, the channel read again (an edit, a saved change), a restart |
+| Refused (`radio_talkaround_check`) | Transmitting, a scan, dual watch or hotspot; a simplex or direct mode channel; a trunked channel; receive only, the air band and broadcast |
+| Limits | `tx_check` tests the frequency transmitted on, as always: an output outside the transmit bands is refused at PTT |
+| Roaming | Held off while it is on (`RROAM_BLOCK_OVERRIDE`) |
+| ARS | Turning it on or off is not a channel change: no registration is sent |
+| Copy to VFO | Copies what is in effect: the VFO gets the receive frequency as its transmit frequency |
+
+Home shows **TA** while it is on, in the place of a trunked channel's SITE (`UI_CC_TALKAROUND`), in every display style.
+
+Tests: `radioCoreTest` (test_talkaround, test_p25_talkaround), `roamTest`, `keyassignTest`, `uiFlowTest` ("talkaround").
+Untested on a radio.
 
 ## 4. Beeps (CONFIG_BEEP)
 

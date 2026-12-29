@@ -160,7 +160,8 @@ the same seed and key ID. A scrambled memory with a missing key refuses PTT.
 
 In CSV, use `NXDN 4800 Scrambler` or `NXDN 9600 Scrambler` and **NXDN Scrambler Key ID**. The export sets the base
 **RX Only** on scrambled rows for older editors and carries the transmit setting in **NXDN Scrambler TX**. The CSV
-omits the seed. The 15-bit option interoperates with basic voice scrambling and provides limited privacy.
+omits the seed. `NXDN Scrambler` without a rate keeps the channel's. Changing a scrambler key's ID moves the channels
+that use it to the new ID. The 15-bit option interoperates with basic voice scrambling and provides limited privacy.
 
 **YSF channel:** the editor does not offer YSF yet, so a YSF channel comes from the radio (the VFO) or a zone shared by another radio. Its settings on the radio:
 

@@ -35,6 +35,8 @@ CONFIG_RX_EXT_ON ?= y
 CONFIG_RSSI_GRAPH ?= y
 # Conventional P25 DES-OFB is available when both of its dependencies are enabled.
 CONFIG_P25_DES ?= $(if $(and $(filter y,$(CONFIG_P25)),$(filter y,$(CONFIG_AIR_AES))),y,n)
+# N2UGS: P25 ARC4-40 (ADP), the same way
+CONFIG_P25_ADP ?= $(if $(and $(filter y,$(CONFIG_P25)),$(filter y,$(CONFIG_AIR_AES))),y,n)
 CONFIG_NXDN_SCRAMBLER ?= $(CONFIG_NXDN)
 # N2UGS: P25 Phase 2 calls on trunked channels, receive only (experimental)
 CONFIG_P25_PHASE2 ?= $(CONFIG_P25_TRUNK)

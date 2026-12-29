@@ -1145,6 +1145,12 @@ static void test_block_list(void)
 	run(ROAM_QUIET_MS + 3000);
 	CHECK(RV->blocked == RROAM_BLOCK_OVERRIDE && RV->searches == 0 && on_ch() == 1);
 	req(RREQ_DMR_TARGET_CLEAR, 0);
+	// Talkaround: an override, and the search doesn't take the radio off it
+	req(RREQ_TALKAROUND, 1);
+	CHECK(sm.view.talkaround);
+	run(ROAM_QUIET_MS + 3000);
+	CHECK(RV->blocked == RROAM_BLOCK_OVERRIDE && RV->searches == 0 && on_ch() == 1 && sm.view.talkaround);
+	req(RREQ_TALKAROUND, 0);
 	// Hear all latched: an override
 	req(RREQ_DMR_HEAR_ALL, 1);
 	run(500);

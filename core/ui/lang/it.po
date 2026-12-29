@@ -342,6 +342,41 @@ msgctxt "WHY_VFO_NOT_IN_BUILD"
 msgid "VFO: not in this build"
 msgstr "VFO: non in questa build"
 
+#: core/ui/ui_app.c
+msgctxt "TALKAROUND_TOAST_ON"
+msgid "Talkaround on"
+msgstr "Diretto attivo"
+
+#: core/ui/ui_app.c
+msgctxt "TALKAROUND_TOAST_OFF"
+msgid "Talkaround off"
+msgstr "Diretto spento"
+
+#: core/ui/ui_app.c
+msgctxt "TALKAROUND_WHY_SIMPLEX"
+msgid "Already simplex"
+msgstr "Già simplex"
+
+#: core/ui/ui_app.c
+msgctxt "TALKAROUND_WHY_TRUNKED"
+msgid "No talkaround on trunking"
+msgstr "Niente diretto in trunking"
+
+#: core/ui/ui_app.c
+msgctxt "TALKAROUND_WHY_RX_ONLY"
+msgid "Receive only channel"
+msgstr "Canale solo RX"
+
+#: core/ui/ui_app.c
+msgctxt "TALKAROUND_WHY_SCANNING"
+msgid "Stop the scan first"
+msgstr "Ferma prima la scansione"
+
+#: core/ui/ui_app.c
+msgctxt "TALKAROUND_WHY_BUSY"
+msgid "Not while transmitting"
+msgstr "Non in trasmissione"
+
 #: core/ui/ui_app.c core/ui/ui_dual.c core/ui/ui_menus.c
 msgctxt "VFO_TOAST_BACK_TO_CHANNELS"
 msgid "Back to channels"
@@ -4496,6 +4531,11 @@ msgstr "Modalità chiara / scura"
 msgctxt "KEYFN_VALUE_APRS_MAP"
 msgid "APRS Map"
 msgstr "Mappa APRS"
+
+#: core/ui/ui_menus.c
+msgctxt "KEYFN_VALUE_TALKAROUND"
+msgid "Talkaround"
+msgstr "Diretto (TA)"
 
 #: core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "TITLE_EMERGENCY"

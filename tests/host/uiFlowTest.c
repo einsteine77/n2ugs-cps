@@ -245,6 +245,24 @@ static const flow_t flows[] = {
 	{ "stored P25 channel as FM: a new channel isn't asked", "chkind:3,p25 ok 5 ok down down ok", "up up up ok",
 	  "screen=channel writes=1 toast=Saved_as_channel_41", 4, true },
 #if CONFIG_P25_TRUNK
+	// N2UGS: a trunked channel can't be watched, and must not stop a watch of the others: it is not picked as B,
+	// Up passes over it, and a visit to it leaves the last pair (A 3, B 5) as it was, over a power off too
+	{ "11 dual watch: B is never a trunked channel", "chkind:4,p25t", "quick 7", "dual=1 sel=A pos=3 bpos=5", 2, false },
+	{ "11 dual watch: Up passes over a trunked channel", "chkind:4,p25t quick 7 ctx 3 5 ok", "up",
+	  "dual=1 sel=A pos=6", 1, false },
+	{ "11 dual watch: Up can't rest on a trunked B", "chkind:4,p25t quick 7 ctx 3 5 ok ctx 1", "down",
+	  "dual=1 sel=B uipos=2", 1, false },
+	{ "11 dual watch: on a trunked channel it ends", "chkind:4,p25t quick 7 ctx 3 5 ok goch:4 wait:2000", "", "dual=0 pos=4", 0, false },
+	{ "11 dual watch: again after a trunked channel (A)", "chkind:4,p25t quick 7 ctx 3 5 ok goch:4 wait:2000 goch:3 wait:1000",
+	  "quick 7", "dual=1 sel=A pos=3 bpos=5", 2, false },
+	{ "11 dual watch: again after a trunked channel (B)", "chkind:4,p25t quick 7 ctx 3 5 ok ctx 1 goch:4 wait:2000 goch:3 wait:1000",
+	  "quick 7", "dual=1 sel=A pos=3 bpos=5", 2, false },
+	{ "11 dual watch: on B's channel after a trunked one", "chkind:4,p25t quick 7 ctx 3 5 ok goch:4 wait:2000 goch:5 wait:1000",
+	  "quick 7", "dual=1 sel=A pos=5 bpos=3", 2, false },
+	{ "11 dual watch: after a trunked channel and power off",
+	  "chkind:4,p25t quick 7 ctx 3 5 ok ctx 1 goch:4 wait:2000 goch:3 wait:1000 reboot", "quick 7", "dual=1 sel=A pos=3", 2, false },
+	{ "11 dual watch: asked for on a trunked channel, then off it", "chkind:4,p25t quick 7 ctx 3 5 ok back back goch:4 wait:1000 quick 7 goch:3 wait:1000",
+	  "quick 7", "dual=1 sel=A pos=3 bpos=5", 2, false },
 	// N2UGS: a P25 trunked channel's "follow every group", set on the radio (its system stays the CPS's)
 	{ "P25 trunked: Follow every group under Mode, off", "chkind:3,p25t ok 5 ok", "down down down",
 	  "focus=Follow_every_group shows=Off shows=P25T", 3, false },
@@ -409,6 +427,11 @@ static const flow_t flows[] = {
 	{ "N2UGS Hub: 7 is still Settings", "", "ok 7", "screen=settings", 2, false },
 	// W2WFP (docs/spec/w2wfp.md 18.6): a zone set to a scan list scans it, and the strip names it, P on a priority stop
 	{ "W scan of a zone set to a list", "scanlist:County", "ok 6 1", "scanning=1 scanlist=County scanpri=0", 3, false },
+	// N2UGS: Home names each channel as the scan gets to it; the codeplug can ask for the start channel instead
+	{ "N2UGS scan: Home names the channel it is on", "goch:1 ok 6 1 scanstop:2", "scanstop:3", "scanning=1 pos=3 shows=COUNTY hides=Base", 1, false },
+	{ "N2UGS scan: ... and on a call", "goch:1 ok 6 1 scanstop:2", "scanstop:3,2", "scanning=1 pos=3 shows=COUNTY hides=Base", 1, false },
+	{ "N2UGS scan: static display, searching", "scanshow:0 goch:1 ok 6 1 scanstop:2", "scanstop:3", "scanning=1 pos=3 shows=Base hides=COUNTY", 1, false },
+	{ "N2UGS scan: static display, a call", "scanshow:0 goch:1 ok 6 1 scanstop:2", "scanstop:3,2", "scanning=1 pos=3 shows=COUNTY hides=Base", 1, false },
 	{ "W scan: a priority stop", "scanlist:County,P", "ok 6 1", "scanning=1 scanlist=County scanpri=1", 3, false },
 	// Dual watch (docs/ux/dual-watch.md): on in a few presses, PTT on the selected channel, the other one press away
 #if CONFIG_DSTAR
@@ -1521,12 +1544,22 @@ static const flow_t flows_k[] = {
 #if CONFIG_YSF
 	  " ok"	/* N2UGS: WIRES-X */
 #endif
+	  " ok"	/* N2UGS: Talkaround */
 	  , "ok", "set47=0", 1,
 	  false },
 	{ "K top key hold: TG name / number after call back", "ok 7 8 up ok ok ok ok ok ok ok ok ok ok ok ok", "ok",
 	  "set47=19 shows=TG_name", 1, false },
 	{ "K W2WFP night mode key", "", "nightkey", "shows=Night_mode_on", 1, false },
 	{ "K W2WFP night mode works locked", "long:quick", "nightkey", "shows=Night_mode_on", 1, false },
+	// N2UGS Talkaround: on and off, TA on every Home style, off with a channel change, refused where it can't be
+	{ "K talkaround on", "down down", "takey", "talkaround=1 toast=Talkaround_on", 1, false },
+	{ "K talkaround: the TA mark stays", "down down takey", "wait:9000", "screen=home shows=TA", 0, false },
+	{ "K talkaround off", "down down takey", "long:takey", "talkaround=0 toast=Talkaround_off", 1, false },
+	{ "K talkaround isn't undone by Back", "down down takey", "back", "talkaround=1 temporary=0", 1, false },
+	{ "K talkaround off with the channel", "down down takey", "up", "talkaround=0", 1, false },
+	{ "K talkaround refused with the keys locked", "down down long:quick", "takey", "talkaround=0", 1, false },
+	{ "K talkaround on a simplex channel", "", "takey", "talkaround=0 toast=Already_simplex", 1, false },
+	{ "K talkaround while scanning", "down down scankey", "takey", "talkaround=0 toast=Stop_the_scan", 1, false },
 	{ "K a key set to power", "", "powerkey", "power=5", 1, false },
 	{ "K a key set to power, long", "", "long:powerkey", "power=5", 1, false },
 	{ "K a key set to the next zone", "", "zone+", "zone=1", 1, false },
@@ -1754,6 +1787,28 @@ static const flow_t flows_w2[] = {
 	{ "W2 WaveX Home: the name the caller sent", W2_DARK "style:wavex " W2_P25, "p25rx:3101234,101 p25name:N0CALL",
 	  "screen=home shows=N0CALL", 0, false },
 #endif
+	// A caller's name too long for its line scrolls (ui_name_fit): the start, then the end, then the start again
+	{ "W2 Tactical Home: a long alias starts at its start", W2_DARK "style:tactical", "rx:9991234,91,g,Alexander_Longname_Of_Station_1",
+	  "screen=home shows=ALEXANDER_LO hides=STATION_1", 0, false },
+	{ "W2 Tactical Home: a long alias scrolls to its end", W2_DARK "style:tactical",
+	  "rx:9991234,91,g,Alexander_Longname_Of_Station_1 wait:7200", "screen=home shows=STATION_1 hides=ALEXANDER", 0, false },
+	{ "W2 Tactical Home: a long alias starts again", W2_DARK "style:tactical",
+	  "rx:9991234,91,g,Alexander_Longname_Of_Station_1 wait:8800", "screen=home shows=ALEXANDER_LO hides=STATION_1", 0, false },
+	{ "W2 WaveX Home: a long alias scrolls to its end", W2_DARK "style:wavex",
+	  "rx:9991234,91,g,Alexander_Longname_Of_Station_1 wait:6200", "screen=home shows=Station_1 hides=Alexander", 0, false },
+	{ "W2 WaveX Home: the last caller's long name scrolls", W2_DARK "style:wavex " W2_P25 "w2name:3101234,Alexander_Long16 p25rx:3101234,101 wait:500 p25rxend", "wait:3300",
+	  "screen=home shows=Long16 hides=Last_Al", 0, false },
+	{ "W2 WaveX Home: the last caller's long name rests after two passes", W2_DARK "style:wavex " W2_P25 "w2name:3101234,Alexander_Long16 p25rx:3101234,101 wait:500 p25rxend", "wait:14000",
+	  "screen=home shows=Last_Al shows=Long16", 0, false },
+	{ "Home: a long talk target scrolls to its end", "style:standard worst", "wait:5000",
+	  "screen=home shows=North_America_TG hides=TG_16776415", 0, false },
+	{ "Home: a long talk target rests, cut, after two passes", "style:standard worst", "wait:20000",
+	  "screen=home shows=TG_16776415_Nor hides=America", 0, false },
+	{ "W2 Tactical Home: TA", W2_DARK "style:tactical down down", "takey wait:9000", "screen=home shows=TA", 1, false },
+	{ "W2 Modern Home: TA", W2_DARK "style:modern down down", "takey wait:9000", "screen=home shows=TA", 1, false },
+	{ "W2 WaveX Home: TA", W2_DARK "style:wavex down down", "takey wait:9000", "screen=home shows=TA", 1, false },
+	{ "W2 Tactical Home: a name that fits stays", W2_DARK "style:tactical", "rx:9991234,91,g,N0CALL_Joe wait:6500",
+	  "screen=home shows=N0CALL_JOE", 0, false },
 	{ "W2 Tactical simple: no preset, protocol or TG", W2_DARK "w2home style:tactical " W2_P25, "p25rx:3101234,101",
 	  "screen=home shows=ID_3101234 hides=PRESET hides=TG_101 hides=NAC", 0, false },
 	{ "W2 Tactical Home: transmitting", W2_DARK "style:tactical " W2_P25, "pttdown", "screen=home shows=TX", 1, false },

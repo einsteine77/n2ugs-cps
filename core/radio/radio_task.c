@@ -528,6 +528,7 @@ bool radio_req_cw_send_text(const char *text, uint8_t len, uint8_t wpm, uint16_t
 	return cw_queue_text(text, len, wpm, pitch_hz, CW_SEND_TEXT);
 }
 #endif
+void radio_req_talkaround(bool on) { post(RREQ_TALKAROUND, on, 0); }
 void radio_req_vfo_tx(uint32_t hz) { post(RREQ_VFO_TX, (int32_t)hz, 0); }
 void radio_req_vfo_step_size(uint32_t hz) { post(RREQ_VFO_STEP_SIZE, (int32_t)hz, 0); }
 // PTT and monitor edges must not be lost (a lost release would keep transmitting until the time-out)

@@ -97,5 +97,10 @@ Firmware without `CONFIG_NXDN_SCRAMBLER` parks kind 8 and refuses PTT. Readers w
 
 The keyring's traffic record uses system 0xFF, algorithm 1, a key ID 0–63 and a two-byte little-endian seed 1–32767.
 IDs are unique within the algorithm. Conventional RX chooses the key announced in the call; TX uses the channel's
-selected key. Clear conventional voice and AES-256 retain their own receive paths. See [nxdn.md](nxdn.md) for the call
+selected key. A key added or changed while a call is heard takes effect in that call.
+The Home padlock shows on a kind 8 channel whose key is installed. The call line says `SCR`.
+The descrambler follows the superframe by its SACCH;
+when one is lost it counts on from the frame before, once two in a row agreed, so voice continues. A received frame's
+bit errors are kept, so the voice path conceals them as in a clear call.
+Clear conventional voice and AES-256 retain their own receive paths. See [nxdn.md](nxdn.md) for the call
 protocol.

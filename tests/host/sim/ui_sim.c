@@ -42,6 +42,9 @@
 //   t3call:<tg>[,<hz>]  a group call followed on talkgroup tg (0: back on the TSCC), the channel retuned to hz;
 //                       t3alone: the target picked alone;
 //                       t3one: the channel on view without an RX group list
+//   scanstop:<n>[,<p>]    the running scan is on channel n of the zone, in phase p (scan_phase_t; absent 0, listening)
+//   scanshow:<0|1>        the codeplug's scan display: static or each channel (not sent: absent, the default)
+//   goch:<n>              the radio goes to channel n of its zone, as the Zones menu asks for it
 //   p25t:<state>[,<tg>[,<hz>]] the channel on view is a trunked P25 one (CONFIG_P25_TRUNK builds), its follower in
 //                       state 1 finding the system, 2 on the control channel, 3 following talk group tg; hz where the
 //                       follower has the receiver (the control or voice channel). p25heard:<hex> the NAC heard.
@@ -1637,6 +1640,7 @@ static void load_channel(void)
 	view.channel_number = z.channels[view.zone_pos];
 	codeplug_channel(view.channel_number, &ch_saved);
 	view.ch = ch_saved;
+	view.talkaround = false;
 	view.power = board.power_default;
 	view.temp = 0;
 	view.temporary = false;
@@ -1695,6 +1699,7 @@ void radio_req_vfo(bool on)
 }
 static void sim_vfo(bool on)
 {
+	view.talkaround = false;
 	view.vfo = on;
 	if (on) {
 		memset(&view.ch, 0, sizeof view.ch);
@@ -1765,6 +1770,27 @@ void radio_req_vfo_tx(uint32_t hz)
 		return;
 	vfo_tx_hz = view.ch.tx_hz = hz ? hz : vfo_rx_hz;
 	changed();
+}
+// Talkaround as the radio core does (core/radio/radio_sm.c radio_talkaround_check, talkaround_set)
+uint8_t ui_svc_talkaround(const radio_view_t *v, bool on)
+{
+	static uint32_t tx_hz;
+	if (on) {
+		if (v->state == RS_TX || v->state == RS_TX_DENIED || v->scan != 0)
+			return RADIO_TALKAROUND_BUSY;
+		if (codeplug_kind_trunked(v->ch.kind))
+			return RADIO_TALKAROUND_TRUNKED;
+		if (v->ch.rx_only || v->am || v->bcast)
+			return RADIO_TALKAROUND_RX_ONLY;
+		if (v->ch.tx_hz == 0 || v->ch.tx_hz == v->ch.rx_hz || v->ch.dmo)
+			return RADIO_TALKAROUND_SIMPLEX;
+		tx_hz = view.ch.tx_hz;
+	}
+	view.ch.tx_hz = on ? view.ch.rx_hz : tx_hz;
+	view.ch.dmo = on;
+	view.talkaround = on;
+	changed();
+	return RADIO_TALKAROUND_OK;
 }
 // Copy to VFO as the radio core does (core/radio/radio_sm.c vfo_copy): what is in effect now is the VFO's own
 uint8_t ui_svc_vfo_copy(const radio_view_t *v)
@@ -1944,6 +1970,7 @@ void radio_req_clear_temporary(void)
 	if (view.vfo)
 		return;
 	view.ch = ch_saved;
+	view.talkaround = false;
 	view.power = board.power_default;
 	view.squelch = 5;
 	view.temp = 0;
@@ -2553,8 +2580,12 @@ bool ui_svc_save_channel(void)
 	changed();
 	return true;
 }
+static uint8_t sim_scan_show = UI_SCAN_SHOW_DEFAULT;
+uint8_t ui_svc_w2_scan_show(void) { return sim_scan_show; }
 bool ui_svc_scan(bool on)
 {
+	ui_app_scan_view(&view);	// as ui.c does with each view: the channel a scan starts from
+	view.scan_phase = 0;
 	view.scan = on ? (view.vfo ? 2 : 1) : 0;	// scan_kind_t: zone, VFO
 	changed();
 	return true;
@@ -2645,6 +2676,13 @@ bool ui_svc_dual_get(ui_dual_ref_t ref[2], uint8_t *sel)
 	*sel = sim_sel;
 	return true;
 }
+bool ui_svc_dual_ok(const ui_dual_ref_t *ref)	// as ui_svc_radio.c: a trunked channel follows its system
+{
+	zone_t z;
+	channel_t c;
+	return ref->vfo || (codeplug_zone(ref->zone, &z) && ref->pos < z.count && codeplug_channel(z.channels[ref->pos], &c) &&
+			    c.kind != CODEPLUG_KIND_P25_TRUNK && c.kind != CODEPLUG_KIND_DMR_TRUNK);
+}
 bool ui_svc_dual(const ui_dual_ref_t ref[2], uint8_t sel)
 {
 	if (ref == NULL) {
@@ -2659,6 +2697,8 @@ bool ui_svc_dual(const ui_dual_ref_t ref[2], uint8_t sel)
 		if (!ref[i].vfo) {
 			zone_t z;
 			if (!codeplug_zone(ref[i].zone, &z) || ref[i].pos >= z.count)
+				return false;
+			if (!ui_svc_dual_ok(&ref[i]))
 				return false;
 		}
 		if (!sim_same(&sim_dual[i], &ref[i]))
@@ -3095,6 +3135,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 	sim_cp_serial = 0;
 	sim_cp_insert = false;
 	sim_cp_deleted = 0;
+	sim_scan_show = UI_SCAN_SHOW_DEFAULT;
 	memset(sim_zone_size, 0, sizeof sim_zone_size);
 	sim_zones_edited = false;
 	sim_zn = 0;
@@ -3230,6 +3271,7 @@ static const struct { const char *name; uint8_t action; } keys[] = {
 	{ "dualkey", ACT_DUAL_WATCH }, { "abkey", ACT_AB },	// dual watch's side key functions
 	{ "vfokey", ACT_VFO_TOGGLE },		// a VFO/MR key in the board's key map, or a side key set to VFO/Channel
 	{ "labelkey", ACT_TALK_LABEL },
+	{ "takey", ACT_TALKAROUND },		// N2UGS: a side key set to Talkaround
 	{ "nightkey", ACT_NIGHT },		// W2WFP: a side key set to Night mode
 	{ "scanmodekey", ACT_SCAN_MODE },	// W2WFP: a side key set to Scan: list / zone
 	{ "brightdarkkey", ACT_BRIGHT_DARK },	// W2WFP: a side key set to Bright / Dark mode
@@ -3242,7 +3284,7 @@ static bool on_map(uint8_t action, bool lng)
 {
 	if ((action >= ACT_POWER && action <= ACT_VOLUME) || action == ACT_VFO_TOGGLE || action == ACT_DUAL_WATCH ||
 	    action == ACT_AB || action == ACT_TALK_TARGET || action == ACT_TALK_LABEL || action == ACT_DMR_REPLAY ||
-	    action == ACT_NIGHT || action == ACT_SCAN_MODE || action == ACT_BRIGHT_DARK)
+	    action == ACT_NIGHT || action == ACT_SCAN_MODE || action == ACT_BRIGHT_DARK || action == ACT_TALKAROUND)
 		// any side key can be set to send these; the few-key map has none, but a radio with side keys and no QUICK key
 		// is the case the key lock needs on it
 		return board.side_key_count != 0 || cur_map == SIM_MAP_F;
@@ -3397,6 +3439,7 @@ static bool check(const char *kv, char *err, size_t len)
 		got[0] = 0;
 #endif
 	}
+	else if (strcmp(key, "talkaround") == 0) snprintf(got, sizeof got, "%u", view.talkaround);
 	else if (strcmp(key, "temporary") == 0) snprintf(got, sizeof got, "%u", view.temporary);
 	else if (strcmp(key, "writes") == 0) snprintf(got, sizeof got, "%u", (unsigned)sim_rec.codeplug_writes);
 #if CONFIG_P25_TRUNK
@@ -4529,6 +4572,26 @@ static bool run_token(char *t, char *err, size_t len)
 		usb_up = strcmp(arg, "up") == 0;
 		// No changed(): the radio's view doesn't change with the USB link, the UI's own poll must see it
 		advance(100);
+		return true;
+	}
+	if (strcmp(t, "scanshow") == 0 && arg != NULL) {
+		sim_scan_show = (uint8_t)atoi(arg);
+		return true;
+	}
+	if (strcmp(t, "scanstop") == 0 && arg != NULL && view.scan == 1) {
+		unsigned n = 0, phase = 0;
+		if (sscanf(arg, "%u,%u", &n, &phase) < 1 || n < 1)
+			return false;
+		view.zone_pos = (uint16_t)(n - 1);
+		load_channel();
+		view.scan_phase = (uint8_t)phase;
+		ui_app_scan_view(&view);	// what ui.c does with each new view
+		changed();
+		advance(100);
+		return true;
+	}
+	if (strcmp(t, "goch") == 0 && arg != NULL) {	// the radio moved to channel n of its zone, as a menu asks for it
+		radio_req_zone_pos((uint16_t)(atoi(arg) - 1));
 		return true;
 	}
 	if (strcmp(t, "hotspot") == 0 && arg != NULL) {
