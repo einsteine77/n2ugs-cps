@@ -53,7 +53,7 @@ If dual watch is running, starting a scan stops it. The radio stays on the selec
 |---|---|
 | **PTT** | Stops on the channel that last held the scan and talks there. While the scan is still searching, it goes back to the start channel and talks there |
 | **#** | Opens the scan actions for the channel that stopped the scan |
-| **Back** | Stops the scan |
+| **Back**, or the scan key or tile again | Stops the scan. On a call, or in the wait after it, the radio stays on that channel. While the scan is still searching, it goes back to the channel you started on |
 | Changing channel, zone or VFO yourself | Ends the scan where you put it |
 
 <img src="../ux/screens/160x120i5/scan_actions.png" width="200" alt="Scan actions">

@@ -1619,6 +1619,30 @@ static void test_scan_list(void)
 	CHECK(sm.view.scan == SCAN_ZONE && sm.view.scan_list == 0 && sm.scan.list == 0 && sm.scan.pri[0] == 0);
 	req(RREQ_SCAN, RSCAN_CANCEL);
 
+	// N2UGS: the user's stop (RSCAN_END): while searching, back to the channel it started on; on a call, that channel
+	for (int listed = 0; listed < 2; listed++) {
+		if (listed)
+			kv_scanlist(0, two, 2, 0, 0, 0, 0, SCAN_REVERT_SELECTED, 150, 0, 0, 0, "End");
+		kv_only(listed ? 0 : KV_LISTS);
+		on_ch(two[0]);
+		uint16_t from = sm.view.channel_number;
+		req(RREQ_SCAN, RSCAN_TOGGLE);
+		for (int i = 0; i < 40 && sm.view.channel_number == from; i++)
+			run(25);
+		CHECK(sm.view.channel_number != from && (sm.scan.list != 0) == (listed != 0));
+		req(RREQ_SCAN, RSCAN_END);
+		CHECK(sm.view.scan == SCAN_OFF && sm.view.channel_number == from);
+		req(RREQ_SCAN, RSCAN_END);	// none running: nothing happens
+		CHECK(sm.view.scan == SCAN_OFF && sm.view.channel_number == from);
+		req(RREQ_SCAN, RSCAN_TOGGLE);
+		for (int i = 0; i < 40 && sm.view.channel_number == from; i++)
+			run(25);
+		uint16_t call = sm.view.channel_number;
+		sm.scan.phase = SCAN_PH_RESUME;	// a call just ended here
+		req(RREQ_SCAN, RSCAN_END);
+		CHECK(sm.view.scan == SCAN_OFF && call != from && sm.view.channel_number == call);
+	}
+
 	// A check is a short listen for a carrier, not a stop: with a 500 ms dwell it is over in about 100 ms
 	kv_scanlist(0, two, 2, 1, 7, 0, 0, SCAN_REVERT_SELECTED, 500, 0, 300, 0, "Short");
 	kv_only(0);

@@ -6541,6 +6541,16 @@ static void scan_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms
 #endif
 		scan_stop_asked(sm, true, now_ms);
 		break;
+	case RSCAN_END: {
+		// N2UGS: the user's stop. While the scan searches, the channel it is on is chance: back to where it started, as
+		// PTT goes. On a call, the wait after one, or paused by the monitor, it is the one listened to: stay there
+		bool searching = sm->scan.phase == SCAN_PH_LISTEN || sm->scan.phase == SCAN_PH_PROBE;
+#if CONFIG_P25_TRUNK && CONFIG_SCAN
+		tscan_stop(sm);
+#endif
+		scan_stop_asked(sm, searching, now_ms);
+		break;
+	}
 	case RSCAN_ZONE:
 		sm->w2_zone_only = req->arg2 != 0;	// W2WFP: the zone's own channels, not its list (w2wfp.md 19)
 #if CONFIG_P25_TRUNK && CONFIG_SCAN

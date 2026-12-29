@@ -432,6 +432,13 @@ static const flow_t flows[] = {
 	{ "N2UGS scan: ... and on a call", "goch:1 ok 6 1 scanstop:2", "scanstop:3,2", "scanning=1 pos=3 shows=COUNTY hides=Base", 1, false },
 	{ "N2UGS scan: static display, searching", "scanshow:0 goch:1 ok 6 1 scanstop:2", "scanstop:3", "scanning=1 pos=3 shows=Base hides=COUNTY", 1, false },
 	{ "N2UGS scan: static display, a call", "scanshow:0 goch:1 ok 6 1 scanstop:2", "scanstop:3,2", "scanning=1 pos=3 shows=COUNTY hides=Base", 1, false },
+	// N2UGS: stopping a scan that is still searching goes back to the channel it started on; on a call it stays there
+	{ "N2UGS scan: Back while searching", "goch:1 ok 6 1 scanstop:3", "back", "scanning=0 pos=1", 1, false },
+	{ "N2UGS scan: Back on a call", "goch:1 ok 6 1 scanstop:3,2", "back", "scanning=0 pos=3", 1, false },
+	{ "N2UGS scan: the scan key stops it, searching", "goch:1 scankey scanstop:3", "scankey", "scanning=0 pos=1", 1, false },
+	{ "N2UGS scan: the scan key stops it, on a call", "goch:1 scankey scanstop:3,2", "scankey", "scanning=0 pos=3", 1, false },
+	{ "N2UGS scan: the Scan tile stops it, searching", "goch:1 ok 8 scanstop:3", "ok 8", "scanning=0 pos=1", 2, false },
+	{ "N2UGS scan: Stay here stays", "goch:1 ok 6 1 scanstop:3", "ctx 2", "scanning=0 pos=3", 2, false },
 	{ "W scan: a priority stop", "scanlist:County,P", "ok 6 1", "scanning=1 scanlist=County scanpri=1", 3, false },
 	// Dual watch (docs/ux/dual-watch.md): on in a few presses, PTT on the selected channel, the other one press away
 #if CONFIG_DSTAR

@@ -2582,10 +2582,21 @@ bool ui_svc_save_channel(void)
 }
 static uint8_t sim_scan_show = UI_SCAN_SHOW_DEFAULT;
 uint8_t ui_svc_w2_scan_show(void) { return sim_scan_show; }
+static uint16_t sim_scan_from;	// the zone position the scan started from
+bool ui_svc_scan_end(void)	// as RSCAN_END: back there while searching, else on the channel that holds the scan
+{
+	if (view.scan == 1 && view.scan_phase < 2) {
+		view.zone_pos = sim_scan_from;
+		load_channel();
+	}
+	return ui_svc_scan(false);
+}
 bool ui_svc_scan(bool on)
 {
 	ui_app_scan_view(&view);	// as ui.c does with each view: the channel a scan starts from
 	view.scan_phase = 0;
+	if (on)
+		sim_scan_from = view.zone_pos;
 	view.scan = on ? (view.vfo ? 2 : 1) : 0;	// scan_kind_t: zone, VFO
 	changed();
 	return true;

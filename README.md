@@ -36,6 +36,8 @@
 >   DMR, FM and NXDN channels, and Up / Down and the first B pass over trunked channels.
 > - **Scan shows each channel**: Home names the channel the scan is on. Before, it kept the name of the channel you
 >   started on, unless the codeplug asked otherwise. The CPS can still set the static display (Scan Lists > Every scan).
+> - **Stopping a scan goes back to your channel**: while it was still searching, the radio used to stay on whatever channel
+>   the scan had got to. On a call it still stays there, and Stay here in the scan actions works as before.
 > - **AM is shown as AM** on every Home style and in dual watch.
 > - **VFO digits show while you type** with Large text on; WaveX shows them in its own card.
 >

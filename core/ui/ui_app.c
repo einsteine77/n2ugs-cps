@@ -1217,7 +1217,7 @@ void ui_scan_toggle(void)
 		ui_dual_stop();
 #endif
 	bool on = !ui_st.scanning;
-	if (!ui_svc_scan(on)) {
+	if (!(on ? ui_svc_scan(true) : ui_svc_scan_end())) {
 		ui_toast(TR(WHY_SCAN_NOT_IN_BUILD, "Scan: not in this build"));
 		return;
 	}
@@ -1247,7 +1247,7 @@ static void scan_mode_key(void)
 	scan_zone_only = !scan_zone_only;
 	ui_svc_scan_zone_only(scan_zone_only);
 	if (ui_st.scanning && !view->vfo) {
-		ui_svc_scan(false);
+		ui_svc_scan_end();
 		ui_svc_scan(true);
 	}
 	ui_toast(scan_zone_only ? TR(W2_SCAN_TOAST_ZONE_ONLY, "Scan: the zone's channels") :
@@ -1404,7 +1404,7 @@ bool ui_home_key(const input_event_t *ev)
 		} else if (ui_st.banner.kind != UI_BANNER_NONE) {
 			ui_st.banner.kind = UI_BANNER_NONE;
 		} else if (ui_st.scanning) {
-			ui_svc_scan(false);
+			ui_svc_scan_end();
 			ui_st.scanning = false;
 			ui_toast(TR(SCAN_TOAST_STOPPED, "Scan stopped"));
 #if CONFIG_DMR

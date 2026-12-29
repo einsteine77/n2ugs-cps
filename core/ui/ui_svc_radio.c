@@ -495,6 +495,12 @@ bool ui_svc_scan(bool on)
 	return true;
 }
 
+bool ui_svc_scan_end(void)
+{
+	radio_req_scan(RSCAN_END);
+	return true;
+}
+
 void ui_svc_scan_zone_only(bool zone_only)
 {
 	scan_zone_only = zone_only;

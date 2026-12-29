@@ -111,7 +111,9 @@ up again if the signal comes back. MONITOR held pauses the scan (`paused`).
 If a retune or other radio poll outlasts its next scheduled poll, the radio task waits one polling interval from
 completion. This leaves time for the UI and the idle task to run during a scan with repeated slow retunes.
 
-Stopping: STOP stays where the scan is. CANCEL goes back to the starting channel or frequency. PTT on a held signal
+Stopping: STOP stays where the scan is. CANCEL goes back to the starting channel or frequency. END, the user's stop
+(Back, the scan key, the Scan tiles), is CANCEL while the scan searches (listen, probe) and STOP while it is on a
+signal, in the wait after one or paused; "Stay here" is STOP. PTT on a held signal
 stops there and talks back on it; PTT while still searching goes back to the start channel and transmits there. A
 channel, zone, VFO or frequency change by the user ends the scan where the user put it. **Nuisance delete** skips
 the current channel (VFO: frequency, up to 32) until the scan ends, and moves on (not in dual watch). A scan starts

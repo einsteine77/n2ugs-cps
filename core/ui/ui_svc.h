@@ -191,6 +191,7 @@ bool ui_svc_save_talk_target(uint32_t id, bool private_call);
 
 // --- Scan (radio-features). Whether a scan runs is radio_view_t.scan ---
 bool ui_svc_scan(bool on);			// on: the zone (in the VFO: the band); off: stop where it is
+bool ui_svc_scan_end(void);			// N2UGS: the user's stop: on the call that holds it, else back where it started
 bool ui_svc_scan_skip(void);			// nuisance delete of the channel that stopped the scan
 // The strip's name for the scan list the scan follows (w2wfp.md 18.6), "" for none: the radio view carries the list's
 // number only, so the name is read from the codeplug here, once per list, rather than copied into every view
