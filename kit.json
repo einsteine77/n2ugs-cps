@@ -1,0 +1,182 @@
+{
+ "brick": {
+  "title": "Baofeng DM32 Bricked? How to Recover It",
+  "description": "Think you bricked your Baofeng DM32 (DM-32UV)? Probably not. The flasher never touches the bootloader, the part that brings a radio back.\n\nIf an install stopped halfway, check the cable and run it again. If it still won't start, open Troubleshooting in the flasher. To go back to Baofeng's firmware, choose Restore and pick the backup it saved, so always keep that file.\n\nFree troubleshooting guide: https://www.flashmydm32.com/guides/dm-32uv-troubleshooting/\n\nScreens show simulated data. AI voice.\n\n#Baofeng #DM32 #HamRadio",
+  "tags": [
+   "baofeng dm32",
+   "baofeng dm-32uv",
+   "baofeng dm32 bricked",
+   "bricked baofeng",
+   "unbrick baofeng",
+   "dm32 firmware",
+   "baofeng dm32 firmware",
+   "baofeng stuck in update mode",
+   "restore baofeng firmware",
+   "n2ugs firmware"
+  ],
+  "fb_caption": "Did you just brick your Baofeng DM32? Probably not. The flasher never touches the bootloader, the part that brings a radio back.\n\nCheck the cable and run the install again. If it still won't start, open Troubleshooting in the flasher. And always keep the backup it saves.\n\nHas a flash ever stopped halfway on you?\n\nhttps://www.flashmydm32.com/guides/dm-32uv-troubleshooting/\n\nScreens show simulated data. AI voice.\n\n#Baofeng #DM32 #HamRadio #RadioRepair",
+  "keyword": "baofeng dm32"
+ },
+ "tone": {
+  "title": "What Is a PL Tone (CTCSS)? Why the Repeater Ignores You",
+  "description": "Many FM repeaters listen for a hidden tone under your voice, called CTCSS or a PL tone. Without the right one, the repeater ignores you.\n\nLook it up in a repeater directory and set it as your transmit tone. On a Baofeng DM32 (DM-32UV) with N2UGS Firmware, Tools > Tone search can also find it while the repeater talks. Some repeaters don't send their tone back, so check the directory too.\n\nFree firmware and codeplug editor: https://www.flashmydm32.com\n\nScreens show simulated data. AI voice.\n\n#CTCSS #HamRadio #Baofeng",
+  "tags": [
+   "pl tone",
+   "ctcss",
+   "what is a pl tone",
+   "ctcss tone",
+   "baofeng repeater setup",
+   "repeater tone",
+   "how to find a repeater tone",
+   "ham radio repeater",
+   "baofeng dm32",
+   "baofeng dm-32uv"
+  ],
+  "fb_caption": "You key up and the repeater ignores you. Many FM repeaters listen for a hidden tone under your voice, called CTCSS or a PL tone.\n\nLook it up in a repeater directory and set it as your transmit tone. Tone search on a Baofeng DM32 with the free N2UGS Firmware can help too, but some repeaters don't send their tone back.\n\nWhat tone does your local repeater use?\n\nhttps://www.flashmydm32.com\n\nScreens show simulated data. AI voice.\n\n#CTCSS #PLTone #HamRadio #Baofeng",
+  "keyword": "pl tone"
+ },
+ "mirror": {
+  "title": "Baofeng DM32 Screen Mirror: See Your Radio on Your PC, Live",
+  "description": "See your Baofeng DM32 (DM-32UV) screen live on your computer. There's no capture card, just the programming cable and N2UGS Firmware on the radio.\n\nGo full screen for club night or save a picture for a how-to. It only reads the screen: it can't transmit or press a key, and the picture stays on your computer. Use Chrome or Edge on a desktop.\n\nFree Screen mirror: https://www.flashmydm32.com/mirror/\n\nScreens show simulated data. AI voice.\n\n#Baofeng #DM32 #HamRadio",
+  "tags": [
+   "baofeng dm32",
+   "baofeng dm-32uv",
+   "baofeng screen mirror",
+   "dm32 screen mirror",
+   "radio screen on computer",
+   "baofeng programming cable",
+   "dm32 firmware",
+   "ham radio club",
+   "n2ugs firmware"
+  ],
+  "fb_caption": "Your Baofeng DM32's screen, live on your computer. No capture card, just the programming cable and the free N2UGS Firmware.\n\nIt only reads the screen, so it can't transmit or press a key. Use Chrome or Edge on a desktop.\n\nWhat would you show at your next club night?\n\nhttps://www.flashmydm32.com/mirror/\n\nScreens show simulated data. AI voice.\n\n#Baofeng #DM32 #HamRadio #HamRadioClub",
+  "keyword": "baofeng dm32"
+ },
+ "aprs": {
+  "title": "What Is APRS? Ham Radio's Live Map on a Baofeng DM32",
+  "description": "APRS is ham radio's live map. Your radio sends a short burst with your call sign and position, and stations called digipeaters repeat it. In North America it's on 144.39 MHz.\n\nWith N2UGS Firmware, the Baofeng DM32 (DM-32UV) can send its GPS position and draw the stations it hears on an offline street map. You need a ham license to send.\n\nFree APRS map guide: https://www.flashmydm32.com/guides/dm-32uv-aprs-map/\n\nScreens show simulated data. AI voice.\n\n#APRS #HamRadio #Baofeng",
+  "tags": [
+   "what is aprs",
+   "aprs radio",
+   "aprs",
+   "aprs map",
+   "aprs frequency",
+   "144.39",
+   "aprs digipeater",
+   "ham radio gps",
+   "baofeng aprs",
+   "baofeng dm32",
+   "baofeng dm-32uv"
+  ],
+  "fb_caption": "What is APRS? It's ham radio's live map. Your radio sends your call sign and position, and other stations pass it along. In North America it's on 144.39 MHz.\n\nThe Baofeng DM32 can do it with the free N2UGS Firmware, and it draws the stations you hear on an offline street map. You need a ham license to send.\n\nAre you on the APRS map yet?\n\nhttps://www.flashmydm32.com/guides/dm-32uv-aprs-map/\n\nScreens show simulated data. AI voice.\n\n#APRS #HamRadio #Baofeng #DM32",
+  "keyword": "what is aprs"
+ },
+ "nxdn": {
+  "title": "What Is NXDN? Hear NXDN Radio on a Baofeng DM32",
+  "description": "NXDN is digital voice developed by Icom and Kenwood. Some railroads and plenty of businesses use it, and an analog radio only hears noise.\n\nN2UGS Firmware adds NXDN to the Baofeng DM32 (DM-32UV). Pick the speed that matches, 4800 or 9600, then set the RAN. Listen where it's legal, and transmit only where you're licensed.\n\nFree firmware and codeplug editor: https://www.flashmydm32.com\n\nScreens show simulated data. AI voice.\n\n#NXDN #Baofeng #DM32",
+  "tags": [
+   "nxdn radio",
+   "what is nxdn",
+   "nxdn",
+   "nxdn scanner",
+   "railroad radio",
+   "nxdn ran",
+   "digital voice radio",
+   "baofeng nxdn",
+   "baofeng dm32",
+   "baofeng dm-32uv"
+  ],
+  "fb_caption": "Hear a buzz where the voices should be? It might be NXDN, the digital voice developed by Icom and Kenwood. Some railroads and plenty of businesses use it.\n\nThe free N2UGS Firmware adds it to the Baofeng DM32. Pick 4800 or 9600, then set the RAN. Listen where it's legal, and transmit only where you're licensed.\n\nIs there NXDN near you?\n\nhttps://www.flashmydm32.com\n\nScreens show simulated data. AI voice.\n\n#NXDN #Baofeng #DM32 #RailroadRadio",
+  "keyword": "nxdn radio"
+ },
+ "fusion": {
+  "title": "Yaesu System Fusion on a Baofeng DM32? Yes, with YSF",
+  "description": "Yaesu System Fusion, also called YSF, is Yaesu's digital voice. N2UGS Firmware brings it to the Baofeng DM32 (DM-32UV): make a YSF channel on your hotspot's frequency and key up.\n\nThe radio can also ask a node for a WIRES-X room. That part is experimental and not proven on the air yet. You need a ham license.\n\nFree firmware and codeplug editor: https://www.flashmydm32.com\n\nScreens show simulated data. AI voice.\n\n#SystemFusion #YSF #Baofeng",
+  "tags": [
+   "yaesu system fusion",
+   "system fusion",
+   "ysf",
+   "wires-x",
+   "ysf hotspot",
+   "c4fm",
+   "baofeng system fusion",
+   "baofeng ysf",
+   "baofeng dm32",
+   "baofeng dm-32uv"
+  ],
+  "fb_caption": "Think you need a Yaesu for System Fusion? The free N2UGS Firmware brings it to the Baofeng DM32. Make a YSF channel on your hotspot's frequency and key up.\n\nWIRES-X room requests are in there too, but that part is experimental and not proven on the air yet. You need a ham license.\n\nWill you try it and tell us how it goes?\n\nhttps://www.flashmydm32.com\n\nScreens show simulated data. AI voice.\n\n#SystemFusion #YSF #Baofeng #HamRadio",
+  "keyword": "yaesu system fusion"
+ },
+ "text": {
+  "title": "Baofeng DM32 Text Messages: No Phone, No Cell Tower",
+  "description": "Your Baofeng DM32 (DM-32UV) can text over DMR or APRS with N2UGS Firmware. Press # on a caller, pick Message, then send a ready-made text or write your own.\n\nMessages clear when you turn the radio off. This is ham radio, so nothing you send is private.\n\nFree guide to the keys and screens: https://www.flashmydm32.com/operation/\n\nScreens show simulated data. AI voice.\n\n#Baofeng #DM32 #HamRadio",
+  "tags": [
+   "baofeng dm32",
+   "baofeng dm-32uv",
+   "baofeng text message",
+   "baofeng dm32 text message",
+   "dmr text message",
+   "aprs message",
+   "aprs radio",
+   "off grid texting",
+   "text without cell service",
+   "ham radio texting"
+  ],
+  "fb_caption": "Your Baofeng can text. No phone and no cell tower. On a DM32 with the free N2UGS Firmware, press # on a caller and pick Message. It goes out over DMR or APRS.\n\nMessages clear when you turn the radio off, and nothing you send on ham radio is private.\n\nWho would you text first?\n\nhttps://www.flashmydm32.com/operation/\n\nScreens show simulated data. AI voice.\n\n#Baofeng #DM32 #HamRadio #OffGrid",
+  "keyword": "baofeng dm32"
+ },
+ "weather": {
+  "title": "NOAA Weather Radio Frequencies on a Baofeng DM32",
+  "description": "In the U.S., NOAA Weather Radio runs all day, every day, on seven channels from 162.400 to 162.550 MHz. Try all seven and keep the clearest one. Program it as FM, receive only.\n\nA Baofeng DM32 (DM-32UV) won't wake you up for a warning, so it doesn't replace a real weather radio.\n\nFree codeplug editor: https://www.flashmydm32.com/codeplug/\n\nScreens show simulated data. AI voice.\n\n#WeatherRadio #NOAA #Baofeng",
+  "tags": [
+   "weather radio frequencies",
+   "noaa weather radio frequencies",
+   "noaa weather radio",
+   "weather radio",
+   "baofeng weather channels",
+   "162.550",
+   "storm prep",
+   "power outage radio",
+   "baofeng dm32",
+   "baofeng dm-32uv"
+  ],
+  "fb_caption": "Storm coming and the power's out? In the U.S., your Baofeng can still hear the forecast. NOAA Weather Radio uses seven channels, from 162.400 to 162.550 MHz. Program it as FM, receive only.\n\nIt won't wake you up for a warning, so keep a real weather radio for that.\n\nWhich of the seven is clearest where you live?\n\nhttps://www.flashmydm32.com/codeplug/\n\nScreens show simulated data. AI voice.\n\n#WeatherRadio #NOAA #Baofeng #StormPrep",
+  "keyword": "weather radio frequencies"
+ },
+ "keys": {
+  "title": "Baofeng DM32: 5 Shortcuts You'll Use Every Day",
+  "description": "Five Baofeng DM32 (DM-32UV) shortcuts: hold * to lock the keys, * then 4 to copy your channel to the VFO, * then 5 on DMR to hear every talkgroup on that time slot, hold side key 2 for dual watch, and hold the house key to go home. Bonus: OK then 8 scans the zone.\n\nThese work with the free N2UGS Firmware.\n\nFree guide to every key: https://www.flashmydm32.com/operation/\n\nScreens show simulated data. AI voice.\n\n#Baofeng #DM32 #HamRadio",
+  "tags": [
+   "baofeng dm32",
+   "baofeng dm-32uv",
+   "baofeng dm32 tips",
+   "baofeng shortcuts",
+   "baofeng keypad lock",
+   "baofeng dual watch",
+   "dmr monitor",
+   "baofeng dm32 manual",
+   "dm32 firmware",
+   "n2ugs firmware"
+  ],
+  "fb_caption": "Five Baofeng DM32 shortcuts to save for later:\n\n1. Hold *: lock the keys\n2. * then 4: copy the channel to the VFO\n3. * then 5 on DMR: hear every talkgroup on that time slot\n4. Hold side key 2: dual watch\n5. Hold the house key: home\n\nThese work with the free N2UGS Firmware. Which one will you use most?\n\nhttps://www.flashmydm32.com/operation/\n\nScreens show simulated data. AI voice.\n\n#Baofeng #DM32 #HamRadio #RadioTips",
+  "keyword": "baofeng dm32"
+ },
+ "codeplug": {
+  "title": "What Is a Codeplug? DMR Codeplug Basics on a Baofeng DM32",
+  "description": "A codeplug is a file that holds your radio's channels, zones, contacts and settings. Read it from the radio first and save a copy. Then add channels, group them into zones and write it back.\n\nFor a Baofeng DM32 (DM-32UV) with N2UGS Firmware, you can do it free in your browser. Your file stays on your computer.\n\nFree programming guide: https://www.flashmydm32.com/guides/program-dm-32uv-cps/\n\nScreens show simulated data. AI voice.\n\n#Codeplug #DMR #Baofeng",
+  "tags": [
+   "what is a codeplug",
+   "dmr codeplug",
+   "codeplug",
+   "dm32 codeplug",
+   "baofeng dm32 codeplug",
+   "baofeng dm32 programming",
+   "dmr zones",
+   "dmr radio programming",
+   "baofeng dm32",
+   "baofeng dm-32uv"
+  ],
+  "fb_caption": "What's a codeplug? It's your radio's brain in a file: every channel, zone, contact and setting. The name comes from old Motorola radios, where it really was a plug.\n\nRead first and save a copy. Then add channels, group them into zones and write. On a Baofeng DM32 with N2UGS Firmware you can do it free in your browser, and your file stays on your computer.\n\nHow many channels are in yours?\n\nhttps://www.flashmydm32.com/guides/program-dm-32uv-cps/\n\nScreens show simulated data. AI voice.\n\n#Codeplug #DMR #Baofeng #HamRadio",
+  "keyword": "dmr codeplug"
+ }
+}
