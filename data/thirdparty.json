@@ -7,319 +7,319 @@
    "name": "NXDN-P25-DM32",
    "author": "lyra XE1POC",
    "license": "GPL-3.0",
-   "version": "2026.12.31-dd50285f",
+   "version": "2026.12.31-93957f43",
    "codec": "rfoundry",
    "homepage": "https://donttellmeimcute.github.io/dm32-web-cps-flasher/",
    "source": "https://github.com/donttellmeimcute/DM32-nxdn-p25",
    "issues": "https://github.com/donttellmeimcute/DM32-nxdn-p25/issues",
-   "from": "https://github.com/donttellmeimcute/dm32-web-cps-flasher/tree/27e88c8cfd1b70169411af50fde4db63026f811b",
-   "commit": "27e88c8cfd1b70169411af50fde4db63026f811b",
+   "from": "https://github.com/donttellmeimcute/dm32-web-cps-flasher/tree/7be4ef976e32a613ee6a680fab8873cd1b67ac7d",
+   "commit": "7be4ef976e32a613ee6a680fab8873cd1b67ac7d",
    "builds": [
     {
      "id": "full",
      "label": "Everything (all modes)",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-2026.12.31-dd50285f.json",
-     "size": 892036,
-     "sha256": "5cf9496add973e9d3703d5c8e08e9d60af70884d45b543b6f80bfc8e824bd8d7"
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-2026.12.31-93957f43.json",
+     "size": 892032,
+     "sha256": "10381a224dc6aa8ed5f9aebed3d843d764848d180c83230c5fbc40539756d976"
     },
     {
      "id": "multimode",
      "label": "Multimode",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-multimode-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-multimode-2026.12.31-dd50285f.json",
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-multimode-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-multimode-2026.12.31-93957f43.json",
      "size": 835672,
-     "sha256": "5834ec265f81f2019befd6180ea7b89e0dc7a6f69bef5221c014a394ac99992a"
+     "sha256": "19fe228f1b3175220cc308bb444cd61eb69281642c6ead37cd8a3c13faf0605f"
     },
     {
      "id": "dmr-fm",
      "label": "DMR and FM only",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-dmr-fm-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-dmr-fm-2026.12.31-dd50285f.json",
-     "size": 693576,
-     "sha256": "3f3e560e19249afe4415128d21aee6874f03b5eeeecb6423b1b2c9609c912f01"
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-dmr-fm-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-dmr-fm-2026.12.31-93957f43.json",
+     "size": 693572,
+     "sha256": "1d81f7f9380df9dbe508e8c3c29a3a5e234d713d771a20799bc5e9e7b0e97f8b"
     },
     {
      "id": "p25-phase2",
      "label": "P25 Phase 2 receive (test build)",
-     "version": "dd50285f-p25p2",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-dd50285f-p25p2.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-dd50285f-p25p2.json",
+     "version": "93957f43-p25p2",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-93957f43-p25p2.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-93957f43-p25p2.json",
      "size": 885480,
-     "sha256": "3e7139b8094ffb332856bf67fde139c92728cc33e1f64b1e906881c8f9ceb8eb"
+     "sha256": "e34e636dd2322c361114212b89b5ed813c69ccbd91c28f5bb5bd22e9dbf3baec"
     },
     {
      "id": "modes-cw",
      "label": "CW",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-cw-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-cw-2026.12.31-dd50285f.json",
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-cw-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-cw-2026.12.31-93957f43.json",
      "size": 673460,
-     "sha256": "a5cf341ac32c0d91d3448c6627686d1ef1af06ccabd754ee342cb7087cffe1ad"
+     "sha256": "c7fc4432d22250220e5f2b035823d9f360df6ba4330db58a35b7999b76eaa885"
     },
     {
      "id": "modes-nxdn",
      "label": "NXDN",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-nxdn-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-nxdn-2026.12.31-dd50285f.json",
-     "size": 753576,
-     "sha256": "6581c14ad168e7ca7a74d68b62b494e6a7a52733f32ebc2f03d70d837ede5341"
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-nxdn-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-nxdn-2026.12.31-93957f43.json",
+     "size": 753572,
+     "sha256": "55d36e4001f4132b538d019f5fa221d204f697012099358edc8ba25324178f5e"
     },
     {
      "id": "modes-nxdn-m17",
      "label": "NXDN + M17",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-nxdn-m17-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-nxdn-m17-2026.12.31-dd50285f.json",
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-nxdn-m17-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-nxdn-m17-2026.12.31-93957f43.json",
      "size": 792632,
-     "sha256": "8dc07da951e15ff062910449d22e4b651f37539010fcd99e5602980c04e2804d"
+     "sha256": "3c33a188a294f863c780370c273ddaa9b9c4334372a9de424f8d3402d62ef104"
     },
     {
      "id": "modes-nxdn-ysf",
      "label": "NXDN + YSF",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-nxdn-ysf-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-nxdn-ysf-2026.12.31-dd50285f.json",
-     "size": 783948,
-     "sha256": "cababfbf255e7275756d00dcc3e814867dc30ae6221160a64cb65529dd6c8d78"
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-nxdn-ysf-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-nxdn-ysf-2026.12.31-93957f43.json",
+     "size": 783944,
+     "sha256": "70bbf0581e01814b71909014124331b021fd6cb51252c7f14783c60c239f0f13"
     },
     {
      "id": "modes-nxdn-ysf-m17",
      "label": "NXDN + YSF + M17",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-nxdn-ysf-m17-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-nxdn-ysf-m17-2026.12.31-dd50285f.json",
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-nxdn-ysf-m17-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-nxdn-ysf-m17-2026.12.31-93957f43.json",
      "size": 822260,
-     "sha256": "abc34442663677c8a8976eff8b1231290b0bd998fa1b288da422768e9f219541"
+     "sha256": "d3110dd6a4a3ff539bcec62f2863ec6ea06df3b37319671a3afe2527c77fec4b"
     },
     {
      "id": "modes-p25",
      "label": "P25",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-2026.12.31-dd50285f.json",
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-2026.12.31-93957f43.json",
      "size": 779484,
-     "sha256": "c2bd9eb122f267ae33e49874e3237ac7191c42c7caa3017a74942ca1060765eb"
+     "sha256": "2f53f954e9807780fc0789d14fb1d45dd736716da4d310a23a26e820a5378fae"
     },
     {
      "id": "modes-p25-dstar",
      "label": "P25 + D-STAR",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-dstar-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-dstar-2026.12.31-dd50285f.json",
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-dstar-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-dstar-2026.12.31-93957f43.json",
      "size": 805960,
-     "sha256": "60dfaae555159a66037a7429839341c4be56c81b7adcdee9a669a48f854d661c"
+     "sha256": "4a3708003e8c7a6011af04b06fe8e9518340ccb3f9c6a62462a8acf31851433d"
     },
     {
      "id": "modes-p25-m17",
      "label": "P25 + M17",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-m17-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-m17-2026.12.31-dd50285f.json",
-     "size": 819088,
-     "sha256": "cb407357ab26f48cee21de462b48f940955fbe45010be38bcff9928d7da51241"
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-m17-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-m17-2026.12.31-93957f43.json",
+     "size": 819084,
+     "sha256": "3d904be15400a74a09d8aeec9765fa80a6bc68e9f5652db9d51d02fa5b45f053"
     },
     {
      "id": "modes-p25-m17-dstar",
      "label": "P25 + M17 + D-STAR",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-m17-dstar-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-m17-dstar-2026.12.31-dd50285f.json",
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-m17-dstar-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-m17-dstar-2026.12.31-93957f43.json",
      "size": 845120,
-     "sha256": "b92a69e468d84dca377d717d4590f8dc49a18f6fc38724478090959aff6f5094"
+     "sha256": "12c22748ba2e0cd410b60c3f07820108d743059b96f00c7528ec489af0ff419a"
     },
     {
      "id": "modes-p25-nxdn",
      "label": "P25 + NXDN",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-2026.12.31-dd50285f.json",
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-2026.12.31-93957f43.json",
      "size": 806848,
-     "sha256": "b5b8f2c181c5e7a303603771cbc576e7264d7e5c0de742e0ac1f61b530e513cd"
+     "sha256": "9a97aa6279662e8fa284381623ab8cfc5034e1b66313ddf2c7e1af60cc30cdcd"
     },
     {
      "id": "modes-p25-nxdn-dstar",
      "label": "P25 + NXDN + D-STAR",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-dstar-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-dstar-2026.12.31-dd50285f.json",
-     "size": 833016,
-     "sha256": "20c93afa5f9e55333cb70b089fdf10590515a6c95c5171853851cdb293ccca98"
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-dstar-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-dstar-2026.12.31-93957f43.json",
+     "size": 833012,
+     "sha256": "495993851c3992588e67c51a49a20f749fae59faa4769fbfcf1774efe10b21af"
     },
     {
      "id": "modes-p25-nxdn-m17",
      "label": "P25 + NXDN + M17",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-m17-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-m17-2026.12.31-dd50285f.json",
-     "size": 845268,
-     "sha256": "e32bbeb6fc7055c9e5c44cc0c678e45d9203a035cc84f88a258a17c375cb91ed"
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-m17-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-m17-2026.12.31-93957f43.json",
+     "size": 845264,
+     "sha256": "a4753ce25b684ac599cfe79407e74f65ab927ac0d7bc871ae3fffc0d9eb5f498"
     },
     {
      "id": "modes-p25-nxdn-m17-dstar",
      "label": "P25 + NXDN + M17 + D-STAR",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-m17-dstar-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-m17-dstar-2026.12.31-dd50285f.json",
-     "size": 871252,
-     "sha256": "969d1e06be435456710cad50a553ee69fe9dd0e787f6203bffbb5028bdf180fb"
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-m17-dstar-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-m17-dstar-2026.12.31-93957f43.json",
+     "size": 871248,
+     "sha256": "72a8109b0416b9e5581bca8e6a0e89077809059a3281d05eb172dfebb71846d8"
     },
     {
      "id": "modes-p25-nxdn-ysf-cw",
      "label": "P25 + NXDN + YSF + CW",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-cw-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-cw-2026.12.31-dd50285f.json",
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-cw-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-cw-2026.12.31-93957f43.json",
      "size": 815632,
-     "sha256": "e151383cfc8b28b31884d32ded39d91be992d9f692b515279a02534010294d14"
+     "sha256": "cea396caa5e829b449b0844b793d1a6955cc2be52605f49efd8af1acca7fad05"
     },
     {
      "id": "modes-p25-nxdn-ysf-dstar",
      "label": "P25 + NXDN + YSF + D-STAR",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-dstar-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-dstar-2026.12.31-dd50285f.json",
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-dstar-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-dstar-2026.12.31-93957f43.json",
      "size": 861896,
-     "sha256": "765b1fad435df85a640bb790160db87102f3523dca282b897771253f9b100d60"
+     "sha256": "b8a530acdfd6e1ad7ed475372ac70eb343af6f0a1b3806fb898e7114b1f05175"
     },
     {
      "id": "modes-p25-nxdn-ysf-m17",
      "label": "P25 + NXDN + YSF + M17",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-m17-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-m17-2026.12.31-dd50285f.json",
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-m17-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-m17-2026.12.31-93957f43.json",
      "size": 873976,
-     "sha256": "74c3917046409fb33ea55bd51a38124c716be619d462460217d5a4594e721d66"
+     "sha256": "b78bd5391176f2a25e48df838733408e9bfbf0be605a23ec0e9194a9ef118bec"
     },
     {
      "id": "modes-p25-nxdn-ysf-m17-dstar-cw",
      "label": "P25 + NXDN + YSF + M17 + D-STAR + CW",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-m17-dstar-cw-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-m17-dstar-cw-2026.12.31-dd50285f.json",
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-m17-dstar-cw-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-m17-dstar-cw-2026.12.31-93957f43.json",
      "size": 841816,
-     "sha256": "0e67450ef7781193eab16dbb888dd9cb6f4e36bdd6d225295d15928aec6fb353"
+     "sha256": "c93d3b35fda9bedf86d22941ca0f787db123ae63d7279c5cefb227541f411306"
     },
     {
      "id": "modes-p25-nxdn-ysf-m17-dstar-monitor-scan",
      "label": "P25 + NXDN + YSF + M17 + D-STAR + monitor scan",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-m17-dstar-monitor-scan-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-m17-dstar-monitor-scan-2026.12.31-dd50285f.json",
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-m17-dstar-monitor-scan-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-m17-dstar-monitor-scan-2026.12.31-93957f43.json",
      "size": 850588,
-     "sha256": "4265051316bbf84735541f8a622b9036ed2d0d7ddb28a85c0f1ffb525e150f56"
+     "sha256": "d29adf91ac999390e96c31c0538e7c56d250b51a0c9148756fd7d9a0d9702b54"
     },
     {
      "id": "modes-p25-nxdn-ysf-m17-dstar-monitor-scan-cw",
      "label": "P25 + NXDN + YSF + M17 + D-STAR + monitor scan + CW",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-m17-dstar-monitor-scan-cw-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-m17-dstar-monitor-scan-cw-2026.12.31-dd50285f.json",
-     "size": 861512,
-     "sha256": "87ad62bc4f4ab14e8c1a487ffc38770873ee29c09a27ad334422a5c7d8560a7b"
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-m17-dstar-monitor-scan-cw-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-m17-dstar-monitor-scan-cw-2026.12.31-93957f43.json",
+     "size": 861516,
+     "sha256": "55362bb68417c0e06c1446f0aa1f1d3918c4cd4ec42acfcd46e8294236b5a84e"
     },
     {
      "id": "modes-p25-nxdn-ysf-monitor-scan",
      "label": "P25 + NXDN + YSF + monitor scan",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-monitor-scan-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-monitor-scan-2026.12.31-dd50285f.json",
-     "size": 824328,
-     "sha256": "3a9cf6865aa84c1a74518f3cf569a06768ae96908d0cb73327140760098adbbf"
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-monitor-scan-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-monitor-scan-2026.12.31-93957f43.json",
+     "size": 824332,
+     "sha256": "7f1dd4180271d0500db607357954f538c5c3701f1a53d084e18bf6f3da039468"
     },
     {
      "id": "modes-p25-nxdn-ysf-monitor-scan-cw",
      "label": "P25 + NXDN + YSF + monitor scan + CW",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-monitor-scan-cw-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-monitor-scan-cw-2026.12.31-dd50285f.json",
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-monitor-scan-cw-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-monitor-scan-cw-2026.12.31-93957f43.json",
      "size": 835664,
-     "sha256": "4973a3f6b800cf6558c733748339e3ed6c54f2e15baa40b25c757c53bba644f7"
+     "sha256": "f1bf03890e45ce7540067665a8a36cadcad805553a4842f0e802d7642a0b7988"
     },
     {
      "id": "modes-p25-nxdn-ysf-satellite",
      "label": "P25 + NXDN + YSF + satellite",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-satellite-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-satellite-2026.12.31-dd50285f.json",
-     "size": 868592,
-     "sha256": "71ce18264a720a2a0291a162d92b7fa65dffb158912f0e4bb871126f1be2473b"
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-satellite-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-nxdn-ysf-satellite-2026.12.31-93957f43.json",
+     "size": 868588,
+     "sha256": "1ca6f4b6b6738d229f18f7d882c0662580021423cad78e9ece0f4d3d7a9c554c"
     },
     {
      "id": "modes-p25-ysf",
      "label": "P25 + YSF",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-ysf-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-ysf-2026.12.31-dd50285f.json",
-     "size": 809188,
-     "sha256": "de5170c72aedb3b983223b44de0fff5235d979241aa14eeb533976433fc3e4ae"
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-ysf-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-ysf-2026.12.31-93957f43.json",
+     "size": 809184,
+     "sha256": "4fa5b7e5976233ceefa972054e00fead19b3cbfe4c79e50c007e3b6607bbc6e5"
     },
     {
      "id": "modes-p25-ysf-dstar",
      "label": "P25 + YSF + D-STAR",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-ysf-dstar-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-ysf-dstar-2026.12.31-dd50285f.json",
-     "size": 835232,
-     "sha256": "68dcd4168be96bd3e8e16b62a849a77c6c6adac5fd50e1aed63365064a4ec5d7"
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-ysf-dstar-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-ysf-dstar-2026.12.31-93957f43.json",
+     "size": 835224,
+     "sha256": "05939f76599a4900b9b0067ba87234b7a8474d26093cfee9abd8d25ca7295e08"
     },
     {
      "id": "modes-p25-ysf-m17",
      "label": "P25 + YSF + M17",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-ysf-m17-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-ysf-m17-2026.12.31-dd50285f.json",
-     "size": 848116,
-     "sha256": "627dd4b4015820f178861a21d7056a25778ac79ff850b742db82ddb47217b8c4"
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-ysf-m17-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-ysf-m17-2026.12.31-93957f43.json",
+     "size": 848112,
+     "sha256": "37ca77a61ca33ff70239947a125355a661b37969bbb166394fd60d2ee991166b"
     },
     {
      "id": "modes-p25-ysf-m17-dstar",
      "label": "P25 + YSF + M17 + D-STAR",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-ysf-m17-dstar-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-p25-ysf-m17-dstar-2026.12.31-dd50285f.json",
-     "size": 873984,
-     "sha256": "eb80059a7066ec0f95cc183563f3262766c1671f978f27d568280e9c65dff771"
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-ysf-m17-dstar-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-p25-ysf-m17-dstar-2026.12.31-93957f43.json",
+     "size": 873980,
+     "sha256": "11b06f98ca47184a7cc2e6291990f5fc22d4afcc58eeba332248ca92ece7a837"
     },
     {
      "id": "modes-ysf",
      "label": "YSF",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-ysf-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-ysf-2026.12.31-dd50285f.json",
-     "size": 753256,
-     "sha256": "6786b479da6aea538b004db6e8c50b51e4996d67c72abab66fff136164f40f69"
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-ysf-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-ysf-2026.12.31-93957f43.json",
+     "size": 753260,
+     "sha256": "caf0522103148b2b06c27dc70171b80046774689dc61f3b5049c6b734503a3e1"
     },
     {
      "id": "modes-ysf-m17",
      "label": "YSF + M17",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-ysf-m17-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-ysf-m17-2026.12.31-dd50285f.json",
-     "size": 792704,
-     "sha256": "9e531fd098185e0cb4f35ed6217b96ff80c94d4d6884def9d1543ec42b27db54"
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-ysf-m17-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-ysf-m17-2026.12.31-93957f43.json",
+     "size": 792708,
+     "sha256": "ffef2e3b3ce7a0f8044b02712fe2034191f23da57628829ec42246dfe6692eb2"
     },
     {
      "id": "modes-monitor-scan",
      "label": "monitor scan",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-monitor-scan-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-monitor-scan-2026.12.31-dd50285f.json",
-     "size": 682032,
-     "sha256": "61940f355f860299e3b895eeba53040f6fe1ae5c0d033a557e34d3d28c81eb72"
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-monitor-scan-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-monitor-scan-2026.12.31-93957f43.json",
+     "size": 682028,
+     "sha256": "3c358a68b763a874ee9fd87c3928bd56bee6742fb1a0da0b247b4d90da383f40"
     },
     {
      "id": "modes-monitor-scan-cw",
      "label": "monitor scan + CW",
-     "version": "2026.12.31-dd50285f",
-     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-monitor-scan-cw-2026.12.31-dd50285f.bin",
-     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/27e88c8cfd1b70169411af50fde4db63026f811b/firmware/dm32/rfoundry-dm32-modes-monitor-scan-cw-2026.12.31-dd50285f.json",
-     "size": 693576,
-     "sha256": "8a088a7ce9f6b1a8fefa650d8020d6a9dde06c4279b8eefe3d3d2493b9012a01"
+     "version": "2026.12.31-93957f43",
+     "image": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-monitor-scan-cw-2026.12.31-93957f43.bin",
+     "manifest": "https://raw.githubusercontent.com/donttellmeimcute/dm32-web-cps-flasher/7be4ef976e32a613ee6a680fab8873cd1b67ac7d/firmware/dm32/rfoundry-dm32-modes-monitor-scan-cw-2026.12.31-93957f43.json",
+     "size": 693572,
+     "sha256": "a2b296d3db04f5d4bded1389e5976caa0f65fc0cce9dcd0e4308f9c73040dc35"
     }
    ]
   },
