@@ -1,0 +1,1 @@
+N2UGS Firmware cp38: TETRA, dPMR, faster scanning and RadioReference import
