@@ -4,6 +4,8 @@
 # (title.txt, notes.md, target.txt and assets/). Run it by hand: Actions > Publish release > Run workflow.
 # Leave the tag empty to publish the newest staged folder. It creates the tag on the target branch, uploads the
 # assets and then starts the Discord release post (a release made by this workflow doesn't trigger it on its own).
+# A folder with a site.txt also names a branch with the website of that release: it is merged into main first, so the
+# flasher offers the new firmware by the time the release is out.
 name: Publish release
 
 on:
@@ -49,7 +51,42 @@ jobs:
           if [ -f "$dir/assets/SHA256SUMS" ]; then (cd "$dir/assets" && sha256sum -c SHA256SUMS); fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          if [ -s "$dir/site.txt" ]; then echo "site=$(tr -d '[:space:]' < "$dir/site.txt")" >> "$GITHUB_OUTPUT"; fi
           echo "Publishing $tag: $(cat "$dir/title.txt")"
+
+      - name: Get the website
+        if: steps.pick.outputs.site != ''
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          path: site
+
+      - name: Publish the website
+        if: steps.pick.outputs.site != ''
+        env:
+          SITE: ${{ steps.pick.outputs.site }}
+          TAG: ${{ steps.pick.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists"; exit 1
+          fi
+          cd site
+          git config user.name "N2UGS"
+          git config user.email "einsteine77@users.noreply.github.com"
+          for try in 1 2 3; do
+            git fetch -q origin main "$SITE"
+            git reset -q --hard origin/main
+            if git merge-base --is-ancestor "origin/$SITE" HEAD; then echo "the website is already out"; exit 0; fi
+            git merge --no-ff -m "Website for $TAG" "origin/$SITE"
+            # the site must offer the image this release carries
+            (cd firmware/dm32 && sha256sum -c SHA256SUMS)
+            for f in firmware/dm32/*.bin; do cmp "$f" "../staging/$TAG/assets/$(basename "$f")"; done
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 5
+          done
+          echo "::error::main kept changing: run this again"; exit 1
 
       - name: Create the release
         env:
@@ -74,3 +111,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.pick.outputs.tag }}
         run: gh workflow run discord-release.yml -R "$GITHUB_REPOSITORY" --ref main -f tag="$TAG"
+
+      - name: Tell search engines about the new pages
+        if: steps.pick.outputs.site != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run indexnow.yml -R "$GITHUB_REPOSITORY" --ref main
