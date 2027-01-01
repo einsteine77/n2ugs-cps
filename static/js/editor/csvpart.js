@@ -4,9 +4,9 @@
 // File takes either back. An import is one undoable change, and its problems are listed by row and column.
 
 import { register } from "./extensions.js?v=f1b127df20";
-import { exportTable, exportAll, importTable, importAll, TABLES, CsvError } from "../codeplug/csv.js?v=419219bac8";
+import { exportTable, exportAll, importTable, importAll, TABLES, CsvError } from "../codeplug/csv.js?v=9dff6240f0";
 import { zip } from "../flasher/zip.js?v=1a8b14e683";
-import { datedName } from "./files.js?v=0ac7b70285";
+import { datedName } from "./files.js?v=e22dd42b8a";
 
 const TABLE_TABS = Object.keys(TABLES);
 

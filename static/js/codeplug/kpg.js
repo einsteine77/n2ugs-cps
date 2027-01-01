@@ -17,7 +17,7 @@
 // m.systems object, trunked only)}], each channel's
 // w2sys (index, -1 none) and w2link (the personality object a copy follows, null)
 
-import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=a246801c71";
+import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=c53c22b580";
 
 export const KEY_SYSTEMS = 0x7D08, KEY_SYSMAP = 0x7D09, KEY_LINKS = 0x7D0A, KEY_SCANLISTS = 0x7D0B, KEY_BW = 0x7D0E;
 // Stored as the index: a new protocol goes at the end

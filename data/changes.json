@@ -2,6 +2,228 @@
  "about": "What's new, newest first. The site shows the first entry once to each visitor (static/js/whatsnew.js); the What's new button shows it again. Add an entry with each firmware or CPS release.",
  "releases": [
   {
+   "id": "2027.01.01-cp38",
+   "date": "2027-01-01",
+   "firmware": "2027.01.01-cp38-n2ugs",
+   "cps": "2027.01.01",
+   "en": {
+    "title": "N2UGS Firmware cp38: more to listen to, faster scanning and RadioReference import",
+    "firmware": [
+     "New receive-only modes, all experimental: TETRA (TMO and DMO), dPMR, Motorola Capacity Plus (single site), Hytera XPT, and AUTO, which finds the digital mode on a frequency.",
+     "Much faster scanning. Home shows the zone and SCANNING while the radio searches, and stopping a scan goes back to the channel you started on.",
+     "P25: caller names, patched talkgroups, ARC4 (ADP), and encrypted Phase I trunked calls with your own keys.",
+     "FM: a CTCSS tail (180°, 120° or 55 Hz), no noise burst when a receive tone stops, and five-tone CCIR SelCall (experimental).",
+     "A Talkaround key, and Digital RX level to even out loud and quiet talkers.",
+     "WaveX Home: time in the middle of the top bar, battery percentage at the top, and a satellite count colored by GPS status.",
+     "Fixes: dual watch after a P25 trunked channel, and fire tones during a scan."
+    ],
+    "cps": [
+     "Import from RadioReference, rebuilt: sign in, then pick a system, its sites and talkgroups. No more pasting. It needs your own RadioReference Premium account.",
+     "Settings for the new cp38 features, and new guides, including dual watch and dual VFO.",
+     "Older scan lists: open Scan Lists and press \"Use the radio's speed\" so they scan faster too."
+    ],
+    "note": "Most of this was tested with simulated signals, not on the air. Save your codeplug before you update, and tell us on Discord how it works. TETRA voice needs speech tables that you download from ETSI; the flasher adds them."
+   },
+   "es": {
+    "title": "Firmware N2UGS cp38: más para escuchar, escaneo más rápido e importación de RadioReference",
+    "firmware": [
+     "Nuevos modos de solo recepción, todos experimentales: TETRA (TMO y DMO), dPMR, Motorola Capacity Plus (un solo sitio), Hytera XPT y AUTO, que detecta el modo digital de una frecuencia.",
+     "Escaneo mucho más rápido. Inicio muestra la zona y SCANNING mientras la radio busca, y al detener el escaneo vuelve al canal donde empezaste.",
+     "P25: nombres de quien llama, grupos enlazados (patch), ARC4 (ADP) y llamadas troncales Phase I cifradas con tus propias claves.",
+     "FM: cola CTCSS (180°, 120° o 55 Hz), sin ráfaga de ruido cuando termina el tono de recepción, y SelCall CCIR de cinco tonos (experimental).",
+     "Una tecla Talkaround, y Digital RX level para igualar voces fuertes y débiles.",
+     "Inicio de WaveX: la hora en el centro de la barra superior, el porcentaje de batería arriba y el número de satélites con color según el estado del GPS.",
+     "Correcciones: la doble escucha después de un canal troncal P25 y los tonos de bomberos durante un escaneo."
+    ],
+    "cps": [
+     "Importación de RadioReference, rehecha: inicia sesión y elige un sistema, sus sitios y sus grupos. Ya no hay que pegar nada. Necesitas tu propia cuenta Premium de RadioReference.",
+     "Ajustes para las funciones nuevas de cp38 y guías nuevas (en inglés), incluida la de doble escucha y doble VFO.",
+     "Listas de escaneo antiguas: abre Listas de escaneo y pulsa \"Usar la velocidad de la radio\" para que también sean más rápidas."
+    ],
+    "note": "La mayor parte se probó con señales simuladas, no en el aire. Guarda tu codeplug antes de actualizar y cuéntanos en Discord cómo funciona. La voz TETRA necesita tablas que descargas de ETSI; el instalador las añade."
+   },
+   "pl": {
+    "title": "N2UGS Firmware cp38: więcej do słuchania, szybsze skanowanie i import z RadioReference",
+    "firmware": [
+     "Nowe tryby, tylko odbiór, wszystkie eksperymentalne: TETRA (TMO i DMO), dPMR, Motorola Capacity Plus (jedna stacja), Hytera XPT oraz AUTO, który rozpoznaje tryb cyfrowy na częstotliwości.",
+     "Znacznie szybsze skanowanie. Podczas szukania ekran główny pokazuje strefę i SCANNING, a po zatrzymaniu radio wraca na kanał początkowy.",
+     "P25: nazwy rozmówców, połączone grupy (patch), ARC4 (ADP) i szyfrowane rozmowy trankingowe Phase I z własnymi kluczami.",
+     "FM: końcówka CTCSS (180°, 120° lub 55 Hz), brak szumu po zaniku tonu odbioru oraz pięciotonowy SelCall CCIR (eksperymentalny).",
+     "Klawisz Talkaround oraz Digital RX level, który wyrównuje głośnych i cichych rozmówców.",
+     "Ekran główny WaveX: godzina na środku górnego paska, procent baterii u góry i liczba satelitów w kolorze zależnym od stanu GPS.",
+     "Poprawki: podwójny nasłuch po kanale trankingowym P25 oraz tony strażackie podczas skanowania."
+    ],
+    "cps": [
+     "Import z RadioReference od nowa: zaloguj się, potem wybierz system, jego stacje i grupy. Koniec z wklejaniem. Potrzebne jest własne konto RadioReference Premium.",
+     "Ustawienia nowych funkcji cp38 i nowe przewodniki (po angielsku), w tym podwójny nasłuch i podwójne VFO.",
+     "Starsze listy skanowania: otwórz Listy skanowania i naciśnij \"Użyj tempa radia\", aby też przyspieszyły."
+    ],
+    "note": "Większość sprawdzono na sygnałach symulowanych, nie w eterze. Zapisz codeplug przed aktualizacją i napisz na Discordzie, jak działa. Głos TETRA wymaga tablic pobranych z ETSI; dodaje je instalator."
+   },
+   "fr": {
+    "title": "Firmware N2UGS cp38 : plus de modes à écouter, balayage plus rapide et import RadioReference",
+    "firmware": [
+     "Nouveaux modes en réception seule, tous expérimentaux : TETRA (TMO et DMO), dPMR, Motorola Capacity Plus (un seul site), Hytera XPT et AUTO, qui trouve le mode numérique d'une fréquence.",
+     "Balayage beaucoup plus rapide. L'accueil affiche la zone et SCANNING pendant la recherche, et l'arrêt du balayage revient au canal de départ.",
+     "P25 : noms des appelants, groupes reliés (patch), ARC4 (ADP) et appels trunking Phase I chiffrés avec vos propres clés.",
+     "FM : fin CTCSS (180°, 120° ou 55 Hz), plus de bruit quand la tonalité de réception s'arrête, et SelCall CCIR à cinq tons (expérimental).",
+     "Une touche Talkaround, et Digital RX level pour équilibrer les voix fortes et faibles.",
+     "Accueil WaveX : l'heure au milieu de la barre du haut, le pourcentage de batterie en haut et le nombre de satellites coloré selon l'état du GPS.",
+     "Corrections : la double veille après un canal trunking P25 et les tonalités pompiers pendant un balayage."
+    ],
+    "cps": [
+     "Import RadioReference refait : connectez-vous, puis choisissez un système, ses sites et ses groupes. Plus rien à coller. Il faut votre propre compte RadioReference Premium.",
+     "Réglages des nouvelles fonctions de cp38 et nouveaux guides (en anglais), dont la double veille et le double VFO.",
+     "Anciennes listes de balayage : ouvrez Listes de balayage et appuyez sur « Utiliser la vitesse de la radio » pour les accélérer aussi."
+    ],
+    "note": "L'essentiel a été testé avec des signaux simulés, pas sur l'air. Enregistrez votre codeplug avant la mise à jour et dites-nous sur Discord comment ça marche. La voix TETRA demande des tables à télécharger chez l'ETSI ; l'installateur les ajoute."
+   },
+   "ru": {
+    "title": "Прошивка N2UGS cp38: больше режимов приёма, быстрое сканирование и импорт из RadioReference",
+    "firmware": [
+     "Новые режимы, только приём, все экспериментальные: TETRA (TMO и DMO), dPMR, Motorola Capacity Plus (один сайт), Hytera XPT и AUTO, который определяет цифровой режим на частоте.",
+     "Намного более быстрое сканирование. Во время поиска главный экран показывает зону и SCANNING, а после остановки рация возвращается на исходный канал.",
+     "P25: имена вызывающих, объединённые группы (patch), ARC4 (ADP) и шифрованные транкинговые вызовы Phase I с вашими ключами.",
+     "FM: окончание CTCSS (180°, 120° или 55 Гц), нет шума после пропадания тона приёма, пятитоновый SelCall CCIR (экспериментально).",
+     "Клавиша Talkaround и Digital RX level, который выравнивает громкие и тихие голоса.",
+     "Главный экран WaveX: время в середине верхней строки, процент заряда вверху, число спутников окрашено по состоянию GPS.",
+     "Исправлено: двойной приём после транкингового канала P25 и пожарные тоны во время сканирования."
+    ],
+    "cps": [
+     "Импорт из RadioReference сделан заново: войдите и выберите систему, её сайты и группы. Вставлять текст больше не нужно. Требуется ваша учётная запись RadioReference Premium.",
+     "Настройки новых функций cp38 и новые руководства (на английском), в том числе о двойном приёме и двойном VFO.",
+     "Старые списки сканирования: откройте «Списки сканирования» и нажмите «Скорость рации», чтобы ускорить и их."
+    ],
+    "note": "Большая часть проверена на смоделированных сигналах, а не в эфире. Сохраните кодплаг перед обновлением и напишите в Discord, как всё работает. Для голоса TETRA нужны таблицы с сайта ETSI; их добавляет установщик."
+   },
+   "de": {
+    "title": "N2UGS Firmware cp38: mehr zu hören, schnellerer Suchlauf und RadioReference-Import",
+    "firmware": [
+     "Neue Betriebsarten, nur Empfang und alle experimentell: TETRA (TMO und DMO), dPMR, Motorola Capacity Plus (ein Standort), Hytera XPT und AUTO, das die digitale Betriebsart einer Frequenz erkennt.",
+     "Deutlich schnellerer Suchlauf. Der Startbildschirm zeigt beim Suchen die Zone und SCANNING, und nach dem Stoppen geht es zurück zum Ausgangskanal.",
+     "P25: Namen der Rufenden, zusammengeschaltete Gruppen (Patch), ARC4 (ADP) und verschlüsselte Phase-I-Bündelfunkrufe mit eigenen Schlüsseln.",
+     "FM: CTCSS-Ende (180°, 120° oder 55 Hz), kein Rauschen mehr, wenn der Empfangston endet, und Fünfton-SelCall nach CCIR (experimentell).",
+     "Eine Talkaround-Taste und Digital RX level, das laute und leise Stimmen angleicht.",
+     "WaveX-Startbildschirm: Uhrzeit in der Mitte der oberen Leiste, Akkustand in Prozent oben und die Satellitenzahl farbig nach GPS-Status.",
+     "Behoben: Zweikanalüberwachung nach einem P25-Bündelfunkkanal und Feuerwehrtöne während des Suchlaufs."
+    ],
+    "cps": [
+     "RadioReference-Import neu gebaut: anmelden, dann System, Standorte und Sprechgruppen auswählen. Kein Einfügen mehr. Sie brauchen ein eigenes RadioReference-Premium-Konto.",
+     "Einstellungen für die neuen cp38-Funktionen und neue Anleitungen (auf Englisch), auch zu Zweikanalüberwachung und doppeltem VFO.",
+     "Ältere Suchlauflisten: Öffnen Sie Suchlauflisten und wählen Sie \"Tempo des Funkgeräts nutzen\", damit auch sie schneller laufen."
+    ],
+    "note": "Das meiste wurde mit simulierten Signalen getestet, nicht auf der Luft. Sichern Sie Ihren Codeplug vor dem Update und schreiben Sie uns auf Discord, wie es läuft. TETRA-Sprache braucht Tabellen, die Sie bei ETSI herunterladen; der Flasher fügt sie ein."
+   },
+   "it": {
+    "title": "N2UGS Firmware cp38: più modi da ascoltare, scansione più veloce e importazione da RadioReference",
+    "firmware": [
+     "Nuovi modi in sola ricezione, tutti sperimentali: TETRA (TMO e DMO), dPMR, Motorola Capacity Plus (un solo sito), Hytera XPT e AUTO, che riconosce il modo digitale di una frequenza.",
+     "Scansione molto più veloce. La Home mostra la zona e SCANNING durante la ricerca, e fermando la scansione si torna al canale di partenza.",
+     "P25: nomi dei chiamanti, gruppi uniti (patch), ARC4 (ADP) e chiamate trunking Phase I cifrate con le tue chiavi.",
+     "FM: coda CTCSS (180°, 120° o 55 Hz), niente rumore quando finisce il tono di ricezione e SelCall CCIR a cinque toni (sperimentale).",
+     "Un tasto Talkaround, e Digital RX level per uniformare voci forti e deboli.",
+     "Home WaveX: ora al centro della barra in alto, percentuale della batteria in alto e numero di satelliti colorato secondo lo stato del GPS.",
+     "Correzioni: il doppio ascolto dopo un canale trunking P25 e i toni dei vigili del fuoco durante la scansione."
+    ],
+    "cps": [
+     "Importazione da RadioReference rifatta: accedi, poi scegli un sistema, i siti e i gruppi. Non si incolla più nulla. Serve il tuo account RadioReference Premium.",
+     "Impostazioni per le nuove funzioni di cp38 e nuove guide (in inglese), tra cui doppio ascolto e doppio VFO.",
+     "Liste di scansione vecchie: apri Liste di scansione e premi \"Usa la velocità della radio\" per velocizzare anche quelle."
+    ],
+    "note": "Quasi tutto è stato provato con segnali simulati, non in aria. Salva il codeplug prima di aggiornare e raccontaci su Discord come funziona. La voce TETRA richiede tabelle da scaricare da ETSI; le aggiunge il programma di installazione."
+   },
+   "pt": {
+    "title": "N2UGS Firmware cp38: mais para ouvir, varredura mais rápida e importação do RadioReference",
+    "firmware": [
+     "Novos modos só de recepção, todos experimentais: TETRA (TMO e DMO), dPMR, Motorola Capacity Plus (um só site), Hytera XPT e AUTO, que descobre o modo digital de uma frequência.",
+     "Varredura muito mais rápida. A tela inicial mostra a zona e SCANNING durante a busca, e ao parar a varredura o rádio volta ao canal de partida.",
+     "P25: nomes de quem chama, grupos unidos (patch), ARC4 (ADP) e chamadas troncalizadas Phase I criptografadas com suas próprias chaves.",
+     "FM: cauda CTCSS (180°, 120° ou 55 Hz), sem ruído quando o tom de recepção acaba, e SelCall CCIR de cinco tons (experimental).",
+     "Uma tecla Talkaround, e Digital RX level para igualar vozes altas e baixas.",
+     "Tela inicial WaveX: hora no meio da barra superior, porcentagem da bateria no topo e número de satélites colorido conforme o estado do GPS.",
+     "Correções: escuta dupla depois de um canal troncalizado P25 e tons de bombeiros durante a varredura."
+    ],
+    "cps": [
+     "Importação do RadioReference refeita: entre na sua conta e escolha um sistema, os sites e os grupos. Nada mais de colar. É preciso ter sua própria conta RadioReference Premium.",
+     "Ajustes para os novos recursos do cp38 e novos guias (em inglês), incluindo escuta dupla e VFO duplo.",
+     "Listas de varredura antigas: abra Listas de varredura e clique em \"Usar a velocidade do rádio\" para acelerá-las também."
+    ],
+    "note": "A maior parte foi testada com sinais simulados, não no ar. Salve seu codeplug antes de atualizar e conte no Discord como funciona. A voz TETRA precisa de tabelas baixadas do ETSI; o instalador as adiciona."
+   },
+   "sr": {
+    "title": "N2UGS Firmware cp38: više za slušanje, brže skeniranje i uvoz iz RadioReference",
+    "firmware": [
+     "Novi režimi, samo prijem, svi eksperimentalni: TETRA (TMO i DMO), dPMR, Motorola Capacity Plus (jedna lokacija), Hytera XPT i AUTO, koji prepoznaje digitalni režim na frekvenciji.",
+     "Mnogo brže skeniranje. Početni ekran tokom pretrage prikazuje zonu i SCANNING, a kada zaustavite skeniranje radio se vraća na početni kanal.",
+     "P25: imena pozivalaca, spojene grupe (patch), ARC4 (ADP) i šifrovani Phase I trunking pozivi sa vašim ključevima.",
+     "FM: CTCSS završetak (180°, 120° ili 55 Hz), bez šuma kada prestane prijemni ton i petotonski SelCall CCIR (eksperimentalno).",
+     "Taster Talkaround i Digital RX level, koji ujednačava glasne i tihe sagovornike.",
+     "WaveX početni ekran: vreme na sredini gornje trake, procenat baterije gore i broj satelita obojen prema stanju GPS-a.",
+     "Ispravke: dvostruki prijem posle P25 trunking kanala i vatrogasni tonovi tokom skeniranja."
+    ],
+    "cps": [
+     "Uvoz iz RadioReference napravljen iznova: prijavite se, pa izaberite sistem, lokacije i grupe. Nema više lepljenja teksta. Potreban je vaš RadioReference Premium nalog.",
+     "Podešavanja za nove cp38 funkcije i novi vodiči (na engleskom), uključujući dvostruki prijem i dvostruki VFO.",
+     "Starije liste skeniranja: otvorite Liste skeniranja i pritisnite \"Koristi brzinu radija\" da i one budu brže."
+    ],
+    "note": "Većina je proverena simuliranim signalima, ne u etru. Sačuvajte codeplug pre ažuriranja i javite nam na Discordu kako radi. Za TETRA glas potrebne su tabele koje preuzimate od ETSI; dodaje ih program za instalaciju."
+   },
+   "el": {
+    "title": "N2UGS Firmware cp38: περισσότερα για ακρόαση, ταχύτερη σάρωση και εισαγωγή από RadioReference",
+    "firmware": [
+     "Νέοι τρόποι μόνο για λήψη, όλοι πειραματικοί: TETRA (TMO και DMO), dPMR, Motorola Capacity Plus (μία τοποθεσία), Hytera XPT και AUTO, που βρίσκει τον ψηφιακό τρόπο μιας συχνότητας.",
+     "Πολύ ταχύτερη σάρωση. Η αρχική οθόνη δείχνει τη ζώνη και SCANNING στην αναζήτηση, και όταν σταματήσετε τη σάρωση ο ασύρματος επιστρέφει στο αρχικό κανάλι.",
+     "P25: ονόματα καλούντων, ενωμένες ομάδες (patch), ARC4 (ADP) και κρυπτογραφημένες κλήσεις trunking Phase I με τα δικά σας κλειδιά.",
+     "FM: ουρά CTCSS (180°, 120° ή 55 Hz), χωρίς θόρυβο όταν σταματά ο τόνος λήψης, και SelCall CCIR πέντε τόνων (πειραματικό).",
+     "Πλήκτρο Talkaround και Digital RX level, που εξισορροπεί δυνατές και χαμηλές φωνές.",
+     "Αρχική WaveX: η ώρα στη μέση της επάνω γραμμής, το ποσοστό μπαταρίας επάνω και ο αριθμός δορυφόρων με χρώμα ανάλογα με την κατάσταση του GPS.",
+     "Διορθώσεις: η διπλή ακρόαση μετά από κανάλι trunking P25 και οι τόνοι πυροσβεστικής κατά τη σάρωση."
+    ],
+    "cps": [
+     "Η εισαγωγή από RadioReference ξαναφτιάχτηκε: συνδεθείτε και επιλέξτε σύστημα, τοποθεσίες και ομάδες. Χωρίς επικόλληση. Χρειάζεται δικός σας λογαριασμός RadioReference Premium.",
+     "Ρυθμίσεις για τις νέες λειτουργίες του cp38 και νέοι οδηγοί (στα αγγλικά), μαζί με διπλή ακρόαση και διπλό VFO.",
+     "Παλιότερες λίστες σάρωσης: ανοίξτε τις Λίστες σάρωσης και πατήστε «Χρήση ταχύτητας πομποδέκτη» για να γίνουν κι αυτές ταχύτερες."
+    ],
+    "note": "Τα περισσότερα δοκιμάστηκαν με προσομοιωμένα σήματα, όχι στον αέρα. Αποθηκεύστε το codeplug πριν από την ενημέρωση και πείτε μας στο Discord πώς λειτουργεί. Η φωνή TETRA χρειάζεται πίνακες που κατεβάζετε από το ETSI· τους προσθέτει το πρόγραμμα εγκατάστασης."
+   },
+   "fil": {
+    "title": "N2UGS Firmware cp38: mas maraming mapapakinggan, mas mabilis na scan at RadioReference import",
+    "firmware": [
+     "Mga bagong mode na receive lang, lahat ay experimental: TETRA (TMO at DMO), dPMR, Motorola Capacity Plus (isang site), Hytera XPT, at AUTO na humahanap ng digital mode sa isang frequency.",
+     "Mas mabilis na scan. Ipinapakita ng Home ang zone at SCANNING habang naghahanap, at bumabalik sa pinagsimulang channel kapag itinigil ang scan.",
+     "P25: pangalan ng tumatawag, mga pinagsamang talkgroup (patch), ARC4 (ADP), at mga naka-encrypt na Phase I trunked call gamit ang sarili mong key.",
+     "FM: CTCSS tail (180°, 120° o 55 Hz), wala nang ingay kapag huminto ang receive tone, at five-tone CCIR SelCall (experimental).",
+     "Talkaround key, at Digital RX level para pantayin ang malalakas at mahihinang boses.",
+     "WaveX Home: nasa gitna ng itaas na bar ang oras, nasa itaas ang porsiyento ng baterya, at may kulay ang bilang ng satellite ayon sa GPS.",
+     "Mga ayos: dual watch pagkatapos ng P25 trunked channel, at mga fire tone habang nag-i-scan."
+    ],
+    "cps": [
+     "Binagong import mula sa RadioReference: mag-sign in, saka pumili ng system, mga site at talkgroup. Wala nang pag-paste. Kailangan ang sarili mong RadioReference Premium account.",
+     "Mga setting para sa mga bagong feature ng cp38, at mga bagong gabay (sa Ingles), kasama ang dual watch at dual VFO.",
+     "Mga lumang scan list: buksan ang Mga Scan List at pindutin ang \"Gamitin ang bilis ng radyo\" para bumilis din ang mga ito."
+    ],
+    "note": "Karamihan ay sinubukan gamit ang mga simulated na signal, hindi sa ere. I-save ang codeplug mo bago mag-update, at sabihin sa amin sa Discord kung paano ito gumagana. Kailangan ng TETRA voice ang mga table na dina-download mula sa ETSI; idinadagdag ito ng flasher."
+   },
+   "ms": {
+    "title": "N2UGS Firmware cp38: lebih banyak untuk didengar, imbasan lebih pantas dan import RadioReference",
+    "firmware": [
+     "Mod baharu untuk penerimaan sahaja, semuanya eksperimen: TETRA (TMO dan DMO), dPMR, Motorola Capacity Plus (satu tapak), Hytera XPT, dan AUTO yang mengesan mod digital pada sesuatu frekuensi.",
+     "Imbasan jauh lebih pantas. Skrin utama menunjukkan zon dan SCANNING semasa mencari, dan radio kembali ke saluran asal apabila imbasan dihentikan.",
+     "P25: nama pemanggil, kumpulan bual yang digabungkan (patch), ARC4 (ADP), dan panggilan trunking Phase I yang disulitkan dengan kunci anda sendiri.",
+     "FM: ekor CTCSS (180°, 120° atau 55 Hz), tiada bunyi hingar apabila nada terima berhenti, dan SelCall CCIR lima nada (eksperimen).",
+     "Kekunci Talkaround, dan Digital RX level untuk menyamakan suara kuat dan perlahan.",
+     "Skrin utama WaveX: masa di tengah bar atas, peratus bateri di atas, dan bilangan satelit berwarna mengikut status GPS.",
+     "Pembetulan: dwi-pantau selepas saluran trunking P25, dan nada bomba semasa imbasan."
+    ],
+    "cps": [
+     "Import daripada RadioReference dibina semula: log masuk, kemudian pilih sistem, tapak dan kumpulan bual. Tidak perlu menampal lagi. Anda memerlukan akaun RadioReference Premium sendiri.",
+     "Tetapan untuk ciri baharu cp38, dan panduan baharu (dalam bahasa Inggeris), termasuk dwi-pantau dan dwi-VFO.",
+     "Senarai imbasan lama: buka Senarai Imbasan dan tekan \"Guna kelajuan radio\" supaya ia juga lebih pantas."
+    ],
+    "note": "Kebanyakannya diuji dengan isyarat simulasi, bukan di udara. Simpan codeplug anda sebelum mengemas kini dan beritahu kami di Discord bagaimana ia berfungsi. Suara TETRA memerlukan jadual yang dimuat turun daripada ETSI; program pemasangan menambahnya."
+   }
+  },
+  {
    "id": "2026.12.27-cp37",
    "date": "2026-12-27",
    "firmware": "2026.12.27-cp37-n2ugs",

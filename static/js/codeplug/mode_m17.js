@@ -4,7 +4,7 @@
 // The channel holds its channel access number (CAN) and the destination; the source call sign is the radio's own (the
 // radio-wide record).
 
-import { u8, grow } from "./modebytes.js?v=911c91886b";
+import { u8, grow } from "./modebytes.js?v=7539207d32";
 
 export const CAN_MAX = 15, CALLSIGN_LEN = 9, DEST_ALL = "ALL";
 // The M17 alphabet (base-40 addresses): letters, digits, '-', '/', '.' and space; lower case reads as upper case

@@ -13,24 +13,25 @@ import {
 	ZONE_BITMAP, ZONE_DATA, ZONE_RECORD, CONTACTS, CONTACT_SIZE, decodeContact, encodeContact, LIST_COUNTS, LISTS,
 	LIST_SIZE, decodeList, encodeList, DTMF_CONTACTS, decodeDtmf, encodeDtmf, validDtmf, APRS_BASE, APRS_SIZE,
 	decodeAprs, encodeAprs, decodeGeneral, encodeGeneral, VFO, LUCZ,
-} from "./records.js?v=a1dcdc05fa";
-import { parseTone, nameBytes, CHANNEL_MAX_HZ } from "./fields.js?v=2d61ba04a4";
-import { readHeader } from "./iddb.js?v=b839c43e04";
-import { decodeChannelMdc, mdcDmrId, validateChannelMdc } from "./mdctx.js?v=ff86c20cf0";
-import { decodeMdc, withMdcContacts, encodeMdcTable, encodeMdcIddb, validateMdc } from "./mdcunits.js?v=d5595761ae";
-import { decodeFire, encodeFire, OLD_FIRE_KEYS, validateFire } from "./firetones.js?v=e99a48d3cb";
-import { decodeIdRanges, encodeIdRanges, validateIdRanges } from "./idranges.js?v=8682bc2c6b";
-import { decodeWxRooms, encodeWxRooms, validateWxRooms } from "./wxrooms.js?v=04d1fd2a58";
+} from "./records.js?v=35cfc1ecc9";
+import { parseTone, nameBytes, CHANNEL_MAX_HZ } from "./fields.js?v=bf17be22b4";
+import { readHeader } from "./iddb.js?v=516acbc38e";
+import { decodeChannelMdc, mdcDmrId, validateChannelMdc } from "./mdctx.js?v=0279d31f35";
+import { decodeMdc, withMdcContacts, encodeMdcTable, encodeMdcIddb, validateMdc } from "./mdcunits.js?v=2f7643dc8e";
+import { decodeFire, encodeFire, OLD_FIRE_KEYS, validateFire } from "./firetones.js?v=868c54c298";
+import { decodeIdRanges, encodeIdRanges, validateIdRanges } from "./idranges.js?v=f9fbec4b54";
+import { decodeWxRooms, encodeWxRooms, validateWxRooms } from "./wxrooms.js?v=a6464a9815";
 import { decodeDtmfSig, encodeDtmfSig, validateDtmfSig } from "./dtmfsig.js";
+import { decodeSelcall, encodeSelcall, validateSelcall } from "./selcall.js";
 import { readLinks, chainOf, listStarts, placeLists, writeLinks, LIST_RECORD, LIST_SLOTS } from "./rxchain.js";
-import { decodeArea, keyValid, KEYS, RECORD_KEYS, recordValid, getValue, setValue, deleteValue, dedupe, putArea, moveArea } from "./kv.js?v=a246801c71";
-import { decodeModes, encodeModes, syncModes, setKind, removeModes, validateModes, modeAreaUse, MODE_LIMITS } from "./channelmodes.js?v=2baba3f0ea";
+import { decodeArea, keyValid, KEYS, RECORD_KEYS, recordValid, getValue, setValue, deleteValue, dedupe, putArea, moveArea } from "./kv.js?v=c53c22b580";
+import { decodeModes, encodeModes, syncModes, setKind, removeModes, validateModes, modeAreaUse, MODE_LIMITS } from "./channelmodes.js?v=f2a90a5c1f";
 
-import { decodeKpg, encodeKpg, syncKpg } from "./kpg.js?v=e7528c7fc2";
-import { decodeContactModes, encodeContactModes, idOutOfRange, decodeContactSystems, encodeContactSystems } from "./contactmodes.js?v=68f91c2663";
-import { decodeNxdnAlias, encodeNxdnAlias } from "./nxdnalias.js?v=245c24cbb9";
-import { decodeFolders, encodeFolders } from "./contactfolders.js?v=d191f8a229";
-import { decodeScans, encodeScans, scanEntries, tidyScanLists, LISTS_MAX as SCAN_LISTS_MAX, CHANNELS_MAX as SCAN_CHANNELS_MAX } from "./scanlists.js?v=e30c71115a";
+import { decodeKpg, encodeKpg, syncKpg } from "./kpg.js?v=90c7db6472";
+import { decodeContactModes, encodeContactModes, idOutOfRange, decodeContactSystems, encodeContactSystems } from "./contactmodes.js?v=2e9d6f03ba";
+import { decodeNxdnAlias, encodeNxdnAlias } from "./nxdnalias.js?v=b0caf8d6a9";
+import { decodeFolders, encodeFolders } from "./contactfolders.js?v=682c5c42c6";
+import { decodeScans, encodeScans, scanEntries, tidyScanLists, LISTS_MAX as SCAN_LISTS_MAX, CHANNELS_MAX as SCAN_CHANNELS_MAX } from "./scanlists.js?v=d1a6c1bbb1";
 
 const REFS = ["contact", "rxList", "aprs"];
 
@@ -91,6 +92,7 @@ export function decode(image) {
 	decodeIdRanges(m, b);	// N2UGS: names for spans of unit IDs
 	decodeWxRooms(m, b);	// N2UGS: WIRES-X favorite rooms
 	decodeDtmfSig(m, b);	// N2UGS: DTMF signaling (settings area key 0x7E06)
+	decodeSelcall(m, b);	// N2UGS: five-tone SelCall (settings area key 0x7E09)
 	decodeKpg(m, b);	// W2WFP: systems, personalities, linked copies
 	decodeScans(m, b);	// W2WFP: scan lists, and the list each zone scans
 	decodeContactModes(m, b);	// W2WFP: each contact's mode
@@ -176,13 +178,15 @@ function same(a, b, keys) {
 const CHANNEL_KEYS = [
 	"name", "rxHz", "txHz", "mode", "power", "tot", "rxTone", "txTone", "bw", "rxOnly", "allSkip", "zoneSkip", "vox",
 	"squelch", "colorCode", "timeslot", "contact", "rxList", "aprs", "dmrId", "dmrPrivacy", "dmrPrivacyKey", "noBeep", "noEco", "dmo", "roam",
-	"aliasTs1", "aliasTs2", "useLocation", "lat", "lon", "sfr", "sfrA", "sfrB", "toneBurst", "acceptBadCrc",
+	"aliasTs1", "aliasTs2", "useLocation", "lat", "lon", "sfr", "sfrA", "sfrB", "toneBurst", "ctcssTail", "acceptBadCrc",
 ];
 
 function flatChannel(c) {
 	const dmr = c.mode === "dmr" && !c.kind;
 	const privacy = dmr ? (c.dmrPrivacy ?? (c.dmrAesKid ? DMR_PRIV.aes : 0)) || undefined : undefined;
-	const out = { ...c, dmrId: mdcDmrId(c), dmrPrivacy: privacy, dmrPrivacyKey: privacy ? c.dmrPrivacyKey ?? c.dmrAesKid ?? 0 : undefined };
+	const out = { ...c, ctcssTail: c.ctcssTail || 0, dmrId: mdcDmrId(c), dmrPrivacy: privacy, dmrPrivacyKey: privacy ? c.dmrPrivacyKey ?? c.dmrAesKid ?? 0 : undefined };
+	// The record holds 10 Hz steps. dPMR and AUTO keep the last 5 Hz in their tag (channelmodes.js), others round it
+	for (const k of ["rxHz", "txHz"]) if (out[k] % 10 === 5) out[k] += c.kind === 10 || c.kind === 11 ? -5 : 5;
 	delete out.dmrAesKid;
 	for (const k of REFS) out[k] = refNumber(c[k]);
 	return out;
@@ -308,6 +312,7 @@ function encodeAll(m) {
 	encodeIdRanges(m, b);	// N2UGS
 	encodeWxRooms(m, b);	// N2UGS: WIRES-X favorite rooms (settings area key 0x7E05)
 	encodeDtmfSig(m, b);	// N2UGS: DTMF signaling (settings area key 0x7E06)
+	encodeSelcall(m, b);	// N2UGS: five-tone SelCall (settings area key 0x7E09)
 	fixLucz(b, m);
 	return img;
 }
@@ -333,7 +338,7 @@ export function newChannel(fields = {}) {
 		txTone: "", bw: 12.5, rxOnly: false, allSkip: false, zoneSkip: false, hideTg: false, vox: false, squelch: 0, colorCode: 1,
 		timeslot: 1, contact: null, rxList: null, aprs: null, dmrId: 0, noBeep: false, noEco: false, dmo: false,
 		roam: false, aliasTs1: 0, aliasTs2: 0, useLocation: false, lat: 0, lon: 0, sfr: false, sfrA: 0, sfrB: 0,
-		toneBurst: false, acceptBadCrc: false, mdcTx: 0, mdcDecode: false, mdcId: 0, dtmfTx: 0, dtmfDecode: false, dtmfSelcall: false, fireMute: 0, kind: 0, w2sys: -1, w2link: null, ...fields,
+		toneBurst: false, ctcssTail: 0, acceptBadCrc: false, mdcTx: 0, mdcDecode: false, mdcId: 0, dtmfTx: 0, dtmfDecode: false, dtmfSelcall: false, sel5: 0, sel5Show: true, fireMute: 0, kind: 0, w2sys: -1, w2link: null, ...fields,
 	};
 }
 
@@ -517,6 +522,7 @@ export function validate(m, { bands = null, features = null } = {}) {
 	validateIdRanges(m, err, warn);	// N2UGS
 	validateWxRooms(m, err, warn);	// N2UGS
 	validateDtmfSig(m, err, warn);	// N2UGS
+	validateSelcall(m, err, warn);	// N2UGS
 	validateModes(m, err, warn, { features, baseNames: () => (m.base ? channelNames(m.base.bytes) : new Map()) });
 	// The settings area's size (kv.js encodeArea throws "codeplug settings area full"): the lists' keys are counted with
 	// every other family's, so a codeplug that grew past its sector is a Problem before the save fails

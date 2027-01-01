@@ -1,6 +1,6 @@
 # N2UGS CPS: free firmware and CPS for the Baofeng DM-32UV
 
-> Free, open-source firmware (N2UGS Firmware) and browser-based programming software for the Baofeng DM-32UV / DM-32 DMR handheld. Installs and programs from Chrome or Edge on Windows, macOS, Linux and ChromeOS. Adds P25 Phase 1, P25 Phase 2 (receive only, experimental, since cp37) and DMR Tier III / Connect Plus trunking that follows the control channel, NXDN, D-STAR, M17, YSF, AM airband, an APRS street map, MDC-1200 and Quick Call II fire tone alerts. The installer never writes the bootloader, and the backup restores stock firmware.
+> Free, open-source firmware (N2UGS Firmware) and browser-based programming software for the Baofeng DM-32UV / DM-32 DMR handheld. Installs and programs from Chrome or Edge on Windows, macOS, Linux and ChromeOS. Adds P25 Phase 1, P25 Phase 2 (receive only, experimental, since cp37) and DMR Tier III / Connect Plus trunking that follows the control channel, receive-only TETRA, dPMR, Motorola Capacity Plus and Hytera XPT (experimental, since cp38), NXDN, D-STAR, M17, YSF, AM airband, an APRS street map, MDC-1200 and Quick Call II fire tone alerts. The installer never writes the bootloader, and the backup restores stock firmware.
 
 ## Tools
 - [Web flasher](https://www.flashmydm32.com/flash/): back up, install, update and restore firmware
@@ -10,6 +10,8 @@
 - [How to flash the DM-32UV](https://www.flashmydm32.com/guides/how-to-flash-dm-32uv/)
 - [Program the DM-32UV with the free CPS](https://www.flashmydm32.com/guides/program-dm-32uv-cps/)
 - [P25 and DMR trunking](https://www.flashmydm32.com/guides/dm-32uv-p25-dmr-trunking/)
+- [New in cp38: how to use it](https://www.flashmydm32.com/guides/dm-32uv-cp38-new-features/)
+- [Dual watch and dual VFO](https://www.flashmydm32.com/guides/dm-32uv-dual-watch-dual-vfo/)
 - [APRS street map](https://www.flashmydm32.com/guides/dm-32uv-aprs-map/)
 - [Fire tone paging and MDC-1200](https://www.flashmydm32.com/guides/dm-32uv-fire-tones-mdc1200/)
 - [Troubleshooting and recovery](https://www.flashmydm32.com/guides/dm-32uv-troubleshooting/)

@@ -52,9 +52,11 @@ PAGES.append(dict(slug="guides", kind="hub", nav="All guides", crumb="Guides",
 </div>
 <h2 id="features">Features</h2>
 <div class="cards">
+<a class="card guide-card" href="{{root}}guides/dm-32uv-cp38-new-features/"><h3>New in cp38: how to use it</h3><p class="small muted">TETRA, dPMR and AUTO receive, faster scanning, P25 keys and names, CTCSS tail, Talkaround and more, step by step.</p></a>
 <a class="card guide-card" href="{{root}}guides/dm-32uv-p25-dmr-trunking/"><h3>P25 and DMR trunking</h3><p class="small muted">Follow a P25 Phase I, P25 Phase II or DMR Tier III / Connect Plus system from its control channel, and pick talkgroups.</p></a>
 <a class="card guide-card" href="{{root}}guides/dm-32uv-aprs-map/"><h3>APRS and the APRS Map</h3><p class="small muted">A street map on the radio with every station you hear, built from OpenStreetMap in the editor.</p></a>
 <a class="card guide-card" href="{{root}}guides/dm-32uv-fire-tones-mdc1200/"><h3>Fire tones and MDC-1200</h3><p class="small muted">Quick Call II paging alerts and MDC-1200 caller ID, decode and send.</p></a>
+<a class="card guide-card" href="{{root}}guides/dm-32uv-dual-watch-dual-vfo/"><h3>Dual watch and dual VFO</h3><p class="small muted">Listen to two channels, or two frequencies you type in, and choose which one PTT talks on.</p></a>
 </div>
 <h2 id="help">Help</h2>
 <div class="cards">
@@ -136,9 +138,10 @@ PAGES.append(dict(slug="guides/program-dm-32uv-cps", nav="Program it with the fr
 	related=["guides/how-to-flash-dm-32uv", "guides/dm-32uv-p25-dmr-trunking", "guides/dm-32uv-aprs-map"],
 	faq=[("Is there free programming software for the Baofeng DM-32UV?", "Yes. The N2UGS codeplug editor at flashmydm32.com/codeplug is free and open source. It runs in Chrome or Edge with nothing to install, reads and writes the radio over its USB programming cable, and works offline once installed as an app."),
 		("Do I need Windows?", "No. It works in Chrome or Edge on Windows, macOS, Linux and ChromeOS."),
-		("Can I import channels from CHIRP or a spreadsheet?", "Yes. The editor imports CSV files, CHIRP CSV and qdmr YAML, and exports CSV and YAML too."),
+		("Can I import channels from a spreadsheet?", "Yes. The editor imports its own CSV files and qdmr YAML, and exports both. Export first to see the columns it expects."),
 		("Can I keep my codeplug as a file?", "Yes. Open and save .bin codeplugs. A single-file offline copy of the editor is also available as a download."),
-		("Does it support encryption keys from Baofeng's CPS?", "When you open a codeplug with AES-256 channels, the editor can import the keys by their Encryption ID from Baofeng CPS; channels without a matched key stay receive-only.")],
+		("Does it support encryption keys from Baofeng's CPS?", "When you open a codeplug with AES-256 channels, the editor can import the keys by their Encryption ID from Baofeng CPS; channels without a matched key stay receive-only."),
+		("Does the DM-32UV support Motorola Basic Privacy?", "Yes, with N2UGS Firmware, on DMR channels: set Privacy to Motorola Basic Privacy and pick the key number, 1 to 255. It needs no traffic key. It hasn't been checked against a Motorola radio yet.")],
 	body=f"""<p class="lead">The N2UGS CPS is a free codeplug editor that runs in your browser. It reads, edits and writes a DM-32UV running N2UGS Firmware, or works on files. Nothing to install, nothing uploaded: your codeplug never leaves your computer.</p>
 <div class="tldr"><p><strong>Short version:</strong> open the <a href="{EDITOR}">codeplug editor</a> → <strong>Read from Radio</strong> → edit channels and zones → check the <strong>Problems</strong> tab → <strong>Write to Radio</strong>. Save a .bin copy before and after.</p></div>
 {fig("editor-dark", "The N2UGS codeplug editor with the Channels tab open", "The editor in its dark theme. Every mode is tagged in its own color.")}
@@ -164,12 +167,28 @@ PAGES.append(dict(slug="guides/program-dm-32uv-cps", nav="Program it with the fr
 <h2 id="channels">3. Add or edit a channel</h2>
 <p>Open a channel to edit its frequencies, mode, power, tones or talkgroup. For FM, enter a CTCSS tone such as <code>88.5</code> or a DCS code such as <code>D023N</code>; the editor tells you if a tone isn't valid.</p>
 {fig("channel-dialog", "The channel dialog in the N2UGS editor", "The channel dialog. Mode-specific fields appear for DMR, P25, NXDN and the other modes.")}
+<h3 id="basic-privacy">Motorola Basic Privacy on a DMR channel</h3>
+<ol>
+<li>Open the DMR channel and find <strong>Privacy</strong> under <strong>DMR</strong>.</li>
+<li>Choose <strong>Motorola Basic Privacy</strong>.</li>
+<li>In <strong>key ID</strong>, pick the key number the other radio uses, from 1 to 255. With no number picked, the channel can't transmit.</li>
+</ol>
+<p>There is no key to add under <strong>Traffic keys</strong>: that list is for Enhanced Privacy and AES. Basic Privacy is a fixed scrambling, not encryption, and it hasn't been checked against a Motorola radio yet. Check your license's rules first: amateur radio generally doesn't allow scrambled voice.</p>
 <h2 id="import">4. Import instead of typing</h2>
 <ul>
-<li><strong>RadioReference:</strong> import talkgroups, or a whole P25 trunked system with its sites and control channels, with a zone for each heading (DMR trunked system pages aren't supported yet).</li>
+<li><strong>RadioReference:</strong> sign in, pick a trunked system or a county's frequencies, and tick what you want. <a href="#radioreference">Steps below</a>.</li>
 <li><strong>RadioID.net:</strong> download the DMR ID database so the radio shows callsigns and names on incoming DMR calls.</li>
-<li><strong>Files:</strong> CSV, CHIRP CSV and qdmr YAML.</li>
+<li><strong>Files:</strong> the editor's own CSV, and qdmr YAML.</li>
 </ul>
+<h3 id="radioreference">Import from RadioReference</h3>
+<p>You need your own RadioReference account with an active <strong>Premium</strong> subscription.</p>
+<ol>
+<li>On the <strong>Talkgroups</strong> tab, select <strong>Import from RadioReference…</strong> and sign in. Your password goes to RadioReference through N2UGS's relay, which doesn't store it, and the editor forgets it when you close the window.</li>
+<li>Type a US ZIP code, or choose a state and county.</li>
+<li>Pick a trunked system, then tick the sites and talkgroups you want. Or pick a county's frequencies.</li>
+<li>Check the review page and select <strong>Import</strong>. Importing the same system again later updates it and keeps the names you gave.</li>
+</ol>
+<p>A system marked <strong>Follows calls</strong> is set up for trunking. One marked <strong>Frequencies only</strong> comes in as plain receive-only channels, because the radio can't follow that type.</p>
 <h2 id="problems">5. Check the Problems tab</h2>
 <p>Before you write, the <strong>Problems</strong> tab lists anything that won't work on the radio: a trunked system with no control channel, an invalid tone, two fire tones too close to tell apart, a department no channel listens for, and more. Fix them first.</p>
 <h2 id="write">6. Write to Radio</h2>
@@ -187,11 +206,11 @@ PAGES.append(dict(slug="guides/dm-32uv-p25-dmr-trunking", nav="P25 and DMR trunk
 	image="radio-screens", read="7 min", proficiency="Intermediate",
 	related=["guides/program-dm-32uv-cps", "guides/how-to-flash-dm-32uv", "compare"],
 	faq=[("Does the DM-32UV do P25 trunking?", "With N2UGS Firmware, yes: P25 Phase I and Phase II trunking on VHF and UHF control channels. The radio follows the control channel instead of scanning voice frequencies. Stock Baofeng firmware has no P25."),
-		("Does the DM-32UV do P25 Phase II (Phase 2, TDMA)?", "Yes, since N2UGS Firmware cp37: it follows Phase II voice calls and control channels on trunked systems. It is receive only and experimental, tested with simulated signals and not yet on a live system. Encrypted calls aren't played."),
+		("Does the DM-32UV do P25 Phase II (Phase 2, TDMA)?", "Yes, since N2UGS Firmware cp37: it follows Phase II voice calls and control channels on trunked systems. It is receive only and experimental, tested with simulated signals and not yet on a live system. Encrypted Phase II calls aren't played."),
 		("Can it follow 700 or 800 MHz systems?", "Not reliably yet. Since cp30 the radio receives 700 and 800 MHz, but only as an experimental receive-only extension with reduced sensitivity, and following a control channel there hasn't been tested. VHF and UHF systems are the ones known to work."),
-		("Is Connect Plus supported?", "Yes. DMR Tier III trunking in N2UGS Firmware includes following a Connect Plus system from its control channel. Capacity Plus, Linked Capacity Plus and Hytera XPT work differently and aren't the same as Tier III."),
+		("Is Connect Plus supported?", "Yes. DMR Tier III trunking in N2UGS Firmware includes following a Connect Plus system from its control channel. Since cp38 it can also listen to a single-site Motorola Capacity Plus or a Hytera XPT system. Linked Capacity Plus isn't supported."),
 		("Can I just listen without registering?", "Yes. Mark the trunked channel Listen only: the radio works as a scanner and never registers or transmits on the system."),
-		("Can I import a system from RadioReference?", "P25 trunked systems, yes: the editor imports the sites, control channels and talkgroups, with a zone for each heading. DMR trunked system pages aren't supported by the importer yet.")],
+		("Can I import a system from RadioReference?", "Yes, with a RadioReference Premium account. Sign in from the editor, pick the system, and tick its sites and talkgroups. Systems the radio can't follow come in as plain receive-only channels.")],
 	body=f"""<p class="lead">N2UGS Firmware lets the DM-32UV follow a trunked system the way a scanner does: it locks onto the control channel and goes wherever the system sends the call, instead of scanning a list of voice frequencies. It supports P25 Phase I and Phase II trunking and DMR Tier III, including Connect Plus.</p>
 {fig("radio-screens", "N2UGS Firmware screens: APRS Map, APRS Track, light map, the app menu and a trunked DMR channel with the SITE marker", "Far right: a trunked channel. The green SITE marker means the radio is locked to the control channel.")}
 <h2 id="how">How following the control channel works</h2>
@@ -201,7 +220,7 @@ PAGES.append(dict(slug="guides/dm-32uv-p25-dmr-trunking", nav="P25 and DMR trunk
 <ol class="steps-big">
 <li><strong>Add the system.</strong> In the <a href="{EDITOR}">editor</a>, on the <strong>Systems</strong> tab, add a <em>P25 Trunking</em> or <em>DMR Tier III Trunking</em> system.</li>
 <li><strong>Enter the control channels.</strong> Add every control channel for the site, in MHz, separated by commas. The radio hunts them in order: the first is the primary. A system with no control channel can't be used, and the Problems tab will tell you.</li>
-<li><strong>Add talkgroups.</strong> On the <strong>Talkgroups</strong> tab, add the talkgroups you want, or use <em>Import from RadioReference</em> for a P25 system.</li>
+<li><strong>Add talkgroups.</strong> On the <strong>Talkgroups</strong> tab, add the talkgroups you want, or let <a href="{{root}}guides/program-dm-32uv-cps/#radioreference">Import from RadioReference</a> set up the whole system.</li>
 <li><strong>Create a trunked channel</strong> that uses the system, in a zone.</li>
 <li><strong>Choose Listen only</strong> if you only want to monitor: the radio never registers or transmits. For DMR Tier III on a system you're allowed to use, <em>Register for its talk groups</em> tells the system which talkgroups you listen to so their calls reach your site.</li>
 <li>Check <strong>Problems</strong>, then <strong>Write to Radio</strong>.</li>
@@ -211,17 +230,34 @@ PAGES.append(dict(slug="guides/dm-32uv-p25-dmr-trunking", nav="P25 and DMR trunk
 <div class="op-shots"><figure><img src="{{root}}static/img/screens/cp37/home-p25-phase2.png" width="220" height="310" alt="The Home screen during a P25 Phase II call: the P25 P2 label, the caller ID and the talkgroup" loading="lazy" decoding="async"><figcaption>A Phase II call: P25 P2</figcaption></figure></div>
 <ul>
 <li>Home shows <strong>P25 P2</strong> while the radio is on a Phase II channel, and <strong>P25</strong> on Phase I. The Tactical style's simple layout doesn't show the mode.</li>
-<li>It's <strong>receive only</strong>: the radio never transmits on Phase II. Encrypted calls aren't played.</li>
+<li>It's <strong>receive only</strong>: the radio never transmits on Phase II. Encrypted Phase II calls aren't played.</li>
 <li>It's <strong>experimental</strong>. It was tested with simulated signals, not yet on a live system. If there's a Phase II system near you, tell us on <a href="https://github.com/einsteine77/n2ugs-cps/issues">GitHub</a> or Discord what you hear.</li>
 <li>On Phase I <strong>simulcast</strong> systems, cp37 also adds echo correction, meant to make garbled calls clearer.</li>
 </ul>
+<h2 id="capacity-plus">Motorola Capacity Plus and Hytera XPT</h2>
+<p>Since cp38 the radio can listen to a single-site Capacity Plus system or a Hytera XPT site. It never transmits there. Both are experimental: they were tested with simulated signals, not on a live system.</p>
+<ol>
+<li>On the <strong>Systems</strong> tab, add a <strong>DMR Tier III Trunking</strong> system.</li>
+<li>Tick <strong>Motorola Capacity Plus</strong> or <strong>Hytera XPT</strong>, not both.</li>
+<li>Enter every repeater's frequency with <strong>Control</strong> ticked. Its <strong>LCN</strong> is the repeater's number in the system, 1 to 8.</li>
+<li>Set the color code: one for the whole system on Capacity Plus, one per repeater on XPT.</li>
+<li>Add a channel on that system with your talkgroup, or turn on <strong>Follow every talkgroup</strong>.</li>
+</ol>
+<h2 id="encrypted">Encrypted P25 calls with your own keys</h2>
+<p>Since cp38 the radio can play encrypted <strong>Phase I</strong> trunked calls when you have the key. Use only keys the system's operator gave you permission to use.</p>
+<ol>
+<li>On the <strong>Radio</strong> tab, under <strong>Traffic keys</strong>, add the key with its type and key ID.</li>
+<li>Open the trunked channel and pick the key under <strong>Encryption</strong>.</li>
+<li>If the system uses several keys, leave that off. Open the system and turn on <strong>Play encrypted calls with my keys</strong> instead.</li>
+</ol>
+<p>The channel only listens while it uses keys.</p>
 <h2 id="talkgroups">Picking one talkgroup</h2>
 <p>On a listen-only trunked channel, press <kbd>Up</kbd> or <kbd>Down</kbd> for the list of monitored talkgroups and pick one to listen to on its own. The Home screen's status card shows the talkgroup you're monitoring, or the one a call lands on.</p>
 <h2 id="limits">Limits</h2>
 <ul>
 <li>VHF and UHF are the tested bands. Since cp30 the radio also receives 700 and 800 MHz (receive only, experimental, reduced sensitivity); trunking there is untested, and Home shows "No lock on this frequency" if the receiver can't tune it.</li>
 <li>P25 Phase I and Phase II. Phase II (Phase 2, TDMA) is receive only.</li>
-<li>Capacity Plus, Linked Capacity Plus and Hytera XPT aren't DMR Tier III and work differently.</li>
+<li>Capacity Plus (single site) and Hytera XPT are listen only. Linked Capacity Plus isn't supported.</li>
 <li>Transmit only on systems and talkgroups you are authorized to use. Listen only is the right setting for scanning public safety and business systems.</li>
 </ul>
 """))
@@ -292,6 +328,14 @@ PAGES.append(dict(slug="guides/dm-32uv-fire-tones-mdc1200", nav="Fire tones and 
 <p>With MDC decode on for a channel, the radio shows the unit ID of each MDC-1200 burst it hears, with the unit's name from the <strong>MDC Units</strong> list: a shared list for every zone, or a list per zone. Unit IDs are in hex. The Home screen keeps the Last ID.</p>
 <h3 id="mdc-encode">Encode: send your ID</h3>
 <p>Each channel can send an MDC-1200 burst <em>at the start</em>, <em>at the end</em>, or <em>at both ends</em> of each transmission, so dispatch and other radios see who is talking. Enter a unit ID in hex (1 to FFFF) or leave it blank to send the radio's MDC ID, set on the <strong>Radio</strong> tab under Identity.</p>
+<h2 id="selcall">Five-tone SelCall (CCIR)</h2>
+<p>SelCall calls one radio, or a group, by a five-digit ID sent as five short tones. It is <strong>experimental</strong>: it hasn't been checked against another maker's CCIR radio yet, so test it with yours first and don't rely on it for emergency calling.</p>
+<ol>
+<li>On the <strong>Radio</strong> tab, enter <strong>This radio's SelCall ID</strong>. Pick the tone length your other radios use (40, 70 or 100 ms) and a lead-in.</li>
+<li>Open an FM channel and set <strong>SelCall (CCIR)</strong> to <em>On</em>, or to <em>On, muted until called</em> to keep the speaker quiet until someone calls you.</li>
+<li>To call from the radio, open <strong>Quick</strong> on that channel, press 9, type the five digits and press OK. Fewer digits call a group.</li>
+</ol>
+<p>Other tone sets such as ZVEI, six-tone calls and automatic replies aren't supported.</p>
 <div class="notice"><p>Monitor public safety channels only where it's legal, and transmit only where you are licensed and authorized.</p></div>
 """))
 
@@ -394,9 +438,11 @@ PAGES.append(dict(slug="compare", nav="Firmware compared", crumb="DM-32UV firmwa
 <li><strong>MDC-1200</strong> caller ID decode and send, and <strong>Quick Call II fire tone alerts</strong>. <a href="{root}guides/dm-32uv-fire-tones-mdc1200/">Guide</a>.</li>
 <li><strong>M17 voice and messaging</strong> (cp30): a fast voice decoder, text messages in the Messages inbox shared with APRS, and status text with every call.</li>
 <li><strong>DTMF signaling</strong> (cp30): ANI / PTT ID, ANI decode on Home, selective call, and remote stun, kill and revive.</li>
+<li><strong>More to listen to</strong> (cp38, receive only, experimental): TETRA, dPMR, Motorola Capacity Plus (single site) and Hytera XPT, and AUTO, which finds the digital mode on a frequency. <a href="{root}guides/dm-32uv-cp38-new-features/">Guide</a>.</li>
+<li><strong>Five-tone SelCall</strong> (cp38, experimental): call a radio or a group by its five-digit CCIR ID, and stay muted until you are called. <a href="{root}guides/dm-32uv-fire-tones-mdc1200/#selcall">Guide</a>.</li>
 <li><strong>Receive up to 1120 MHz</strong> (cp30, experimental): 700, 800 and 900 MHz receive only, with reduced sensitivity. The radio never transmits there.</li>
 <li><strong>WIRES-X room control</strong> on YSF (cp29, experimental; requests for repeater nodes since cp35): find the node, connect by room ID or from favorite rooms set in the CPS, disconnect. Ported from lyra XE1POC's code.</li>
-<li><strong>A full browser CPS:</strong> RadioReference P25 system import, RadioID.net database, CSV / CHIRP / qdmr YAML, a problems checker, English and Spanish, offline app. <a href="{root}guides/program-dm-32uv-cps/">Guide</a>.</li>
+<li><strong>A full browser CPS:</strong> RadioReference system import, RadioID.net database, CSV and qdmr YAML, a problems checker, English and Spanish, offline app. <a href="{root}guides/program-dm-32uv-cps/">Guide</a>.</li>
 <li><strong>Reversible:</strong> the flasher backs up first and never writes the bootloader. <a href="{root}guides/dm-32uv-troubleshooting/">Restore guide</a>.</li>
 </ul>
 <h2 id="wavex">WaveX</h2>
@@ -454,10 +500,10 @@ PAGES.append(dict(slug="changelog", nav="Changelog", crumb="Changelog",
 # (static/img/screens/cp36) are drawn by the firmware's own UI code, tests/host/uiSim --batch with style:wavex
 
 
-def shots(*items):
-	"""A row of radio screens: (file, caption) pairs"""
+def shots(*items, rel="cp36"):
+	"""A row of radio screens: (file, caption) pairs, from the pictures of firmware `rel`"""
 	return '<div class="op-shots">' + "".join(
-		f'<figure><img src="{{root}}static/img/screens/cp36/{n}.png" width="220" height="310" alt="DM-32UV screen: {c}" loading="lazy" '
+		f'<figure><img src="{{root}}static/img/screens/{rel}/{n}.png" width="220" height="310" alt="DM-32UV screen: {c}" loading="lazy" '
 		f'decoding="async"><figcaption>{c}</figcaption></figure>' for n, c in items) + "</div>"
 
 
@@ -466,7 +512,7 @@ PAGES.insert(1, dict(slug="operation", nav="Operation", crumb="Operation",
 	h1="Operating the DM-32UV with N2UGS Firmware",
 	desc="Every key and the main screens of N2UGS Firmware on the Baofeng DM-32UV: Home, menu, quick settings, VFO, talkgroups, trunking, scan, dual watch, messages and APRS.",
 	image="radio-screens", read="8 min", proficiency="Beginner", published="2026-12-25", modified="2026-12-25", updated="December 25, 2026",
-	related=["guides/program-dm-32uv-cps", "guides/dm-32uv-p25-dmr-trunking", "guides/dm-32uv-aprs-map", "guides/dm-32uv-fire-tones-mdc1200"],
+	related=["guides/dm-32uv-dual-watch-dual-vfo", "guides/program-dm-32uv-cps", "guides/dm-32uv-p25-dmr-trunking", "guides/dm-32uv-aprs-map", "guides/dm-32uv-fire-tones-mdc1200"],
 	faq=[("How do I lock the keys on the DM-32UV?", "Hold * on the Home screen. PTT and SK1 still work while the keys are locked. Hold * again to unlock."),
 		("How do I get to the VFO?", "Press OK, then 4 for Zones, move up to VFO and press OK. Or press * and then 4 on any channel to copy that channel to the VFO."),
 		("Why did my change disappear?", "Changes made with quick settings are temporary. They end when you change the channel or press Back on Home. Hold OK to save them to the channel."),
@@ -543,7 +589,7 @@ PAGES.insert(1, dict(slug="operation", nav="Operation", crumb="Operation",
 <h2 id="scan">Scan and dual watch</h2>
 <ul>
 <li><strong>Scan:</strong> press <kbd>OK</kbd> <kbd>8</kbd> to scan the zone. In the VFO it sweeps the band. <kbd>Back</kbd> stops it, and <kbd>#</kbd> lets you skip a channel or stay on it.</li>
-<li><strong>Dual watch:</strong> hold <kbd>SK2</kbd>, or press <kbd>*</kbd> <kbd>7</kbd>. <kbd>SK2</kbd> then switches between the two channels. The radio has one receiver and alternates, so it can miss a call on one while it's on the other.</li>
+<li><strong>Dual watch:</strong> hold <kbd>SK2</kbd>, or press <kbd>*</kbd> <kbd>7</kbd>. <kbd>SK2</kbd> then switches between the two channels. The radio has one receiver and alternates, so it can miss a call on one while it's on the other. The <a href="{{root}}guides/dm-32uv-dual-watch-dual-vfo/">dual watch and dual VFO guide</a> has every step, and shows how to watch two typed frequencies.</li>
 </ul>
 {shots(("scan", "Scanning a zone"), ("dual-watch", "Dual watch, with side B below"))}
 <h2 id="messages">Messages</h2>
@@ -559,3 +605,161 @@ PAGES.insert(1, dict(slug="operation", nav="Operation", crumb="Operation",
 <p><strong>Settings › Display</strong> has the brightness, the backlight times, the dark, light and high-contrast themes, and the <strong>Display style</strong>: WaveX (shown here), Standard, Tactical or Modern.</p>
 {shots(("display", "Settings › Display"),)}
 """))
+
+
+# ---------------------------------------------------------------- Dual watch and dual VFO. The pictures
+# (static/img/screens/cp38) are drawn as Operation's, each from the key presses its step gives
+PAGES.insert([p["slug"] for p in PAGES].index("guides/dm-32uv-troubleshooting"), dict(slug="guides/dm-32uv-dual-watch-dual-vfo", nav="Dual watch and dual VFO", crumb="Dual watch and dual VFO",
+	title="Baofeng DM-32UV Dual Watch and Dual VFO: How to Use Them",
+	h1="How to use dual watch and dual VFO on the DM-32UV",
+	desc="Watch two channels, or two typed frequencies, on a Baofeng DM-32UV with N2UGS Firmware: turn it on, switch sides, choose where PTT talks, and turn it off.",
+	image="radio-screens", read="4 min", proficiency="Beginner", published="2026-12-31", modified="2026-12-31", updated="December 31, 2026",
+	related=["operation", "guides/program-dm-32uv-cps", "guides/dm-32uv-troubleshooting"],
+	faq=[("Which side does PTT talk on?", "The one in the top card. Press SK2 to swap the two sides."),
+		("Can the DM-32UV receive both sides at once?", "No. It has one receiver and switches quickly between them, so it can miss the start of a call, or a whole call on one side while it plays the other."),
+		("Why does SK2 say that dual watch is off?", "A short press of SK2 only swaps sides. Hold SK2 to turn dual watch on first."),
+		("Why did typing a frequency open Find?", "The side in the top card is a channel, not a VFO. Press # then 2 for side A or 3 for side B, choose the Zone row, then VFO."),
+		("Can one side be a channel and the other a VFO?", "Yes. Each side can be a channel from any zone or a VFO, in any mix."),
+		("Can I watch a trunked channel?", "No. Trunked channels follow their own system, so dual watch leaves them out. Going to one turns dual watch off."),
+		("Does it remember my two sides?", "Yes. Dual watch comes back with the same two when you turn it on again. If it was on when you switched the radio off, it starts again at power-on.")],
+	body=f"""<p class="lead">Dual watch keeps an ear on two places, called side A and side B, by switching quickly between them. Each side can be a channel or a VFO. When both sides are VFOs, that is dual VFO: two frequencies you typed in yourself.</p>
+<div class="tldr"><p><strong>Short version:</strong> hold <kbd>SK2</kbd> to turn dual watch on or off. Press <kbd>SK2</kbd> to swap sides. <kbd>PTT</kbd> always talks on the side in the <strong>top card</strong>.</p></div>
+<p>These steps use the keys as they come and the WaveX display style. If you gave <kbd>SK2</kbd> another job, press <kbd>*</kbd> <kbd>7</kbd> to turn dual watch on or off.</p>
+<h2 id="screen">Reading the screen</h2>
+{shots(("dw-on", "Talking on A, with side B below"), ("dw-b", "After pressing SK2: talking on B, with side A below"), rel="cp38")}
+<ul>
+<li><strong>Top card:</strong> the selected side. <kbd>PTT</kbd>, <kbd>Up</kbd>, <kbd>Down</kbd>, the channel knob and quick settings all act on it.</li>
+<li><strong>Middle card:</strong> the other side, marked <strong>SIDE A</strong> or <strong>SIDE B</strong>.</li>
+<li><strong>DW</strong> means dual watch is on. The red <strong>SCAN</strong> tag beside it is normal: the radio is switching between the two sides.</li>
+</ul>
+<p>If you see only one side, turn off <strong>Settings › Display › Hide second pane</strong>.</p>
+<h2 id="dual-watch">Dual watch: two channels</h2>
+<ol class="steps-big">
+<li>Go to the first channel you want. This is side A.</li>
+<li>Hold <kbd>SK2</kbd>, or press <kbd>*</kbd> <kbd>7</kbd>. Side B appears in the middle card. The first time, it's the next channel in the zone.</li>
+<li>Press <kbd>SK2</kbd> to bring side B to the top card.</li>
+<li>Pick its channel with <kbd>Up</kbd>, <kbd>Down</kbd> or the channel knob. <kbd>P1</kbd> and <kbd>P2</kbd> change its zone.</li>
+<li>Press <kbd>SK2</kbd> again to go back to side A.</li>
+</ol>
+<h2 id="dual-vfo">Dual VFO: two frequencies you type in</h2>
+<p>This example puts 146.520 MHz on side A and 446.000 MHz on side B.</p>
+<h3 id="vfo-a">Set side A</h3>
+<ol class="steps-big">
+<li>With dual watch off, press <kbd>OK</kbd> <kbd>4</kbd>, move <kbd>Up</kbd> to <strong>VFO</strong> and press <kbd>OK</kbd>.</li>
+<li>Type <kbd>1</kbd> <kbd>4</kbd> <kbd>6</kbd> <kbd>5</kbd> <kbd>2</kbd> and press <kbd>OK</kbd>.</li>
+<li>Hold <kbd>SK2</kbd> to turn dual watch on.</li>
+</ol>
+<h3 id="vfo-b">Set side B</h3>
+<ol class="steps-big" start="4">
+<li>Press <kbd>#</kbd> <kbd>3</kbd> to open <strong>Change B</strong>.</li>
+<li>Move <kbd>Up</kbd> to the <strong>Zone</strong> row at the top and press <kbd>OK</kbd>.</li>
+<li>Move <kbd>Up</kbd> to <strong>VFO</strong> and press <kbd>OK</kbd>. Both sides are now VFOs.</li>
+<li>Press <kbd>SK2</kbd> to bring side B to the top card.</li>
+<li>Type <kbd>4</kbd> <kbd>4</kbd> <kbd>6</kbd> <kbd>0</kbd> <kbd>0</kbd> <kbd>0</kbd> and press <kbd>OK</kbd>.</li>
+</ol>
+{shots(("dv-a", "Step 2: side A on 146.520"), ("dv-actions", "Step 4: press 3 for Change B"), ("dv-pick", "Step 6: choose VFO"), ("dv-type", "Step 8: typing side B's frequency"), ("dv-done", "Done: B selected, A below"), rel="cp38")}
+<p>You only do this once: the radio remembers both frequencies. To change one later, press <kbd>SK2</kbd> until it's in the top card, then type the new frequency and press <kbd>OK</kbd>.</p>
+<h3 id="vfo-settings">Tone, offset and mode for each VFO</h3>
+<p>Each VFO has its own settings. Bring the side to the top card, press <kbd>*</kbd>, then:</p>
+<table><thead><tr><th>Setting</th><th>FM VFO</th><th>DMR VFO</th></tr></thead><tbody>
+<tr><td>Mode</td><td><kbd>4</kbd></td><td><kbd>4</kbd></td></tr>
+<tr><td>Transmit frequency or repeater offset</td><td><kbd>5</kbd></td><td><kbd>6</kbd></td></tr>
+<tr><td>CTCSS or DCS tone</td><td><kbd>3</kbd></td><td>Not used</td></tr>
+<tr><td>Timeslot</td><td>Not used</td><td><kbd>2</kbd></td></tr>
+<tr><td>Color code</td><td>Not used</td><td><kbd>3</kbd></td></tr>
+</tbody></table>
+<h2 id="talk">Answering a call on the other side</h2>
+<p>Hearing a call doesn't move <kbd>PTT</kbd>. Press <kbd>SK2</kbd> to swap sides, then talk. Two settings under <strong>Settings › Talk &amp; listen</strong> change how this works:</p>
+<ul>
+<li><strong>Dual watch talk back:</strong> when a call ends on the other side, <kbd>PTT</kbd> answers there for 10 seconds, then goes back. It's off to begin with, so you never transmit on the other side by surprise.</li>
+<li><strong>Dual watch delay:</strong> how long the radio waits for a reply before it goes on switching sides, from 0.5 to 5 seconds. It starts at 1 second.</li>
+</ul>
+<h2 id="stop">Turning it off</h2>
+<p>Hold <kbd>SK2</kbd>, or press <kbd>Back</kbd> twice on Home. The radio stays on the side in the top card. Starting a scan turns dual watch off too.</p>
+<h2 id="keys">All the keys</h2>
+<table><thead><tr><th>Key</th><th>What it does in dual watch</th></tr></thead><tbody>
+<tr><td>Hold <kbd>SK2</kbd>, or <kbd>*</kbd> <kbd>7</kbd></td><td>Dual watch on or off</td></tr>
+<tr><td><kbd>SK2</kbd></td><td>Swap sides</td></tr>
+<tr><td><kbd>PTT</kbd></td><td>Talk on the side in the top card</td></tr>
+<tr><td><kbd>Up</kbd> <kbd>Down</kbd> or the knob</td><td>Change the top card's channel, or step its VFO frequency</td></tr>
+<tr><td><kbd>P1</kbd> <kbd>P2</kbd></td><td>Change the top card's zone. On a VFO, this puts a channel back on that side</td></tr>
+<tr><td><kbd>#</kbd> <kbd>2</kbd></td><td>Change A: a channel from any zone, or a VFO</td></tr>
+<tr><td><kbd>#</kbd> <kbd>3</kbd></td><td>Change B: a channel from any zone, or a VFO</td></tr>
+<tr><td><kbd>Back</kbd> twice</td><td>Dual watch off</td></tr>
+</tbody></table>
+<div class="notice"><p>Before you press <kbd>PTT</kbd>, look at the top card. Transmit only where you are licensed and authorized.</p></div>
+"""))
+
+
+# ---------------------------------------------------------------- What cp38 adds, and how to use it
+PAGES.insert([p["slug"] for p in PAGES].index("guides/dm-32uv-dual-watch-dual-vfo"), dict(slug="guides/dm-32uv-cp38-new-features", nav="New in cp38: how to use it", crumb="New in cp38",
+	title="N2UGS Firmware cp38 for the Baofeng DM-32UV: How to Use What's New",
+	h1="New in cp38: how to use it",
+	desc="How to use the new features of N2UGS Firmware cp38 on a Baofeng DM-32UV: TETRA, dPMR and AUTO receive, faster scanning, P25 keys, CTCSS tail, Talkaround and RadioReference import.",
+	image="radio-screens", read="6 min", proficiency="Beginner", published="2027-01-01", modified="2027-01-01", updated="January 1, 2027",
+	related=["guides/dm-32uv-dual-watch-dual-vfo", "guides/dm-32uv-p25-dmr-trunking", "guides/program-dm-32uv-cps"],
+	faq=[("Do I lose my channels when I update to cp38?", "No. Update in the flasher keeps your channels. Save a copy of your codeplug first anyway."),
+		("Can the DM-32UV transmit TETRA or dPMR?", "No. TETRA, dPMR, AUTO, Capacity Plus and Hytera XPT are receive only in N2UGS Firmware."),
+		("Why does TETRA show calls but stay silent?", "Either the call is encrypted, or the speech tables are missing. ETSI publishes the tables, so the firmware can't include them. Add them in the flasher under TETRA voice, and again after each firmware update."),
+		("Why does my scan still stop slowly on every channel?", "Scan lists made in older versions of the CPS carry a 250 ms wait. Open Scan Lists in the CPS, press Use the radio's speed, and write the radio.")],
+	body=f"""<p class="lead">N2UGS Firmware cp38 adds new things to listen to, a much faster scan and several requests from users. This page shows where each one is and how to turn it on.</p>
+<div class="tldr"><p><strong>Before you start:</strong> read the radio in the <a href="{EDITOR}">editor</a> and save your codeplug to a file. Then use <strong>Update</strong> in the <a href="{FLASH}">flasher</a>: your channels stay.</p></div>
+<p>The new receive modes, P25 keys and SelCall are <strong>experimental</strong>. They were tested with simulated signals, and most haven't been checked on the air yet. Tell us on <a href="https://github.com/einsteine77/n2ugs-cps/issues">GitHub</a> or Discord what you hear.</p>
+<h2 id="modes">New receive modes</h2>
+<p>In the editor, open a channel and choose the <strong>Mode</strong>. All of these are receive only.</p>
+<table><thead><tr><th>Mode</th><th>What it's for</th></tr></thead><tbody>
+<tr><td>AUTO</td><td>Finds the digital mode on the frequency and follows it. The start of a call can be lost while it looks</td></tr>
+<tr><td>dPMR</td><td>dPMR and dPMR446. Enter the full frequency, such as 446.003125</td></tr>
+<tr><td>TETRA TMO</td><td>A trunked TETRA network</td></tr>
+<tr><td>TETRA DMO</td><td>Direct, radio to radio</td></tr>
+</tbody></table>
+<h3 id="tetra-voice">TETRA voice</h3>
+<p>TETRA voice needs speech tables that only ETSI publishes. In the <a href="{FLASH}">flasher</a>, under <strong>TETRA voice</strong>, download ETSI's ZIP and choose it before you install. Do this again with every new firmware version. Encrypted calls are shown but stay silent, and many networks encrypt everything.</p>
+<h3 id="monitor-scan">Monitor Scan</h3>
+<p>To search a band for activity, open <strong>Tools › Monitor Scan</strong> on the radio, set the band, range and step, and choose <strong>Start sweep</strong>. When it stops on a signal, you can skip it or save it as a receive-only channel.</p>
+<h3 id="cap-plus">Motorola Capacity Plus and Hytera XPT</h3>
+<p>Both are set up as a system in the editor: <a href="{{root}}guides/dm-32uv-p25-dmr-trunking/#capacity-plus">steps in the trunking guide</a>.</p>
+<h2 id="scan">Faster scanning</h2>
+<p>An empty FM channel now takes about 20 ms. Scan lists made in an older CPS carry a 250 ms wait that keeps them slow, so clear it once:</p>
+<ol>
+<li>Read the radio in the editor and open <strong>Scan Lists</strong>.</li>
+<li>Press <strong>Use the radio's speed</strong>.</li>
+<li>Write the radio.</li>
+</ol>
+<ul>
+<li>While a zone scan searches, Home shows the <strong>zone name</strong> and <strong>SCANNING</strong>. When it stops on a signal, Home shows the channel. To change this, use <strong>Scan Lists › Every scan › Scan display</strong>.</li>
+<li>Stopping the scan while it searches goes back to the channel you started on.</li>
+<li>If a scan passes weak stations, set <strong>Tools › Zone scan speed</strong> to 50 ms or slower.</li>
+</ul>
+<h2 id="p25">P25 names and keys</h2>
+<ul>
+<li><strong>Caller names</strong> show by themselves when the other radio sends one. To turn them off: <strong>Settings › Talk &amp; listen › Show talker alias</strong>.</li>
+<li><strong>Send your name:</strong> open a regular P25 channel in the editor and turn on <strong>Talker alias</strong>. Bulk Edit sets many channels at once. It sends the first 8 characters of your radio name.</li>
+<li><strong>Keys:</strong> under <strong>Radio › Traffic keys</strong>, add the key, including <strong>P25 ARC4-40 (ADP)</strong>, then pick it under <strong>Encryption</strong> on the channel. For trunked systems, see <a href="{{root}}guides/dm-32uv-p25-dmr-trunking/#encrypted">encrypted P25 calls</a>.</li>
+</ul>
+<p>Encryption isn't allowed on amateur frequencies in most countries.</p>
+<h2 id="fm">FM: tail and SelCall</h2>
+<h3 id="tail">CTCSS tail</h3>
+<p>A tail tells the other radios to close their squelch before your signal drops, so they don't hear a burst of noise. Open an FM channel that sends a CTCSS tone and set <strong>CTCSS tail</strong> to 180°, 120° or 55 Hz, whichever the repeater or the other radios expect. It's off to begin with.</p>
+<p>On receive there's nothing to set: a channel with a receive tone now goes quiet as soon as the tone stops.</p>
+<h3 id="selcall">Five-tone SelCall (CCIR)</h3>
+<p>Call one radio or a group by a five-digit ID: <a href="{{root}}guides/dm-32uv-fire-tones-mdc1200/#selcall">SelCall steps</a>.</p>
+<h2 id="talkaround">Talkaround key</h2>
+<p>Talkaround transmits on the repeater's output, so you can reach a nearby radio without the repeater. In <strong>Settings › Keys</strong>, pick a key and choose <strong>Talkaround</strong>. Press that key to turn it on: Home shows <strong>TA</strong>. Press it again, or change channel, to turn it off.</p>
+<h2 id="level">Even out loud and quiet talkers</h2>
+<p><strong>Settings › Sound › Digital RX level</strong> works on digital voice. <strong>Auto level</strong> brings quiet talkers up and loud ones down. <strong>Auto boost</strong> only raises the quiet ones.</p>
+<h2 id="home">What moved on the WaveX Home screen</h2>
+{shots(("dw-on", "The new top bar and satellite count, here with dual watch on"), rel="cp38")}
+<ul>
+<li><strong>Top bar:</strong> signal and GPS pin on the left, time in the middle, battery percentage and battery on the right.</li>
+<li><strong>Bottom card:</strong> the number of satellites in use, left of the satellite. Green means your position is known, yellow means it's searching, and red means no satellites are heard.</li>
+<li>Names too long for the screen now scroll.</li>
+</ul>
+<h2 id="more">More guides</h2>
+<ul>
+<li><a href="{{root}}guides/dm-32uv-dual-watch-dual-vfo/">Dual watch and dual VFO</a>, step by step.</li>
+<li><a href="{{root}}guides/program-dm-32uv-cps/#radioreference">Import from RadioReference</a>: sign in and pick a system.</li>
+<li><a href="{{root}}guides/program-dm-32uv-cps/#basic-privacy">Motorola Basic Privacy</a> on a DMR channel.</li>
+</ul>
+"""))
+

@@ -172,6 +172,7 @@ export function put16(b, off, v) {
 }
 
 export function mhz(hz) {
+	if (hz != null && hz % 10 === 5) return (hz / 1e6).toFixed(6);	// a dPMR446 center
 	return hz == null ? "" : (hz / 1e6).toFixed(5).replace(/0{1,2}$/, "");
 }
 
@@ -181,6 +182,9 @@ export function parseFreq(text, max = GHZ_HZ) {
 	const s = String(text ?? "").trim();
 	if (!/^\d+(\.\d+)?$/.test(s)) return null;
 	const n = Number(s);
+	// dPMR446 channel centers keep their sixth decimal: a dPMR or AUTO channel holds it in its tag (channelmodes.js)
+	const center = Math.round(n < 1e4 ? n * 1e6 : n);
+	if (center >= 446003125 && center <= 446196875 && (center - 446003125) % 6250 === 0) return center;
 	const hz = n < 1e4 ? Math.round(n * 1e5) * 10 : Math.round(n / 10) * 10;
 	return hz > 0 && (max > GHZ_HZ ? hz <= max : hz < max) ? hz : null;
 }

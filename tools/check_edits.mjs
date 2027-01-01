@@ -8,7 +8,10 @@
 import { exportTable, importTable, detect } from "../static/js/codeplug/csv.js?v=c16ffd9bbf";
 import { empty, encode, decode, newChannel } from "../static/js/codeplug/model.js?v=89bf988ad1";
 import { importStock, detectStock, PAGE } from "../static/js/codeplug/stock_baofeng.js?v=c16ffd9bbf";
-import { setKind, validKeyHex, withoutSecrets } from "../static/js/codeplug/channelmodes.js";
+import { setKind, validKeyHex, withoutSecrets, scramblerKeyHex } from "../static/js/codeplug/channelmodes.js";
+import { decodeConv as decodeP25, encodeConv as encodeP25 } from "../static/js/codeplug/mode_p25.js";
+import { keyringPart } from "../static/js/editor/modesview.js";
+import { encodeChannel } from "../static/js/codeplug/records.js";
 import { bulkColumns, channelForm } from "../static/js/editor/views.js";
 
 let failed = 0;
@@ -109,6 +112,128 @@ const check = (name, ok) => {
 	check("bulk AES selection explicitly replaces DES on selected P25 channels",
 		encryption.get(ch) === "aes:5" && ch.params.des === false);
 
+	// ARC4-40 (ADP) the same way: its own five-byte key, its own bit, never an AES channel
+	m.keyring.push({ alg: 0xAA, id: 0xFFFF, key: "0123456789" });
+	const adpForm = (features) => channelForm(m, (s) => s, { features }).find((f) => f.key === "k2.encryption");
+	const ids = (features) => adpForm(features).options(ch).map(([id]) => id);
+	check("P25 ARC4 offered where the radio has it", ids("P25,P25_ADP").includes("adp:65535") && ids(null).includes("adp:65535") &&
+		!ids("P25,P25_DES").includes("adp:65535"));
+	check("a P25 ARC4 key is five bytes", validKeyHex(0xAA, "0123456789") && !validKeyHex(0xAA, "01234567"));
+	adpForm("P25,P25_ADP").set(ch, "adp:65535");
+	const adpImg = encode(m), adp = decode(adpImg).channels[0].params;
+	check("P25 ARC4 round-trips", adp.adp === true && !adp.aes && !adp.des && adp.keyId === 0xFFFF &&
+		decode(adpImg).keyring.some((k) => k.alg === 0xAA && k.key === "0123456789"));
+	check("its block is the firmware's (tests/vectors p25adp)",
+		[...encodeP25(decodeP25(Uint8Array.of(0, 0, 0, 0, 0, 5, 0x34, 0x12)))].join() === "0,0,0,0,0,5,52,18" && decodeP25(Uint8Array.of(0, 0, 0, 0, 0, 5, 0x34, 0x12)).adp);
+	withoutSecrets(adpImg.bytes);
+	check("redaction removes the ARC4 key", decode(adpImg).keyring.length === 0 && decode(adpImg).channels[0].params.adp === true);
+	bulk.set(ch, null);
+	check("bulk AES None leaves an ARC4 channel alone", ch.params.adp === true && ch.params.keyId === 0xFFFF);
+	bulk.set(ch, 5);
+	check("bulk AES replaces ARC4", ch.params.aes && !ch.params.adp && !ch.params.des && ch.params.keyId === 5);
+
+}
+
+// NXDN and its scrambler share the link's settings; a key's ID change takes its channels along
+{
+	const m = empty();
+	const add = (name, kind) => {
+		const ch = newChannel({ name, rxHz: 433000000, txHz: 433000000 });
+		setKind(m, ch, kind);
+		m.channels.push(ch);
+		return ch;
+	};
+	const rf = { rate9600: false, rxRan: 12, txRan: 34, squelch: 1 };
+	const same = (p) => Object.entries(rf).every(([k, v]) => p[k] === v);
+	const c = add("Local", 4);
+	Object.assign(c.params, rf, { aes: true, keyId: 7 });
+	setKind(m, c, 8);
+	check("NXDN to scrambler keeps rate, RANs and squelch, not the AES key", same(c.params) && c.params.keyId === null);
+	setKind(m, c, 4);
+	check("and back", same(c.params) && c.params.aes === false);
+	for (const [mode, rate] of [["NXDN Scrambler", false], ["NXDN 9600 Scrambler", true], ["NXDN 4800 Scrambler", false]]) {
+		const { problems } = importTable(m, `Name,RX,Mode,NXDN Scrambler Key ID\nLocal,433,${mode},0\n`, "channels");
+		check(`CSV ${mode}: the rate changes only where named`, problems.length === 0 && c.kind === 8 && c.params.rate9600 === rate &&
+			c.params.rxRan === 12 && c.params.keyId === 0, JSON.stringify([problems, c.params]));
+	}
+	const other = add("Other", 8), aes = add("AES", 4);
+	other.params.keyId = 6;
+	Object.assign(aes.params, { aes: true, keyId: 0 });
+	m.keyring = [{ alg: 1, id: 0, key: scramblerKeyHex(12345), flags: 0 }, { alg: 1, id: 6, key: scramblerKeyHex(63), flags: 0 }];
+	const inputs = {};
+	const h = (tag, props, ...kids) => {
+		const on = {}, node = { ...props, kids, on, addEventListener: (e, f) => (on[e] = f) };
+		if (props?.id) inputs[props.id] = node;
+		return node;
+	};
+	keyringPart({ model: m, h, t: (k) => k, button: () => null, change: (_, f) => f() }, "NXDN,NXDN_SCRAMBLER");
+	inputs["kr-id-0"].value = "9";
+	inputs["kr-id-0"].on.change();
+	check("a scrambler key's new ID moves its channels only", c.params.keyId === 9 && other.params.keyId === 6 && aes.params.keyId === 0);
+}
+
+// A conventional P25 channel's Talker alias: the text bit of the record's timeslot 1 alias, the others left alone
+{
+	const m = empty();
+	const add = (name, kind, mode) => {
+		const ch = newChannel({ name, rxHz: 433000000, txHz: 433000000 });
+		setKind(m, ch, kind, mode);
+		m.channels.push(ch);
+		return ch;
+	};
+	const p25 = add("P25", 2), dmr = add("DMR", 0, "dmr"), fm = add("FM", 0, "fm"), others = [3, 4, 5, 6, 7, 9].map((k) => add(`K${k}`, k));
+	const text = (ch) => ch.rxHz / 1e6 + "";
+	const value = (k) => (k === "rxHz" ? text(p25) : "");
+	for (const features of [null, "", "P25"]) {
+		const f = channelForm(m, (s) => s, { features }).find((x) => x.key === "p25Alias");
+		check(`P25 Talker alias shown on conventional P25 only (features ${JSON.stringify(features)})`,
+			f?.type === "bool" && f.show(p25, value) && [dmr, fm, ...others].every((c) => !f.show(c, value)));
+	}
+	const form = channelForm(m, (s) => s, {}), f = form.find((x) => x.key === "p25Alias");
+	const rows = (c) => form.filter((x) => /^aliasTs/.test(x.key) && x.show(c, value)).map((x) => x.key).join();
+	check("the timeslot rows stay DMR's", rows(p25) === "" && rows(dmr) === "aliasTs1,aliasTs2");
+	check("off on a new P25 channel", f.get(p25) === false && p25.aliasTs1 === 0);
+	check("set returns no error", f.set(p25, true) === undefined);
+	p25.aliasTs2 = 3;
+	const back = () => decode(encode(m)).channels;
+	let c = back()[0];
+	check("on: written as text on timeslot 1 and read back", c.kind === 2 && c.aliasTs1 === 2 && c.aliasTs2 === 3 && f.get(c) === true);
+	check("the record's bit is the firmware's (byte 0x30, bit 1)", (encodeChannel(p25, new Uint8Array(0x38).fill(0xFF))[0x30] & 0x0F) === 0x0E);
+	p25.aliasTs1 = 3;
+	f.set(p25, false);
+	check("off again: the position bit is kept", p25.aliasTs1 === 1 && f.get(p25) === false && back()[0].aliasTs1 === 1);
+	f.set(p25, true);
+	check("the form's own export and import keep it", (() => {
+		const n = empty();
+		importTable(n, exportTable(m, "channels"));
+		return n.channels[0].kind === 2 && n.channels[0].aliasTs1 === 3;
+	})());
+	f.set(dmr, true);
+	check("a DMR channel is not touched by it", dmr.aliasTs1 === 0 && f.get(dmr) === false);
+	dmr.aliasTs1 = 2;
+	setKind(m, dmr, 2);
+	check("a DMR channel that sent its alias sends it as P25", f.show(dmr, value) && f.get(dmr) === true);
+}
+
+// Bulk Edit's Talker alias: offered when every channel picked is a conventional P25 one, on or off for all of them
+{
+	const m = empty();
+	const add = (kind, mode, alias = 0) => {
+		const ch = newChannel({ name: `C${m.channels.length}`, rxHz: 433000000, txHz: 433000000, aliasTs1: alias });
+		setKind(m, ch, kind, mode);
+		m.channels.push(ch);
+		return ch;
+	};
+	const list = [add(2), add(2, undefined, 1), add(2, undefined, 2)], t3 = add(3), dmr = add(0, "dmr", 2), fm = add(0, "fm");
+	const offered = (rows) => bulkColumns("channels", m, (s) => s, { rows }).filter((x) => x.key === "p25Alias");
+	check("bulk Talker alias offered once for P25 channels", offered(list).length === 1 && offered(list)[0].type === "bool" &&
+		offered(list)[0].label === "editor.p25.talker_alias");
+	check("bulk Talker alias not offered with another kind picked too, or none",
+		[[t3], [dmr], [fm], [...list, t3], [...list, dmr], [fm, ...list], []].every((rows) => offered(rows).length === 0));
+	const apply = (v) => list.map((r) => offered(list)[0].set(r, v)).every((err) => !err);
+	const saved = () => decode(encode(m)).channels.map((c) => c.aliasTs1).join();
+	check("bulk on: every P25 channel, the position bit kept", apply(true) && saved() === "2,3,2,0,2,0");
+	check("bulk off: every P25 channel, the position bit kept", apply(false) && saved() === "0,1,0,0,2,0");
 }
 
 process.exit(failed);

@@ -16,13 +16,13 @@
 // fields, raw}], secret (the module's fields, {raw} for a type without, null for none), flagsRaw, raw}.
 // m.modeSettings: {kind id: the module's fields}.
 
-import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea, KV_ADDR, KV_SIZE, KV_HDR, KEYS, getKey, keyValid, keyValue, RECORD_KEYS, getRecord, sameRecord, recordValid, recordValue } from "./kv.js?v=a246801c71";
-import { BOOT_IMAGE_KEY, bootImageValid } from "./bootimage.js?v=5a5454a96c";
-import { getName, putName } from "./fields.js?v=2d61ba04a4";
-import { redactDmrBasicKeys } from "./records.js?v=a1dcdc05fa";
-import { KINDS, kindRow, typeRow, radioRuns } from "./modes.js?v=7001f20df9";
-import { u16, u32, put16, put32, sameBytes, sameValue, nameCheck } from "./modebytes.js?v=911c91886b";
-import { SCRAMBLER_ALG, SCRAMBLER_SEED_MAX } from "./mode_nxdn.js?v=82d3d990d3";
+import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea, KV_ADDR, KV_SIZE, KV_HDR, KEYS, getKey, keyValid, keyValue, RECORD_KEYS, getRecord, sameRecord, recordValid, recordValue } from "./kv.js?v=c53c22b580";
+import { BOOT_IMAGE_KEY, bootImageValid } from "./bootimage.js?v=07cf76cb91";
+import { getName, putName } from "./fields.js?v=bf17be22b4";
+import { redactDmrBasicKeys } from "./records.js?v=35cfc1ecc9";
+import { KINDS, kindRow, typeRow, radioRuns } from "./modes.js?v=b5c0111e64";
+import { u16, u32, put16, put32, sameBytes, sameValue, nameCheck } from "./modebytes.js?v=7539207d32";
+import { nxdnKind, SCRAMBLER_KIND, SCRAMBLER_ALG, SCRAMBLER_SEED_MAX } from "./mode_nxdn.js?v=eb0ec94f1b";
 
 export const MODE_KEY = { system: 0x0100, entry: 0x0200, secret: 0x0300, tag: 0x0400, setting: 0x0A00 };
 export const MODE_LIMITS = { systems: 255, entries: 256, tags: 1024, name: 16 };
@@ -140,9 +140,10 @@ export function decodeModes(m, b) {
 		if (!tagLive(t, c)) continue;
 		const mod = kindRow(t.kind)?.module;
 		Object.assign(c, {
-			kind: t.kind, system: t.system === 0xFF ? null : find(m.systems, t.system + 1), tagTx: (t.flags & TAG.tx) !== 0,
+			kind: t.kind, system: t.system === 0xFF ? null : find(m.systems, t.system + 1), tagTx: !mod?.receiveOnly && (t.flags & TAG.tx) !== 0,
 			baseOwn: (t.flags & TAG.baseOwn) !== 0, fallback: null, params: mod ? mod.decode(t.params) : null, tagRaw: raw,
 		});
+		if (fineRx(c) && (t.flags & RX_5HZ)) c.txHz = c.rxHz += 5;
 		for (const [k, bit] of Object.entries(mod?.flags ?? {})) c[k] = (t.flags & bit) !== 0;
 	}
 	// fallbacks name channels: resolved once every channel has its kind
@@ -161,11 +162,17 @@ export function decodeModes(m, b) {
 	}
 }
 
+// dPMR and AUTO: the tag's own flag for 5 Hz more than the record's 10 Hz steps can say (dPMR446's centers, 446.003125 MHz)
+export const RX_5HZ = 0x10;
+const FINE_KINDS = [10, 11];
+export const fineRx = (c) => FINE_KINDS.includes(c.kind);
+
 // --- The record a channel of a kind keeps (2.3) ---
 
 // The base record's fields for channel c: the safe stand-in (DMR, receive only) unless the tag says the base stands
 // on its own; a kind without frequencies of its own takes its system's first control channel's
 export function standIn(m, c) {
+	if (kindRow(c.kind)?.module.receiveOnly) return { mode: "dmr", rxOnly: true, txHz: c.rxHz, tagTx: false, baseOwn: false };
 	if (!c.kind || c.baseOwn) return {};
 	const out = { mode: "dmr", rxOnly: true };
 	const mod = kindRow(c.kind)?.module;
@@ -197,12 +204,15 @@ export function setKind(m, c, kind, mode = "dmr") {
 	}
 	if (c.kind === kind) return;
 	const mod = kindRow(kind).module;
+	// NXDN to its scrambler and back keeps the settings of the link, which the two share; never a key
+	const link = (c.kind === nxdnKind.id && kind === SCRAMBLER_KIND) || (c.kind === SCRAMBLER_KIND && kind === nxdnKind.id) ? c.params : null;
 	const tx = c.kind ? c.tagTx : !c.rxOnly;
 	setKind(m, c, 0);
 	Object.assign(c, { kind, system: null, tagTx: mod.defaultTx && tx, baseOwn: false, fallback: null, params: mod.newParams(), tagRaw: null });
 	for (const k of Object.keys(mod.flags ?? {})) c[k] = false;
 	if (mod.systemType) c.system = m.systems.find((s) => s.type === mod.systemType) ?? null;
 	Object.assign(c, standIn(m, c));
+	for (const f of ["rate9600", "rxRan", "txRan", "squelch"]) if (link?.[f] != null) c.params[f] = link[f];
 }
 
 export function newSystem(m, type, name) {
@@ -357,7 +367,8 @@ export function modeEntries(m, entries, baseNames = () => new Map()) {
 		const mod = kindRow(c.kind)?.module;
 		let params = src ? src.params : new Uint8Array(0);
 		if (mod && !(src && sameValue(mod.decode(src.params), c.params))) params = mod.encode(c.params, src?.params ?? null);
-		let flags = (src ? src.flags & (0xF0 | TAG.reserved) : 0) | (c.tagTx ? TAG.tx : 0) | (c.baseOwn ? TAG.baseOwn : 0);
+		let flags = (src ? src.flags & (0xF0 | TAG.reserved) : 0) | (c.tagTx && !mod?.receiveOnly ? TAG.tx : 0) | (c.baseOwn ? TAG.baseOwn : 0);
+		if (fineRx(c)) flags = c.rxHz % 10 === 5 ? flags | RX_5HZ : flags & ~RX_5HZ;
 		for (const [k, bit] of Object.entries(mod?.flags ?? {})) flags = c[k] ? flags | bit : flags & ~bit;
 		const fb = fallbackOut(c.fallback, src?.fbChan, src?.fbCheck);
 		if (fb.chan) flags |= TAG.fallback;
@@ -457,6 +468,11 @@ export function validateModes(m, err, warn, { features = null, baseNames } = {})
 		if (!(Number.isInteger(s.ownId) && s.ownId >= 0 && s.ownId <= 0xFFFFFFFF)) err(S, s, "ownId", "range", { min: 0, max: 0xFFFFFFFF });
 		const problem = { err: (f, code, p = {}) => err(S, s, f, code, p), warn: (f, code, p = {}) => warn(S, s, f, code, p) };
 		mod.validate(s, s.fields, s.entries, problem);
+		if (s.fields.playEnc) {
+			const n = p25Keys(m).length;
+			if (!n) warn(S, s, "fields", "p25_keys_missing");
+			else if (n > P25_TRUNK_KEYS) warn(S, s, "fields", "p25_keys_many", { max: P25_TRUNK_KEYS });
+		}
 		if (mod.classes.some((c) => c.control) && !s.entries.some((e) => e.cls === 0 && e.control)) warn(S, s, "entries", "mode_no_control");
 		if (s.needsKey && !s.secret) warn(S, s, "secret", "mode_no_secret");
 		if (s.secret && !s.secret.raw && mod.secret && !mod.secret.valid(s.secret)) err(S, s, "secret", "mode_secret_bad");
@@ -485,6 +501,10 @@ export function validateModes(m, err, warn, { features = null, baseNames } = {})
 		if (mod.requiredKeyAlg && c.tagTx && !(m.keyring ?? []).some((k) =>
 			k.alg === mod.requiredKeyAlg && k.id === c.params?.keyId && validKeyHex(k.alg, k.key)))
 			warn("channels", c, "keyId", "nxdn_scrambler_key_missing");
+		if (mod.rxKeyOnly && c.params && (c.params.aes || c.params.des || c.params.adp)) {
+			const alg = c.params.adp ? 0xAA : c.params.des ? 0x81 : 0x84;
+			if (!p25Keys(m).some((k) => k.alg === alg && k.id === c.params.keyId)) warn("channels", c, "encryption", "p25_channel_key_missing");
+		}
 		mod.validate?.(c, c.params, { err: (f, code, p = {}) => err("channels", c, f, code, p), warn: (f, code, p = {}) => warn("channels", c, f, code, p) });
 	}
 	for (const k of KINDS) {
@@ -523,12 +543,17 @@ export const KEY_RING_SYSTEM = 0xFF;			// "no system": the radio's own keyring
 export const KEY_ALGS = [
 	{ alg: 0x84, token: "p25", idMax: 0xFFFF, hex: true },
 	{ alg: 0x81, token: "p25des", idMax: 0xFFFF, hex: true, bytes: 8, feature: "P25_DES" },
+	{ alg: 0xAA, token: "p25adp", idMax: 0xFFFF, hex: true, bytes: 5, feature: "P25_ADP" },	// ARC4-40
 	{ alg: 3, token: "nxdn", idMax: 63, hex: false },
 	{ alg: 0x25, token: "dmr", idMin: 1, idMax: 255, hex: false },	// DMR AES-256, Motorola layout
 	{ alg: 0x24, token: "dmr128", idMin: 1, idMax: 255, hex: false, bytes: 16 },
 	{ alg: 0x21, token: "arc4", idMin: 1, idMax: 255, hex: false, bytes: 5 },
 	{ alg: SCRAMBLER_ALG, token: "nxdn_scrambler", idMax: 63, hex: false, bytes: 2, decimalSeed: true },
 ];
+// The keys a P25 trunked system may play encrypted calls with (air-encryption.md 2.7): the P25 ones that are whole, in the
+// order the radio reads them, of which it uses the first P25_TRUNK_KEYS
+export const P25_TRUNK_KEYS = 16;
+export const p25Keys = (m) => (m.keyring ?? []).filter((k) => keyAlg(k.alg)?.token.startsWith("p25") && validKeyHex(k.alg, k.key));
 export const keyAlg = (alg) => KEY_ALGS.find((a) => a.alg === alg) ?? null;
 export const keyBytes = (alg) => keyAlg(alg)?.bytes ?? 32;
 const hexToBytes = (s) => Uint8Array.from(s.match(/../g) ?? [], (x) => parseInt(x, 16));

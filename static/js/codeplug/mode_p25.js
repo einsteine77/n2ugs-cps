@@ -5,7 +5,7 @@
 // and system type 3 on the channel-mode layer (channelmodes.js). Bytes to fields and back, and the fields the pages
 // show, as data. Talk targets are the contact list's: a group contact is a talk group, a private one a unit.
 
-import { u8, u16, u24, u32, s8, put16, put24, put32, grow } from "./modebytes.js?v=911c91886b";
+import { u8, u16, u24, u32, s8, put16, put24, put32, grow } from "./modebytes.js?v=7539207d32";
 
 export const NAC_DEFAULT = 0x293, NAC_ANY = 0xF7E, NAC_REPEAT_ANY = 0xF7F, NAC_SET = 0x8000;
 export const UNIT_MAX = 0xFFFFFE;
@@ -34,9 +34,11 @@ export function decodeConv(b) {
 	if (tx === NAC_ANY || tx === NAC_REPEAT_ANY) tx = txDflt;
 	// Bit 0 requires encryption. Bit 1 selects DES-OFB, preserving older readers' existing encryption guard.
 	const enc = (u8(b, 5) & 1) !== 0;
-	const des = enc && (u8(b, 5) & 2) !== 0;
-	return { squelch: sq === 1 ? 1 : 0, rxNac: rx, txNac: tx, aes: enc && !des, keyId: enc ? u16(b, 6) : 0,
-		...(des ? { des } : {}) };
+	// Bit 2 selects ARC4-40 (ADP), which wins over it.
+	const adp = enc && (u8(b, 5) & 4) !== 0;
+	const des = enc && !adp && (u8(b, 5) & 2) !== 0;
+	return { squelch: sq === 1 ? 1 : 0, rxNac: rx, txNac: tx, aes: enc && !des && !adp, keyId: enc ? u16(b, 6) : 0,
+		...(des ? { des } : {}), ...(adp ? { adp } : {}) };
 }
 
 export function encodeConv(p, prev = null) {
@@ -44,8 +46,8 @@ export function encodeConv(p, prev = null) {
 	v[0] = (v[0] & ~3) | (p.squelch === 1 ? 1 : 0);
 	put16(v, 1, nacOut(p.rxNac, NAC_DEFAULT));
 	put16(v, 3, nacOut(p.txNac, p.rxNac === NAC_ANY ? NAC_DEFAULT : p.rxNac));
-	v[5] = (v[5] & ~3) | (p.des ? 3 : p.aes ? 1 : 0);
-	put16(v, 6, p.aes || p.des ? p.keyId & 0xFFFF : 0);
+	v[5] = (v[5] & ~7) | (p.adp ? 5 : p.des ? 3 : p.aes ? 1 : 0);
+	put16(v, 6, p.aes || p.des || p.adp ? p.keyId & 0xFFFF : 0);
 	return v;
 }
 
@@ -76,7 +78,7 @@ export const p25Kind = {
 		{ ...nacFieldDef("rxNac", "editor.p25.rx_nac"), blank: NAC_DEFAULT, help: "editor.p25.nac_any" },
 		{ ...nacFieldDef("txNac", "editor.p25.tx_nac"), blank: (p) => (p.rxNac === NAC_ANY ? NAC_DEFAULT : p.rxNac) },
 		{ key: "aes", label: "editor.p25.encryption", type: "bool", help: "editor.p25.aes_help",
-			ciphers: [["aes", "p25"], ["des", "p25des"]] },
+			ciphers: [["aes", "p25"], ["des", "p25des"], ["adp", "p25adp"]] },
 		{ key: "keyId", label: "editor.p25.key_id", type: "hex", min: 0, max: 0xFFFF, digits: 4, format: (v) => v.toString(16).toUpperCase().padStart(4, "0") },
 	],
 	validate(c, p, problem) {
@@ -115,6 +117,7 @@ export function decodeTsys(b) {
 		skipEnc: (u8(b, 7) & 1) !== 0,
 		planOnly: (u8(b, 7) & 2) !== 0,
 		noReg: (u8(b, 7) & 4) !== 0,
+		playEnc: (u8(b, 7) & 8) !== 0,
 		holdS: u8(b, 8),
 		roamDbm: s8(b, 9),
 	};
@@ -125,7 +128,7 @@ export function encodeTsys(s, prev = null) {
 	put24(v, 0, s.wacn == null ? WACN_ANY : s.wacn & 0xFFFFF);
 	put16(v, 3, s.sysid == null ? SYSID_ANY : s.sysid & 0x0FFF);
 	put16(v, 5, s.ccNac == null ? 0 : NAC_SET | (s.ccNac & 0x0FFF));
-	v[7] = (v[7] & ~7) | (s.skipEnc ? 1 : 0) | (s.planOnly ? 2 : 0) | (s.noReg ? 4 : 0);
+	v[7] = (v[7] & ~15) | (s.skipEnc ? 1 : 0) | (s.planOnly ? 2 : 0) | (s.noReg ? 4 : 0) | (s.playEnc ? 8 : 0);
 	v[8] = s.holdS & 0xFF;
 	v[9] = s.roamDbm & 0xFF;
 	return v;
@@ -139,7 +142,7 @@ export const p25System = {
 	feature: "P25_TRUNK",
 	idLen: 5,
 	defaultTx: false,	// a new system is listen only until the user turns transmit on
-	newFields: () => ({ wacn: null, sysid: null, ccNac: null, skipEnc: false, planOnly: false, noReg: false, holdS: 0, roamDbm: 0 }),
+	newFields: () => ({ wacn: null, sysid: null, ccNac: null, skipEnc: false, planOnly: false, noReg: false, playEnc: false, holdS: 0, roamDbm: 0 }),
 	decode: decodeTsys,
 	encode: encodeTsys,
 	identity: (s) => `WACN ${s.wacn == null ? "*" : s.wacn.toString(16).toUpperCase()} · SYS ${s.sysid == null ? "*" : s.sysid.toString(16).toUpperCase()}`,
@@ -159,6 +162,8 @@ export const p25System = {
 		{ ...optHex("wacn", "editor.p25.wacn", 0xFFFFF, 5), help: "editor.p25.wacn_help", section: "identity" },
 		{ ...optHex("sysid", "editor.p25.sysid", 0xFFF, 3), help: "editor.p25.any_help", section: "identity" },
 		{ ...optHex("ccNac", "editor.p25.cc_nac", 0xFFF, 3), help: "editor.p25.any_help", section: "identity" },
+		// N2UGS: with the radio's own keyring; the form lists its P25 keys under it (modesview.js)
+		{ key: "playEnc", label: "editor.p25.play_enc", type: "bool", section: "calls", help: "editor.p25.play_enc_help" },
 		{ key: "skipEnc", label: "editor.p25.skip_enc", type: "bool", section: "calls", help: "editor.p25.skip_enc_help" },
 		{ key: "holdS", label: "editor.p25.hold", type: "int", min: 0, max: 255, section: "calls", help: "editor.p25.hold_help" },
 		{ key: "planOnly", label: "editor.p25.plan_only", type: "bool", section: "roaming", help: "editor.p25.plan_only_help" },
@@ -244,13 +249,26 @@ export const p25TrunkKind = {
 	fallback: true,
 	recordFields: ["contact", "rxList"],
 	flags: { noFallback: 0x10 },
-	newParams: () => ({ followAll: false }),
-	decode: (b) => ({ followAll: (u8(b, 0) & 1) !== 0 }),
+	// The channel's own key (p25-codeplug.md 4), stored as lyra XE1POC's editor does: bit 1 a key, its type in bits 2
+	// (DES-OFB) and 3 (ARC4-40, which wins), its ID in bytes 1-2. With one the channel is receive only
+	rxKeyOnly: true,
+	newParams: () => ({ followAll: false, aes: false, des: false, adp: false, keyId: 0 }),
+	decode: (b) => {
+		const f = u8(b, 0), keyed = (f & 2) !== 0, adp = keyed && (f & 8) !== 0, des = keyed && !adp && (f & 4) !== 0;
+		return { followAll: (f & 1) !== 0, aes: keyed && !adp && !des, des, adp, keyId: keyed ? u16(b, 1) : 0 };
+	},
 	encode: (p, prev) => {
-		const v = grow(prev, 1);
-		v[0] = (v[0] & ~1) | (p.followAll ? 1 : 0);
+		const keyed = p.aes || p.des || p.adp, had = (u8(prev, 0) & 2) !== 0;
+		const v = grow(prev, keyed ? 3 : 1);
+		v[0] = (v[0] & ~15) | (p.followAll ? 1 : 0) | (p.adp ? 10 : p.des ? 6 : p.aes ? 2 : 0);
+		if (keyed) put16(v, 1, p.keyId & 0xFFFF);
+		else if (had && v.length >= 3) put16(v, 1, 0);
 		return v;
 	},
-	fields: () => [{ key: "followAll", label: "editor.p25.follow_all", type: "bool" }],
+	fields: () => [
+		{ key: "followAll", label: "editor.p25.follow_all", type: "bool" },
+		{ key: "aes", label: "editor.p25.encryption", type: "bool", help: "editor.p25.trunk_key_help",
+			ciphers: [["aes", "p25"], ["des", "p25des"], ["adp", "p25adp"]] },
+	],
 	validate: (c, p, problem) => tgRange(c, problem),
 };

@@ -7,10 +7,11 @@
 //   N2UGS: no zone names a list. A zone scan uses the first list (by number) that holds the channel the radio is on;
 //   a channel in no list scans its zone.
 // ctx: { model, t, h, button, change, refresh }
-import { LIMITS } from "../codeplug/records.js?v=a1dcdc05fa";
-import { LISTS_MAX, CHANNELS_MAX, PRI, REVERT, newScanList } from "../codeplug/scanlists.js?v=e30c71115a";
+import { LIMITS } from "../codeplug/records.js?v=35cfc1ecc9";
+import { LISTS_MAX, CHANNELS_MAX, PRI, REVERT, newScanList } from "../codeplug/scanlists.js?v=d1a6c1bbb1";
 
 const sel = { list: 0 };
+const OLD_DWELL = 250;
 const revertKey = (r) => "editor.w2s.revert_" + r;
 const priKey = (k) => "editor.w2s.pri_" + k;
 
@@ -41,10 +42,16 @@ export function scanTab(ctx) {
 		if (lists.length >= LISTS_MAX) return false;
 		let n = 1;
 		while (lists.some((x) => x.name === `${t("editor.w2s.list")} ${n}`)) n++;
-		lists.push(newScanList({ name: `${t("editor.w2s.list")} ${n}`, dwell: 250 }));	// W2WFP: a little longer than the radio's 150 ms, for light traffic
+		lists.push(newScanList({ name: `${t("editor.w2s.list")} ${n}` }));	// no dwell: the radio's own speed
 		sel.list = lists.length - 1;
 	});
 	const delList = () => l && edit(() => { lists.splice(sel.list, 1); });
+	// N2UGS: up to cp37 every new list got a 250 ms dwell here, ten times the radio's own. It can't be told from 250 ms
+	// somebody chose, so it is offered, not changed
+	const slow = lists.filter((x) => x.dwell === OLD_DWELL);
+	const slowNote = slow.length ? [h("div", { class: "w2-note" },
+		h("p", { class: "small" }, t("editor.w2s.slow", { n: slow.length })),
+		button(t("editor.w2s.slow_fix"), () => edit(() => { for (const x of slow) x.dwell = null; })))] : [];
 	const nameIn = h("input", { type: "text", value: l?.name ?? "", maxlength: 16, disabled: !l });
 	nameIn.addEventListener("change", () => l && edit(() => { l.name = nameIn.value.trim() || l.name; }));
 
@@ -57,9 +64,9 @@ export function scanTab(ctx) {
 		if (v !== "" && !(Number.isInteger(n) && n >= 0 && n <= 60)) return void (resumeIn.value = g.scanResume ?? "");
 		setG("scanResume", v === "" ? null : n);
 	});
-	const showSel = h("select", {}, h("option", { value: "" }, t("editor.w2s.show_static")), h("option", { value: "1" }, t("editor.w2s.show_each")));
-	showSel.value = g.scanShow === 1 ? "1" : "";
-	showSel.addEventListener("change", () => setG("scanShow", showSel.value === "1" ? 1 : null));
+	const showSel = h("select", {}, h("option", { value: "1" }, t("editor.w2s.show_search")), h("option", { value: "2" }, t("editor.w2s.show_each")), h("option", { value: "0" }, t("editor.w2s.show_static")));
+	showSel.value = String(g.scanShow ?? 1);	// N2UGS: 1 (each channel up to cp37) or none: the zone and SCANNING from cp38 on
+	showSel.addEventListener("change", () => setG("scanShow", Number(showSel.value)));
 	const all = h("div", { class: "w2-box" }, h("h4", {}, t("editor.w2s.all_title")),
 		h("div", { class: "form-grid" },
 			h("div", { class: "form-row" }, h("label", {}, t("editor.w2s.resume")), resumeIn),
@@ -69,6 +76,7 @@ export function scanTab(ctx) {
 	const left = h("div", { class: "w2-col w2-narrow" },
 		h("h3", {}, t("editor.w2s.list_title")),
 		h("p", { class: "small muted" }, t("editor.w2s.rule_help")),
+		...slowNote,
 		table(h, [t("editor.w2k.no"), t("editor.w2s.name"), t("editor.w2k.ch")],
 			lists.map((x, i) => [String(i + 1), x.name, String(x.channels.length)]), sel.list, (i) => { sel.list = i; redraw(); }),
 		h("div", { class: "form-row" }, h("label", {}, t("editor.w2s.name")), nameIn),
@@ -147,7 +155,7 @@ export function scanTab(ctx) {
 			h("p", { class: "small muted" }, t(revertKey(l.revert ?? "selected") + "_help"))),
 		h("div", { class: "w2-box" }, h("h4", {}, t("editor.w2s.timing")),
 			h("div", { class: "form-grid" },
-				numIn("dwell", l.dwell, 50, 10000, t("editor.w2s.dwell"), t("editor.w2s.radio_own")),
+				numIn("dwell", l.dwell, 20, 10000, t("editor.w2s.dwell"), t("editor.w2s.radio_own")),
 				numIn("dropout", l.dropout, 0, 30000, t("editor.w2s.dropout"), t("editor.w2s.radio_own")),
 				// Look-back has no radio setting: empty is 2000 ms with a priority channel, and never while holding a call
 				numIn("lookback", l.lookback, 0, 60000, t("editor.w2s.lookback"), "2000"),

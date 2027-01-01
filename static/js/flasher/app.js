@@ -31,7 +31,7 @@ import { verify, segments, forDevBuild } from "./manifest.js?v=304e6dd353";
 import { Dfu, DfuError, NormalModeError, WebUsbTransport, checkKey, usbSupported } from "./dfu.js?v=6af8d2af3e";
 import { Link, LinkError, CableError, SerialStream, N2UGS_USB, N2UGS_NET, probe, whyNoAnswer, noAnswerKey, serialSupported, serialApi, browserErrorKey, knownRadioPort, linkStats } from "./link.js?v=133367856f";
 import { readRadio, makeBundle, openBundle, bundleFolder, notBundle, bundleName, describeFirmware, CODEPLUG_SPAN } from "./backup.js?v=e584bd0a0f";
-import { targets, planInternal, planStock, codeplugSectors, writeCodeplug, codeplugLayout } from "./restore.js?v=8ff0ea6401";
+import { targets, planInternal, planStock, codeplugSectors, writeCodeplug, codeplugLayout } from "./restore.js?v=98f19ced4f";
 import { Selection } from "./select.js?v=814aad575e";
 import { codecPresent, decideCodec, DecisionError } from "./decide.js?v=d28c51b745";
 import { tooBig } from "./buildfit.js?v=1a03787aad";
@@ -39,9 +39,10 @@ import { suggestPack, packCode, startCode, startLanguages, startLanguage, setSta
 import { readBootKey } from "./bootkey.js?v=1768f3855c";
 import { codecSegments, loadCodec, readCodec, saveCodec } from "./codecsave.js?v=7540702572";
 import { FakeRadio, simulation, randomBytes, rng } from "./fake.js?v=676b30b451";
+import { ETSI_URL, tablesFrom, tablesRoom, withTables } from "./tetratables.js?v=0";
 import { t, tOr, num, LANG, ROOT, HOME, h, download, filePicker, progressBar, stopBars, logBox, notice, button, spinner, panel, localTime, partNames, barsRunning, barStats } from "./dom.js?v=e2c534bcab";
 import { stepHistory } from "./stephistory.js?v=f06bcf949c";
-import * as c7ui from "./c7000ui.js?v=66e969de58";
+import * as c7ui from "./c7000ui.js?v=e53c835251";
 import { variantWarning, variantVerdict } from "./iapui.js?v=8f2089a461";
 import { groups as variantGroups } from "./variant.js?v=aaf5930a92";
 import { FakeC7000, c7000Simulation, fakeC7000Options } from "./fakec7000.js?v=9d0c466eb2";
@@ -1196,7 +1197,7 @@ function updateView() {
 				h("dt", {}, t("flash.update.radio")), h("dd", {}, S.radio.name),
 				h("dt", {}, t("flash.update.version")), h("dd", {}, t("flash.update.from_to", { from: firmwareName(p.version), to: updateVersion() }))),
 			firmwareSourcePicker(draw), ...(thirdParty() ? thirdPartyOptions(draw) : [firmwarePresetPicker(draw), custom ? customFirmwareOptions(draw) : null]),
-			backup, backupPanel, thirdParty() ? tpImage() : image, status));
+			backup, backupPanel, thirdParty() ? tpImage() : image, thirdParty() ? null : tetraPanel(draw), status));
 		const busy = building && !S.build.error;
 		const go = async () => {
 			if (thirdParty()) {
@@ -1205,9 +1206,11 @@ function updateView() {
 				return;
 			}
 			if (!S.firmware && custom && !selectedFirmwareRelease()) return;
+			const offered = tetraMissing();
 			if (S.editBuild) return next();
 			if (!S.firmware && S.sim) await ensureFirmware();
 			if (!S.firmware && !S.sim) await requestBuild(draw);
+			if (!offered && tetraMissing()) return draw();
 			if (S.firmware) next();
 		};
 		const tpBusy = thirdParty() && S.build?.selection === tpKey() && !S.build.error;
@@ -1415,6 +1418,37 @@ function ownFirmwareFields(redraw) {
 	];
 }
 
+// TETRA voice: an image with room for ETSI's speech tables (tetratables.js) offers to add them from the file the user
+// downloaded from ETSI. Kept for the next image picked on this visit, never stored or sent
+async function addTetraTables() {
+	if (S.tetraTables && S.firmware && tablesRoom(S.firmware.image)?.filled === false) {
+		S.firmware = await withTables(S.firmware, S.tetraTables);
+		S.c7want = null;
+	}
+}
+
+// An image whose tables are missing. Next loads a release and would go straight on: the page stays that once, so that the
+// offer is seen before the install
+const tetraMissing = () => !S.sim && !!S.firmware && tablesRoom(S.firmware.image)?.filled === false;
+
+function tetraPanel(redraw) {
+	const room = S.firmware && !S.sim ? tablesRoom(S.firmware.image) : null;
+	if (!room) return null;
+	if (room.filled) return notice(t("flash.tetra.ok"), "ok");
+	return h("div", { class: "notice info" },
+		h("p", {}, h("b", {}, t("flash.tetra.title"))), h("p", {}, t("flash.tetra.text")),
+		h("p", {}, h("a", { href: ETSI_URL, target: "_blank", rel: "noopener noreferrer" }, t("flash.tetra.link"))),
+		filePicker(t("flash.tetra.pick"), ".zip", async (f) => {
+			try {
+				S.tetraTables = await tablesFrom(f.data);
+				await addTetraTables();
+				redraw();
+			} catch (e) {
+				alert(t("flash.tetra.bad"));
+			}
+		}));
+}
+
 function customFirmwareOptions(redraw) {
 	const precompiled = selectedFirmwareRelease();
 	const busy = !!S.build && !S.build.error;
@@ -1459,8 +1493,10 @@ function buildView() {
 			return;
 		}
 		if (!S.firmware && S.firmwarePreset === "custom" && !selectedFirmwareRelease()) return;
+		const offered = tetraMissing();
 		if (!S.firmware && S.sim) await ensureFirmware();
 		if (!S.firmware && !S.sim) await requestBuild(draw);
+		if (!offered && tetraMissing()) return draw();
 		if (S.firmware) next();
 	};
 	const draw = () => {
@@ -1489,7 +1525,7 @@ function buildView() {
 				: notice(t("flash.build.no_image"), "bad"),
 			custom ? null : h("p", {}, t("flash.fw.lead")),
 			h("p", { class: "small muted" }, t("flash.fw.codec")),
-			image,
+			image, tetraPanel(draw),
 			custom ? null : h("details", { class: "small" }, h("summary", {}, t("flash.build.self_title")),
 				h("p", {}, t("flash.fw.self_text")), ownFirmwareFields(draw))));
 	};
@@ -1582,6 +1618,7 @@ async function requestBuild(redraw) {
 			throw new Error(`${rel.manifest} is not the manifest releases.json lists`);
 		await verify(m, img, fb(), S.board.id);
 		S.firmware = { manifest: m, image: img, source: t("flash.fw.source", { version: m.version }), origin: "release", variant: m.variant || "full" };
+		await addTetraTables();
 		S.build = null;
 	} catch (e) {
 		if (S.build?.selection === key) S.build.error = { text: t("flash.fw.unavailable", { error: errorText(e) }), rec: diag.currentError() };
@@ -1620,6 +1657,7 @@ async function loadOwnImage(f, redraw) {
 		const board = await verify(m, f.data, fb(), S.board.id);
 		if (request !== S.ownImageRequest) return;
 		S.firmware = { manifest: m, image: f.data, source: f.name, origin: "own", board };
+		await addTetraTables();
 	} catch (e) {
 		if (request !== S.ownImageRequest) return;
 		const text = errorText(e);
@@ -2735,7 +2773,7 @@ async function bringChannels(status, { finish }) {
 	const saved = S.backupDone ? S.backupParts?.find((x) => x.what === "spi-flash")?.data : null;
 	let m;
 	try {
-		m = await import("./migrate.js?v=f2d4db0d22");
+		m = await import("./migrate.js?v=d9954b55b9");
 	} catch (e) {
 		diag.error("flash/channels load", e);
 	}

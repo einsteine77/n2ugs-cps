@@ -395,7 +395,7 @@ table.grid td.editing input, table.grid td.editing select { height: 34px; border
 
 /* Forms: filled fields, quiet labels, sentence-case group heads */
 .editor input[type="text"], .editor input[type="number"], .editor input[type="search"], .editor input[type="password"], .editor select, .editor textarea,
-.editor-dialog input[type="text"], .editor-dialog input[type="number"], .editor-dialog input[type="search"], .editor-dialog select, .editor-dialog textarea {
+.editor-dialog input[type="text"], .editor-dialog input[type="password"], .editor-dialog input[type="number"], .editor-dialog input[type="search"], .editor-dialog select, .editor-dialog textarea {
 	min-height: 36px; border-radius: 9px; background-color: var(--wb-raised); border: 1px solid var(--wb-line); color: var(--text); padding: 0 .7rem;
 	transition: border-color .12s, box-shadow .12s;
 }
@@ -419,6 +419,9 @@ table.grid td.editing input, table.grid td.editing select { height: 34px; border
 }
 .form-grid .form-group:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
 .form-note, .form-row .small { color: var(--faint); }
+/* a long choice stays in its column */
+.form-grid > .form-row:not(.form-check) { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.form-row select { max-width: 100%; text-overflow: ellipsis; }
 .form-pair { align-items: end; }
 .form-pair .form-row, .form-pair input { min-width: 0; width: 100%; }
 .pair-tools { padding-bottom: 1px; gap: 4px; }
@@ -518,12 +521,43 @@ dialog.confirm h2 { font-family: var(--font-sans); font-size: 1.2rem; font-weigh
 
 .w2-err:empty { display: none; }
 
-/* W2WFP: the RadioReference import's paste box */
-.w2-rr-paste { width: 100%; min-width: min(640px, 80vw); font: 12px/1.35 ui-monospace, Consolas, monospace; white-space: pre; }
-
-.w2-rr-sys p { margin: 0.2rem 0; }
-
-.w2-rr-sys p.notice { margin: 0.4rem 0; }
+/* N2UGS: Import from RadioReference (editor/rrwizard.js) */
+dialog.rr-dialog { width: min(46rem, calc(100vw - 2rem)); }
+.rr-steps { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 14px; padding: 0; list-style: none; counter-reset: rr; color: var(--muted); font-size: .9em; }
+.rr-steps li { counter-increment: rr; }
+.rr-steps li::before { content: counter(rr) ". "; }
+.rr-steps li[aria-current] { color: var(--text); font-weight: 600; }
+.rr-main { min-height: 12rem; }
+.rr-main[inert] { opacity: .55; }
+.rr-main h3 { margin: 16px 0 6px; }
+.rr-main .notice { margin: .5rem 0; }
+.rr-status { min-height: 1.4em; margin: 10px 0 0; }
+.rr-signin { display: grid; gap: 10px; max-width: 22rem; margin: 12px 0; }
+.rr-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: .9em; }
+.rr-results { margin-top: 14px; }
+.rr-row + p { margin: 14px 0 6px; }
+.rr-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.rr-row .rr-field { flex: 1 1 10rem; }
+.rr-row select { width: 100%; min-width: 0; }
+.rr-list { display: flex; flex-direction: column; gap: 2px; }
+.rr-hit { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; width: 100%; padding: 8px 10px; border: 1px solid var(--wb-line-2); border-radius: 6px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rr-hit:hover:not(:disabled) { background: var(--accent-soft); }
+.rr-hit:disabled { cursor: default; opacity: .6; }
+.rr-hit[hidden], .rr-check[hidden] { display: none; }
+.rr-name { font-weight: 600; }
+.rr-badge { margin-left: auto; font-size: .85em; color: var(--muted); }
+.rr-badge.on { color: var(--accent); }
+.rr-sites { max-height: 14rem; overflow: auto; }
+.rr-check { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 4px 6px; }
+.rr-tree summary { display: flex; align-items: baseline; gap: 8px; padding: 6px; cursor: pointer; }
+.rr-tree summary::before { content: "\25B8"; width: 1em; color: var(--muted); }
+.rr-tree details[open] > summary::before { content: "\25BE"; }
+.rr-tree details > .rr-list { max-height: 18rem; overflow: auto; padding-left: 1.6em; }
+.rr-meter { position: sticky; bottom: -1px; margin-top: 14px; padding: 8px 0; border-top: 1px solid var(--wb-line-2); background: var(--wb-sheet); }
+.rr-meter p { min-height: 1.4em; margin: 6px 0 0; }
+.rr-room { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 6px 14px; }
+.rr-room meter { display: block; width: 100%; }
+.rr-room .over { color: var(--bad, #e5534b); }
 
 /* W2WFP: the Talkgroups and Contacts trees (editor/talkgroups.js, w2wfp.md 37) */
 .w2-tree-rows { display: flex; flex-direction: column; gap: 2px; }
@@ -619,3 +653,6 @@ dialog.fire-chart { width: min(46rem, 94vw); }
 .amap-size { max-width: 480px; }
 .amap-status:empty { display: none; }
 :root:not([data-theme="light"]) .amap { --amap-paper: #1d1f22; }	/* the radio's dark map */
+
+.rr-field[hidden] { display: none; }
+.rr-dialog .rr-row > .btn { margin: 0; }

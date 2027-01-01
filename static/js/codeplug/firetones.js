@@ -20,7 +20,7 @@
 // the flags).
 
 import { EE } from "./image.js?v=703fd88836";
-import { decodeArea, getValue, deleteValue, dedupe, putArea } from "./kv.js?v=a246801c71";
+import { decodeArea, getValue, deleteValue, dedupe, putArea } from "./kv.js?v=c53c22b580";
 
 export const FIRE_AREA = [EE + 0xB000, EE + 0xE000];
 const AREA_BYTES = FIRE_AREA[1] - FIRE_AREA[0];

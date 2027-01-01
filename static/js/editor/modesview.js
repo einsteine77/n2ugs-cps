@@ -6,12 +6,13 @@
 // channels, plan rows) in a table per class, and its secret behind a button. What a type holds comes from its mode
 // module (codeplug/mode_*.js); no mode is named here.
 
-import { formDialog, fallbackOptions } from "./views.js?v=1a82a671f9";
-import { specField, parseSpec, formatSpec, label } from "./modefields.js?v=43704414d0";
-import { SYSTEM_TYPES, typeRow, typeName, offeredTypes, offeredKinds } from "../codeplug/modes.js?v=7001f20df9";
-import { newSystem, syncModes, SHARE, MODE_LIMITS, KEY_ALGS, KEY_MAX, keyAlg, keyBytes, validKeyHex, newKey, scramblerSeed, scramblerKeyHex } from "../codeplug/channelmodes.js?v=2baba3f0ea";
-import { DMR_PRIV } from "../codeplug/records.js?v=a1dcdc05fa";
-import { remove, assignNumbers } from "../codeplug/model.js?v=90c753a3d8";
+import { formDialog, fallbackOptions, p25KeysNote } from "./views.js?v=b23c48b219";
+import { specField, parseSpec, formatSpec, label } from "./modefields.js?v=d0798eeb21";
+import { SYSTEM_TYPES, typeRow, typeName, offeredTypes, offeredKinds } from "../codeplug/modes.js?v=b5c0111e64";
+import { newSystem, syncModes, SHARE, MODE_LIMITS, KEY_ALGS, KEY_MAX, keyAlg, keyBytes, validKeyHex, newKey, scramblerSeed, scramblerKeyHex } from "../codeplug/channelmodes.js?v=f2a90a5c1f";
+import { SCRAMBLER_ALG, SCRAMBLER_KIND } from "../codeplug/mode_nxdn.js?v=eb0ec94f1b";
+import { DMR_PRIV } from "../codeplug/records.js?v=35cfc1ecc9";
+import { remove, assignNumbers } from "../codeplug/model.js?v=8e54b41c33";
 
 const SHARE_LEVELS = [SHARE.off, SHARE.identity, SHARE.whole];
 
@@ -120,6 +121,8 @@ export function systemDialog(api, s, isNew) {
 	const fields = sections.flatMap((sec) => {
 		const items = [...(own[sec.id] ?? []), ...specs.filter((x) => (x.section ?? "identity") === sec.id).map((x) => specField(x, t, holder, "sys"))].filter(Boolean);
 		if (!items.length) return [];
+		const enc = items.findIndex((x) => x.key === "sys.playEnc");
+		if (enc >= 0) items.splice(enc + 1, 0, { type: "note", key: "sys.keys", text: () => p25KeysNote(m, t) });
 		const intro = sec.intro ? [{ type: "note", key: `sys.intro.${sec.id}`, text: () => t(sec.intro) }] : [];
 		return [{ group: t(`editor.modes.sec.${sec.id}`), ...(sec.advanced ? { collapsed: true } : {}) }, ...intro, ...items];
 	});
@@ -279,6 +282,70 @@ export function modeSettingsPart(api, features) {
 
 const DMR_KEY_PRIVACY = { 0x21: DMR_PRIV.enhanced, 0x24: DMR_PRIV.aes128, 0x25: DMR_PRIV.aes };
 
+// The flag a P25 channel's parameters name a key's algorithm with (mode_p25.js), conventional (2) or trunked (3)
+const P25_KEY_FLAG = { 0x84: "aes", 0x81: "des", 0xAA: "adp" };
+let p25IdFormat = "hex";	// how the key list writes P25 key IDs: "hex" or "decimal"
+
+// Several DMR ARC4 keys in one change, as lyra XE1POC's editor does: rows of {original, id, key} as typed, original null
+// for a new one; an existing key's empty key field keeps it. The channels that use a renumbered key follow. The error,
+// or undefined
+const arc4 = KEY_ALGS.find((a) => a.token === "arc4");
+export function applyArc4Keys(m, rows, t) {
+	const ring = m.keyring ?? [];
+	const changed = new Map(), added = [];
+	for (const { original, id, key } of rows) {
+		const typedId = id.trim(), typed = key.trim().replace(/[\s:-]/g, "").toUpperCase();
+		if (!original && !typedId && !typed) continue;
+		const n = Number(typedId);
+		if (!/^\d+$/.test(typedId) || n < arc4.idMin || n > arc4.idMax) return t("editor.err.range", { min: arc4.idMin, max: arc4.idMax });
+		const hex = typed || original?.key || "";
+		if (!validKeyHex(arc4.alg, hex)) return t("editor.keys.bad", { n: 2 * keyBytes(arc4.alg) });
+		if (original) changed.set(original, { ...original, id: n, key: hex });
+		else added.push({ ...newKey(arc4.alg), id: n, key: hex });
+	}
+	const next = [...ring.map((k) => changed.get(k) ?? k), ...added];
+	if (next.length > KEY_MAX) return t("editor.err.range", { min: 0, max: KEY_MAX });
+	const ids = next.filter((k) => k.alg === arc4.alg).map((k) => k.id);
+	if (new Set(ids).size !== ids.length) return t("editor.keys.bulk_arc4_duplicate");
+	// from the IDs as they were, all at once: two keys may trade theirs. An ID two keys shared says nothing
+	const before = ring.filter((k) => k.alg === arc4.alg).map((k) => k.id);
+	const moved = new Map([...changed].filter(([k]) => before.filter((x) => x === k.id).length === 1).map(([k, now]) => [k.id, now.id]));
+	m.keyring = next;
+	for (const ch of m.channels) {
+		if (ch.mode === "dmr" && !ch.kind && ch.dmrPrivacy === DMR_PRIV.enhanced && moved.has(ch.dmrPrivacyKey)) ch.dmrPrivacyKey = moved.get(ch.dmrPrivacyKey);
+	}
+}
+
+function arc4Dialog(api) {
+	const { h, t, button, model: m } = api;
+	const rows = [];
+	const list = h("div", { class: "form-grid form-list" });
+	const err = h("p", { class: "ed-err", "aria-live": "polite" });
+	const add = (original = null) => {
+		const i = rows.length;
+		const id = h("input", { type: "text", id: `arc4-id-${i}`, inputmode: "numeric", size: "6", value: String(original?.id ?? ""), autocomplete: "off" });
+		const key = h("input", { type: "password", id: `arc4-key-${i}`, size: "12", autocomplete: "off", spellcheck: "false", placeholder: original ? "••••••••••" : "" });
+		rows.push({ original, id, key });
+		list.append(h("div", { class: "form-row" }, h("label", { for: id.id }, t("editor.keys.id")), id, h("label", { for: key.id }, t("editor.keys.key")), key));
+		return id;
+	};
+	for (const k of m.keyring ?? []) if (k.alg === arc4.alg) add(k);
+	if (!rows.length) add();
+	const more = button(t("editor.keys.add"), () => {
+		add().focus();
+		more.disabled = rows.length >= arc4.idMax;
+	}, { disabled: rows.length >= arc4.idMax });
+	api.dialog(t("editor.keys.bulk_arc4"), [h("p", {}, t("editor.keys.bulk_arc4_help")), list, more, err], t("editor.apply"), (close) => {
+		let bad;
+		api.change(t("editor.undo.edit"), () => {
+			bad = applyArc4Keys(m, rows.map(({ original, id, key }) => ({ original, id: id.value, key: key.value })), t);
+			if (bad) return false;
+		});
+		if (bad) err.textContent = bad;
+		else close();
+	}, () => rows.forEach(({ key }) => (key.value = "")));
+}
+
 // The keyring (docs/spec/air-encryption.md 4) in the Radio tab: traffic keys of the air modes the radio runs, or the
 // codeplug holds. A channel names a key by its algorithm and key id; the key itself never goes in a shared zone and
 // is left out of exported codeplugs. Each key is a row: its ID, masked key and delete.
@@ -291,9 +358,12 @@ export function keyringPart(api, features) {
 		((a.token === "dmr" || a.token === "dmr128" || a.token === "arc4") && (have.includes("DMR") || m.channels.some((c) => c.mode === "dmr" && !c.kind))));
 	if (!algs.length && !ring.length) return [];
 	const set = (k, patch) => api.change(t("editor.undo.edit"), () => (m.keyring = (m.keyring ?? []).map((x) => (x === k ? { ...x, ...patch } : x))));
+	const reformat = [];	// each P25 ID field written again when the format is changed
 	const rows = ring.map((k, i) => {
 		const a = keyAlg(k.alg);
-		const id = h("input", { type: "text", id: `kr-id-${i}`, value: a.hex ? k.id.toString(16).toUpperCase().padStart(4, "0") : String(k.id), size: "6", spellcheck: "false" });
+		const hexId = () => a.hex && p25IdFormat === "hex";
+		const idText = (n) => hexId() ? n.toString(16).toUpperCase().padStart(4, "0") : String(n);
+		const id = h("input", { type: "text", id: `kr-id-${i}`, value: idText(k.id), size: "6", spellcheck: "false" });
 		const hexLength = 2 * keyBytes(k.alg);
 		const keyLength = a.decimalSeed ? 5 : hexLength;
 		const shownKey = a.decimalSeed && k.key ? String(scramblerSeed(k.key)) : k.key;
@@ -301,18 +371,26 @@ export function keyringPart(api, features) {
 			value: shownKey, size: String(keyLength + 2),
 			inputmode: a.decimalSeed ? "numeric" : "text", spellcheck: "false", autocomplete: "off" });
 		const err = h("span", { class: "small ed-err", "aria-live": "polite" });
+		if (a.hex) reformat.push(() => {
+			id.value = idText(k.id);
+			err.textContent = "";
+		});
 		id.addEventListener("change", () => {
 			const value = id.value.trim();
-			const n = a.hex ? parseInt(value, 16) : Number(value);
-			const digits = a.hex ? /^[0-9A-Fa-f]+$/ : /^[0-9]+$/;
+			const n = hexId() ? parseInt(value, 16) : Number(value);
+			const digits = hexId() ? /^(0x)?[0-9a-f]+$/i : /^[0-9]+$/;
 			if (!digits.test(value) || n < (a.idMin ?? 0) || n > a.idMax) {
-				id.value = a.hex ? k.id.toString(16).toUpperCase().padStart(4, "0") : String(k.id);
-				err.textContent = t("editor.err.range", { min: a.idMin ?? 0, max: a.idMax });
+				id.value = idText(k.id);
+				err.textContent = t("editor.err.range", { min: idText(a.idMin ?? 0), max: idText(a.idMax) });
 				return;
 			}
-			if (n === k.id) return;
+			id.value = idText(n);
+			if (n === k.id) {
+				err.textContent = "";
+				return;
+			}
 			if (ring.some((other) => other !== k && other.alg === k.alg && other.id === n)) {
-				id.value = a.hex ? k.id.toString(16).toUpperCase().padStart(4, "0") : String(k.id);
+				id.value = idText(k.id);
 				err.textContent = t("editor.problem.key_duplicate");
 				return;
 			}
@@ -320,7 +398,16 @@ export function keyringPart(api, features) {
 			const privacy = DMR_KEY_PRIVACY[k.alg];
 			api.change(t("editor.undo.edit"), () => {
 				m.keyring = m.keyring.map((other) => other === k ? { ...k, id: n } : other);
-				if (privacy === undefined || !validKeyHex(k.alg, k.key)) return;
+				if (!validKeyHex(k.alg, k.key)) return;
+				// The channels that use it follow; not when another key holds the old ID too: whose they are isn't known
+				const p25 = P25_KEY_FLAG[k.alg];
+				if ((k.alg === SCRAMBLER_ALG || p25) && !ring.some((other) => other !== k && other.alg === k.alg && other.id === k.id)) {
+					for (const ch of m.channels) {
+						const uses = p25 ? (ch.kind === 2 || ch.kind === 3) && ch.params?.[p25] : ch.kind === SCRAMBLER_KIND;
+						if (uses && ch.params?.keyId === k.id) ch.params = { ...ch.params, keyId: n };
+					}
+				}
+				if (privacy === undefined) return;
 				for (const ch of m.channels) {
 					const currentPrivacy = ch.dmrPrivacy ?? (ch.dmrAesKid ? DMR_PRIV.aes : DMR_PRIV.default);
 					if (ch.mode === "dmr" && !ch.kind && currentPrivacy === privacy &&
@@ -383,11 +470,19 @@ export function keyringPart(api, features) {
 			button(t("editor.delete"), () => api.change(t("editor.undo.delete"), () => (m.keyring = (m.keyring ?? []).filter((x) => x !== k))), { quiet: true, danger: true }), err);
 	});
 	const pick = h("select", { "aria-label": t("editor.keys.title") }, ...KEY_ALGS.filter((a) => !a.feature || features == null || have.includes(a.feature)).map((a) => h("option", { value: String(a.alg) }, t(`editor.keys.alg.${a.token}`))));
+	const format = h("select", { id: "kr-p25-format" }, ...["hex", "decimal"].map((x) => h("option", { value: x, selected: x === p25IdFormat }, t(`editor.keys.id_${x}`))));
+	format.addEventListener("change", () => {
+		p25IdFormat = format.value;
+		reformat.forEach((f) => f());
+	});
 	return [
 		h("h3", {}, t("editor.keys.title")),
 		h("p", { class: "small muted" }, t("editor.keys.intro")),
+		h("p", { class: "small muted" }, t("editor.keys.basic_note")),
+		...(reformat.length ? [h("div", { class: "form-row" }, h("label", { for: "kr-p25-format" }, t("editor.keys.p25_id_format")), format)] : []),
 		...rows,
-		h("div", { class: "ed-actions" }, pick, button(t("editor.keys.add"), () => api.change(t("editor.undo.add"), () => (m.keyring = [...(m.keyring ?? []), newKey(Number(pick.value))])), { disabled: ring.length >= KEY_MAX })),
+		h("div", { class: "ed-actions" }, pick, button(t("editor.keys.add"), () => api.change(t("editor.undo.add"), () => (m.keyring = [...(m.keyring ?? []), newKey(Number(pick.value))])), { disabled: ring.length >= KEY_MAX }),
+			...(algs.includes(arc4) || ring.some((k) => k.alg === arc4.alg) ? [button(t("editor.keys.bulk_arc4"), () => arc4Dialog(api))] : [])),
 	];
 }
 

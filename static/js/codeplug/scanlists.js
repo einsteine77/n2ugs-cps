@@ -11,7 +11,7 @@
 // In the model: m.scanLists [{number, name, channels: [channel objects], p1: {kind, ch}, p2: {kind, ch}, revert,
 // dwell, dropout, lookback, lookbackB}]
 
-import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=a246801c71";
+import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=c53c22b580";
 
 export const KEY_SCANLIST = 0x7D12, KEY_ZONE_SCAN = 0x7D22;
 export const LISTS_MAX = 16;		// lists the key family holds
@@ -22,7 +22,7 @@ export const HDR = 17;			// the fields before the name: the channels follow the 
 export const PRI = ["none", "channel", "selected"];
 // What PTT transmits on during a scan (scan_revert_t of core/radio/scan.h)
 export const REVERT = ["selected", "lastCalled", "lastUsed", "priority", "selectedTalkback"];
-export const DWELL_DEFAULT = 150, DROPOUT_DEFAULT = 2000, LOOKBACK_DEFAULT = 2000;
+export const DWELL_DEFAULT = 20, DROPOUT_DEFAULT = 2000, LOOKBACK_DEFAULT = 2000;
 
 export function newScanList(fields = {}) {
 	return {

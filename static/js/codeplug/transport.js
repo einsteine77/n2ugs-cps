@@ -11,15 +11,15 @@
 // sectors: a sector the codeplug shares with the radio's own settings (0x6000) keeps them.
 
 import { CodeplugImage, EDITOR_REGIONS, IDDB_HEADER, CODEPLUG_SPAN } from "./image.js?v=703fd88836";
-import { readHeader, extent, AREA1, AREA1_SIZE, AREA2 } from "./iddb.js?v=b839c43e04";
-import { GENERAL, BOOT_TEXT } from "./records.js?v=a1dcdc05fa";
+import { readHeader, extent, AREA1, AREA1_SIZE, AREA2 } from "./iddb.js?v=516acbc38e";
+import { GENERAL, BOOT_TEXT } from "./records.js?v=35cfc1ecc9";
 import { Link, probe, whyNoAnswer } from "../flasher/link.js?v=133367856f";
 import { crc32, sleep } from "../flasher/bytes.js?v=b13dcbcbc9";
 import { encodeBlock } from "../flasher/lz4.js?v=047bf2e6c1";
 import { FastLink, FastError, BLOCK, REASON } from "./fastlink.js?v=4a17f375e3";
 import { note } from "../diag.js?v=0363cffb3c";
 
-import { FIRE_AREA } from "./firetones.js?v=e99a48d3cb";
+import { FIRE_AREA } from "./firetones.js?v=868c54c298";
 import { MAX_BYTES as MAP_MAX, MAGIC as MAP_MAGIC } from "./aprsmap.js?v=40db970e7a";
 
 export class TransportError extends Error {

@@ -1,0 +1,166 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#1C2530">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baofeng DM-32UV Dual Watch and Dual VFO: How to Use Them</title>
+<meta name="description" content="Watch two channels, or two typed frequencies, on a Baofeng DM-32UV with N2UGS Firmware: turn it on, switch sides, choose where PTT talks, and turn it off.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="FlashMyDM32">
+<meta property="og:title" content="Baofeng DM-32UV Dual Watch and Dual VFO: How to Use Them">
+<meta property="og:description" content="Watch two channels, or two typed frequencies, on a Baofeng DM-32UV with N2UGS Firmware: turn it on, switch sides, choose where PTT talks, and turn it off.">
+<meta property="og:locale" content="en_US">
+<link rel="canonical" href="https://www.flashmydm32.com/guides/dm-32uv-dual-watch-dual-vfo/">
+<meta property="og:url" content="https://www.flashmydm32.com/guides/dm-32uv-dual-watch-dual-vfo/">
+<meta property="og:image" content="https://www.flashmydm32.com/static/img/og-card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Baofeng DM-32UV Dual Watch and Dual VFO: How to Use Them">
+<meta name="twitter:description" content="Watch two channels, or two typed frequencies, on a Baofeng DM-32UV with N2UGS Firmware: turn it on, switch sides, choose where PTT talks, and turn it off.">
+<meta name="twitter:image" content="https://www.flashmydm32.com/static/img/og-card.jpg">
+<meta name="author" content="N2UGS">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="article:modified_time" content="2026-12-31">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"FlashMyDM32","item":"https://www.flashmydm32.com/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://www.flashmydm32.com/guides/"},{"@type":"ListItem","position":3,"name":"Dual watch and dual VFO","item":"https://www.flashmydm32.com/guides/dm-32uv-dual-watch-dual-vfo/"}]},{"@type":"TechArticle","@id":"https://www.flashmydm32.com/guides/dm-32uv-dual-watch-dual-vfo/#article","headline":"How to use dual watch and dual VFO on the DM-32UV","description":"Watch two channels, or two typed frequencies, on a Baofeng DM-32UV with N2UGS Firmware: turn it on, switch sides, choose where PTT talks, and turn it off.","url":"https://www.flashmydm32.com/guides/dm-32uv-dual-watch-dual-vfo/","mainEntityOfPage":"https://www.flashmydm32.com/guides/dm-32uv-dual-watch-dual-vfo/","inLanguage":"en","datePublished":"2026-12-31","dateModified":"2026-12-31","author":{"@type":"Person","name":"N2UGS","url":"https://github.com/einsteine77"},"publisher":{"@type":"Organization","name":"FlashMyDM32","url":"https://www.flashmydm32.com/","logo":{"@type":"ImageObject","url":"https://www.flashmydm32.com/static/img/icon-192.png"}},"isPartOf":{"@id":"https://www.flashmydm32.com/#site"},"about":[{"@type":"Thing","name":"Baofeng DM-32UV"}],"image":["https://www.flashmydm32.com/static/img/guides/radio-screens.webp"],"proficiencyLevel":"Beginner"},{"@type":"FAQPage","@id":"https://www.flashmydm32.com/guides/dm-32uv-dual-watch-dual-vfo/#faq","mainEntity":[{"@type":"Question","name":"Which side does PTT talk on?","acceptedAnswer":{"@type":"Answer","text":"The one in the top card. Press SK2 to swap the two sides."}},{"@type":"Question","name":"Can the DM-32UV receive both sides at once?","acceptedAnswer":{"@type":"Answer","text":"No. It has one receiver and switches quickly between them, so it can miss the start of a call, or a whole call on one side while it plays the other."}},{"@type":"Question","name":"Why does SK2 say that dual watch is off?","acceptedAnswer":{"@type":"Answer","text":"A short press of SK2 only swaps sides. Hold SK2 to turn dual watch on first."}},{"@type":"Question","name":"Why did typing a frequency open Find?","acceptedAnswer":{"@type":"Answer","text":"The side in the top card is a channel, not a VFO. Press # then 2 for side A or 3 for side B, choose the Zone row, then VFO."}},{"@type":"Question","name":"Can one side be a channel and the other a VFO?","acceptedAnswer":{"@type":"Answer","text":"Yes. Each side can be a channel from any zone or a VFO, in any mix."}},{"@type":"Question","name":"Can I watch a trunked channel?","acceptedAnswer":{"@type":"Answer","text":"No. Trunked channels follow their own system, so dual watch leaves them out. Going to one turns dual watch off."}},{"@type":"Question","name":"Does it remember my two sides?","acceptedAnswer":{"@type":"Answer","text":"Yes. Dual watch comes back with the same two when you turn it on again. If it was on when you switched the radio off, it starts again at power-on."}}]}]}</script>
+<style>
+.page-guide .prose img, .page-guide .prose video { image-rendering: auto; max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border); }
+.page-guide figure { margin: var(--space-4) 0 var(--space-5); }
+.page-guide figcaption { font-size: var(--text-sm); color: var(--muted); margin-top: var(--space-2); }
+.page-guide .prose table { width: 100%; border-collapse: collapse; margin: var(--space-4) 0; display: block; overflow-x: auto; }
+.page-guide .prose th, .page-guide .prose td { border: 1px solid var(--border); padding: 0.5rem 0.65rem; text-align: left; vertical-align: top; }
+.page-guide .prose thead th { background: var(--surface-2, var(--code-bg)); position: sticky; top: 0; }
+.page-guide .prose tr.us td { background: var(--accent-soft); }
+.page-guide .byline { font-size: var(--text-sm); color: var(--muted); margin: var(--space-2) 0 var(--space-4); }
+.page-guide .tldr { background: var(--accent-soft); border-left: 4px solid var(--accent); border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4); margin: var(--space-4) 0; }
+.page-guide .tldr > :last-child { margin-bottom: 0; }
+.page-guide .guide-card { text-decoration: none; color: inherit; display: block; }
+.page-guide .guide-card:hover { border-color: var(--accent); }
+.page-guide .video { position: relative; aspect-ratio: 16/9; border-radius: 12px; overflow: hidden; background: #000; margin: var(--space-4) 0; }
+.page-guide .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.page-guide .doc-side .eyebrow { margin-top: var(--space-4); }
+.page-guide .doc-side .eyebrow:first-child { margin-top: 0; }
+@media (max-width: 760px) { .page-guide .doc-side { display: none; } }
+.page-guide kbd { font: inherit; font-size: 0.85em; padding: 0.05em 0.4em; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; background: var(--code-bg); }
+.page-guide ol.steps-big > li { margin-bottom: var(--space-3); }
+</style>
+<meta name="generator" content="N2UGS CPS">
+<link rel="icon" href="../../favicon.ico" sizes="48x48">
+<link rel="icon" href="../../static/img/icon-96.png?v=4c14fb2962" type="image/png" sizes="96x96">
+<link rel="icon" href="../../static/img/icon-192.png?v=23cffa42d1" type="image/png" sizes="192x192">
+<link rel="icon" href="../../static/img/icon.svg?v=4484d2c189" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../static/img/apple-touch-icon.png?v=d7574842ef">
+<link rel="stylesheet" href="../../static/css/tokens.css?v=c0e10843f4">
+<link rel="stylesheet" href="../../static/css/site.css?v=5af926aa8e">
+<link rel="stylesheet" href="../../static/css/station.css?v=87930ce693">
+<link rel="stylesheet" href="../../static/css/tech.css?v=308b0641c3">
+<script>try{var t=localStorage.getItem("rfoundry-theme");document.documentElement.dataset.theme=t||"dark"}catch(e){}</script>
+</head>
+<body class="page-guide" data-root="../../" data-home="../../" data-gl-more="More">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+	<div class="wrap header-row">
+		<a class="brand" href="../../index.html" aria-label="N2UGS CPS"><svg class="brand-mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect width="64" height="64" rx="12" class="bm-plate"/><rect x="14" y="38" width="8" height="12" rx="1.5" class="bm-bar"/><rect x="28" y="28" width="8" height="22" rx="1.5" class="bm-bar"/><rect x="42" y="16" width="8" height="34" rx="1.5" class="bm-bar"/><circle cx="18" cy="21" r="3.2" class="bm-tx"/></svg><span class="brand-word"><span class="brand-call">N2UGS</span><span class="brand-prod">CPS</span></span></a>
+		<div class="header-tools">
+			<button class="theme-toggle" type="button" aria-label="Switch light and dark" title="Switch light and dark">◐</button>
+			<button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+		</div>
+		<nav id="site-nav" class="site-nav" aria-label="Main">
+			<a href="../../index.html">Home</a><a href="../../flash/index.html">Flasher</a><a href="../../codeplug/index.html">Codeplug editor</a><a class="nav-use" href="../../operation/">Operation</a><a class="nav-mirror" href="../../mirror/index.html">Screen mirror</a><a class="nav-guides" aria-current="page" href="../../guides/">Guides</a><a class="nav-id" href="https://radioid.net/" target="_blank" rel="noopener">Get your Digital ID</a>
+		</nav>
+	</div>
+</header>
+<main id="main">
+<div class="wrap doc-layout">
+<nav class="doc-side" aria-label="Guides"><p class="eyebrow">Guides</p><ul><li><a href="../../guides/">All guides</a></li><li><a href="../../operation/">Operation</a></li><li><a href="../../guides/how-to-flash-dm-32uv/">How to flash the DM-32UV</a></li><li><a href="../../guides/program-dm-32uv-cps/">Program it with the free CPS</a></li><li><a href="../../guides/dm-32uv-p25-dmr-trunking/">P25 and DMR trunking</a></li><li><a href="../../guides/dm-32uv-aprs-map/">APRS and the APRS Map</a></li><li><a href="../../guides/dm-32uv-fire-tones-mdc1200/">Fire tones and MDC-1200</a></li><li><a href="../../guides/dm-32uv-cp38-new-features/">New in cp38: how to use it</a></li><li><a href="../../guides/dm-32uv-dual-watch-dual-vfo/" aria-current="page">Dual watch and dual VFO</a></li><li><a href="../../guides/dm-32uv-troubleshooting/">Troubleshooting and recovery</a></li><li><a href="../../guides/dm-32-vs-dm-32uv-vs-uv-32/">DM-32 vs DM-32UV vs UV-32</a></li></ul><p class="eyebrow">More</p><ul><li><a href="../../compare/">Firmware compared</a></li><li><a href="../../changelog/">Changelog</a></li></ul><p class="eyebrow">Tools</p><ul><li><a href="../../flash/">Web flasher</a></li><li><a href="../../codeplug/">Codeplug editor</a></li></ul></nav>
+<article class="prose">
+<p class="small muted"><a href="../../">Home</a> › <a href="../../guides/">Guides</a> › Dual watch and dual VFO</p>
+<h1>How to use dual watch and dual VFO on the DM-32UV</h1>
+<p class="byline">By <a href="https://github.com/einsteine77">N2UGS</a> · Updated <time datetime="2026-12-31">December 31, 2026</time> · 4 min read</p>
+<p class="lead">Dual watch keeps an ear on two places, called side A and side B, by switching quickly between them. Each side can be a channel or a VFO. When both sides are VFOs, that is dual VFO: two frequencies you typed in yourself.</p>
+<div class="tldr"><p><strong>Short version:</strong> hold <kbd>SK2</kbd> to turn dual watch on or off. Press <kbd>SK2</kbd> to swap sides. <kbd>PTT</kbd> always talks on the side in the <strong>top card</strong>.</p></div>
+<p>These steps use the keys as they come and the WaveX display style. If you gave <kbd>SK2</kbd> another job, press <kbd>*</kbd> <kbd>7</kbd> to turn dual watch on or off.</p>
+<h2 id="screen">Reading the screen</h2>
+<div class="op-shots"><figure><img src="../../static/img/screens/cp38/dw-on.png" width="220" height="310" alt="DM-32UV screen: Talking on A, with side B below" loading="lazy" decoding="async"><figcaption>Talking on A, with side B below</figcaption></figure><figure><img src="../../static/img/screens/cp38/dw-b.png" width="220" height="310" alt="DM-32UV screen: After pressing SK2: talking on B, with side A below" loading="lazy" decoding="async"><figcaption>After pressing SK2: talking on B, with side A below</figcaption></figure></div>
+<ul>
+<li><strong>Top card:</strong> the selected side. <kbd>PTT</kbd>, <kbd>Up</kbd>, <kbd>Down</kbd>, the channel knob and quick settings all act on it.</li>
+<li><strong>Middle card:</strong> the other side, marked <strong>SIDE A</strong> or <strong>SIDE B</strong>.</li>
+<li><strong>DW</strong> means dual watch is on. The red <strong>SCAN</strong> tag beside it is normal: the radio is switching between the two sides.</li>
+</ul>
+<p>If you see only one side, turn off <strong>Settings › Display › Hide second pane</strong>.</p>
+<h2 id="dual-watch">Dual watch: two channels</h2>
+<ol class="steps-big">
+<li>Go to the first channel you want. This is side A.</li>
+<li>Hold <kbd>SK2</kbd>, or press <kbd>*</kbd> <kbd>7</kbd>. Side B appears in the middle card. The first time, it's the next channel in the zone.</li>
+<li>Press <kbd>SK2</kbd> to bring side B to the top card.</li>
+<li>Pick its channel with <kbd>Up</kbd>, <kbd>Down</kbd> or the channel knob. <kbd>P1</kbd> and <kbd>P2</kbd> change its zone.</li>
+<li>Press <kbd>SK2</kbd> again to go back to side A.</li>
+</ol>
+<h2 id="dual-vfo">Dual VFO: two frequencies you type in</h2>
+<p>This example puts 146.520 MHz on side A and 446.000 MHz on side B.</p>
+<h3 id="vfo-a">Set side A</h3>
+<ol class="steps-big">
+<li>With dual watch off, press <kbd>OK</kbd> <kbd>4</kbd>, move <kbd>Up</kbd> to <strong>VFO</strong> and press <kbd>OK</kbd>.</li>
+<li>Type <kbd>1</kbd> <kbd>4</kbd> <kbd>6</kbd> <kbd>5</kbd> <kbd>2</kbd> and press <kbd>OK</kbd>.</li>
+<li>Hold <kbd>SK2</kbd> to turn dual watch on.</li>
+</ol>
+<h3 id="vfo-b">Set side B</h3>
+<ol class="steps-big" start="4">
+<li>Press <kbd>#</kbd> <kbd>3</kbd> to open <strong>Change B</strong>.</li>
+<li>Move <kbd>Up</kbd> to the <strong>Zone</strong> row at the top and press <kbd>OK</kbd>.</li>
+<li>Move <kbd>Up</kbd> to <strong>VFO</strong> and press <kbd>OK</kbd>. Both sides are now VFOs.</li>
+<li>Press <kbd>SK2</kbd> to bring side B to the top card.</li>
+<li>Type <kbd>4</kbd> <kbd>4</kbd> <kbd>6</kbd> <kbd>0</kbd> <kbd>0</kbd> <kbd>0</kbd> and press <kbd>OK</kbd>.</li>
+</ol>
+<div class="op-shots"><figure><img src="../../static/img/screens/cp38/dv-a.png" width="220" height="310" alt="DM-32UV screen: Step 2: side A on 146.520" loading="lazy" decoding="async"><figcaption>Step 2: side A on 146.520</figcaption></figure><figure><img src="../../static/img/screens/cp38/dv-actions.png" width="220" height="310" alt="DM-32UV screen: Step 4: press 3 for Change B" loading="lazy" decoding="async"><figcaption>Step 4: press 3 for Change B</figcaption></figure><figure><img src="../../static/img/screens/cp38/dv-pick.png" width="220" height="310" alt="DM-32UV screen: Step 6: choose VFO" loading="lazy" decoding="async"><figcaption>Step 6: choose VFO</figcaption></figure><figure><img src="../../static/img/screens/cp38/dv-type.png" width="220" height="310" alt="DM-32UV screen: Step 8: typing side B's frequency" loading="lazy" decoding="async"><figcaption>Step 8: typing side B's frequency</figcaption></figure><figure><img src="../../static/img/screens/cp38/dv-done.png" width="220" height="310" alt="DM-32UV screen: Done: B selected, A below" loading="lazy" decoding="async"><figcaption>Done: B selected, A below</figcaption></figure></div>
+<p>You only do this once: the radio remembers both frequencies. To change one later, press <kbd>SK2</kbd> until it's in the top card, then type the new frequency and press <kbd>OK</kbd>.</p>
+<h3 id="vfo-settings">Tone, offset and mode for each VFO</h3>
+<p>Each VFO has its own settings. Bring the side to the top card, press <kbd>*</kbd>, then:</p>
+<table><thead><tr><th>Setting</th><th>FM VFO</th><th>DMR VFO</th></tr></thead><tbody>
+<tr><td>Mode</td><td><kbd>4</kbd></td><td><kbd>4</kbd></td></tr>
+<tr><td>Transmit frequency or repeater offset</td><td><kbd>5</kbd></td><td><kbd>6</kbd></td></tr>
+<tr><td>CTCSS or DCS tone</td><td><kbd>3</kbd></td><td>Not used</td></tr>
+<tr><td>Timeslot</td><td>Not used</td><td><kbd>2</kbd></td></tr>
+<tr><td>Color code</td><td>Not used</td><td><kbd>3</kbd></td></tr>
+</tbody></table>
+<h2 id="talk">Answering a call on the other side</h2>
+<p>Hearing a call doesn't move <kbd>PTT</kbd>. Press <kbd>SK2</kbd> to swap sides, then talk. Two settings under <strong>Settings › Talk &amp; listen</strong> change how this works:</p>
+<ul>
+<li><strong>Dual watch talk back:</strong> when a call ends on the other side, <kbd>PTT</kbd> answers there for 10 seconds, then goes back. It's off to begin with, so you never transmit on the other side by surprise.</li>
+<li><strong>Dual watch delay:</strong> how long the radio waits for a reply before it goes on switching sides, from 0.5 to 5 seconds. It starts at 1 second.</li>
+</ul>
+<h2 id="stop">Turning it off</h2>
+<p>Hold <kbd>SK2</kbd>, or press <kbd>Back</kbd> twice on Home. The radio stays on the side in the top card. Starting a scan turns dual watch off too.</p>
+<h2 id="keys">All the keys</h2>
+<table><thead><tr><th>Key</th><th>What it does in dual watch</th></tr></thead><tbody>
+<tr><td>Hold <kbd>SK2</kbd>, or <kbd>*</kbd> <kbd>7</kbd></td><td>Dual watch on or off</td></tr>
+<tr><td><kbd>SK2</kbd></td><td>Swap sides</td></tr>
+<tr><td><kbd>PTT</kbd></td><td>Talk on the side in the top card</td></tr>
+<tr><td><kbd>Up</kbd> <kbd>Down</kbd> or the knob</td><td>Change the top card's channel, or step its VFO frequency</td></tr>
+<tr><td><kbd>P1</kbd> <kbd>P2</kbd></td><td>Change the top card's zone. On a VFO, this puts a channel back on that side</td></tr>
+<tr><td><kbd>#</kbd> <kbd>2</kbd></td><td>Change A: a channel from any zone, or a VFO</td></tr>
+<tr><td><kbd>#</kbd> <kbd>3</kbd></td><td>Change B: a channel from any zone, or a VFO</td></tr>
+<tr><td><kbd>Back</kbd> twice</td><td>Dual watch off</td></tr>
+</tbody></table>
+<div class="notice"><p>Before you press <kbd>PTT</kbd>, look at the top card. Transmit only where you are licensed and authorized.</p></div>
+
+<h2 id="faq">Questions</h2><div class="faq-list"><details class="faq-item" open><summary>Which side does PTT talk on?</summary><p>The one in the top card. Press SK2 to swap the two sides.</p></details><details class="faq-item"><summary>Can the DM-32UV receive both sides at once?</summary><p>No. It has one receiver and switches quickly between them, so it can miss the start of a call, or a whole call on one side while it plays the other.</p></details><details class="faq-item"><summary>Why does SK2 say that dual watch is off?</summary><p>A short press of SK2 only swaps sides. Hold SK2 to turn dual watch on first.</p></details><details class="faq-item"><summary>Why did typing a frequency open Find?</summary><p>The side in the top card is a channel, not a VFO. Press # then 2 for side A or 3 for side B, choose the Zone row, then VFO.</p></details><details class="faq-item"><summary>Can one side be a channel and the other a VFO?</summary><p>Yes. Each side can be a channel from any zone or a VFO, in any mix.</p></details><details class="faq-item"><summary>Can I watch a trunked channel?</summary><p>No. Trunked channels follow their own system, so dual watch leaves them out. Going to one turns dual watch off.</p></details><details class="faq-item"><summary>Does it remember my two sides?</summary><p>Yes. Dual watch comes back with the same two when you turn it on again. If it was on when you switched the radio off, it starts again at power-on.</p></details></div>
+<h2 id="related">Related guides</h2><div class="cards"><a class="card guide-card" href="../../operation/"><h3>Operation</h3><p class="small muted">Every key and the main screens of N2UGS Firmware on the Baofeng DM-32UV: Home, menu, quick settings, VFO, talkgroups, trunking, scan, dual watch, messages and APRS.</p></a><a class="card guide-card" href="../../guides/program-dm-32uv-cps/"><h3>Program it with the free CPS</h3><p class="small muted">Program the Baofeng DM-32UV without Baofeng&#x27;s CPS: a free codeplug editor in your browser for channels, zones, contacts, talkgroups, RadioReference import and the DMR ID database.</p></a><a class="card guide-card" href="../../guides/dm-32uv-troubleshooting/"><h3>Troubleshooting and recovery</h3><p class="small muted">Fix a Baofeng DM-32UV that won&#x27;t connect, is stuck in update mode, or failed an install. How to enter update mode (PTT + SK1), recover, and restore the stock Baofeng firmware.</p></a></div>
+</article>
+<nav class="doc-toc" aria-label="On this page"><p class="eyebrow">On this page</p><ul><li class="l2"><a href="#screen">Reading the screen</a></li><li class="l2"><a href="#dual-watch">Dual watch: two channels</a></li><li class="l2"><a href="#dual-vfo">Dual VFO: two frequencies you type in</a></li><li class="l3"><a href="#vfo-a">Set side A</a></li><li class="l3"><a href="#vfo-b">Set side B</a></li><li class="l3"><a href="#vfo-settings">Tone, offset and mode for each VFO</a></li><li class="l2"><a href="#talk">Answering a call on the other side</a></li><li class="l2"><a href="#stop">Turning it off</a></li><li class="l2"><a href="#keys">All the keys</a></li><li class="l2"><a href="#faq">Questions</a></li></ul></nav>
+</div>
+</main>
+<footer class="site-footer">
+	<div class="wrap footer-row">
+		<p class="footer-links"><a href="../../guides/">Guides</a> · <a href="../../guides/how-to-flash-dm-32uv/">How to flash</a> · <a href="../../guides/dm-32uv-troubleshooting/">Troubleshooting</a> · <a href="../../compare/">Compare firmware</a> · <a href="../../changelog/">Changelog</a> · <a href="https://www.youtube.com/@flashmydm32">YouTube</a> · <a href="https://www.facebook.com/flashmydm32">Facebook</a> · <a href="https://discord.gg/dTmbPCrXvA">Discord</a> · <a href="https://github.com/einsteine77/n2ugs-cps">GitHub</a></p>
+		<p class="footer-brand">Built by N2UGS for the DM-32UV</p>
+		<p>N2UGS CPS · Buffalo, NY. Site MIT, firmware GPL-3.0-or-later. Built on RadioFoundry, Open25 (XE1POC) and RadioWorks (W2WFP).</p>
+		<p class="build-stamp">N2UGS Firmware 2027.01.01-cp38-n2ugs · <time datetime="2027-01-01T17:04Z">2027-01-01 17:04 UTC</time></p>
+	</div>
+</footer>
+<script type="module" src="../../static/js/site.js?v=2102b0caba"></script>
+
+</body>
+</html>
