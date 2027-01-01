@@ -22,6 +22,9 @@
 #define SYS_LOOPS		4u
 
 #define SLOT_US			30000u
+#define WIDE_DIV		(HRC7000_AIR_WIDE_HZ / HRC7000_AIR_RATE_HZ)
+#define DIV_MASK		(0x7FFu << 16)	// AUDIO_DIV
+#define DIV_NORMAL		(0x600u << 16)	// 8 kHz
 #define SAMPLE_US		125u	// 8 kHz
 #define HALF			HRC7000_FM_RX_SAMPLES	// samples per copy half
 #define HALF_SYM_US		104u	// half a symbol at 4800 symbols/s: t_us is a symbol's center
@@ -137,10 +140,16 @@ static bool last_queued(const hrc7000_air_t *a)
 
 // --- The receive copy (10.1) ---
 
+// n samples, in microseconds
+static AIR_ISR uint32_t span_us(const hrc7000_air_t *a, uint32_t n)
+{
+	return a->wide ? n * SAMPLE_US / WIDE_DIV : n * SAMPLE_US;
+}
+
 // The time of sample i: the halves are whole in the ring, with one timestamp per half.
 static uint32_t sample_time(const hrc7000_air_t *a, uint32_t i)
 {
-	return a->t_half[(i / HALF) % 2u] + (i % HALF) * SAMPLE_US;
+	return a->t_half[(i / HALF) % 2u] + span_us(a, i % HALF);
 }
 
 // The chip from DMR to the copy set-up: the FM receive path on the RF chip's DMR output, band-pass and playback off
@@ -151,8 +160,11 @@ static __attribute__((noinline)) void copy_on(hrc7000_air_t *a)
 		a->saved_mask = r(a, C7_SYS_INTERP_MASK);
 		a->saved_bw = r(a, C7_FM_BANDWIDTH);
 		a->saved_coef = r(a, C7_FM_DEV_COEF);
+		a->saved_div = r(a, C7_AUDIO_DIV);
 		a->chip_saved = true;
 	}
+	if (a->wide)
+		w(a, C7_AUDIO_DIV, (a->saved_div & ~DIV_MASK) | DIV_NORMAL / WIDE_DIV);
 	w(a, C7_LAYER2_TXRX_CTRL, TXRX_NONE);
 	w(a, C7_LAYER2_SLOTON, 0);
 	w(a, C7_LAYER2_CONTROL, L2_PASSIVE);
@@ -176,6 +188,8 @@ static void restore(hrc7000_air_t *a, bool fm_bits)
 {
 	if (a->chip_saved) {
 		w(a, C7_SYS_INTERP_MASK, a->saved_mask);
+		if (a->wide)
+			w(a, C7_AUDIO_DIV, a->saved_div);
 		if (fm_bits) {
 			w(a, C7_FM_BANDWIDTH, a->saved_bw);
 			w(a, C7_FM_DEV_COEF, a->saved_coef);
@@ -213,8 +227,8 @@ static AIR_ISR void take_half(hrc7000_air_t *a, uint32_t t)
 		a->gap = true;
 		return;
 	}
-	uint32_t first = t - (HALF - 1u) * SAMPLE_US;
-	if (a->tap && !a->gap) {
+	uint32_t first = t - span_us(a, HALF - 1u);
+	if (a->tap && !a->wide && !a->gap) {	// the wide tap's receiver has no use for the time
 		// IRQ latency is not a hole in the ADC stream. Keep the tap's sample clock
 		// across intact halves; a missing half exceeds the provider's time accuracy.
 		uint32_t expected = sample_time(a, h - 1u) + SAMPLE_US;
@@ -669,9 +683,33 @@ bool hrc7000_air_tap_start(hrc7000_air_t *a)
 	return true;
 }
 
+bool hrc7000_air_wide_start(hrc7000_air_t *a, hal_baseband_wide_fn_t fn, void *ctx)
+{
+	if (a->open || a->tap || fn == NULL)
+		return false;
+	uint32_t div = r(a, C7_AUDIO_DIV);
+
+	// A restart without a power cycle keeps the divider: left wide by a firmware that stopped there, it goes back first
+	if ((div & DIV_MASK) == DIV_NORMAL / WIDE_DIV) {
+		div = (div & ~DIV_MASK) | DIV_NORMAL;
+		w(a, C7_AUDIO_DIV, div);
+	}
+	if ((div & DIV_MASK) != DIV_NORMAL) {
+		return false;
+	}
+	a->wide = true;
+	a->wide_fn = fn;
+	a->wide_ctx = ctx;
+	if (!hrc7000_air_tap_start(a)) {
+		a->wide = false;
+		return false;
+	}
+	return true;
+}
+
 uint16_t hrc7000_air_tap_read(hrc7000_air_t *a, int16_t *buf, uint16_t max)
 {
-	if (!a->tap) {
+	if (!a->tap || a->wide) {
 		return 0;
 	}
 	uint32_t t = a->tail, n = a->head - t;
@@ -708,6 +746,7 @@ void hrc7000_air_tap_stop(hrc7000_air_t *a)
 			restore(a, false);
 		}
 		a->tap = false;
+		a->wide = false;
 		a->suspended = false;
 	}
 	unlock(a);
@@ -847,6 +886,24 @@ static void rx_samples(hrc7000_air_t *a)
 	}
 }
 
+// The wide tap's halves to its receiver
+static void wide_samples(hrc7000_air_t *a)
+{
+	while (a->tap && a->wide) {
+		uint32_t h = a->head, t = a->tail;
+		__atomic_thread_fence(__ATOMIC_ACQUIRE);
+		if (t == h) {
+			return;
+		}
+		uint32_t t0 = now(a);
+		a->wide_fn(&a->buf->ring[t % HRC7000_AIR_RING], HALF, a->gap_half[(t / HALF) % 2u], a->wide_ctx);
+		a->st.modem_us += now(a) - t0;
+		a->st.modem_span_us += span_us(a, HALF);
+		__atomic_thread_fence(__ATOMIC_RELEASE);
+		a->tail = t + HALF;
+	}
+}
+
 void hrc7000_air_poll(hrc7000_air_t *a)
 {
 	lock(a);
@@ -877,6 +934,7 @@ void hrc7000_air_poll(hrc7000_air_t *a)
 	if (a->open && !a->tap && (a->fit & AIR_FIT_RX) != 0) {
 		rx_samples(a);
 	}
+	wide_samples(a);
 	while (a->open && a->ev_tail != a->ev_head) {
 		__atomic_thread_fence(__ATOMIC_ACQUIRE);
 		hrc7000_air_ev_t e = a->evq[a->ev_tail % HRC7000_AIR_EVQ];

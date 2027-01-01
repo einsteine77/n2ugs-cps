@@ -255,8 +255,11 @@ static void test_sequences(void)
 
 	// RX -> TX goes through idle; idle -> RX doesn't add an extra write
 	chip.n = 0;
+	CHECK(!fd6818_receiving_at(&dev, 144000000u));	// on the frequency, still idle
 	fd6818_set_state(&dev, FD6818_STATE_RX);
 	CHECK(chip.n == 1 && chip.log[0].val == FD6818_STATE_RX);
+	CHECK(fd6818_receiving_at(&dev, 144000000u) && !fd6818_receiving_at(&dev, 145000000u) && !fd6818_receiving_at(&dev, 0));
+	CHECK(chip.n == 1);	// no register read
 	chip.n = 0;
 	fd6818_set_state(&dev, FD6818_STATE_TX);
 	CHECK(chip.n == 2 && chip.log[0].val == FD6818_STATE_IDLE && chip.log[1].val == FD6818_STATE_TX);

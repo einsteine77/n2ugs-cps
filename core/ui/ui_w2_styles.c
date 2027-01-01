@@ -12,6 +12,7 @@
 #include "i18n.h"
 #include "fmt.h"
 #include "codeplug/codeplug_modes.h"	// CODEPLUG_KIND_DMR_TRUNK (the trunked status card)
+#include "sat_icon.h"	// N2UGS: the status card's satellite (tools/gen_sat_icon.py)
 #include "hub_icons.h"	// N2UGS: the app grid's tile glyphs (tools/gen_hub_icons.py)
 
 typedef struct {
@@ -289,7 +290,8 @@ static void tac_home(const radio_view_t *v, const ui_state_t *s, const w2_pal_t 
 	// Status row: PT (CT once encryption is in), the power in a box, SQ, the battery
 	int y = 2;
 	int x = block(ft, 0, y, "PT", p->ink, p->bg) + 8;
-	x = boxed(ft, x, y, f.power, p->ink) + 8;
+	if (f.power[0])
+		x = boxed(ft, x, y, f.power, p->ink) + 8;
 	if (ui_cc_shown(f.cc, s->now_ms))	// N2UGS: the trunked system's control channel, steady when locked
 		gfx_text(ft, x, y + 1, ui_cc_word(f.cc), p->ink);
 	gfx_text(ft, (w - gfx_text_width(ft, "SQ")) / 2 + 12, y + 1, "SQ", p->ink);
@@ -309,7 +311,7 @@ static void tac_home(const radio_view_t *v, const ui_state_t *s, const w2_pal_t 
 	y += 8;
 
 	// PRESET nn and the protocol (full mode only)
-	if (!s->w2_home) {
+	if (!s->w2_home && !ui_scan_searching(v)) {
 		sb_init(&b, buf, sizeof buf);
 		sb_str(&b, TR(W2_STYLE_PRESET, "PRESET "));
 		sb_u32(&b, v->zone_pos + 1u, 2);
@@ -380,7 +382,7 @@ static void icon_gps(int x, int y, color_t c, color_t bg)
 static void fut_icons(const ui_state_t *s, const ui_w2_facts_t *f, const w2_pal_t *p, int y)
 {
 	const font_t *ft = ui_layout.tiny;
-	int pw_w = gfx_text_width(ft, f->power) + 6;
+	int pw_w = f->power[0] ? gfx_text_width(ft, f->power) + 6 : 0;	// none while a scan searches
 	// W2WFP: the mode always, as Tactical shows it ("P25" beside the power)
 	const char *proto = f->proto != NULL ? f->proto : "";
 	int pr_w = gfx_text_width(ft, proto);
@@ -394,7 +396,7 @@ static void fut_icons(const ui_state_t *s, const ui_w2_facts_t *f, const w2_pal_
 	total += lock ? 16 : 0;
 	total += pw_w + pr_w;
 	total += gps ? 16 : 0;
-	n += (scan ? 1 : 0) + (lock ? 1 : 0) + 1 + (pr_w ? 1 : 0) + (gps ? 1 : 0);
+	n += (scan ? 1 : 0) + (lock ? 1 : 0) + (pw_w ? 1 : 0) + (pr_w ? 1 : 0) + (gps ? 1 : 0);
 	int gap = 10;
 	int x = (gfx_width() - total - (n - 1) * gap) / 2;
 	if (scan) {
@@ -405,9 +407,11 @@ static void fut_icons(const ui_state_t *s, const ui_w2_facts_t *f, const w2_pal_
 		icon_lock(x, y, p->ink, p->bg);
 		x += 16 + gap;
 	}
-	gfx_rect(x, y - 1, pw_w, ft->h + 2, p->ink);
-	gfx_text(ft, x + 3, y, f->power, p->ink);
-	x += pw_w + gap;
+	if (pw_w) {
+		gfx_rect(x, y - 1, pw_w, ft->h + 2, p->ink);
+		gfx_text(ft, x + 3, y, f->power, p->ink);
+		x += pw_w + gap;
+	}
 	if (pr_w) {
 		gfx_text(ft, x, y, proto, p->ink);
 		x += pr_w + gap;
@@ -577,9 +581,11 @@ int ui_w2_style_top(const radio_view_t *v, const ui_state_t *s, radio_state_t st
 	if (tac) {
 		// PT (or the state) inverted, the power boxed, the mode; the battery right, inverted when low
 		int x = strip_chip(f, 0, h, word != NULL ? word : "PT", p->ink, p->bg, false) + 6;
-		int pw = gfx_text_width(f, fa.power) + 6;
-		gfx_rect(x, 0, pw, h, p->ink);
-		gfx_text(f, x + 3, ty, fa.power, p->ink);
+		int pw = fa.power[0] ? gfx_text_width(f, fa.power) + 6 : 0;	// none while a scan searches
+		if (pw) {
+			gfx_rect(x, 0, pw, h, p->ink);
+			gfx_text(f, x + 3, ty, fa.power, p->ink);
+		}
 		int px = gfx_text(f, x + pw + 6, ty, fa.proto, p->ink), bat_w = 0;
 		if (!s->no_battery) {
 			sb_init(&b, buf, sizeof buf);
@@ -667,6 +673,8 @@ static const wx_pal_t wx_bright = { RGB565(242, 242, 247), RGB565(255, 255, 255)
 #define WX_PINK		RGB565(255, 55, 95)
 #define WX_CYAN		RGB565(46, 183, 255)
 #define WX_WHITE	RGB565(255, 255, 255)
+#define WX_YELLOW	RGB565(255, 214, 10)
+#define WX_YELLOW_DEEP	RGB565(190, 130, 0)	// on a white card, where the light one can't be read
 #define WX_MDC_HOLD_MS	3000u	// the MDC-1200 card after the transmission ends
 
 static int wx_isqrt(int n)
@@ -742,13 +750,38 @@ static void sb_mdc_hex(sbuf_t *b, uint16_t id)
 #endif
 
 
-// The status row: the clock, the lock, the GPS pin, four bars and the battery
-static void wx_status(const radio_view_t *v, const ui_state_t *s, const ui_w2_facts_t *f, const wx_pal_t *p)
+// The status row. Left: four signal bars, the GPS pin, the trunked site and the key lock; the clock in the middle, or
+// a word on a chip in its place (word not NULL); right: the battery's percentage and the battery
+static void wx_status(const radio_view_t *v, const ui_state_t *s, const ui_w2_facts_t *f, const wx_pal_t *p,
+	const char *word, color_t wc)
 {
 	const ui_layout_t *L = &ui_layout;
 	int w = gfx_width();
-	char buf[8];
+	char buf[8], pct[8] = "";
 	sbuf_t b;
+	int lx = 8, rx = w - 6;
+	for (int i = 0; i < 4; i++)
+		wx_round(lx + i * 6, 15 - i * 3, 4, 4 + i * 3, 1, f->bars > i ? p->text : p->sep);
+	lx += 22 + 6;
+	if (s->gps_status != UI_GPS_OFF) {
+		// A map pin: a round head with a point under it, green with a fix
+		color_t c = s->gps_status == UI_GPS_FIX ? WX_GREEN : p->dim;
+		wx_round(lx, 3, 10, 10, 5, c);
+		for (int i = 0; i < 5; i++)
+			gfx_hline(lx + 1 + i, 12 + i, 8 - 2 * i, c);
+		wx_round(lx + 3, 6, 4, 4, 2, p->bg);
+		lx += 10 + 6;
+	}
+	if (!s->no_battery) {
+		bool low = batt_low(v, s);
+		rx -= 28;
+		gfx_icon_battery(rx, 4, 26, 13, s->battery_pct, p->dim, low ? WX_RED : p->text);
+		sb_init(&b, pct, sizeof pct);
+		sb_u32(&b, s->battery_pct, 1);
+		sb_chr(&b, '%');
+		rx -= 4 + gfx_text_width(L->small, pct);
+		gfx_text(L->small, rx, 2, pct, low ? WX_RED : p->dim);
+	}
 	sb_init(&b, buf, sizeof buf);
 	if (f->clock) {
 		sb_u32(&b, f->hh, 2);
@@ -757,12 +790,15 @@ static void wx_status(const radio_view_t *v, const ui_state_t *s, const ui_w2_fa
 	} else {
 		sb_str(&b, "--:--");
 	}
-	gfx_text(L->small, 8, 2, buf, p->text);
-	int lx = 8 + gfx_text_width(L->small, buf) + 8;
+	int mw = word != NULL ? gfx_text_width(L->small, word) + 10 : gfx_text_width(L->small, buf);
+	int mx = (w - mw) / 2;
+	int right = s->no_battery ? rx : w - 6 - 28 - 4 - gfx_text_width(L->small, "100%");	// the same at any charge
 	// The trunked system's control channel (P25 trunking, DMR Tier III): a tower and SITE, green and steady once
-	// locked, gray and blinking while the radio hunts for it
+	// locked, gray and blinking while the radio hunts for it. The tower alone where the word leaves the middle no room
+	int site_w = 18 + gfx_text_width(L->small, "SITE") + 6;
+	bool site = lx + site_w + (s->locked ? 18 : 0) + mw + 4 <= right;
 	if (f->cc == UI_CC_TALKAROUND) {
-		lx = gfx_text(L->small, lx, 2, ui_cc_word(f->cc), WX_ORANGE) + 8;
+		lx = gfx_text(L->small, lx, 2, ui_cc_word(f->cc), WX_ORANGE) + 6;
 	} else if (f->cc != UI_CC_NONE) {
 		if (ui_cc_shown(f->cc, s->now_ms)) {
 			color_t c = f->cc == UI_CC_LOCKED ? WX_GREEN : p->dim;
@@ -785,36 +821,36 @@ static void wx_status(const radio_view_t *v, const ui_state_t *s, const ui_w2_fa
 				gfx_hline(tx - 7 + out_w[i], ty + 1 + i, 1, c);
 				gfx_hline(tx + 7 - out_w[i], ty + 1 + i, 1, c);
 			}
-			gfx_text(L->small, lx + 18, 2, "SITE", c);
+			if (site)
+				gfx_text(L->small, lx + 18, 2, "SITE", c);
 		}
-		lx += 18 + gfx_text_width(L->small, "SITE") + 8;
+		lx += site ? site_w : 16 + 6;
 	}
-	if (s->locked)
-		gfx_text(L->tiny, lx, 5, TR(WX_LOCKED, "LOCKED"), WX_ORANGE);
-	int rx = w - 6;
-	if (!s->no_battery) {
-		rx -= 28;
-		gfx_icon_battery(rx, 4, 26, 13, s->battery_pct, p->dim, batt_low(v, s) ? WX_RED : p->text);
+	if (s->locked) {
+		// A padlock
+		wx_round(lx + 2, 3, 8, 11, 4, WX_ORANGE);
+		wx_round(lx + 4, 5, 4, 8, 2, p->bg);
+		wx_round(lx, 9, 12, 9, 2, WX_ORANGE);
+		lx += 12 + 6;
 	}
-	rx -= 30;
-	for (int i = 0; i < 4; i++)
-		wx_round(rx + i * 6, 15 - i * 3, 4, 4 + i * 3, 1, f->bars > i ? p->text : p->sep);
-	if (s->gps_status != UI_GPS_OFF) {
-		// A map pin: a round head with a point under it, green with a fix
-		color_t c = s->gps_status == UI_GPS_FIX ? WX_GREEN : p->dim;
-		int px = rx - 16;
-		wx_round(px, 3, 10, 10, 5, c);
-		for (int i = 0; i < 5; i++)
-			gfx_hline(px + 1 + i, 12 + i, 8 - 2 * i, c);
-		wx_round(px + 3, 6, 4, 4, 2, p->bg);
+	// The middle, moved right only as far as what is left of it needs
+	if (mx < lx)
+		mx = lx;
+	if (mx + mw + 4 > rx)
+		return;
+	if (word != NULL) {
+		wx_round(mx, 3, mw, L->small->h + 2, (L->small->h + 2) / 2, wc);
+		gfx_text(L->small, mx + 5, 4, word, WX_WHITE);
+	} else {
+		gfx_text(L->small, mx, 2, buf, p->text);
 	}
 }
 
 #if CONFIG_DMR_TRUNK
-// N2UGS: on a trunked channel the status card names the talkgroup instead of the last caller or GPS, in two lines: a
+// N2UGS: on a trunked channel the status card names the talkgroup instead of the last caller, in two lines: a
 // label (and the talkgroup's ID) over its name. One talkgroup followed (the channel's, or one picked alone):
 // "MONITORING". An RX group list: the talkgroup a call lands on ("ON", green while it's heard), then that one
-// ("LAST"); before any call there is no talkgroup to show, and the card is GPS's as on any channel. The talkgroup setting decides ID and name (0 both, 1 the
+// ("LAST"); before any call there is no talkgroup to show, and the card is the last caller's as on any channel. The talkgroup setting decides ID and name (0 both, 1 the
 // ID, 2 the name): an ID alone goes on the second line. True when written; *live: a call is heard
 static bool wx_trunk_card(const radio_view_t *v, const ui_state_t *s, sbuf_t *top, sbuf_t *line, bool *live)
 {
@@ -824,6 +860,8 @@ static bool wx_trunk_card(const radio_view_t *v, const ui_state_t *s, sbuf_t *to
 	static uint32_t landed;		// the last talkgroup a call landed on, on this channel
 	static char landed_name[CODEPLUG_NAME_LEN + 1];
 	*live = false;
+	if (ui_scan_searching(v))
+		return false;
 	if (v->vfo || v->ch.kind != CODEPLUG_KIND_DMR_TRUNK || v->t3.sys == 0) {
 		ch = 0;
 		return false;
@@ -883,22 +921,68 @@ static bool wx_trunk_card(const radio_view_t *v, const ui_state_t *s, sbuf_t *to
 }
 #endif
 
-static void wx_home(const radio_view_t *v, const ui_state_t *s, const wx_pal_t *p)
+// --- The scan's wave (w2wfp.md 19) ---
+// A pixel wave under a large SCANNING, in place of the channel, its chips and the meter, which say nothing between
+// signals. It only shows that the scan runs, not what is heard. A step every 100 ms, from the clock: a late frame skips
+// a step and the speed stays. The gaps between its blocks never change, so the panel gets three rows of every four
+#define WAVE_STEP_MS	100u
+#define WAVE_CELL	4	// a block of 3 pixels and its gap
+static bool wave_drawn;
+static uint32_t wave_step;
+
+void ui_wave_off(void)
+{
+	wave_drawn = false;
+}
+
+bool ui_wave_on(void)
+{
+	return wave_drawn;
+}
+
+bool ui_wave_due(uint32_t now_ms)
+{
+	return wave_drawn && now_ms / WAVE_STEP_MS != wave_step;
+}
+
+static void wave_blocks(int x, int y, int col, int sine, int height, color_t c)
+{
+	static const int8_t sine24[24] = { 0, 33, 64, 90, 110, 123, 127, 123, 110, 90, 64, 33,
+					   0, -33, -64, -90, -110, -123, -127, -123, -110, -90, -64, -33 };
+	int top = (18 * 127 + sine24[sine % 24] * height + 127) / 254;	// the middle row 9, height in half rows
+	for (int i = 0; i < 2; i++)
+		gfx_fill(x + col * WAVE_CELL, y + (top + i) * WAVE_CELL, WAVE_CELL - 1, WAVE_CELL - 1, c);
+}
+
+static void wx_scanning(const radio_view_t *v, const ui_state_t *s, const wx_pal_t *p, int x, int y, int w)
 {
 	const ui_layout_t *L = &ui_layout;
-	int w = gfx_width(), h = gfx_height();
+	const char *word = ui_title(v);
+	int tw = gfx_text_width(L->medium, word) * 2;
+	if (tw > w || !gfx_text_2x(L->medium, x + (w - tw) / 2, y + 6, word, p->text)) {	// a longer translation
+		const font_t *f = gfx_text_width(L->large, word) <= w ? L->large : L->medium;
+		gfx_text_bg(f, x + (w - gfx_text_width(f, word)) / 2, y + 6 + (2 * L->medium->h - f->h) / 2, word, p->text,
+			    p->card);
+	}
+	wave_step = s->now_ms / WAVE_STEP_MS;
+	wave_drawn = true;
+	int t = (int)(wave_step % 24u), cols = w / WAVE_CELL;
+	y += 68;
+	for (int i = 0; i < cols; i++)
+		wave_blocks(x, y, i, (8 * i + 20 * (24 - t)) / 10, 12, p->sep);	// behind, the other way and faster
+	for (int i = 0; i < cols; i++)
+		wave_blocks(x, y, i, i + t, 16, WX_GREEN);
+}
+
+// What the main card says of the channel: its frequency, name, chips and meter
+static void wx_channel(const radio_view_t *v, const ui_state_t *s, const ui_w2_facts_t *f, const wx_pal_t *p, int y,
+	bool typing)
+{
+	const ui_layout_t *L = &ui_layout;
+	const int cx = 4, cw = gfx_width() - 8, x0 = cx + 10, iw = cw - 20;
 	char buf[40], fit[40];
 	sbuf_t b;
-	ui_w2_facts_t f;
-	ui_w2_facts(v, s, &f);
-	bool tx = f.tx && v->state == RS_TX;
-	gfx_clear(p->bg);
-	wx_status(v, s, &f, p);
-
-	// The main card
-	const int cx = 4, cw = w - 8, x0 = cx + 10, iw = cw - 20;
-	int y = 26, ch = 160;
-	wx_round(cx, y, cw, ch, 16, p->card);
+	bool tx = f->tx && v->state == RS_TX;
 
 	// The frequency, large, with MHz after it (transmitting: the TX frequency in red), and a dot: green while a
 	// signal is heard, red transmitting
@@ -914,7 +998,6 @@ static void wx_home(const radio_view_t *v, const ui_state_t *s, const wx_pal_t *
 	sb_u32(&b, (hz % 1000000u) / 100u, 4);
 	// The VFO's frequency being typed: the digits so far in its place. In dual watch that is the selected side's, the
 	// one this card shows
-	bool typing = s->entry && v->vfo && !tx;
 	if (typing) {
 		ui_home_entry_text(s, buf, sizeof buf);
 		vc = false;
@@ -926,7 +1009,7 @@ static void wx_home(const radio_view_t *v, const ui_state_t *s, const wx_pal_t *
 	fx = gfx_text_bg(L->medium, fx, fy, buf, tx ? WX_RED : typing ? WX_ORANGE : p->text, p->card);
 	if (fx + 4 + gfx_text_width(L->small, "MHz") <= cx + cw - 26)
 		gfx_text_bg(L->small, fx + 4, fy + L->medium->h - L->small->h - 1, "MHz", p->dim, p->card);
-	if (f.rx || tx)
+	if (f->rx || tx)
 		wx_round(cx + cw - 22, fy + (L->medium->h - 12) / 2, 12, 12, 6, tx ? WX_RED : WX_GREEN);
 
 	// The channel's name under it, large; a name too long for the large font is drawn whole in the medium one
@@ -936,7 +1019,7 @@ static void wx_home(const radio_view_t *v, const ui_state_t *s, const wx_pal_t *
 	upper(buf);
 	const font_t *nf = gfx_text_width(L->large, buf) <= iw ? L->large : L->medium;
 	gfx_text_fit(nf, buf, iw, fit, sizeof fit);
-	color_t name_c = f.emergency ? WX_RED : tx ? WX_RED : p->text;
+	color_t name_c = f->emergency ? WX_RED : tx ? WX_RED : p->text;
 	int ny = fy + L->medium->h + 2;
 	gfx_text_bg(nf, x0, ny + (L->large->h - nf->h) / 2, fit, name_c, p->card);
 
@@ -946,7 +1029,7 @@ static void wx_home(const radio_view_t *v, const ui_state_t *s, const wx_pal_t *
 	int x = x0 - 2;
 	sb_init(&b, buf, sizeof buf);
 	color_t c1 = WX_BLUE;
-	if (f.scan) {
+	if (f->scan) {
 		sb_str(&b, TR(TOP_CHIP_SCAN, "SCAN"));
 		c1 = WX_RED;
 	} else if (v->vfo) {
@@ -965,11 +1048,11 @@ static void wx_home(const radio_view_t *v, const ui_state_t *s, const wx_pal_t *
 	}
 	x = wx_chip(cf, x, cy, chip_h, buf, WX_ORANGE);
 	// N2UGS: the mode always shows; a name too long for the row ("D-STAR") in the tiny font
-	const font_t *mf = x + gfx_text_width(cf, f.proto) + 16 <= cx + cw - 6 ? cf : L->tiny;
-	if (strcmp(f.proto, UI_P25_PHASE2) == 0 && x + gfx_text_width(mf, f.proto) + 16 > cx + cw - 6)
+	const font_t *mf = x + gfx_text_width(cf, f->proto) + 16 <= cx + cw - 6 ? cf : L->tiny;
+	if (strcmp(f->proto, UI_P25_PHASE2) == 0 && x + gfx_text_width(mf, f->proto) + 16 > cx + cw - 6)
 		mf = &font_aa_6x12;	// beside a four-digit channel number
-	if (x + gfx_text_width(mf, f.proto) + 16 <= cx + cw - 6)
-		x = wx_chip(mf, x, cy, chip_h, f.proto, wx_mode_color(f.proto));
+	if (f->proto[0] && x + gfx_text_width(mf, f->proto) + 16 <= cx + cw - 6)
+		x = wx_chip(mf, x, cy, chip_h, f->proto, wx_mode_color(f->proto));
 #if CONFIG_DUAL_WATCH
 	if (s->dual.on && x + gfx_text_width(cf, "DW") + 16 <= cx + cw - 6)
 		wx_chip(cf, x, cy, chip_h, "DW", WX_TEAL);
@@ -978,10 +1061,10 @@ static void wx_home(const radio_view_t *v, const ui_state_t *s, const wx_pal_t *
 	// The meter: twelve segments, green to S8, orange to S9+20, red beyond; transmitting, the power in red
 	int my = cy + chip_h + 10, lv;
 	if (tx) {
-		lv = f.power[0] == 'H' ? 12 : f.power[0] == 'M' ? 8 : f.power[0] == 'L' ? 4 : 8;
+		lv = f->power[0] == 'H' ? 12 : f->power[0] == 'M' ? 8 : f->power[0] == 'L' ? 4 : 8;
 	} else {
 		lv = wx_level(v->rssi_dbm);
-		if (!f.rx && !v->monitor && v->ch.mode != RADIO_MODE_FM)
+		if (!f->rx && !v->monitor && v->ch.mode != RADIO_MODE_FM)
 			lv = 0;		// digital idle: no call to show
 	}
 	int seg = (iw + 3) / 12;
@@ -995,8 +1078,8 @@ static void wx_home(const radio_view_t *v, const ui_state_t *s, const wx_pal_t *
 	sb_init(&b, buf, sizeof buf);
 	if (tx) {
 		sb_str(&b, "TX ");
-		if (f.power[0] == 'L' || f.power[0] == 'M' || f.power[0] == 'H') {
-			sb_str(&b, f.power);
+		if (f->power[0] == 'L' || f->power[0] == 'M' || f->power[0] == 'H') {
+			sb_str(&b, f->power);
 			sb_str(&b, "  ");
 		}
 		sb_u32(&b, v->tx_elapsed_ms / 1000u, 1);
@@ -1011,11 +1094,149 @@ static void wx_home(const radio_view_t *v, const ui_state_t *s, const wx_pal_t *
 		}
 	}
 	int lw = gfx_text_bg(L->small, x0, iy, buf, p->dim, p->card) - x0;
-	const char *det = f.info_l[0] ? f.info_l : f.info_r;
+	const char *det = f->info_l[0] ? f->info_l : f->info_r;
 	if (det[0]) {
 		gfx_text_fit(L->small, det, iw - lw - 10, fit, sizeof fit);
 		gfx_text_bg(L->small, x0 + iw - gfx_text_width(L->small, fit), iy, fit, p->dim, p->card);
 	}
+}
+
+// b over a at k thirds (k 0..3)
+static color_t wx_mix(color_t a, color_t b, unsigned k)
+{
+	unsigned ar = a >> 11, ag = (a >> 5) & 63u, ab = a & 31u, br = b >> 11, bg = (b >> 5) & 63u, bb = b & 31u;
+	return (color_t)((((ar * (3u - k) + br * k + 1u) / 3u) << 11) | (((ag * (3u - k) + bg * k + 1u) / 3u) << 5) |
+			 ((ab * (3u - k) + bb * k + 1u) / 3u));
+}
+
+// A square glyph of 2-bit coverage, px a side, its edges smoothed from bg to ink
+static void wx_glyph(const uint8_t *g, int px, int x, int y, color_t bg, color_t ink)
+{
+	const color_t shade[4] = { bg, wx_mix(bg, ink, 1), wx_mix(bg, ink, 2), ink };
+	for (int i = 0; i < px * px; i++) {
+		unsigned k = (g[i >> 2] >> ((i & 3) * 2)) & 3u;
+		if (k != 0)
+			gfx_pixel(x + i % px, y + i / px, shade[k]);
+	}
+}
+
+// N2UGS: the status card's satellites, ending at x: how many the position uses, then a satellite; the number green with a
+// position, yellow searching among the satellites it hears, red when none is heard; off, a gray satellite alone.
+// Returns the width it takes
+static int wx_gps(const ui_state_t *s, const wx_pal_t *p, int x, int y, int h)
+{
+	const font_t *f = ui_layout.small;
+	bool on = s->gps_status != UI_GPS_OFF;
+	int w = SAT_ICON_PX;
+	if (on) {
+		color_t c = s->gps_status == UI_GPS_FIX ? WX_GREEN :
+			    !s->gps_seen ? WX_RED : p == &wx_bright ? WX_YELLOW_DEEP : WX_YELLOW;
+		char n[4];
+		sbuf_t b;
+		sb_init(&b, n, sizeof n);
+		sb_u32(&b, s->gps_sats, 1);
+		int nw = gfx_text_width(f, n);
+		w += nw + 6;
+		gfx_text_bg(f, x - w, y + (h - f->h + 1) / 2, n, c, p->card);
+	}
+	wx_glyph(sat_icon_bits, SAT_ICON_PX, x - SAT_ICON_PX, y + (h - SAT_ICON_PX) / 2, p->card, on ? p->text : p->dim);
+	return w;
+}
+
+// N2UGS: the caller the card keeps through a scan: each stop starts without one, so while a scan runs the card shows the
+// latest heard. Before it, the one the card showed; in it, a call with a caller, or a new MDC-1200 ID, fire tone page
+// or DTMF string. A channel's older caller, there again as the scan stops on it, is none of these
+static void wx_keep_last(const radio_view_t *v, ui_w2_facts_t *f)
+{
+	static char kept[sizeof f->last];
+	static bool kept_mdc;
+	const char *now = f->last;
+	bool news = v->scan == 0 && f->last[0] != '\0', mdc = f->last_mdc;
+	if (f->rx && f->who[0] != '\0' && v->ch.mode != RADIO_MODE_FM) {
+		news = true;
+		now = f->who;
+		mdc = false;
+	}
+#if CONFIG_MDC1200
+	static uint32_t mdc_ms;
+	if (v->mdc.last_ms != mdc_ms) {
+		mdc_ms = v->mdc.last_ms;
+		news = news || (mdc_ms != 0 && f->last[0] != '\0');
+	}
+#endif
+#if CONFIG_DTMF_RX
+	static uint16_t dtmf_seq;
+	if (v->dtmf_rx.seq != dtmf_seq) {
+		dtmf_seq = v->dtmf_rx.seq;
+		news = news || strncmp(f->last, "DTMF ", 5) == 0 || strncmp(f->last, "SELCALL ", 8) == 0;
+	}
+#endif
+	if (news) {
+		memmove(kept, now, sizeof kept - 1);
+		kept_mdc = mdc;
+	}
+#if CONFIG_FIRE_TONES
+	static uint16_t fire_seq;
+	if (v->fire.seq != fire_seq) {	// a page may be heard between two stops
+		fire_seq = v->fire.seq;
+		if (v->fire.last_ms != 0 && v->fire.name[0] != '\0') {
+			sbuf_t b;
+			sb_init(&b, kept, sizeof kept);
+			sb_str(&b, "TONE ");
+			sb_str(&b, v->fire.name);
+			kept_mdc = true;
+		}
+	}
+#endif
+	if (v->scan != 0) {
+		memcpy(f->last, kept, sizeof kept);
+		f->last_mdc = kept_mdc;
+	}
+}
+
+// The status card's two lines, the label small over the text; the text alone where the fonts don't fit
+static void wx_two_lines(int x, int y, int w, const char *top, const char *line, color_t tc, color_t lc, color_t bg,
+	bool scroll)
+{
+	const font_t *sf = ui_layout.small;
+	const font_t *ft = ui_layout.tiny->h + sf->h <= 30 ? ui_layout.tiny :
+			   font_aa_6x12.h + sf->h <= 30 ? &font_aa_6x12 : NULL;
+	char fit[40];
+	int ly = y + (32 - sf->h + 1) / 2;
+	if (ft != NULL) {
+		int ty = y + (32 - ft->h - sf->h) / 2;
+		gfx_text_fit(ft, top, w, fit, sizeof fit);
+		gfx_text_bg(ft, x, ty, fit, tc, bg);
+		ly = ty + ft->h;
+	}
+	if (!scroll)
+		gfx_text_fit(sf, line, w, fit, sizeof fit);
+	gfx_text_bg(sf, x, ly, scroll ? ui_name_fit(sf, line, line, w) : fit, lc, bg);
+}
+
+static void wx_home(const radio_view_t *v, const ui_state_t *s, const wx_pal_t *p)
+{
+	const ui_layout_t *L = &ui_layout;
+	int w = gfx_width(), h = gfx_height();
+	char buf[40], fit[40];
+	sbuf_t b;
+	ui_w2_facts_t f;
+	ui_w2_facts(v, s, &f);
+	bool tx = f.tx && v->state == RS_TX;
+	gfx_clear(p->bg);
+	wx_keep_last(v, &f);
+	wx_status(v, s, &f, p, NULL, 0);
+
+	// The main card
+	const int cx = 4, cw = w - 8, x0 = cx + 10, iw = cw - 20;
+	int y = 26, ch = 160;
+	wx_round(cx, y, cw, ch, 16, p->card);
+
+	bool typing = s->entry && v->vfo && !tx;
+	if (ui_scan_searching(v))
+		wx_scanning(v, s, p, x0, y, iw);
+	else
+		wx_channel(v, s, &f, p, y, typing);
 
 	// The second card: the other dual watch channel, else the call in progress, else the zone
 	int by = y + ch + 8, bh = 70;
@@ -1161,86 +1382,51 @@ static void wx_home(const radio_view_t *v, const ui_state_t *s, const wx_pal_t *
 		gfx_text_bg(L->small, x0, by + bh - L->small->h - 4, ui_name_fit(L->small, sub, sub, iw), p->dim, p->card);
 	}
 
-	// The status card at the foot: the last caller (an MDC-1200 ID, a fire tone page, a DMR call) or GPS; the battery
+	// The status card at the foot: the last caller (an MDC-1200 ID, a fire tone page, a DMR call); the satellites right
 	int gy = h - 38;
 	if (gy < by + bh + 6)
 		gy = by + bh + 6;
 	wx_round(cx, gy, cw, 32, 12, p->card);
 	int ty = gy + (32 - L->small->h + 1) / 2;
-	char right[12];
-	sb_init(&b, right, sizeof right);
-	if (!s->no_battery) {
-		sb_u32(&b, s->battery_pct, 1);
-		sb_chr(&b, '%');
-	}
-	int rw = gfx_text_width(L->small, right);
-	if (rw)
-		gfx_text_bg(L->small, cx + cw - 10 - rw, ty, right, batt_low(v, s) ? WX_RED : p->dim, p->card);
-	sb_init(&b, buf, sizeof buf);
-	color_t gc = p->dim;
-	if (f.last[0]) {
-		// The last caller: a DMR or digital ID, an MDC-1200 ID ("MDC" before it) or a fire tone page ("TONE ...")
-		if (strncmp(f.last, "TONE ", 5) == 0) {
-			sb_str(&b, TR(WX_TONE, "Tone "));	// a fire tone page: the department
-			sb_str(&b, f.last + 5);
-		} else {
-			sb_str(&b, TR(WX_LAST, "Last "));
-			if (f.last_mdc)
-				sb_str(&b, "MDC ");
-			sb_str(&b, f.last);
-		}
-		gc = p->text;
-	} else if (s->gps_status == UI_GPS_FIX) {
-		sb_str(&b, TR(WX_GPS_FIX, "GPS fix"));
-		gc = p->text;
-	} else if (s->gps_status == UI_GPS_SEARCHING) {
-		sb_str(&b, TR(WX_GPS_SEARCHING, "GPS searching"));
-	} else {
-		sb_str(&b, TR(WX_GPS_OFF, "GPS off"));
-	}
+	int rw = wx_gps(s, p, cx + cw - 10, gy, 32);
 #if CONFIG_DMR_TRUNK
-	// N2UGS: a trunked channel's talkgroup, in two lines (a label over the name); one line where the font won't fit
-	// with buffers of its own: anywhere else buf keeps the last caller (MDC-1200, fire tone, DMR) or GPS line above
+	// N2UGS: a trunked channel's talkgroup
 	char tg_top[32], tg_line[CODEPLUG_NAME_LEN + 16];
 	sbuf_t tb, lb;
 	bool tg_live;
 	sb_init(&tb, tg_top, sizeof tg_top);
 	sb_init(&lb, tg_line, sizeof tg_line);
 	if (wx_trunk_card(v, s, &tb, &lb, &tg_live)) {
-		const font_t *ft = L->tiny->h + L->small->h <= 30 ? L->tiny :
-				   font_aa_6x12.h + L->small->h <= 30 ? &font_aa_6x12 : NULL;
-		color_t tc = tg_live ? WX_GREEN : p->dim, nc = tg_live ? WX_GREEN : p->text;
-		int tw = cw - 20 - rw - 10;
-		if (ft != NULL) {
-			int top_y = gy + (32 - ft->h - L->small->h) / 2;
-			gfx_text_fit(ft, tg_top, tw, fit, sizeof fit);
-			gfx_text_bg(ft, x0, top_y, fit, tc, p->card);
-			gfx_text_fit(L->small, tg_line, tw, fit, sizeof fit);
-			gfx_text_bg(L->small, x0, top_y + ft->h, fit, nc, p->card);
-		} else {
-			gfx_text_fit(L->small, tg_line, tw, fit, sizeof fit);
-			gfx_text_bg(L->small, x0, ty, fit, nc, p->card);
-		}
+		wx_two_lines(x0, gy, iw - rw - 10, tg_top, tg_line, tg_live ? WX_GREEN : p->dim, tg_live ? WX_GREEN : p->text,
+			     p->card, false);
 	} else
 #endif
-	{
-		gfx_text_bg(L->small, x0, ty, ui_name_fit(L->small, buf, buf, cw - 20 - rw - 10), gc, p->card);
+	if (f.last[0]) {
+		// The last caller: a DMR or digital ID, an MDC-1200 ID, a DTMF string ("DTMF ...") or a fire tone page
+		// ("TONE ...": the department). Its kind goes in the label
+		const char *who = f.last;
+		sb_init(&b, buf, sizeof buf);
+		if (strncmp(who, "TONE ", 5) == 0) {
+			sb_str(&b, TR(WX_TONE, "TONE"));
+			who += 5;
+		} else {
+			sb_str(&b, TR(WX_LAST, "LAST"));
+			if (strncmp(who, "DTMF ", 5) == 0) {
+				sb_str(&b, " DTMF");
+				who += 5;
+			} else if (strncmp(who, "SELCALL ", 8) == 0) {
+				sb_str(&b, " SELCALL");
+				who += 8;
+			} else if (f.last_mdc) {
+				sb_str(&b, " MDC");
+			}
+		}
+		wx_two_lines(x0, gy, iw - rw - 10, buf, who, p->dim, p->text, p->card, true);
 	}
 	// A fire tone page takes the status card for 15 s (any key ends it), red: the page and the department; no popup
 	if (s->banner.kind == UI_BANNER_FIRE) {
-		// Two lines: the page small on top, the department under it, whole
-		const font_t *ft = L->tiny->h + L->small->h <= 30 ? L->tiny :
-				   font_aa_6x12.h + L->small->h <= 30 ? &font_aa_6x12 : NULL;
 		wx_round(cx, gy, cw, 32, 12, WX_RED);
-		if (ft != NULL) {
-			int top = gy + (32 - ft->h - L->small->h) / 2;
-			gfx_text_bg(ft, x0, top, s->banner.title, WX_WHITE, WX_RED);
-			gfx_text_fit(L->small, s->banner.text, cw - 20, fit, sizeof fit);
-			gfx_text_bg(L->small, x0, top + ft->h, fit, WX_WHITE, WX_RED);
-		} else {
-			gfx_text_fit(L->small, s->banner.text, cw - 20, fit, sizeof fit);
-			gfx_text_bg(L->small, x0, ty, fit, WX_WHITE, WX_RED);
-		}
+		wx_two_lines(x0, gy, iw, s->banner.title, s->banner.text, WX_WHITE, WX_WHITE, WX_RED, false);
 	} else if (s->toast != NULL) {
 		// A message takes the status card's place for a moment, as on WaveX
 		wx_round(cx, gy, cw, 32, 12, WX_BLUE);
@@ -1306,16 +1492,10 @@ int ui_wx_top(const radio_view_t *v, const ui_state_t *s, radio_state_t st, cons
 	ui_w2_facts_t fa;
 	ui_w2_facts(v, s, &fa);
 	gfx_fill(0, 0, w, WX_STATUS_H, p->bg);
-	wx_status(v, s, &fa, p);
-	// The radio's state where the status row has room for it, in its color and its word (P5)
+	// The radio's state in the clock's place, in its color and its word (P5)
 	const char *word = st == RS_TX ? "TX" : st == RS_RX ? "RX" : st == RS_TX_DENIED ? TR(TOP_STATE_NO_TX, "NO TX") :
 			   NULL;
-	if (word != NULL) {
-		const font_t *f = L->small;
-		int cw = gfx_text_width(f, word) + 10, cx = (w - cw) / 2;
-		wx_round(cx, 3, cw, f->h + 2, (f->h + 2) / 2, st == RS_RX ? WX_GREEN : st == RS_TX ? WX_RED : WX_ORANGE);
-		gfx_text(f, cx + 5, 4, word, WX_WHITE);
-	}
+	wx_status(v, s, &fa, p, word, st == RS_RX ? WX_GREEN : st == RS_TX ? WX_RED : WX_ORANGE);
 	if (prefix == NULL && name == NULL)
 		return WX_STATUS_H;
 	int y = WX_STATUS_H;
@@ -1340,14 +1520,6 @@ int ui_wx_top(const radio_view_t *v, const ui_state_t *s, radio_state_t st, cons
 // panels keep within their palette)
 #define WX_ACCENT	RGB565(0, 112, 210)
 
-// b over a at k thirds (k 0..3)
-static color_t wx_mix(color_t a, color_t b, unsigned k)
-{
-	unsigned ar = a >> 11, ag = (a >> 5) & 63u, ab = a & 31u, br = b >> 11, bg = (b >> 5) & 63u, bb = b & 31u;
-	return (color_t)((((ar * (3u - k) + br * k + 1u) / 3u) << 11) | (((ag * (3u - k) + bg * k + 1u) / 3u) << 5) |
-			 ((ab * (3u - k) + bb * k + 1u) / 3u));
-}
-
 void ui_wx_tile(uint8_t icon, int x, int y, int size, bool focus)
 {
 	bool bright = ui_theme_get() == UI_THEME_LIGHT;
@@ -1356,14 +1528,7 @@ void ui_wx_tile(uint8_t icon, int x, int y, int size, bool focus)
 	wx_round(x, y, size, size, size / 5, tile);
 	if (icon == UI_ICON_NONE || icon >= HUB_ICON_COUNT)
 		return;
-	const color_t shade[4] = { tile, wx_mix(tile, ink, 1), wx_mix(tile, ink, 2), ink };
-	const uint8_t *g = hub_icon_bits[icon];
-	int gx = x + (size - HUB_ICON_PX) / 2, gy = y + (size - HUB_ICON_PX) / 2;
-	for (int i = 0; i < HUB_ICON_PX * HUB_ICON_PX; i++) {
-		unsigned k = (g[i >> 2] >> ((i & 3) * 2)) & 3u;
-		if (k != 0)
-			gfx_pixel(gx + i % HUB_ICON_PX, gy + i / HUB_ICON_PX, shade[k]);
-	}
+	wx_glyph(hub_icon_bits[icon], HUB_ICON_PX, x + (size - HUB_ICON_PX) / 2, y + (size - HUB_ICON_PX) / 2, tile, ink);
 }
 
 bool ui_w2_style_home(const radio_view_t *v, const ui_state_t *s)

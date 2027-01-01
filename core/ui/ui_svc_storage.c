@@ -108,6 +108,13 @@ static uint8_t ui_flag(uint8_t id)
 }
 
 radio_view_t ui_svc_view;	// ui_svc.h
+#if CONFIG_SPLASH_IMAGE
+_Static_assert(sizeof(radio_view_t) >= UI_SVC_SPLASH_BYTES, "the splash picture doesn't fit the view copy");
+uint8_t *ui_svc_splash_buf(void)
+{
+	return (uint8_t *)&ui_svc_view;
+}
+#endif
 
 #if CONFIG_DMR_PRIVACY
 // Privacy key slot 1 (settings-store.md 3.1), typed in on the radio. While privacy is on, the radio core holds the
@@ -328,6 +335,7 @@ int32_t ui_svc_setting_get(uint8_t id)
 		return !(st.home_flags & SETTINGS_HOME_NO_SCAN_NUMBER);
 #if CONFIG_DMR_REPLAY
 	case UI_SET_DMR_REPLAY:
+		radio_get_view(&ui_svc_view);
 		return ui_svc_view.dmr.replay_enabled;
 #endif
 	case UI_SET_HOME_TEXT_COLOR:
@@ -629,6 +637,7 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 		return true;
 #if CONFIG_DMR_REPLAY
 	case UI_SET_DMR_REPLAY:
+		radio_get_view(&ui_svc_view);
 		return (value == 0 || ui_svc_view.dmr.codec) &&
 		       radio_req_dmr_replay(value ? RADIO_DMR_REPLAY_ON : RADIO_DMR_REPLAY_OFF);
 #endif
@@ -965,6 +974,9 @@ static struct {
 		char name[CODEPLUG_NAME_LEN + 1];	// a name field's new text, UI_NAME_* in channel
 #if CONFIG_M17_META_TEXT
 		char m17_text[53];	// N2UGS: the M17 status text's
+#endif
+#if CONFIG_SELCALL
+		uint8_t selcall[CCIR_REC_LEN];	// N2UGS: the SelCall settings record
 #endif
 #if CONFIG_DMR
 		contact_t target;	// save_target_job's search: the stored contact found
@@ -1606,18 +1618,24 @@ static bool air_conv_save(uint16_t number, uint16_t from, const channel_t *ch, c
 }
 #endif
 
-#if CONFIG_AM_RX
-// An AM channel (radio_am.h): the base record in its safe stand-in shape, DMR and receive only, then the tag, which has
+#define RX_KINDS	(CONFIG_AM_RX || CONFIG_NXDN || CONFIG_MONITOR_SCAN || CONFIG_TETRA)	// the receive-only kinds without parameters
+#if RX_KINDS
+static bool rx_kind(uint8_t kind)
+{
+	return kind == CODEPLUG_KIND_AM || kind == CODEPLUG_KIND_DPMR || kind == CODEPLUG_KIND_AUTO ||
+	       kind == CODEPLUG_KIND_TETRA_TMO || kind == CODEPLUG_KIND_TETRA_DMO;
+}
+
+// A channel of one of them: the base record in its safe stand-in shape, DMR and receive only, then the tag, which has
 // no parameter block (channel-modes.md 2.3, 2.4). Uses job_ch
-static bool am_save(uint16_t number, const channel_t *ch, uint16_t from)
+static bool rx_kind_save(uint16_t number, const channel_t *ch, uint16_t from)
 {
 	job_ch = *ch;
-	job_ch.kind = CODEPLUG_KIND_AM;
 	job_ch.system = CODEPLUG_SYSTEM_NONE;
 	job_ch.mode = RADIO_MODE_DMR;	// the safe stand-in of channel-modes.md 2.3: a reader that knows no tags never transmits
 	job_ch.rx_only = true;
 	job_ch.tx_hz = job_ch.rx_hz;
-	codeplug_tag_t t = { .kind = CODEPLUG_KIND_AM, .system = CODEPLUG_SYSTEM_NONE, .flags = 0 };
+	codeplug_tag_t t = { .kind = ch->kind, .system = CODEPLUG_SYSTEM_NONE, .flags = codeplug_tag_rx_flags(ch, 0) };
 	(void)from;
 	return codeplug_set_channel(number, &job_ch) &&
 	       (codeplug_tag_rewrite(number, job_ch.name, &t, NULL, 0) || codeplug_tag_write(number, job_ch.name, &t, NULL, 0));
@@ -1638,9 +1656,11 @@ static void write_channel_job(void *ctx)
 #if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF || CONFIG_DSTAR
 	done = job.air_set && air_conv_save(job.channel, from, &job.now, &job.air, job.air_own, &ok);
 #endif
-#if CONFIG_AM_RX
-	if (!done && job.now.kind == CODEPLUG_KIND_AM) {
-		ok = am_save(job.channel, &job.now, from);
+#if RX_KINDS
+	if (!done && job.now.kind == CODEPLUG_KIND_NONE && radio_mode_tetra(job.now.mode))	// the VFO saved
+		job.now.kind = job.now.mode == RADIO_MODE_TETRA_DMO ? CODEPLUG_KIND_TETRA_DMO : CODEPLUG_KIND_TETRA_TMO;
+	if (!done && rx_kind(job.now.kind)) {
+		ok = rx_kind_save(job.channel, &job.now, from);
 		done = true;
 	}
 #endif
@@ -1944,6 +1964,31 @@ bool ui_svc_m17_status_set(const char *text)
 }
 #endif
 
+#if CONFIG_SELCALL
+// N2UGS: the five-tone SelCall settings (dtmf/ccir.h)
+void ui_svc_selcall_get(ccir_cfg_t *out)
+{
+	uint8_t v[CCIR_REC_LEN];
+	ccir_cfg_parse(out, v, codeplug_kv_get(CODEPLUG_KEY_FORK_SELCALL, v, sizeof(v)));
+}
+
+static void selcall_job(void *ctx)
+{
+	(void)ctx;
+	codeplug_kv_op_t op = { .key = CODEPLUG_KEY_FORK_SELCALL, .len = CCIR_REC_LEN, .value = job.selcall };
+	if (!codeplug_kv_write(&op, 1))
+		save_failed(TRN(STORE_ERR_CODEPLUG_WRITE, "Couldn't write the codeplug: not saved"));
+}
+
+bool ui_svc_selcall_set(const ccir_cfg_t *c)
+{
+	if (job_busy())
+		return false;
+	ccir_cfg_build(c, job.selcall);
+	return cp_post(selcall_job);
+}
+#endif
+
 bool ui_svc_name_set(uint8_t which, const char *text)
 {
 	if (which >= UI_NAME_COUNT || job_busy())
@@ -1988,7 +2033,7 @@ typedef struct {
 	uint8_t ptt_locked;	// PTT while locked; 0xFF: absent
 	uint8_t night_color;	// night mode: 0 red, 1 green
 	uint8_t night_level;	// night mode's backlight percent; 0: absent
-	uint8_t scan_show;	// the scan display (w2wfp.md 19): 0 static, 1 each channel
+	uint8_t scan_show;	// the scan display (w2wfp.md 19): UI_SCAN_SHOW_*
 #if CONFIG_W2_STYLES
 	uint8_t style;		// the display style (w2wfp.md 30); absent: W2_STYLE_DEFAULT (WaveX)
 	uint8_t mode;		// Bright mode / Dark mode; 0xFF: absent
@@ -2005,7 +2050,7 @@ static const codeplug_key_row_t w2_ui_rows[] = {
 	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_PTT_LOCKED, CODEPLUG_T_ENUM, 1, w2_ui_keys_t, ptt_locked, 0, 1),
 	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_NIGHT_COLOR, CODEPLUG_T_ENUM, 1, w2_ui_keys_t, night_color, 0, 1),
 	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_NIGHT_LEVEL, CODEPLUG_T_UINT, 1, w2_ui_keys_t, night_level, 1, 100),
-	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_SCAN_SHOW, CODEPLUG_T_ENUM, 1, w2_ui_keys_t, scan_show, 0, 1),
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_SCAN_SHOW, CODEPLUG_T_ENUM, 1, w2_ui_keys_t, scan_show, 0, UI_SCAN_SHOW_EACH),
 #if CONFIG_W2_STYLES
 	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_STYLE, CODEPLUG_T_ENUM, 1, w2_ui_keys_t, style, 0, W2_STYLE_MAX),
 	CODEPLUG_KEY_ROW(CODEPLUG_KEY_W2_MODE, CODEPLUG_T_ENUM, 1, w2_ui_keys_t, mode, 0, 1),
@@ -2030,7 +2075,7 @@ uint8_t ui_svc_w2_night_level(void)
 	return w2_night_level;
 }
 
-static uint8_t w2_scan_show = UI_SCAN_SHOW_DEFAULT;	// w2wfp.md 19: 0 static, 1 each channel
+static uint8_t w2_scan_show = UI_SCAN_SHOW_DEFAULT;	// w2wfp.md 19: UI_SCAN_SHOW_*
 
 uint8_t ui_svc_w2_scan_show(void)
 {

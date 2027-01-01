@@ -13,6 +13,7 @@ enum { FT_IDLE, FT_IN_A, FT_IN_B, FT_LATCH };
 #define BLOCK_DIV	10u	// 100 ms blocks: the lengths are in 0.1 s, one block each
 #define TOL_PERMILLE	15u	// a tone matches within ±1.5 %
 #define GAP_BLOCKS	2u	// blocks without the tone a sequence survives (the A to B change, a fade)
+#define LATE_BLOCKS	3u	// a tone A in the first blocks was on before the listening began (the first can be mixed)
 #define JITTER_MAX	12u	// a tone's periods agree: their changes add up to at most 12 % of their sum
 #define MIN_PERIODS	3u
 
@@ -49,6 +50,8 @@ void firetone_reset(firetone_t *f)
 	f->blocks = f->gap = 0;
 	f->entry = -1;
 	f->last_dhz = 0;
+	f->heard = 0;
+	f->late = false;
 }
 
 void firetone_clear(firetone_t *f, uint32_t mask)
@@ -235,9 +238,7 @@ void firetone_area_mutes(firetone_read_t read, void *ctx, uint8_t *map, uint16_t
 		}
 		uint32_t ch = (uint32_t)get16(r) - 1u;		// channel 0: past the map
 		uint8_t mute = r[3] & 3u;
-		if (mute == 3u) {
-			mute = FIRETONE_MUTE_LATCH;
-		}
+		mute = mute == 3u ? FIRETONE_MUTE_LATCH : mute == FIRETONE_MUTE_OFF ? FIRETONE_WATCHES : mute;
 		if (r[2] != 0 && ch < (uint32_t)map_bytes * 4u) {
 			map[ch / 4u] |= (uint8_t)(mute << ((ch & 3u) * 2u));
 		}
@@ -281,6 +282,7 @@ static uint8_t start(firetone_t *f, uint16_t dhz)
 	if (i >= 0) {
 		f->state = FT_IN_A;
 		f->tone_dhz = f->e[i].a_dhz;
+		f->late = f->heard <= LATE_BLOCKS;
 		f->blocks = 1;
 		f->gap = 0;
 	} else {
@@ -299,6 +301,9 @@ static uint8_t hit(firetone_t *f, int i)
 // One 100 ms block's pitch (0: no tone) through the sequence
 static uint8_t step(firetone_t *f, uint16_t dhz)
 {
+	if (f->heard <= LATE_BLOCKS) {
+		f->heard++;
+	}
 	switch (f->state) {
 	case FT_IDLE:
 		return dhz != 0 ? start(f, dhz) : 0;
@@ -320,7 +325,7 @@ static uint8_t step(firetone_t *f, uint16_t dhz)
 			for (uint8_t i = 0; i < f->count; i++) {
 				const firetone_entry_t *e = &f->e[i];
 				if (watched(f, i) && e->b_dhz != 0 && e->a_dhz == f->tone_dhz && near(dhz, e->b_dhz) &&
-				    f->blocks * 2u >= e->a_ds && f->blocks <= e->a_ds * 2u + 3u) {
+				    (f->late || f->blocks * 2u >= e->a_ds) && f->blocks <= e->a_ds * 2u + 3u) {
 					f->state = FT_IN_B;
 					f->entry = (int8_t)i;
 					f->blocks = 1;

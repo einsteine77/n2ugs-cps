@@ -153,7 +153,8 @@ channel's own fallback, else the system's; kind bit 4: no fallback on this chann
 
 | Offset | Size | Field |
 |---|---|---|
-| 0 | 1 | Bit 0: follow every group of the system; clear: the talk group and the RX group list only. Bits 1-7: 0 |
+| 0 | 1 | Bit 0: follow every group of the system; clear: the talk group and the RX group list only. Bit 1: the channel has its own key, AES-256 unless bit 2 (DES-OFB) or bit 3 (ARC4-40, which wins) is set too. Bits 4-7: 0 |
+| 1 | 2 | With bit 1: the key ID (LE) of a P25 key of the keyring ([air-encryption.md](air-encryption.md) 2.7) |
 
 The talk group is the record's contact, the groups followed its RX group list (group IDs 1-65535). Following every
 group is the channel's choice, so one system can have a channel that follows all and others that follow a few.

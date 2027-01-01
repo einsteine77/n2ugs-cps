@@ -27,9 +27,11 @@
 
 // Options
 #define CAP_OPT_PRIVATE		0x01	// follow private calls to own_id
+#define CAP_OPT_XPT		0x02	// a Hytera XPT site (xpt.h), its free repeater taken as the rest channel (GPL fork)
 
 #define CAP_DWELL_MS		2600	// hunting: time on a repeater. The rest channel's beacon comes every 2 s
 #define CAP_NOSIG_MS		5000	// nothing of Capacity Plus on the rest channel this long: hunt
+#define CAP_XPT_NOSIG_MS	20000	// ... of XPT: an idle repeater's beacon may be set to every 18 s, and any repeater names the free one
 #define CAP_SETTLE_MS		60	// after a retune: what is heard before this belongs to the old channel
 #define CAP_GAP_MS		2500	// following: no voice this long, and no terminator: back
 #define CAP_HANG_MS		4000	// ... after a terminator: the reply's time
@@ -103,6 +105,8 @@ void cap_ms_csbk(cap_ms_t *ms, uint32_t now, uint8_t slot, uint8_t cc, const uin
 void cap_ms_alive(cap_ms_t *ms, uint32_t now, uint8_t slot, uint8_t cc);
 // A voice LC heard: a header's (sure: Reed-Solomon checked) or an embedded one (5 check bits)
 void cap_ms_lc(cap_ms_t *ms, uint32_t now, uint8_t slot, uint8_t cc, const uint8_t lc[9], bool sure);
+// Whether an LC only tells where a call is (an XPT setup, often in a terminator's burst): no voice, and no call's end
+bool cap_ms_setup(const cap_ms_t *ms, const uint8_t lc[9]);
 // A voice burst or header; end: a terminator
 void cap_ms_voice(cap_ms_t *ms, uint32_t now, uint8_t slot, uint8_t cc, bool end);
 // Whether a voice burst belongs to the call followed (the only ones to play)

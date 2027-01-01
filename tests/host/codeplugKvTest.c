@@ -416,7 +416,22 @@ static void test_walk(void)
 	at = sim_flash_reads();
 	CHECK(codeplug_kv_get(0x705F, v, sizeof(v)) == 8);
 	uint32_t get = sim_flash_reads() - at;
-	CHECK(walk < 4u * get);		// 15 more entries for less than four lookups' reads
+	codeplug_kv_recheck();
+	at = sim_flash_reads();
+	CHECK(codeplug_kv_get(0x705F, v, sizeof(v)) == 8);
+	uint32_t first = sim_flash_reads() - at;
+	CHECK(walk < 4u * first);	// 15 more entries for less than four first lookups' reads
+	// Once checked, a lookup reads the header, the entries' headers up to its own, and the value: a scan makes several
+	// a stop
+	CHECK(get <= 100u && first >= 2u * get);
+	printf("codeplugKvTest: flash reads per lookup: %u checked whole, %u after\n", (unsigned)first, (unsigned)get);
+	// ... and a write by the CPS or by the radio is checked whole again
+	static uint8_t sec[STORAGE_SECTOR];
+	memcpy(sec, &sim_flash_data[AREA], sizeof sec);
+	sec[200] ^= 1;			// the header still names the old data
+	CHECK(storage_sector_write(AREA, sec));
+	codeplug_kv_recheck();
+	CHECK(codeplug_kv_get(0x705F, v, sizeof(v)) == -1);
 }
 
 // The raw write rule every transfer path applies (docs/spec/codeplug-settings.md 6)

@@ -60,7 +60,7 @@ typedef struct {
 	uint32_t heard_ms;	// this stop: the last poll with a carrier or sync (heard: one since the settle)
 	bool heard;
 	bool synced;		// this stop: sync heard
-	int8_t quiet_samples;	// fast DMR listen: early busy (-1), unread (0), early quiet (1), settled quiet too (2)
+	int8_t quiet_samples;	// early RF readings of this stop: a signal or unsure (-1), none yet (0), quiet ones so far (1 up)
 	scan_cfg_t cfg;
 	// Where the scan started (CANCEL goes back there; priority revisits it). Dual watch keeps its two channels
 	// in the radio core, which alternates between them on SCAN_ACT_NEXT
@@ -123,6 +123,8 @@ void scan_tuned(scan_t *s, uint32_t now_ms);
 scan_act_t scan_poll(scan_t *s, uint32_t now_ms, bool active, bool carrier, bool sync);
 // A signal strength reading on this stop (every poll): past the settle, it counts toward the floor
 void scan_level(scan_t *s, uint32_t now_ms, int16_t dbm);
+// The same from a receiver known to be locked on this stop and read quiet twice: no wait for the settle
+void scan_settled_level(scan_t *s, int16_t dbm);
 // The lowest reading of the last SCAN_FLOOR_STOPS stops before this one (what the receiver reads on an empty
 // channel, give or take a signal on every one of them). False before a stop has been read
 bool scan_floor(const scan_t *s, int16_t *dbm);

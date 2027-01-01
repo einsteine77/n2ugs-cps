@@ -62,6 +62,10 @@ Key 0x0400 + channel - 1, one per channel number (1-1024).
 | 3 | Reserved: written 0, kept as found |
 | 4-7 | The kind's own |
 
+dPMR (10) and AUTO (11) use bit 4: 5 Hz are added to the receive frequency. The base record stores 10 Hz steps, so its
+two frequencies hold the lower point. Example: 446.003125 MHz is stored as 446.003120 MHz with bit 4 set. The bit is
+worked out again at every write and copy.
+
 The firmware writes parameter blocks of up to 64 bytes and reads and keeps any length. A short block reads with its
 missing fields at their zero value, so every field is chosen so that zero is the safe default.
 
@@ -156,6 +160,10 @@ Ids are only appended and never reused. A kind and a system type that belong tog
 | 7 | M17 stream mode voice | M17 | `CONFIG_M17` and a board whose air interface carries M17 (`radio_m17_fits`) | [m17.md](m17.md) 5 |
 | 8 | NXDN conventional voice scrambler | NXDN-S | `CONFIG_NXDN_SCRAMBLER` and a board whose air interface carries NXDN | [nxdn-codeplug.md](nxdn-codeplug.md) |
 | 9 | D-STAR DV | D-STAR | `CONFIG_DSTAR` and a board whose air interface and audio support DV | Optional 24-byte block with URCALL, RPT1 and RPT2, eight space-padded ASCII bytes each. The radio name is the source. An empty block gives CQCQCQ and direct routing. Blank repeater fields select direct routing. |
+| 10 | dPMR, receive only | dPMR | `CONFIG_NXDN` and a board whose NXDN 4800 receiver takes dPMR | [nxdn.md](nxdn.md). No parameter block |
+| 11 | AUTO, receive only: the digital mode heard on the frequency is identified and followed | AUTO | `CONFIG_MONITOR_SCAN` (feature `AUTO_DIGITAL`) | [auto-receive.md](auto-receive.md). No parameter block |
+| 12 | TETRA trunked mode (a network's carrier), receive only | TETRA TMO | `CONFIG_TETRA` (feature `TETRA`) and a board with a wide receive tap | [tetra.md](tetra.md). No parameter block |
+| 13 | TETRA direct mode, receive only | TETRA DMO | `CONFIG_TETRA` (feature `TETRA`) and a board with a wide receive tap | [tetra.md](tetra.md). No parameter block |
 
 | System type | Name | Short | Built when | Spec |
 |---|---|---|---|---|

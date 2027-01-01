@@ -44,7 +44,7 @@ typedef struct {
 // The board's stream (NULL: no PCM audio; the mux then does nothing). Returns the stream the radio's users take
 const hal_audio_t *audio_mux_wrap(const hal_audio_t *hw);
 
-// Host side (host link task)
+// Host side (host link task). CONFIG_NET_USRP only: without it the mux keeps no host audio buffers
 // Where a host session's receive audio comes from
 typedef enum {
 	AUDIO_MUX_RX_OFF,	// no session: the stream isn't kept running for the host

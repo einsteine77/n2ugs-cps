@@ -16,6 +16,9 @@
 #include "i18n.h"
 #include "radio/radio.h"
 #include "codeplug/zone_edit.h"
+#if CONFIG_SELCALL
+#include "dtmf/ccir.h"
+#endif
 #if CONFIG_P25
 #include "p25/p25_codeplug.h"
 #endif
@@ -39,6 +42,11 @@ enum { UI_POS_DEGREES, UI_POS_DMS, UI_POS_GRID, UI_POS_UTM };
 // The UI services' one radio view copy (the UI task's only; too big for its stack). A service fetches it with
 // radio_get_view and reads it before returning: nothing may hold it across a call into another service
 extern radio_view_t ui_svc_view;
+#if CONFIG_SPLASH_IMAGE
+#define UI_SVC_SPLASH_BYTES	1024u
+// That same copy's memory for the boot splash's picture (UI task; not across a call into a service)
+uint8_t *ui_svc_splash_buf(void);
+#endif
 
 // --- What is available (screens gray out what isn't, and say why on SELECT) ---
 #define UI_FEAT_TALK_TARGET	(1u << 0)	// ui_svc_talk_to / ui_svc_focus_target (dmr-voice)
@@ -115,6 +123,10 @@ bool ui_svc_mode(uint8_t mode);			// radio_mode_t: the VFO's mode (a channel's g
 // A channel mode's name as the screens show it (radio_mode_t). A name, never translated
 static inline const char *ui_mode_name(uint8_t mode)
 {
+	if (radio_mode_tetra(mode))
+		return mode == RADIO_MODE_TETRA_DMO ? "TETRA DMO" : "TETRA TMO";
+	if (mode == RADIO_MODE_AUTO)
+		return "AUTO";
 	if (mode == RADIO_MODE_YSF)
 		return "YSF";
 	return mode == RADIO_MODE_DMR ? "DMR" : mode == RADIO_MODE_P25 ? "P25" : mode == RADIO_MODE_NXDN ? "NXDN" :
@@ -197,8 +209,13 @@ bool ui_svc_scan_skip(void);			// nuisance delete of the channel that stopped th
 // number only, so the name is read from the codeplug here, once per list, rather than copied into every view
 const char *ui_svc_scan_list_name(uint8_t list);
 // W2WFP (w2wfp.md 19): the next scan scans the zone's own channels (zone_only) or the list the codeplug gives the zone;
-// the list zone index names (0: its own channels); and the scan display, 0 static (the start channel), 1 each channel
-#define UI_SCAN_SHOW_DEFAULT 1	// N2UGS: a name that never changed read as a scan that didn't run
+// the list zone index names (0: its own channels); and the scan display: 0 static (the start channel), 1 the zone and SCANNING, 2 each channel.
+// 1 was each channel up to cp37: codeplugs that left Static have it stored, and get the new screen without a new write
+#define UI_SCAN_SHOW_STATIC	0u
+#define UI_SCAN_SHOW_SEARCH	1u
+#define UI_SCAN_SHOW_EACH	2u
+// N2UGS: a fast scan makes up to 50 stops a second and the screen redraws 20 times: names seemed to skip channels
+#define UI_SCAN_SHOW_DEFAULT	UI_SCAN_SHOW_SEARCH
 void ui_svc_scan_zone_only(bool zone_only);
 uint8_t ui_svc_scan_list_for(uint16_t channel);	// N2UGS: the first list naming it, 0 none
 uint8_t ui_svc_w2_scan_show(void);
@@ -265,6 +282,13 @@ void ui_svc_dtmf_block(bool blocked);
 // remote stun or kill; and whether a selective call channel is open now. Weak no-ops without the radio core
 void ui_svc_dtmf_sel(uint8_t cmd);
 bool ui_svc_dtmf_sel_open(void);
+// N2UGS five-tone SelCall (CONFIG_SELCALL, docs/spec/selcall.md): the settings, saving them in the codeplug (false: a
+// save is still running), and calling an ID on the SelCall channel received on rx_hz
+#if CONFIG_SELCALL
+void ui_svc_selcall_get(ccir_cfg_t *out);
+bool ui_svc_selcall_set(const ccir_cfg_t *c);
+bool ui_svc_selcall_call(const char *id, uint32_t rx_hz);
+#endif
 // N2UGS: the alert volume held after a fire tone page (radio/fire_loud.h), and a key giving the volume set back
 bool ui_svc_fire_loud(void);
 void ui_svc_fire_quiet(void);
@@ -637,5 +661,37 @@ bool ui_svc_w2_hide_tg(uint16_t channel);
 uint8_t ui_svc_home_key(uint8_t action, uint8_t gesture, bool home);
 // Settings > Keys: value may go in the setting id's slot (a home key's role can't hold Monitor or Tone burst)
 bool ui_svc_key_offered(uint8_t id, int32_t value);
+
+#if CONFIG_TETRA
+#include "tetra/tetra_rx.h"
+#include "tetra/tetra_scan.h"
+#include "tetra/tetra_mem.h"
+#endif
+#if CONFIG_TETRA
+// The TETRA receiver (core/tetra/tetra_rx.h): its view, false without one on this radio; group row i, false past the
+// end; a group's mark, false when it can't be kept; hear only marked groups
+void ui_svc_tetra_run(bool on);		// the receiver on while a TETRA screen is open
+bool ui_svc_tetra_view(tetra_view_t *v);
+bool ui_svc_tetra_group(uint8_t i, tetra_heard_t *g);
+bool ui_svc_tetra_mark(uint32_t ssi, bool on);
+void ui_svc_tetra_filter(bool on);
+void ui_svc_tetra_private(bool on);	// private calls too
+void ui_svc_tetra_direct(bool on);	// direct mode, or the network
+void ui_svc_tetra_tune(uint32_t hz);	// in the mode it is in
+// Searches (tetra_scan.h). Network: until a cell answers. Direct mode: the n channels, or the band with n 0; false when
+// it can't. Stop leaves the receiver where it is
+bool ui_svc_tetra_search(const uint32_t *hz, uint8_t n);
+void ui_svc_tetra_search_stop(void);
+void ui_svc_tetra_search_skip(void);	// direct mode: leave the call it stays on
+void ui_svc_tetra_vfo_last(bool on);	// from the VFO: the last cell (on) or the VFO's frequency
+void ui_svc_tetra_search_auto(bool on);	// network: by itself, at the start and when the cell is lost
+bool ui_svc_tetra_band(uint8_t i);	// tetra_bands[i]: false where this radio doesn't receive
+void ui_svc_tetra_band_set(uint8_t i);
+void ui_svc_tetra_cells(void);		// network: list the band's cells
+bool ui_svc_tetra_cell(uint8_t i, tetra_scan_cell_t *c);
+// Memories: what it listens to now, without a name; and back to one
+bool ui_svc_tetra_now(tetra_mem_t *m);
+void ui_svc_tetra_recall(const tetra_mem_t *m);
+#endif
 
 #endif

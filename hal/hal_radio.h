@@ -12,7 +12,13 @@
 // board in RADIO_MODE_DMR, its modem chip's digital mode, docs/spec/p25.md 7, docs/spec/nxdn.md 6, docs/spec/ysf.md 8):
 // set_mode never gets them
 typedef enum { RADIO_MODE_FM, RADIO_MODE_DMR, RADIO_MODE_P25, RADIO_MODE_NXDN, RADIO_MODE_YSF, RADIO_MODE_M17,
-	RADIO_MODE_DSTAR } radio_mode_t;
+	RADIO_MODE_DSTAR, RADIO_MODE_AUTO, RADIO_MODE_TETRA_TMO, RADIO_MODE_TETRA_DMO } radio_mode_t;
+
+// Append to the four-bit VFO mode. The board itself always runs the wide digital tap.
+static inline bool radio_mode_tetra(unsigned mode)
+{
+	return mode == RADIO_MODE_TETRA_TMO || mode == RADIO_MODE_TETRA_DMO;
+}
 typedef enum { RADIO_BW_12K5, RADIO_BW_25K } radio_bw_t;
 
 typedef enum { TONE_NONE, TONE_CTCSS, TONE_DCS, TONE_DCS_INV } tone_type_t;
@@ -20,6 +26,10 @@ typedef struct {
 	uint8_t type;		// tone_type_t
 	uint16_t value;		// CTCSS: Hz x 10 (1000 = 100.0 Hz). DCS: the code as written, octal digits (023 -> 0x13 = 19 = 023 octal)
 } subtone_t;
+
+// How a CTCSS transmission ends (hal_radio_t.tx_ctcss_tail): unkeyed at once, the tone's phase turned (the reverse burst),
+// or 55 Hz in its place. Stored in channels, so the values stay
+typedef enum { CTCSS_TAIL_OFF, CTCSS_TAIL_180, CTCSS_TAIL_120, CTCSS_TAIL_55HZ, CTCSS_TAIL_COUNT } ctcss_tail_t;
 
 typedef struct {
 	int16_t rssi_dbm;
@@ -76,6 +86,9 @@ typedef struct {
 	// chip can't), and the core unkeys at once. off: stop it, still keyed. The core keeps the carrier up
 	// RADIO_SUBTONE_TAIL_MS between the two, then calls tx_off(), which also ends a tail still running
 	bool (*tx_tail)(bool on);
+	// Optional, with tx_tail: the tail the next FM transmission ends with when its tone is CTCSS, set before each tx().
+	// Without it tx_tail has none for CTCSS
+	void (*tx_ctcss_tail)(ctcss_tail_t tail);
 	// Optional: receiver power saving. true = receiver off (no status until woken), false = receive again with the
 	// last rx() settings
 	void (*rx_sleep)(bool sleep);
@@ -121,6 +134,13 @@ typedef struct {
 	// Optional: configure the detector for one candidate on the current FM receive frequency.
 	// The board rearms the detector, and returns false if it cannot run now. Used by receive-only tone search.
 	bool (*rx_tone_test)(const subtone_t *tone);
+	// Optional, for a fast scan (radio_sm.c scan_fast_tick): the level and noise on hz now, without touching the AM gain
+	// loop or the tone decoder. False unless the receiver is on hz, its synthesizer locked, at least 7 ms after the
+	// retune. carrier and tone_ok are not read. NULL: scans wait for the regular poll
+	bool (*scan_status)(uint32_t hz, radio_status_t *st);
+	// Optional, FM: the same with tone_ok, read on the 10 ms tick to shut the speaker of a channel with an RX tone sooner
+	// (radio_sm.c tone_tail_tick). NULL: the regular poll alone closes the squelch
+	bool (*tail_status)(uint32_t hz, radio_status_t *st);
 #if CONFIG_MONITOR_SCAN
 	// Take/release physical RX-only ownership. A refused take leaves keying untouched.
 	bool (*monitor_rx_only)(bool on);

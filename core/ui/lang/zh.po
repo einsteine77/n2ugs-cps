@@ -24,7 +24,7 @@ msgctxt "STUB_HINT_POWER_CYCLE"
 msgid "Power-cycle to exit"
 msgstr "断电重启退出"
 
-#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c
+#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c core/ui/ui_tetra.c
 msgctxt "VALUE_OFF"
 msgid "Off"
 msgstr "关"
@@ -149,7 +149,7 @@ msgctxt "HOTSPOT_BANNER_OK_STOPS"
 msgid "OK stops it"
 msgstr "OK 停止"
 
-#: core/ui/ui_app.c core/ui/ui_menus.c core/ui/ui_svc_zone.c
+#: core/ui/ui_app.c core/ui/ui_menus.c core/ui/ui_selcall.c core/ui/ui_svc_zone.c
 msgctxt "TOAST_SAVE_FAILED"
 msgid "Couldn't save: try again"
 msgstr "保存失败：请重试"
@@ -725,6 +725,11 @@ msgid "Call back: DMR only"
 msgstr "回呼：仅 DMR"
 
 #: core/ui/ui_app.c
+msgctxt "DENY_WHY_TETRA"
+msgid "TETRA: receive only"
+msgstr "TETRA：仅接收"
+
+#: core/ui/ui_app.c
 msgctxt "LOCK_TOAST_PTT_OFF_HOLD_STAR"
 msgid "PTT is off while locked: hold * to unlock"
 msgstr "锁定时 PTT 关：长按 * 解锁"
@@ -899,7 +904,7 @@ msgctxt "VALUE_30_MIN"
 msgid "30 min"
 msgstr "30 分钟"
 
-#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c
+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c core/ui/ui_selcall.c
 msgctxt "VALUE_NONE"
 msgid "None"
 msgstr "无"
@@ -1074,7 +1079,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
 msgid "NMEA on USB"
 msgstr "USB NMEA"
 
-#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c
+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c core/ui/ui_tetra.c
 msgctxt "VALUE_ON"
 msgid "On"
 msgstr "开"
@@ -1814,7 +1819,7 @@ msgctxt "GPS_FIX_SETTINGS_LOCATION"
 msgid "Settings > Location"
 msgstr "设置 > 位置"
 
-#: core/ui/ui_gps.c
+#: core/ui/ui_gps.c core/ui/ui_tetra.c
 msgctxt "GPS_HINT"
 msgid "Up Down page  Back"
 msgstr "上下翻页  返回"
@@ -2444,7 +2449,7 @@ msgctxt "TEXT_TOAST_FULL"
 msgid "That's the most it can hold"
 msgstr "已达上限"
 
-#: core/ui/ui_menus.c
+#: core/ui/ui_menus.c core/ui/ui_tetra.c
 msgctxt "LABEL_NAME"
 msgid "Name"
 msgstr "名称"
@@ -2555,6 +2560,11 @@ msgid "TX CTCSS/DCS"
 msgstr "发射亚音"
 
 #: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_CTCSS_TAIL"
+msgid "CTCSS tail"
+msgstr "CTCSS 尾音"
+
+#: core/ui/ui_menus.c
 msgctxt "WORD_TONE_BURST"
 msgid "Tone burst"
 msgstr "突发音"
@@ -2580,6 +2590,11 @@ msgid "Decode IDs"
 msgstr "解码 ID"
 
 #: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_SELCALL_MUTE"
+msgid "Mute until called"
+msgstr "呼叫前静音"
+
+#: core/ui/ui_menus.c core/ui/ui_tetra.c
 msgctxt "CHAN_LABEL_COLOR_CODE"
 msgid "Color code"
 msgstr "色码"
@@ -3419,7 +3434,7 @@ msgctxt "MYID_LABEL_DMR_ID"
 msgid "DMR ID"
 msgstr "DMR ID"
 
-#: core/ui/ui_menus.c core/ui/ui_position.c
+#: core/ui/ui_menus.c core/ui/ui_position.c core/ui/ui_selcall.c
 msgctxt "VALUE_NOT_SET"
 msgid "Not set"
 msgstr "未设置"
@@ -3464,7 +3479,7 @@ msgctxt "BODY_RADIO"
 msgid "Radio: "
 msgstr "电台： "
 
-#: core/ui/ui_menus.c
+#: core/ui/ui_menus.c core/ui/ui_tetra.c
 msgctxt "TOAST_SAVED"
 msgid "Saved"
 msgstr "已保存"
@@ -5635,6 +5650,11 @@ msgid "ROAM"
 msgstr "漫游"
 
 #: core/ui/ui_screens.c
+msgctxt "HOME_STATE_SCANNING"
+msgid "SCANNING"
+msgstr "扫描中"
+
+#: core/ui/ui_screens.c
 msgctxt "HOME_LABEL_STEP"
 msgid "Step "
 msgstr "步进 "
@@ -5794,7 +5814,7 @@ msgctxt "DENY_WHY_REPEATER_CHANNEL"
 msgid "Repeater channel: PTT off"
 msgstr "中继信道：PTT 关闭"
 
-#: core/ui/ui_screens.c
+#: core/ui/ui_screens.c core/ui/ui_selcall.c
 msgctxt "DENY_WHY_RADIO_REFUSED"
 msgid "Radio refused to send"
 msgstr "电台拒绝发射"
@@ -6028,6 +6048,11 @@ msgstr "MON：数字监听"
 msgctxt "FIRE_MUTE_WAIT"
 msgid "MUTED: waiting for page"
 msgstr "静音：等待寻呼"
+
+#: core/ui/ui_screens.c
+msgctxt "SELCALL_WAIT"
+msgid "SELCALL: waiting for call"
+msgstr "SELCALL：等待呼叫"
 
 #: core/ui/ui_screens.c
 msgctxt "DTMF_SELCALL_WAIT"
@@ -6415,6 +6440,11 @@ msgid "Trunk"
 msgstr "集群"
 
 #: core/ui/ui_screens.c
+msgctxt "QUICK_LABEL_SELCALL"
+msgid "{SelCall|Call}"
+msgstr "{SelCall|呼叫}"
+
+#: core/ui/ui_screens.c
 msgctxt "QUICK_NXDN_RATE"
 msgid "NXDN rate"
 msgstr "NXDN 速率"
@@ -6519,6 +6549,56 @@ msgctxt "WX_NO_LOCK"
 msgid "NO LOCK"
 msgstr "未锁定"
 
+#: core/ui/ui_selcall.c
+msgctxt "SELCALL_ROW_CALL"
+msgid "Call"
+msgstr "呼叫"
+
+#: core/ui/ui_selcall.c
+msgctxt "SELCALL_ROW_LAST_HEARD"
+msgid "Last heard"
+msgstr "最后收到"
+
+#: core/ui/ui_selcall.c
+msgctxt "SELCALL_ROW_MY_ID"
+msgid "My SelCall ID"
+msgstr "我的 SelCall ID"
+
+#: core/ui/ui_selcall.c
+msgctxt "SELCALL_ROW_TONE"
+msgid "Tone length"
+msgstr "音频时间"
+
+#: core/ui/ui_selcall.c
+msgctxt "SELCALL_ROW_LEAD_IN"
+msgid "Lead-in"
+msgstr "开始时间"
+
+#: core/ui/ui_selcall.c
+msgctxt "SELCALL_WHY_CHANNEL"
+msgid "Pick a SelCall channel first"
+msgstr "请先选择 SelCall 信道"
+
+#: core/ui/ui_selcall.c
+msgctxt "SELCALL_WHY_SCAN"
+msgid "Stop the scan first"
+msgstr "请先停止扫描"
+
+#: core/ui/ui_selcall.c
+msgctxt "SELCALL_ENTER_ID"
+msgid "Type 5 digits"
+msgstr "请输入 5 位数字"
+
+#: core/ui/ui_selcall.c
+msgctxt "SELCALL_GROUP_CONFIRM"
+msgid "Group call: OK sends it"
+msgstr "组呼：按 OK 发送"
+
+#: core/ui/ui_selcall.c
+msgctxt "HINT_TYPE_OK_CALL_BACK"
+msgid "0-9 type  OK call/set  Back"
+msgstr "0-9 输入  OK 呼叫/设置  返回"
+
 #: core/ui/ui_svc_storage.c
 msgctxt "STORE_ERR_CODEPLUG_WRITE"
 msgid "Couldn't write the codeplug: not saved"
@@ -6614,6 +6694,436 @@ msgctxt "SHARE_ERR_OFFER_GONE"
 msgid "The offer is gone"
 msgstr "该邀请已失效"
 
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_SCANNING"
+msgid "Scanning"
+msgstr "正在扫描"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_SEARCHING"
+msgid "Looking for a network"
+msgstr "正在查找网络"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_IS_NETWORK"
+msgid "This is a network"
+msgstr "这是网络"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_LISTENING"
+msgid "Listening"
+msgstr "正在接收"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_TRYING"
+msgid "Looking for the cell"
+msgstr "正在查找小区"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_MEASURING"
+msgid "Measuring neighbors"
+msgstr "正在测量相邻小区"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_LOST"
+msgid "No cell found"
+msgstr "未找到小区"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_NO_CALL"
+msgid "No call"
+msgstr "无呼叫"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_BODY_FROM"
+msgid "From "
+msgstr "来自 "
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_ALL_GROUPS"
+msgid "All groups"
+msgstr "所有组"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_BODY_ONLY"
+msgid "Only "
+msgstr "仅 "
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_PART_GROUP"
+msgid " group"
+msgstr " 个组"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_PART_GROUPS"
+msgid " groups"
+msgstr " 个组"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_CHIP_REPEATER"
+msgid "Rep. "
+msgstr "中继 "
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_CHIP_GATEWAY"
+msgid "Gate. "
+msgstr "网关 "
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_CHIP_DIRECT"
+msgid "direct"
+msgstr "直通"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_WHY_NO_RECEIVER"
+msgid "Not on this radio"
+msgstr "此电台不支持"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_CHIP_CALL_CARRIER"
+msgid "call"
+msgstr "呼叫"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_INDIVIDUAL"
+msgid "Private call"
+msgstr "私人呼叫"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_HIDDEN"
+msgid "Hidden call"
+msgstr "隐藏呼叫"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_NO_VOICE"
+msgid "No sound: no tables"
+msgstr "无声音：无语音表"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_ENCRYPTED"
+msgid "Encrypted: not played"
+msgstr "已加密：不播放"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_HELD"
+msgid "Nobody talks now"
+msgstr "当前无人讲话"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_NOT_PLAYED"
+msgid "Not played"
+msgstr "不播放"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_DATA"
+msgid "Data: no voice"
+msgstr "数据：无语音"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_NOT_MARKED"
+msgid "Group not marked"
+msgstr "组未标记"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_LAST"
+msgid "Last "
+msgstr "最近 "
+
+#: core/ui/ui_tetra.c
+msgctxt "APRS_HINT_TYPING"
+msgid "0-9 type  OK set  Back"
+msgstr "0-9 输入  OK 设置  返回"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_HINT"
+msgid "OK options  # info  Back"
+msgstr "OK 选项  # 信息  返回"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TITLE_VOICE"
+msgid "TETRA: no sound"
+msgstr "TETRA：无声音"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_BODY_NO_TABLES"
+msgid "No sound yet: the TETRA speech tables are missing. To add them, install again from the web and choose ETSI's file when it asks. The radio is fine: it still shows the calls. The tables are ETSI's, so the firmware can't bring them."
+msgstr "尚无声音：缺少 TETRA 语音表。要添加，请从网页重新安装，并在提示时选择 ETSI 的文件。电台正常：仍会显示呼叫。这些表属于 ETSI，固件不能附带。"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_MODE"
+msgid "Mode"
+msgstr "模式"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_SCAN"
+msgid "Scan"
+msgstr "扫描"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_SEARCH"
+msgid "Search"
+msgstr "搜索"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_RUNNING"
+msgid "Running"
+msgstr "进行中"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_AUTO"
+msgid "Automatic"
+msgstr "自动"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TITLE_MEMS"
+msgid "Memories"
+msgstr "存储"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_PRIVATE"
+msgid "Private calls"
+msgstr "私人呼叫"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_OF_GROUPS"
+msgid "Of my groups"
+msgstr "我的组"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_ALL"
+msgid "All"
+msgstr "全部"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_HEAR"
+msgid "Hear"
+msgstr "接收"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_MARKED"
+msgid "Marked"
+msgstr "已标记"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_CHIP_ENCRYPTED"
+msgid "Encr."
+msgstr "加密"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TOAST_MARK_FIRST"
+msgid "Mark a group first"
+msgstr "请先标记一个组"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_GROUP"
+msgid "Group "
+msgstr "组 "
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TOAST_RANGE"
+msgid "1 to 16777215"
+msgstr "1 到 16777215"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TOAST_FULL"
+msgid "The list is full"
+msgstr "列表已满"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TITLE_GROUPS"
+msgid "TETRA options"
+msgstr "TETRA 选项"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_HINT_GROUPS"
+msgid "OK mark  0-9 add  Back"
+msgstr "OK 标记  0-9 添加  返回"
+
+#: core/ui/ui_tetra.c
+msgctxt "OOK_WHY_FOREIGN"
+msgid "Another firmware's codeplug: not saved"
+msgstr "其他固件的码表：未保存"
+
+#: core/ui/ui_tetra.c
+msgctxt "OOK_WHY_BUSY"
+msgid "Busy saving: try again"
+msgstr "正在保存：请重试"
+
+#: core/ui/ui_tetra.c
+msgctxt "OOK_ROW_EMPTY"
+msgid "(empty)"
+msgstr "(空)"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_HINT_MEMS"
+msgid "OK use or save  # edit"
+msgstr "OK 使用或保存  # 编辑"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_ROW_REPLACE"
+msgid "Save what is on now"
+msgstr "保存当前状态"
+
+#: core/ui/ui_tetra.c
+msgctxt "OOK_ROW_DELETE"
+msgid "Delete"
+msgstr "删除"
+
+#: core/ui/ui_tetra.c
+msgctxt "OOK_TOAST_DELETED"
+msgid "Deleted"
+msgstr "已删除"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TITLE_MEM"
+msgid "Memory"
+msgstr "存储"
+
+#: core/ui/ui_tetra.c
+msgctxt "OOK_HINT_EDIT"
+msgid "OK change  Back"
+msgstr "OK 更改  返回"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_ROW_SEARCH"
+msgid "Search now"
+msgstr "立即搜索"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_ROW_FROM_VFO"
+msgid "From the VFO"
+msgstr "从 VFO"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_LAST_CELL"
+msgid "Last cell"
+msgstr "最近的小区"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_VFO_FREQ"
+msgid "VFO freq."
+msgstr "VFO 频率"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_ROW_CELLS"
+msgid "List the networks"
+msgstr "列出网络"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_NONE"
+msgid "None"
+msgstr "无"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_ROW_SCAN_MEMS"
+msgid "Scan memories"
+msgstr "扫描存储"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_ROW_SCAN_BAND"
+msgid "Scan the band"
+msgstr "扫描频段"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_BAND"
+msgid "Band"
+msgstr "频段"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TOAST_NO_SEARCH"
+msgid "Nothing to search"
+msgstr "没有可搜索的内容"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TOAST_NO_MEMS"
+msgid "No direct mode memories"
+msgstr "没有直通模式存储"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TITLE"
+msgid "TETRA"
+msgstr "TETRA"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_HINT_SEARCH"
+msgid "OK select  Back"
+msgstr "OK 选择  返回"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_VOICE"
+msgid "Voice"
+msgstr "语音"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_NETWORK"
+msgid "Network"
+msgstr "网络"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_AREA"
+msgid "Area"
+msgstr "区域"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_CARRIER"
+msgid "Carrier"
+msgstr "载波"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_MAIN"
+msgid "Main"
+msgstr "主载波"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_LEVEL"
+msgid "Level"
+msgstr "电平"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_QUALITY"
+msgid "Quality"
+msgstr "质量"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_OFFSET"
+msgid "Offset"
+msgstr "偏移"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_AIR_ENC"
+msgid "Encryption"
+msgstr "加密"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_RELAY"
+msgid "Through"
+msgstr "经由"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_NEIGHBOR"
+msgid "Neighbor "
+msgstr "相邻 "
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_VOICE_READY"
+msgid "Ready"
+msgstr "就绪"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_NO_TABLES"
+msgid "No tables"
+msgstr "无语音表"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_OFFERED"
+msgid "Offered"
+msgstr "可用"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TITLE_INFO"
+msgid "TETRA info"
+msgstr "TETRA 信息"
+
 #: core/ui/ui_w2_styles.c
 msgctxt "W2_STYLE_EMER"
 msgid "EMER"
@@ -6633,11 +7143,6 @@ msgstr "电池 "
 msgctxt "W2_STYLE_PRESET"
 msgid "PRESET "
 msgstr "预设 "
-
-#: core/ui/ui_w2_styles.c
-msgctxt "WX_LOCKED"
-msgid "LOCKED"
-msgstr "已锁定"
 
 #: core/ui/ui_w2_styles.c
 msgctxt "WX_MONITORING"
@@ -6691,28 +7196,13 @@ msgstr "区域"
 
 #: core/ui/ui_w2_styles.c
 msgctxt "WX_TONE"
-msgid "Tone "
-msgstr "音调 "
+msgid "TONE"
+msgstr "音调"
 
 #: core/ui/ui_w2_styles.c
 msgctxt "WX_LAST"
-msgid "Last "
-msgstr "最近 "
-
-#: core/ui/ui_w2_styles.c
-msgctxt "WX_GPS_FIX"
-msgid "GPS fix"
-msgstr "GPS 已定位"
-
-#: core/ui/ui_w2_styles.c
-msgctxt "WX_GPS_SEARCHING"
-msgid "GPS searching"
-msgstr "GPS 搜索中"
-
-#: core/ui/ui_w2_styles.c
-msgctxt "WX_GPS_OFF"
-msgid "GPS off"
-msgstr "GPS 关"
+msgid "LAST"
+msgstr "最近"
 
 #: core/ui/ui_wiresx.c
 msgctxt "YSF_WX_READY"

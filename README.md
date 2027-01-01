@@ -14,6 +14,19 @@
 >
 > **New in cp38:**
 >
+> - **TETRA receive** (`CONFIG_TETRA`, [tetra](docs/spec/tetra.md)): TMO and DMO, receive only, experimental. Voice needs ETSI's
+>   speech tables, which the flasher adds from the archive you download: no image here has them. Encrypted calls stay silent.
+>   From M17Forge by way of lyra XE1POC. Tested with generated signals, not on air.
+> - **dPMR and AUTO receive** ([auto-receive](docs/spec/auto-receive.md)) and **Tools > Monitor Scan**, receive only, after
+>   lyra XE1POC.
+> - **Five-tone SelCall, CCIR tones** (`CONFIG_SELCALL`, [selcall](docs/spec/selcall.md)): individual and group calls on FM
+>   channels, experimental. Not checked against another maker's radio.
+> - **CTCSS tail** on FM channels: Off, 180°, 120° or 55 Hz. The speaker also shuts as soon as a receive tone goes.
+> - **Faster scan**: 20 ms a channel, after lyra XE1POC's fork, for zone, scan list and VFO scans. Fire tones are heard again
+>   during a scan.
+> - **Encrypted P25 trunked calls** (Phase I) play with your own keys, per channel or per system. Listen only while in use.
+> - **WaveX Home**: the time in the middle of the top bar, the battery percentage at the top, and the satellites in use, colored
+>   by GPS status.
 > - **P25 patches**: calls of a patch (supergroup) that includes your talkgroup are followed, Motorola and Harris on
 >   Phase I, Motorola on Phase II. After sm00Z's work on RadioFoundry. Tested with simulated signals.
 > - **D-STAR transmits true GMSK** (`CONFIG_DSTAR_TX_GMSK`), ported from lyra XE1POC's firmware: it went out with DMR's
@@ -27,6 +40,9 @@
 > - **Capacity Plus, listen only**: a single-site Motorola Capacity Plus system is followed from its rest channel. Set it up
 >   in the CPS (Systems > DMR Tier III Trunking > Motorola Capacity Plus). After W2WFP's radioworks, with fixes; tested
 >   with simulated signals, not on air.
+> - **Hytera XPT, listen only**: an XPT site is followed from its free repeater. Set it up in the CPS (Systems > DMR Tier III
+>   Trunking > Hytera XPT). Message layouts after trunk-recorder-pro and dsd-neo (GPL-3.0); tested with simulated signals,
+>   not on air.
 > - **Talkaround key**: a side key set to Talkaround (Settings > Keys) transmits on the repeater's output, direct, until
 >   you press it again or change channel; Home shows TA. Tested on the host, not on air.
 > - **ARC4 on P25** (`CONFIG_P25_ADP`): a stored P25 channel can use a 40-bit ARC4 (ADP) key from the CPS, to talk to older
@@ -37,8 +53,8 @@
 > - **APRS frequency from the CPS**: the first APRS configuration's frequency is used.
 > - **Dual watch after a trunked channel**: going to a P25 trunked channel no longer leaves dual watch refusing to start on
 >   DMR, FM and NXDN channels, and Up / Down and the first B pass over trunked channels.
-> - **Scan shows each channel**: Home names the channel the scan is on. Before, it kept the name of the channel you
->   started on, unless the codeplug asked otherwise. The CPS can still set the static display (Scan Lists > Every scan).
+> - **Scan shows that it is running**: Home shows the zone and SCANNING until the scan stops on a signal, then that channel.
+>   The CPS can have it show each channel, or the channel you started on (Scan Lists > Every scan).
 > - **Stopping a scan goes back to your channel**: while it was still searching, the radio used to stay on whatever channel
 >   the scan had got to. On a call it still stays there, and Stay here in the scan actions works as before.
 > - **AM is shown as AM** on every Home style and in dual watch.

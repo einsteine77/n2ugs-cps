@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // The codeplug settings area (docs/spec/codeplug-settings.md). Reads walk the flash a few bytes at a time (no sector
-// in RAM, and nothing of the area kept between calls); a write applies a batch of sets and removes to the sector in
+// in RAM; of the area only its header's facts are kept between calls, once it was checked whole); a write applies a batch of sets and removes to the sector in
 // the storage's shared buffer and rewrites it through the journal in one step, so a power cut leaves the old area or
 // the new one
 #include <string.h>
@@ -65,6 +65,16 @@ static bool walk_ok(const uint8_t *data, uint16_t len, uint16_t *count)
 	return true;
 }
 
+// The area the last whole check passed. Every lookup used to check all of it again, up to 4 KB of flash and its CRC,
+// and a scan makes several lookups per stop. While the header still names the same data and nothing was written since,
+// the header alone says it is that area. A write counts in codeplug_kv_serial(); a sector written for the CPS clears it
+static struct {
+	uint32_t addr, crc;
+	uint16_t len, count, hdr;
+	uint8_t serial;
+	bool ok;
+} checked;
+
 // The area in flash, checked (magic, version, bounds, CRC, every entry inside the data). On CODEPLUG_KV_VALID: where
 // the data starts, its length and its CRC. Under storage_lock
 static codeplug_kv_state_t check_flash(uint32_t *data, uint16_t *len, uint16_t *count, uint32_t *crc)
@@ -81,6 +91,13 @@ static codeplug_kv_state_t check_flash(uint32_t *data, uint16_t *len, uint16_t *
 		return s;
 	}
 	*data = a + hdr;
+	uint8_t serial = codeplug_kv_serial();
+	if (checked.ok && checked.addr == a && checked.crc == *crc && checked.len == *len && checked.hdr == hdr &&
+	    checked.serial == serial) {
+		*count = checked.count;
+		return CODEPLUG_KV_VALID;
+	}
+	checked.ok = false;
 	uint32_t c = 0, at = 0, entry = 0;
 	while (at < *len) {
 		uint32_t n = *len - at < sizeof(b) ? *len - at : sizeof(b);
@@ -101,7 +118,19 @@ static codeplug_kv_state_t check_flash(uint32_t *data, uint16_t *len, uint16_t *
 		entry += ENTRY_HDR + get16(&b[2]);
 		(*count)++;
 	}
+	checked.addr = a;
+	checked.crc = *crc;
+	checked.len = *len;
+	checked.count = *count;
+	checked.hdr = hdr;
+	checked.serial = serial;
+	checked.ok = true;
 	return CODEPLUG_KV_VALID;
+}
+
+void codeplug_kv_recheck(void)
+{
+	checked.ok = false;
 }
 
 codeplug_kv_state_t codeplug_kv_check(const uint8_t *sector)
@@ -259,7 +288,14 @@ bool codeplug_kv_keep(uint32_t addr, const uint8_t *sector)
 
 bool codeplug_kv_commit(uint32_t addr, const uint8_t *sector)
 {
-	return codeplug_kv_keep(addr, sector) || storage_sector_write(addr, sector);
+	if (codeplug_kv_keep(addr, sector)) {
+		return true;
+	}
+	storage_lock();
+	checked.ok = false;	// this sector's bytes may be anything: the next lookup checks them all
+	bool ok = storage_sector_write(addr, sector);
+	storage_unlock();
+	return ok;
 }
 
 // Whether an entry before the one at end has key k
@@ -412,6 +448,7 @@ bool codeplug_kv_write(const codeplug_kv_op_t *ops, uint8_t n)
 	storage_lock();
 	uint8_t *b = storage_buffer_acquire();
 	bool changed = false;
+	checked.ok = false;
 	bool ok = b != NULL && board.flash->read(a, b, STORAGE_SECTOR) && edit(b, ops, n, &changed) &&
 		  (!changed || storage_sector_write(a, b));
 	if (b != NULL) {
@@ -495,6 +532,7 @@ int codeplug_kv_rekey(uint16_t lo, uint16_t hi, uint16_t to)
 	storage_lock();
 	uint8_t *b = storage_buffer_acquire();
 	bool moved = false;
+	checked.ok = false;
 	bool ok = b != NULL && board.flash->read(a, b, STORAGE_SECTOR) && codeplug_kv_check(b) != CODEPLUG_KV_NEWER &&
 		  rekey(b, lo, hi, to, &moved) && (!moved || storage_sector_write(a, b));
 	if (b != NULL) {

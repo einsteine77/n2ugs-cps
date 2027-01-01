@@ -76,6 +76,7 @@ extern const ui_scr_def_t ui_aprs_frame_screen, ui_aprs_scope_screen, ui_aprs_so
 #endif
 extern const ui_scr_def_t ui_aprs_map_mode_screen, ui_aprs_map_screen;	// N2UGS (CONFIG_APRS_MAP, ui_aprs_map.c)
 extern const ui_scr_def_t ui_wiresx_screen;	// N2UGS (CONFIG_YSF, ui_wiresx.c)
+extern const ui_scr_def_t ui_selcall_screen;	// N2UGS (CONFIG_SELCALL, ui_selcall.c)
 #if CONFIG_POSITION
 extern const ui_scr_def_t ui_fixed_pos_screen;	// ui_position.c
 #endif
@@ -776,7 +777,7 @@ static const ui_scr_def_t contacts_screen = {
 
 // A page of text (About, a message): Up / Down and the knob scroll a line (the knob's forward = down, as in lists),
 // up to max (ui_draw_text_page's answer); BACK leaves
-static bool text_page_key(const input_event_t *ev, uint16_t *first, uint16_t max)
+bool text_page_key(const input_event_t *ev, uint16_t *first, uint16_t max)
 {
 	int dir = ev->action == ACT_NAV_UP ? -1 : ev->action == ACT_NAV_DOWN ? 1 :
 		ev->action == ACT_ENC_STEP ? (ev->value > 0 ? 1 : -1) : 0;
@@ -2659,9 +2660,10 @@ static const ui_scr_def_t chlist_screen = {
 // Without CONFIG_CHANNEL_EDIT the rows are read only and OK goes to the channel
 
 enum { CE_NAME, CE_NUMBER, CE_MODE, CE_CODE, CE_RATE, CE_DEST, CE_TRUNK, CE_FOLLOW_ALL, CE_URCALL, CE_RPT1, CE_RPT2,
-       CE_RX, CE_TX, CE_POWER, CE_RX_ONLY, CE_BW, CE_RX_TONE, CE_TX_TONE, CE_VOX,
+       CE_RX, CE_TX, CE_POWER, CE_RX_ONLY, CE_BW, CE_RX_TONE, CE_TX_TONE, CE_TAIL, CE_VOX,
        CE_BURST,
        CE_ANI, CE_ANI_SEND, CE_ANI_ID, CE_ANI_DECODE,	// an FM channel's signaling ID (MDC-1200): its type, when it is sent, the ID, decode
+       CE_SEL_MUTE,		// N2UGS: a SelCall channel's speaker shut until it is called
        CE_CC, CE_TS, CE_CONTACT, CE_LIST, CE_ID, CE_DMO, CE_BEEP, CE_ALIAS1, CE_ALIAS2, CE_TOT, CE_SCAN, CE_ECO,
        CE_DMR_PRIVACY, CE_DMR_KEY, CE_AES, CE_NXDN_SCRAMBLER,
        CE_ZONES, CE_GO, CE_SHARE, CE_SAVE, CE_SAVE_NEW, CE_COUNT, CE_NONE = 0xFF };
@@ -2779,11 +2781,13 @@ static bool tone_same(const subtone_t *a, const subtone_t *b)
 static const struct { uint8_t off, len, bit; } ced_fields[CE_ZONES] = {
 	[CE_NAME] = CE_FIELD(name), [CE_MODE] = CE_FIELD(mode), [CE_RX] = CE_FIELD(rx_hz), [CE_TX] = CE_FIELD(tx_hz),
 	[CE_POWER] = CE_FIELD(power), [CE_RX_ONLY] = CE_FIELD(rx_only), [CE_BW] = CE_FIELD(bw),
-	[CE_RX_TONE] = CE_FIELD(rx_tone), [CE_TX_TONE] = CE_FIELD(tx_tone), [CE_VOX] = CE_FIELD(vox),
+	[CE_RX_TONE] = CE_FIELD(rx_tone), [CE_TX_TONE] = CE_FIELD(tx_tone), [CE_TAIL] = CE_FIELD(ctcss_tail),
+	[CE_VOX] = CE_FIELD(vox),
 	[CE_BURST] = CE_FIELD(tone_burst),
 	[CE_ANI] = CE_FIELD(ani_type), [CE_ANI_ID] = CE_FIELD(ani_id),
 	[CE_ANI_SEND] = { offsetof(channel_t, ani_opts), 1, CODEPLUG_ANI_PRE | CODEPLUG_ANI_POST },
 	[CE_ANI_DECODE] = { offsetof(channel_t, ani_opts), 1, CODEPLUG_ANI_DECODE },
+	[CE_SEL_MUTE] = { offsetof(channel_t, ani_id), 1, CODEPLUG_DTMF_SELCALL },
 	[CE_DMR_PRIVACY] = CE_FIELD(dmr_privacy), [CE_DMR_KEY] = CE_FIELD(dmr_privacy_key),
 	[CE_CC] = CE_FIELD(color_code), [CE_TS] = CE_FIELD(timeslot), [CE_CONTACT] = CE_FIELD(contact),
 	[CE_LIST] = CE_FIELD(listen_list), [CE_ID] = CE_FIELD(dmr_id), [CE_DMO] = CE_FIELD(dmo),
@@ -3016,9 +3020,10 @@ static void ced_air_read(uint16_t number, const channel_t *ch)
 }
 
 #if CONFIG_CHANNEL_EDIT
-// The modes the Mode row steps through, in this order: FM, AM, DMR, P25, NXDN at 4800 and at 9600 bit/s, YSF Wide and
-// YSF Narrow, M17 and D-STAR
-enum { CM_FM, CM_AM, CM_DMR, CM_P25, CM_NXDN_4800, CM_NXDN_9600, CM_YSF_WIDE, CM_YSF_NARROW, CM_M17, CM_DSTAR,
+// The modes the Mode row steps through, in this order: FM, AM, DMR, P25, NXDN at 4800 and at 9600 bit/s, dPMR
+// (receive only), YSF Wide and YSF Narrow, M17, D-STAR, TETRA TMO, TETRA DMO and AUTO (the last three receive only)
+enum { CM_FM, CM_AM, CM_DMR, CM_P25, CM_NXDN_4800, CM_NXDN_9600, CM_DPMR, CM_YSF_WIDE, CM_YSF_NARROW, CM_M17, CM_DSTAR,
+       CM_TETRA_TMO, CM_TETRA_DMO, CM_AUTO,
        CM_COUNT,
        CM_OTHER = 0xFF };
 
@@ -3033,6 +3038,9 @@ static bool ced_cm_ok(uint8_t m, const channel_t *c)
 		return false;
 #endif
 	switch (m) {
+	case CM_TETRA_TMO:
+	case CM_TETRA_DMO: return CONFIG_TETRA && !listen && !board_nfm_rx_only(c->rx_hz);
+	case CM_AUTO: return CONFIG_MONITOR_SCAN && !listen;
 	case CM_FM: return CONFIG_FM;
 #if CONFIG_AM_RX
 	case CM_AM: return radio_am_capable() && !listen;
@@ -3046,6 +3054,8 @@ static bool ced_cm_ok(uint8_t m, const channel_t *c)
 #if CONFIG_NXDN
 	case CM_NXDN_4800:
 	case CM_NXDN_9600: return radio_nxdn_fits() && !listen;
+	// dPMR runs on the NXDN engine, receive only (radio_nxdn.c): where the air interface fits its receive mode
+	case CM_DPMR: return codeplug_kind_built(CODEPLUG_KIND_DPMR) && radio_dpmr_fits() && !listen;
 #endif
 #if CONFIG_YSF
 	case CM_YSF_WIDE:
@@ -3087,8 +3097,16 @@ static uint8_t ced_cm_now(const channel_t *c)
 		return CM_M17;
 	if (ced_is_dstar(c))
 		return CM_DSTAR;
+	if (c->kind == CODEPLUG_KIND_TETRA_TMO || c->mode == RADIO_MODE_TETRA_TMO)
+		return CM_TETRA_TMO;
+	if (c->kind == CODEPLUG_KIND_TETRA_DMO || c->mode == RADIO_MODE_TETRA_DMO)
+		return CM_TETRA_DMO;
+	if (c->kind == CODEPLUG_KIND_AUTO)
+		return CM_AUTO;
 	if (c->kind == CODEPLUG_KIND_AM)
 		return CM_AM;
+	if (c->kind == CODEPLUG_KIND_DPMR)
+		return CM_DPMR;
 	if (c->kind != CODEPLUG_KIND_NONE)
 		return CM_OTHER;
 	return c->mode == RADIO_MODE_DMR ? CM_DMR : CM_FM;
@@ -3166,9 +3184,25 @@ static void ced_cm_set(channel_t *c, uint8_t m)
 	c->kind = CODEPLUG_KIND_NONE;
 	c->system = CODEPLUG_SYSTEM_NONE;
 	switch (m) {
+	case CM_TETRA_TMO:
+	case CM_TETRA_DMO:
+		c->kind = m == CM_TETRA_DMO ? CODEPLUG_KIND_TETRA_DMO : CODEPLUG_KIND_TETRA_TMO;
+		c->mode = m == CM_TETRA_DMO ? RADIO_MODE_TETRA_DMO : RADIO_MODE_TETRA_TMO;
+		c->rx_only = true;
+		break;
+	case CM_AUTO:
+		c->kind = CODEPLUG_KIND_AUTO;
+		c->mode = RADIO_MODE_AUTO;
+		c->rx_only = true;
+		break;
 	case CM_AM:
 		c->kind = CODEPLUG_KIND_AM;	// receive only: the save makes the record so (am_save)
 		c->mode = RADIO_MODE_FM;
+		break;
+	case CM_DPMR:
+		c->kind = CODEPLUG_KIND_DPMR;	// receive only, a tag without a block, as AM's (rx_kind_save)
+		c->mode = RADIO_MODE_NXDN;
+		c->rx_only = true;
 		break;
 	case CM_DMR: c->mode = RADIO_MODE_DMR; break;
 	case CM_P25: c->mode = RADIO_MODE_P25; break;
@@ -3202,7 +3236,9 @@ static bool ced_drops_tag(void)
 	if (ced_orig.kind == CODEPLUG_KIND_NONE || ced_ch.kind == ced_orig.kind)
 		return false;
 	bool trunk = ced_orig.kind == CODEPLUG_KIND_DMR_TRUNK || ced_orig.kind == CODEPLUG_KIND_P25_TRUNK;
-	bool to_mode = ced_ch.kind == CODEPLUG_KIND_AM || ced_is_p25(&ced_ch) || ced_is_nxdn(&ced_ch) || ced_is_ysf(&ced_ch) ||
+	bool to_mode = ced_ch.kind == CODEPLUG_KIND_AM || ced_ch.kind == CODEPLUG_KIND_DPMR || ced_ch.kind == CODEPLUG_KIND_AUTO ||
+		       ced_ch.kind == CODEPLUG_KIND_TETRA_TMO || ced_ch.kind == CODEPLUG_KIND_TETRA_DMO ||
+		       ced_is_p25(&ced_ch) || ced_is_nxdn(&ced_ch) || ced_is_ysf(&ced_ch) ||
 		       ced_is_m17(&ced_ch) || ced_is_dstar(&ced_ch);
 	return trunk || !to_mode;
 }
@@ -3239,6 +3275,10 @@ static void ced_build(void)
 	bool dstar = ced_is_dstar(&ced_ch);
 	bool air = p25 || nxdn || ysf || m17 || dstar;
 	bool am = ced_ch.kind == CODEPLUG_KIND_AM;	// receive only AM (radio_am.h): no sub-audio, VOX or burst; its record is a DMR stand-in
+	bool dpmr = ced_ch.kind == CODEPLUG_KIND_DPMR;	// receive only dPMR: as AM's rows, and no FM width
+	bool automatic = ced_ch.kind == CODEPLUG_KIND_AUTO || ced_ch.kind == CODEPLUG_KIND_TETRA_TMO ||
+			 ced_ch.kind == CODEPLUG_KIND_TETRA_DMO || radio_mode_tetra(ced_ch.mode);	// AUTO, TETRA: the same rows
+	am = am || dpmr || automatic;
 	bool dmr = CONFIG_DMR && ced_ch.mode == RADIO_MODE_DMR && !listen && !air && !am;
 	bool edit = CONFIG_CHANNEL_EDIT;
 	bool fresh = false, changed = false, into = false;
@@ -3281,6 +3321,10 @@ static void ced_build(void)
 		     (r == CE_DMR_KEY && (ced_ch.dmr_privacy == CP_DMR_PRIV_DEFAULT || ced_ch.dmr_privacy == CP_DMR_PRIV_OFF))))
 			continue;
 		bool fm_only = r == CE_BW || r == CE_RX_TONE || r == CE_TX_TONE || r == CE_VOX || r == CE_BURST;
+		// How a CTCSS tone ends: with that tone alone, on a board that can
+		if (r == CE_TAIL && (!CONFIG_SUBTONE || ced_ch.mode != RADIO_MODE_FM || ced_ch.kind != CODEPLUG_KIND_NONE || listen ||
+				     ced_ch.tx_tone.type != TONE_CTCSS || (board.radio != NULL && board.radio->tx_ctcss_tail == NULL)))
+			continue;
 		bool dmr_only = r >= CE_CC && r <= CE_ALIAS2;
 		bool tone = r == CE_RX_TONE || r == CE_TX_TONE;
 		// P25, NXDN and YSF: no sub-audio tones or width; of the digital rows the talk target and unit ID, P25's
@@ -3298,15 +3342,19 @@ static void ced_build(void)
 		if (nfm && (r == CE_TX_TONE || r == CE_VOX || r == CE_BURST || r == CE_TX ||
 			    r == CE_RX_ONLY || r == CE_POWER || r == CE_TOT))
 			continue;
+		if ((dpmr || automatic) && r == CE_BW)
+			continue;
 		if (!air_row && ((fm_only && dmr) || (tone && listen && !nfm) || (dmr_only && !dmr) ||
 				 (am && (tone || r == CE_VOX || r == CE_BURST || r == CE_TX || r == CE_RX_ONLY || r == CE_POWER ||
 					 r == CE_TOT))))
 			continue;
-		if (r >= CE_ANI && r <= CE_ANI_DECODE &&
+		if (r >= CE_ANI && r <= CE_SEL_MUTE &&
 		    (!(CONFIG_MDC1200 || CONFIG_DTMF_PTTID) || ced_ch.mode != RADIO_MODE_FM ||
 		     ced_ch.kind != CODEPLUG_KIND_NONE || (r != CE_ANI && ced_ch.ani_type == CODEPLUG_ANI_NONE) ||
-		     (r == CE_ANI_ID && ced_ch.ani_type == CODEPLUG_ANI_DTMF)))
-			continue;	// N2UGS: a DTMF PTT ID sends the radio's ANI (Settings), no ID of its own
+		     (r == CE_ANI_ID && ced_ch.ani_type != CODEPLUG_ANI_MDC1200) ||
+		     (r == CE_ANI_SEND && ced_ch.ani_type == CODEPLUG_ANI_CCIR) ||
+		     (r == CE_SEL_MUTE && ced_ch.ani_type != CODEPLUG_ANI_CCIR)))
+			continue;	// N2UGS: a DTMF PTT ID sends the radio's ANI (Settings), no ID of its own; SelCall none
 		if (r == CE_MODE && !ced_mode_row())
 			continue;
 		// The radio core skips the burst on a board with no TX tone, so no row for it there (a host board
@@ -3529,10 +3577,11 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
 		TRX(CHAN_LABEL_URCALL, "URCALL"), TRX(CHAN_LABEL_RPT1, "RPT1"), TRX(CHAN_LABEL_RPT2, "RPT2"),
 		TRX(CHAN_LABEL_RX, "RX"), TRX(CHAN_LABEL_TX, "TX"), TRN(LABEL_POWER, "Power"),
 		TRN(WORD_RX_ONLY, "RX only"), TRN(CHAN_LABEL_BANDWIDTH, "Bandwidth"),
-		TRN(CHAN_LABEL_RX_TONE, "RX CTCSS/DCS"), TRN(CHAN_LABEL_TX_TONE, "TX CTCSS/DCS"), TRX(WORD_VOX, "VOX"),
+		TRN(CHAN_LABEL_RX_TONE, "RX CTCSS/DCS"), TRN(CHAN_LABEL_TX_TONE, "TX CTCSS/DCS"),
+		TRN(CHAN_LABEL_CTCSS_TAIL, "CTCSS tail"), TRX(WORD_VOX, "VOX"),
 		TRN(WORD_TONE_BURST, "Tone burst"),
 		TRN(CHAN_LABEL_ID_TYPE, "ID type"), TRN(CHAN_LABEL_SEND_ID, "Send ID"), TRN(CHAN_LABEL_OWN_ID, "Own ID"),
-		TRN(CHAN_LABEL_DECODE_IDS, "Decode IDs"),
+		TRN(CHAN_LABEL_DECODE_IDS, "Decode IDs"), TRN(CHAN_LABEL_SELCALL_MUTE, "Mute until called"),
 		TRN(CHAN_LABEL_COLOR_CODE, "Color code"),
 		TRN(LABEL_TIMESLOT, "Timeslot"), TRN(CHAN_LABEL_TX_CONTACT, "TX contact"),
 		TRN(CHAN_LABEL_RX_GROUP_LIST, "RX group list"), TRN(CHAN_LABEL_OWN_ID, "Own ID"),
@@ -3601,6 +3650,10 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
 	}
 #endif
 	case CE_MODE:
+		if (radio_mode_tetra(ch->mode)) {
+			sb_str(&b, ui_mode_name(ch->mode));
+			break;
+		}
 		// What the radio does with it: a listen band is AM or FM whatever the channel says
 		if (ced_is_p25(ch))
 			sb_str(&b, "P25");
@@ -3759,6 +3812,10 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
 		sb_tone(&b, t);
 		break;
 	}
+	case CE_TAIL:
+		sb_str(&b, ch->ctcss_tail == CTCSS_TAIL_180 ? "180\xB0" : ch->ctcss_tail == CTCSS_TAIL_120 ? "120\xB0" :
+			   ch->ctcss_tail == CTCSS_TAIL_55HZ ? "55 Hz" : TR(VALUE_OFF, "Off"));
+		break;
 	case CE_VOX:
 		sb_onoff(&b, ch->vox);
 		break;
@@ -3767,7 +3824,8 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
 		break;
 	case CE_ANI:
 		sb_str(&b, ch->ani_type == CODEPLUG_ANI_MDC1200 ? "MDC-1200" :
-			   ch->ani_type == CODEPLUG_ANI_DTMF ? "DTMF" : TR(VALUE_OFF, "Off"));
+			   ch->ani_type == CODEPLUG_ANI_DTMF ? "DTMF" :
+			   ch->ani_type == CODEPLUG_ANI_CCIR ? "SelCall" : TR(VALUE_OFF, "Off"));
 		break;
 	case CE_ANI_SEND: {
 		static const tr_id_t when[4] = { TRN(VALUE_OFF, "Off"), TRN(VALUE_AT_START, "At start"), TRN(VALUE_AT_END, "At end"),
@@ -3786,6 +3844,9 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
 		break;
 	case CE_ANI_DECODE:
 		sb_onoff(&b, (ch->ani_opts & CODEPLUG_ANI_DECODE) != 0);
+		break;
+	case CE_SEL_MUTE:
+		sb_onoff(&b, (ch->ani_id & CODEPLUG_DTMF_SELCALL) != 0);
 		break;
 	case CE_CC:
 		sb_u32(&b, editing ? (uint32_t)ced_val_or(ch->color_code) : ch->color_code, 1);
@@ -4331,6 +4392,7 @@ static void ced_commit(void)
 			ced_len = 0;
 		}
 		*(ced_edit == CE_RX_TONE ? &c->rx_tone : &c->tx_tone) = ced_tone;
+		ced_build();	// the CTCSS tail's row comes and goes with the TX tone
 		break;
 	default:
 		break;
@@ -4481,21 +4543,26 @@ static void chinfo_select(uint16_t i, bool hold)
 		ced_tone = r == CE_RX_TONE ? c->rx_tone : c->tx_tone;
 		ced_len = 0;
 		break;
+	case CE_TAIL: c->ctcss_tail = (uint8_t)((c->ctcss_tail + 1u) % CTCSS_TAIL_COUNT); break;
 	case CE_VOX: c->vox = !c->vox; break;
 	case CE_BURST: c->tone_burst = !c->tone_burst; break;
-	case CE_ANI: {		// none, MDC-1200, DTMF (N2UGS): the rows for when and which ID come and go with it
+	case CE_ANI: {		// none, MDC-1200, DTMF, SelCall (N2UGS): the rows for when and which ID come and go with it
 		uint8_t t = c->ani_type;
 		do {
 			t = (uint8_t)((t + 1u) % CODEPLUG_ANI_TYPES);
-		} while ((t == CODEPLUG_ANI_MDC1200 && !CONFIG_MDC1200) || (t == CODEPLUG_ANI_DTMF && !CONFIG_DTMF_PTTID));
-		if (t == CODEPLUG_ANI_DTMF || c->ani_type == CODEPLUG_ANI_DTMF)
-			c->ani_id = 0;	// a DTMF channel's ID bytes are its flags, an MDC unit ID isn't one
+		} while ((t == CODEPLUG_ANI_MDC1200 && !CONFIG_MDC1200) || (t == CODEPLUG_ANI_DTMF && !CONFIG_DTMF_PTTID) ||
+			 (t == CODEPLUG_ANI_CCIR && !CONFIG_SELCALL));
+		if (t >= CODEPLUG_ANI_DTMF || c->ani_type >= CODEPLUG_ANI_DTMF)
+			c->ani_id = 0;	// a DTMF or SelCall channel's ID bytes are its flags, an MDC unit ID isn't one
+		if (t == CODEPLUG_ANI_CCIR)
+			c->ani_opts = CODEPLUG_ANI_DECODE;	// it has no PTT ID; the calls heard are shown
 		c->ani_type = t;
 		codeplug_dtmf_sync(c);
 		ced_build();
 		break;
 	}
 	case CE_ANI_DECODE: c->ani_opts ^= CODEPLUG_ANI_DECODE; codeplug_dtmf_sync(c); break;
+	case CE_SEL_MUTE: c->ani_id ^= CODEPLUG_DTMF_SELCALL; codeplug_dtmf_sync(c); break;
 	case CE_ANI_SEND: {	// off, at the start, at the end, both; the decode option stays
 		uint8_t when = (uint8_t)((c->ani_opts + 1u) & (CODEPLUG_ANI_PRE | CODEPLUG_ANI_POST));
 		c->ani_opts = (uint8_t)((c->ani_opts & ~(CODEPLUG_ANI_PRE | CODEPLUG_ANI_POST)) | when);
@@ -5731,6 +5798,9 @@ enum {
 #if CONFIG_DTMF_PTTID
 	MY_ANI,		// N2UGS: the DTMF ANI the CPS set (read only here)
 #endif
+#if CONFIG_SELCALL
+	MY_SELCALL,	// N2UGS: the five-tone SelCall ID and its settings (ui_selcall.c)
+#endif
 #if CONFIG_M17_META_TEXT && (CONFIG_DMR_SMS || CONFIG_APRS_AFSK)
 	MY_M17_TEXT,	// N2UGS: the status text sent with M17 voice
 #endif
@@ -5798,6 +5868,15 @@ static void dmr_id_item(uint16_t i, ui_item_t *it)
 		char t[53];
 		ui_svc_m17_status_get(t);
 		sb_str(&b, t[0] != '\0' ? t : TR(VALUE_NONE, "None"));
+		return;
+	}
+#endif
+#if CONFIG_SELCALL
+	if (i == MY_SELCALL) {
+		str_copy(it->label, sizeof it->label, "SelCall");
+		ccir_cfg_t c;
+		ui_svc_selcall_get(&c);
+		sb_str(&b, c.id[0] != '\0' ? c.id : TR(VALUE_NOT_SET, "Not set"));
 		return;
 	}
 #endif
@@ -5924,6 +6003,12 @@ static void dmr_id_select(uint16_t i, bool hold)
 		ui_push(SCR_SPLASH_PREVIEW, 0);
 		return;
 	}
+#if CONFIG_SELCALL
+	if (i == MY_SELCALL) {
+		ui_push(SCR_SELCALL, 0);
+		return;
+	}
+#endif
 #if CONFIG_DTMF_PTTID
 	if (i == MY_ANI) {
 		ui_toast(TR(MYID_TOAST_ANI_IN_CPS, "Set the ANI in the CPS"));
@@ -7464,7 +7549,7 @@ static bool mixed_rx_start(void)
 // user guide) is the same everywhere. Numbers 3, 4 and 5 are reserved in this firmware.
 enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, T_BATTERY, T_ZONE_OFFER,
        T_ZONE_SCAN, T_RX_EXT, T_VFO_SCAN_LOW, T_VFO_SCAN_HIGH, T_TONE_SCAN, T_RSSI_GRAPH, T_MONITOR_SCAN, T_CW,
-       T_APRS_MAP, T_COUNT };	// N2UGS: APRS Map last, every other tool keeps its number
+       T_APRS_MAP, T_TETRA, T_COUNT };	// N2UGS: APRS Map and TETRA last, every other tool keeps its number
 
 // Defined with the generic settings groups below; appended to Tools so every existing tool keeps its number
 #if CONFIG_SCAN && CONFIG_UI_SETTINGS
@@ -7497,6 +7582,8 @@ static bool tool_shown(uint16_t i)
 		return CONFIG_APRS_MAP;
 	if (i == T_TONE_SCAN)
 		return CONFIG_TONE_SCAN && board.radio != NULL && board.radio->rx_tone_test != NULL;
+	if (i == T_TETRA)
+		return CONFIG_TETRA;
 #if CONFIG_ZONE_SHARE
 	if (i == T_ZONE_OFFER)
 		return offer_waiting();	// 0 on the keypad: only while another radio's zone waits
@@ -7565,6 +7652,9 @@ static void tools_item(uint16_t row, ui_item_t *it)
 #endif
 #if CONFIG_APRS_MAP
 		[T_APRS_MAP] = TRN(APRS_MAP_TITLE_MAP, "APRS Map"),
+#endif
+#if CONFIG_TETRA
+		[T_TETRA] = TRX(WORD_TETRA, "TETRA"),
 #endif
 	};
 	uint16_t i = tools_row(row);
@@ -7744,6 +7834,9 @@ static void tools_select(uint16_t row, bool hold)
 	case T_BATTERY: ui_push(SCR_INFO, INFO_BATTERY); break;
 	case T_DIAG: ui_push(SCR_DIAG, 0); break;
 	case T_ROAM: ui_push(SCR_ROAM, 0); break;
+#if CONFIG_TETRA
+	case T_TETRA: ui_tetra_open(); break;
+#endif
 	case T_APRS: ui_push(SCR_APRS, 0); break;
 #if CONFIG_APRS_MAP
 	case T_APRS_MAP: ui_push(SCR_APRS_MAP_MODE, 0); break;
@@ -7762,7 +7855,7 @@ static const ui_scr_def_t tools_screen = {
 #if CONFIG_MONITOR_SCAN
 enum { MS_START, MS_BAND, MS_LO, MS_HI, MS_STEP, MS_RSSI, MS_FILTER, MS_CONFIG_COUNT };
 enum { MS_PAUSE, MS_SKIP, MS_SAVE, MS_STOP, MS_FREQ, MS_SIGNAL, MS_MODE, MS_CC, MS_TS, MS_TG, MS_ID,
-       MS_SOURCE, MS_ACTIVE_COUNT };
+       MS_SOURCE, MS_VOICE, MS_NET, MS_SYS, MS_SITE, MS_UNMAPPED, MS_SRC_ID, MS_ACTIVE_COUNT };
 static const uint32_t monitor_steps[] = { 6250, 12500, 25000, 50000, 100000 };
 static uint32_t monitor_lo, monitor_hi;
 static uint8_t monitor_band, monitor_step = 1, monitor_filter, monitor_edit, monitor_length;
@@ -7803,11 +7896,14 @@ static bool monitor_active(void)
 	return m->state != MC_OFF || m->restore_fault;
 }
 
-static const char *monitor_mode(uint8_t mode)
+static const char *monitor_mode(const radio_monitor_view_t *m)
 {
-	switch (mode) {
+	switch (m->mode) {
 	case MC_FM: return "FM?";
-	case MC_DMR: return "DMR";
+	case MC_DMR:
+		if (m->dmr_control == MONITOR_DMR_TSCC) return "DMR Tier III";
+		if (m->dmr_control == MONITOR_DMR_CONTROL) return "DMR Ctrl";
+		return "DMR";
 	case MC_P25: return "P25 P1";
 	case MC_NXDN48: return "NXDN48";
 	case MC_NXDN96: return "NXDN96";
@@ -7855,7 +7951,7 @@ static const char *monitor_body(void)
 
 static uint16_t monitor_count(void)
 {
-	return monitor_active() ? MS_ACTIVE_COUNT : MS_CONFIG_COUNT;
+	return monitor_active() ? (ui_view()->monitor_scan.auto_digital ? MS_ACTIVE_COUNT : MS_VOICE) : MS_CONFIG_COUNT;
 }
 
 static void monitor_config_item(uint16_t i, ui_item_t *it)
@@ -7924,6 +8020,12 @@ static void monitor_item(uint16_t i, ui_item_t *it)
 			it->flags |= UI_ITEM_DIM;
 		break;
 	case MS_STOP: label = TR(MSCAN_STOP, "Stop sweep"); break;
+	case MS_VOICE: label = "Voice frequency"; if (m->voice_hz) sb_freq(&b, m->voice_hz); break;
+	case MS_NET: label = "Network"; if (m->network != UINT32_MAX) sb_hex(&b, m->network, 6); break;
+	case MS_SYS: label = "System"; if (m->system_id != UINT16_MAX) sb_hex(&b, m->system_id, 4); break;
+	case MS_SITE: label = "Site"; if (m->site != UINT16_MAX) sb_hex(&b, m->site, 4); break;
+	case MS_UNMAPPED: label = "Missing channel"; if (m->missing != UINT16_MAX) sb_u32(&b, m->missing, 1); break;
+	case MS_SRC_ID: label = "Source ID"; if (m->source_id) sb_u32(&b, m->source_id, 1); break;
 	case MS_FREQ:
 		label = TR(APRS_LABEL_FREQUENCY, "Frequency");
 		sb_freq(&b, m->hz);
@@ -7937,7 +8039,7 @@ static void monitor_item(uint16_t i, ui_item_t *it)
 		break;
 	case MS_MODE:
 		label = TR(LABEL_MODE, "Mode");
-		sb_str(&b, monitor_mode(m->mode));
+		sb_str(&b, monitor_mode(m));
 		break;
 	case MS_CC:
 		label = "CC";
@@ -7981,6 +8083,10 @@ static bool monitor_post_saved(uint16_t slot, const radio_monitor_view_t *m, cha
 #if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF || CONFIG_DSTAR
 	ui_air_conv_t air = {0};
 #endif
+	if (m->auto_digital) {
+		ch->kind = CODEPLUG_KIND_AUTO;
+		return ui_svc_write_channel(slot, ch, 0);
+	}
 	switch (m->mode) {
 	case MC_UNKNOWN:
 	case MC_CW:
@@ -8186,14 +8292,15 @@ static const char *monitor_title(void)
 	sb_freq(&b, m->hz);
 	if (m->state == MC_HELD && m->mode != MC_UNKNOWN) {
 		sb_chr(&b, ' ');
-		sb_str(&b, monitor_mode(m->mode));
+		sb_str(&b, monitor_mode(m));
 	}
 	return title;
 }
 
 static void monitor_leave(void)
 {
-	radio_req_monitor_scan(RADIO_MONITOR_STOP);
+	if (!ui_view()->monitor_scan.auto_digital)
+		radio_req_monitor_scan(RADIO_MONITOR_STOP);
 	monitor_edit = 0;
 }
 
@@ -8769,8 +8876,9 @@ static const tr_id_t n_ptype[] = { TRN(VALUE_OFF, "Off"), TRX(VALUE_MOTOROLA, "M
 #define LIST(nm, syn_, sid, v, nms) { nm, syn_, ST_LIST, sid, sizeof v / sizeof v[0], { .values = v, .names = nms } }
 #define ACTION(nm, syn_, a) { nm, syn_, ST_ACTION, a, 0, { { 0, 0, 0, NULL } } }
 
-static const int16_t v_zone_scan_dwell[] = { 25, 50, 75, 100, 150, 250, 500 };
-static const tr_id_t n_zone_scan_dwell[] = { TRX(ZONE_SCAN_VALUE_25_MS, "25 ms"), TRX(ZONE_SCAN_VALUE_50_MS, "50 ms"),
+static const int16_t v_zone_scan_dwell[] = { RADIO_ZONE_SCAN_FAST_MS, 25, 50, 75, 100, 150, 250, 500 };
+static const tr_id_t n_zone_scan_dwell[] = { TRX(ZONE_SCAN_VALUE_20_MS, "20 ms"),
+	TRX(ZONE_SCAN_VALUE_25_MS, "25 ms"), TRX(ZONE_SCAN_VALUE_50_MS, "50 ms"),
 	TRX(ZONE_SCAN_VALUE_75_MS, "75 ms"),
 	TRX(ZONE_SCAN_VALUE_100_MS, "100 ms"), TRX(ZONE_SCAN_VALUE_150_MS, "150 ms"),
 	TRX(ZONE_SCAN_VALUE_250_MS, "250 ms"), TRX(ZONE_SCAN_VALUE_500_MS, "500 ms") };
@@ -10226,7 +10334,18 @@ static const ui_scr_def_t cpf_screen = {
 	.count = cpf_count, .item = cpf_item, .select = cpf_select, .body = cpf_body,
 };
 
+#if CONFIG_TETRA
+extern const ui_scr_def_t ui_tetra_screen, ui_tetra_groups_screen, ui_tetra_voice_screen,
+	ui_tetra_info_screen, ui_tetra_search_screen, ui_tetra_mems_screen, ui_tetra_mem_screen;	// ui_tetra.c
+#endif
+
 const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+#if CONFIG_TETRA
+	[SCR_TETRA] = &ui_tetra_screen, [SCR_TETRA_GROUPS] = &ui_tetra_groups_screen,
+	[SCR_TETRA_VOICE] = &ui_tetra_voice_screen, [SCR_TETRA_INFO] = &ui_tetra_info_screen,
+	[SCR_TETRA_SEARCH] = &ui_tetra_search_screen, [SCR_TETRA_MEMS] = &ui_tetra_mems_screen,
+	[SCR_TETRA_MEM] = &ui_tetra_mem_screen,
+#endif
 	[SCR_HOME] = &home_screen, [SCR_QUICK] = &quick_screen, [SCR_HUB] = &hub_screen,
 	[SCR_FIND] = &ui_find_screen,
 #if CONFIG_DMR
@@ -10240,6 +10359,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 	[SCR_PICKER] = &picker_screen, [SCR_INFO] = &info_screen, [SCR_CONFIRM] = &confirm_screen,
 #if CONFIG_APRS_MAP
 	[SCR_APRS_MAP_MODE] = &ui_aprs_map_mode_screen, [SCR_APRS_MAP] = &ui_aprs_map_screen,
+#endif
+#if CONFIG_SELCALL
+	[SCR_SELCALL] = &ui_selcall_screen,
 #endif
 #if CONFIG_YSF
 	[SCR_YSF_WX] = &ui_wiresx_screen,

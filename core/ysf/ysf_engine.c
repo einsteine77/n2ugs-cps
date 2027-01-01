@@ -519,6 +519,26 @@ static void tx_fill(void *ctx)
 	}
 }
 
+// N2UGS: who talks, as every commercial radio says it (docs/spec/ysf.md 5.1): our radio ID last in the remarks and, in a
+// call to everyone, in the destination ("*****" and the ID, CM 1). A WIRES-X node didn't answer a
+// request without it; voice without it was repeated but didn't reach the room (a user's report, December 2026)
+static void name_radio(ysf_tx_config *c)
+{
+	uint8_t id[YSF_WX_RADIO_ID];
+
+	if (!memcmp(c->src, "          ", YSF_CALLSIGN_LEN) || !c->src[0])
+		return;		// no callsign: no ID either
+	ysf_wx_radio_id((const uint8_t *)c->src, id);
+	if (!memcmp(c->rem4, "     ", sizeof id))
+		memcpy(c->rem4, id, sizeof id);
+	if (c->cm == YSF_CM_GROUP &&
+	    (!memcmp(c->dest, "ALL       ", YSF_CALLSIGN_LEN) || !memcmp(c->dest, "          ", YSF_CALLSIGN_LEN))) {
+		c->cm = YSF_CM_RADIO_ID;
+		memset(c->dest, '*', YSF_WX_RADIO_ID);
+		memcpy(c->dest + YSF_WX_RADIO_ID, id, sizeof id);
+	}
+}
+
 static const air_session_ops_t ops = { .tx_fill = tx_fill };	// tx_done, rx_chunk: none
 
 // The sequence builder's config follows the engine's: CS announces all three
@@ -544,6 +564,8 @@ static void refresh_txcfg(ysf_engine_t *e)
 	memcpy(e->txcfg.rem2, e->cfg.rem2, YSF_CALLSIGN_LEN);
 	memcpy(e->txcfg.rem3, e->cfg.rem3, YSF_CALLSIGN_LEN);
 	memcpy(e->txcfg.rem4, e->cfg.rem4, YSF_CALLSIGN_LEN);
+	e->txcfg.dn_info = true;
+	name_radio(&e->txcfg);
 }
 
 bool ysf_engine_begin(ysf_engine_t *e, const hal_air_t *air, const ysf_engine_cfg_t *cfg,

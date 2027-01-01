@@ -217,6 +217,53 @@ void p25_iden_encode(const p25_iden_t *i, uint8_t out[P25_CP_IDEN_LEN])
 	out[17] = i->type == P25_IDEN_TDMA ? i->slots : 0u;
 }
 
+static void p25_trunk_entries(uint8_t system, p25_trunk_cfg_t *out)
+{
+	uint8_t b[24 + CODEPLUG_SYS_HDR];
+	codeplug_sys_entry_t e;
+	int at = -1;
+	while (out->ctl_count < P25_CP_CTL_MAX &&
+	       codeplug_sys_entry_next(&at, system, CODEPLUG_ENTRY_CHANNEL, &e, b, 24) >= 0) {
+		if ((e.flags & CODEPLUG_ENTRY_CONTROL) != 0) {
+			out->ctl_site[out->ctl_count] = e.group;
+			p25_ctl_decode(b, e.len, &out->ctl[out->ctl_count++]);
+		}
+	}
+	at = -1;
+	while (codeplug_sys_entry_next(&at, system, CODEPLUG_ENTRY_PLAN, &e, b, 24) >= 0) {
+		if (e.group < P25_CP_IDEN_MAX && (out->iden_set & (1u << e.group)) == 0) {
+			out->iden_set |= (uint16_t)(1u << e.group);
+			p25_iden_decode(b, e.len, &out->iden[e.group]);
+		}
+	}
+}
+
+void p25_trunk_discover(uint32_t hz, p25_trunk_cfg_t *out)
+{
+	for (uint8_t n = 0; n < CODEPLUG_SYSTEMS_RUN; n++) {
+		uint8_t b[24 + CODEPLUG_SYS_HDR];
+		codeplug_system_t sys;
+		memset(out, 0, sizeof *out);
+		if (codeplug_system(n, &sys, b, 24) < 0 || sys.type != CODEPLUG_SYSTYPE_P25_TRUNK)
+			continue;
+		p25_trunk_entries(n, out);
+		for (unsigned i = 0; i < out->ctl_count; ++i) {
+			if (out->ctl[i].rx_hz == hz) {
+				p25_ctl_t first = out->ctl[0];
+				out->ctl[0] = out->ctl[i];
+				out->ctl[i] = first;
+				goto listen;
+			}
+		}
+	}
+	memset(out, 0, sizeof *out);
+	out->ctl_count = 1;
+	out->ctl[0].rx_hz = hz;
+listen:
+	out->listen_only = out->follow_all = true;
+	out->sys.cc_nac = P25_NAC_ANY;
+}
+
 bool p25_trunk_load(uint16_t number, const channel_t *ch, p25_trunk_cfg_t *out)
 {
 	uint8_t b[24 + CODEPLUG_SYS_HDR];
@@ -234,30 +281,20 @@ bool p25_trunk_load(uint16_t number, const channel_t *ch, p25_trunk_cfg_t *out)
 	out->listen_only = (sy.flags & CODEPLUG_SYS_TX) == 0;
 	out->unit_id = unit_id(ch, sy.own_id);
 
-	codeplug_sys_entry_t e;
-	int at = -1;
-	while (out->ctl_count < P25_CP_CTL_MAX &&
-	       codeplug_sys_entry_next(&at, ch->system, CODEPLUG_ENTRY_CHANNEL, &e, b, 24) >= 0) {
-		if ((e.flags & CODEPLUG_ENTRY_CONTROL) != 0) {
-			out->ctl_site[out->ctl_count] = e.group;
-			p25_ctl_decode(b, e.len, &out->ctl[out->ctl_count++]);
-		}
-	}
-	at = -1;
-	while (codeplug_sys_entry_next(&at, ch->system, CODEPLUG_ENTRY_PLAN, &e, b, 24) >= 0) {
-		if (e.group < P25_CP_IDEN_MAX && (out->iden_set & (1u << e.group)) == 0) {
-			out->iden_set |= (uint16_t)(1u << e.group);
-			p25_iden_decode(b, e.len, &out->iden[e.group]);
-		}
-	}
+	p25_trunk_entries(ch->system, out);
 
 	uint32_t tg;
 	bool unit;
 	talk_target(ch, &tg, &unit);
 	out->talk_group = unit ? (uint16_t)P25_CP_TG_DEFAULT : (uint16_t)tg;
-	uint8_t p[1 + CODEPLUG_TAG_HEAD_MAX];
-	int n = codeplug_tag_params(number, ch, p, 1);
+	uint8_t p[P25_TCH_LEN + CODEPLUG_TAG_HEAD_MAX];
+	int n = codeplug_tag_params(number, ch, p, P25_TCH_LEN);
 	out->follow_all = n >= 1 && (p[0] & P25_TCH_FOLLOW_ALL) != 0;
+	if (n >= 1 && (p[0] & P25_TCH_KEY) != 0) {
+		out->key_alg = (p[0] & P25_TCH_KEY_ADP) != 0 ? P25_CP_ALG_ADP :
+			       (p[0] & P25_TCH_KEY_DES) != 0 ? P25_CP_ALG_DES : P25_CP_ALG_AES;
+		out->key_id = rd16(p, n, 1);
+	}
 	if ((t.flags & P25_TAG_NO_FALLBACK) == 0) {
 		bool own = (t.flags & CODEPLUG_TAG_FALLBACK) != 0;
 		uint16_t fb = own ? t.fb_chan : sy.fb_chan;

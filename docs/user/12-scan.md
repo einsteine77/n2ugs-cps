@@ -12,12 +12,20 @@ Which radios have scan and dual watch verified is in the [Radio reference](23-ra
 | A side key set to **Scan** (Settings > Keys) | The same key again |
 
 On a channel the radio scans the current zone ("Scanning this zone"). In the VFO it sweeps the band the VFO frequency
-is in ("Scanning the band"). The status line shows SCAN, and the channel name changes as the scan moves.
-For more room for the name on Home, set **Settings > Display > Scan channel number** to **Off**.
+is in ("Scanning the band"). The status line shows SCAN. During a zone scan Home shows the zone name and **SCANNING**
+until the scan stops for a signal; then it shows that channel. In the WaveX style a moving wave runs under SCANNING. It
+shows that the scan is running, not signal strength. The bottom card keeps the last caller under a small **LAST**, and a
+long name scrolls for as long as the scan searches. For more room for the channel's name, set **Settings > Display > Scan channel number** to **Off**.
 The number comes back when you stop the zone scan.
 
-To keep the name of the channel you started on until the scan stops for a signal, set **Scan display** to
-**Static** in the Codeplug Editor (**Scan Lists > Every scan**). Up to cp37 this was how a scan looked unless the codeplug said otherwise.
+**Scan display** in the Codeplug Editor (**Scan Lists > Every scan**) changes what Home shows while the scan searches:
+
+| Scan display | Home while searching |
+|---|---|
+| **Zone name and SCANNING** (the default) | The zone and SCANNING |
+| **Show each channel** | The channel the radio is on. A fast scan checks more channels than the screen can draw, so some names are skipped; no channel is |
+| **Static** | The channel you started on, as up to cp37 |
+
 On a P25 trunked channel the scan covers the system's talkgroups, so the channel name stays.
 
 For a narrower VFO scan, tune the lower frequency and press **OK** on **Tools > Scan low**. Tune the upper frequency
@@ -34,8 +42,13 @@ If dual watch is running, starting a scan stops it. The radio stays on the selec
 
 - The scan visits the zone's channels in order, from the one it started on. It skips empty positions and channels
   the codeplug marks to skip. FM, DMR, P25 and NXDN channels can be mixed. P25 trunked channels are skipped.
-- **Tools > Zone scan speed** sets the wait on empty channels from 25 to 500 ms. At the fastest setting, empty
-  DMR channels take 50 ms in zone or VFO scans. If the readings are inconclusive the radio listens for 75 ms.
+- **Tools > Zone scan speed** sets the wait on empty channels from 20 to 500 ms. **20 ms** is the fastest and the
+  default: the radio leaves a channel once it has read it quiet twice. Empty DMR channels take 50 ms at the fast
+  settings. If the readings are inconclusive the radio listens for 75 ms. If the scan passes weak stations, choose
+  50 ms or slower. A VFO scan also uses the 20 ms method while this is set to **20 ms**. At any slower setting it takes
+  25 ms a step. A channel that listens for fire tones always gets at least 25 ms.
+- A scan list with its own **Dwell** in the Codeplug Editor uses that instead. Leave Dwell empty for the radio's speed.
+  Up to cp37 the editor gave each new list 250 ms, which is about ten times slower: the editor offers to clear it.
   An FM channel stops the scan when the squelch opens, with the
   channel's tone if it needs one. DMR, P25 and NXDN channels stop it when the radio plays a call. On a signal
   the radio can listen up to 1.5 s for a call it would play. It advances as soon as it identifies a call it would skip.

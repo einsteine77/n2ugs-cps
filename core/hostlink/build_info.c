@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // What this build is, for VERSION in either listener (see build_info.h)
 #include "config.h"
 #include "hostlink/build_info.h"
@@ -52,6 +53,9 @@ const char *build_start_now(void) { return lang_code(lang_find(0)); }
 #endif
 
 static const char features[] =
+#if CONFIG_TETRA
+	"TETRA,"
+#endif
 #if CONFIG_FM
 	"FM,"
 #endif
@@ -203,7 +207,7 @@ static const char features[] =
 	"SCAN,"
 #endif
 #if CONFIG_MONITOR_SCAN
-	"MONITOR_SCAN,"
+	"MONITOR_SCAN,AUTO_DIGITAL,"
 #endif
 #if CONFIG_CW
 	"CW,"
@@ -243,7 +247,7 @@ static const char features[] =
 // P25, NXDN and YSF run where the board's air interface carries them: the Codeplug Editor offers their channels only there
 const char *build_modes_now(void)
 {
-	static char modes[80];
+	static char modes[144];
 	modes[0] = '\0';
 #if CONFIG_P25
 	if (radio_p25_fits())
@@ -255,6 +259,8 @@ const char *build_modes_now(void)
 #if CONFIG_NXDN_SCRAMBLER
 		strcat(modes, "NXDN_SCRAMBLER,");
 #endif
+		if (radio_dpmr_fits())
+			strcat(modes, "DPMR,");
 	}
 #endif
 #if CONFIG_YSF

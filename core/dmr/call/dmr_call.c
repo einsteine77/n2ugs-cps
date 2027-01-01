@@ -18,6 +18,7 @@
 #endif
 #if CONFIG_DMR_TRUNK
 #include "dmr/trunk/capplus.h"
+#include "dmr/trunk/xpt.h"
 #endif
 #include "dmr/dmrAes.h"
 #define DMR_AES_ON	(CONFIG_AIR_AES && CONFIG_DMR_PRIVACY)	// MI-based voice privacy
@@ -1213,6 +1214,17 @@ static void rx_pi_header(const dmr_burst_t *b, uint32_t now)
 	s.dirty = true;
 }
 
+#if CONFIG_DMR_TRUNK
+// A trunked system's own voice LC as the ETSI one it stands for
+static void trunk_lc_std(uint8_t lc[DMR_LC_BYTES])
+{
+	if (s.cfg.capplus)
+		cap_lc_std(lc);
+	else if (s.cfg.xpt)
+		xpt_lc_std(lc);
+}
+#endif
+
 static bool rx_header_lc(const dmr_burst_t *b, uint8_t mask, uint8_t lc[DMR_LC_BYTES])
 {
 	// The LC from the burst's own info bits (the modem's LC buffer may still hold the previous call, gotcha 1.4)
@@ -1220,8 +1232,7 @@ static bool rx_header_lc(const dmr_burst_t *b, uint8_t mask, uint8_t lc[DMR_LC_B
 		if (dmr_lc_decode_full(b->payload, mask, lc) < 0 && dmr_lc_decode_full(b->payload, 0, lc) < 0)
 			return false;
 #if CONFIG_DMR_TRUNK
-		if (s.cfg.capplus)
-			cap_lc_std(lc);
+		trunk_lc_std(lc);
 #endif
 		return true;
 	}
@@ -1275,9 +1286,9 @@ static void rx_burst(const dmr_burst_t *b, uint32_t now, uint32_t slot)
 	// A Capacity Plus call's LCs (its grant, then its continuation) as the one ETSI LC they stand for: one call, and
 	// not a talker alias block, whose number the grant's opcode is
 	dmr_burst_t std;
-	if (s.cfg.capplus && b->lc_valid) {
+	if ((s.cfg.capplus || s.cfg.xpt) && b->lc_valid) {
 		std = *b;
-		cap_lc_std(std.lc);
+		trunk_lc_std(std.lc);
 		b = &std;
 	}
 #endif
@@ -2293,7 +2304,8 @@ void dmr_call_configure(const dmr_call_config_t *cfg)
 			 cfg->access != s.cfg.access ||
 			 cfg->own_id != s.cfg.own_id || cfg->sfr_user != s.cfg.sfr_user || cfg->tx_sync != s.cfg.tx_sync ||
 			 cfg->rx_sync != s.cfg.rx_sync || cfg->sfr_rx != s.cfg.sfr_rx || cfg->cc2 != s.cfg.cc2 ||
-			 cfg->both_slots != s.cfg.both_slots || cfg->capplus != s.cfg.capplus;
+			 cfg->both_slots != s.cfg.both_slots || cfg->capplus != s.cfg.capplus ||
+			 cfg->xpt != s.cfg.xpt;
 	// Digital monitor on or off widens or narrows what the modem passes, on the same channel: the call being heard
 	// and the reply window stay (a call heard as not ours plays at once, rx_recheck)
 	bool filter_change = cfg->recheck_headers != s.cfg.recheck_headers ||

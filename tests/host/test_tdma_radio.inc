@@ -8,6 +8,8 @@
 #define P2R_OFFSET	5000000		// the identifiers' transmit offset
 static int16_t p2r_call_pcm[P2TA_PCM_MAX], p2r_cc_pcm[P2TA_PCM_MAX];
 
+static bool had_codec;	// codec_present as the tests around these had it
+
 // Channel 3: a system with a Phase 1 control channel, identifier 1 FDMA (0x100A) and 3 TDMA (0x3014), the same carrier.
 // tx: its transmit side on; channel 5: P25 conventional
 static void p2r_setup(bool tx, uint8_t options)
@@ -39,6 +41,7 @@ static void p2r_setup(bool tx, uint8_t options)
 	p2_test_open_fails = 0;
 	start();
 	aud.feed = true;
+	had_codec = codec_present;
 	codec_present = true;
 	sm.codec = true;
 	req(RREQ_ZONE_POS, 2);
@@ -54,7 +57,7 @@ static void p2r_end(void)
 	memset(p2_test_play, 0, sizeof p2_test_play);
 	far_stop();
 	CHECK(!p2_test_receiving && p2_test_starts == p2_test_stops && p2_test_conflicts == 0);
-	codec_present = false;
+	codec_present = had_codec;
 }
 
 // What the voice channel carries (p2ta_call's enc), heard from its start each time the tap starts

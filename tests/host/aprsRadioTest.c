@@ -109,9 +109,20 @@ static void r_status(radio_status_t *st)
 	st->tone_ok = true;
 }
 static void r_audio(bool on) { hw.speaker = on; }
+static struct { uint16_t hz; uint32_t ms; bool keyed; } tones_sent[16];	// what tx_tone and tx_tone_key did, and when
+static unsigned tones_n;
+static void tone_note(uint16_t hz, bool keyed)
+{
+	if (tones_n < 16) {
+		tones_sent[tones_n].hz = hz;
+		tones_sent[tones_n].ms = now;
+		tones_sent[tones_n++].keyed = keyed;
+	}
+}
 static bool r_tone(uint16_t hz)
 {
 	hw.tone_hz = hz;
+	tone_note(hz, hz != 0);
 	return true;
 }
 static int rx_sleeps;	// N2UGS: receiver power save naps (radio_settings_t.rx_save, off unless a test sets it)
@@ -376,6 +387,13 @@ static uint8_t kv_dtmf[1 + 5 * 16 + 4];	// N2UGS: the DTMF signaling record (COD
 int codeplug_kv_get(uint16_t key, void *buf, uint16_t max)
 {
 #if CONFIG_DTMF_RX
+#if CONFIG_SELCALL
+	if (key == CODEPLUG_KEY_FORK_SELCALL) {
+		static const uint8_t rec[CCIR_REC_LEN] = { 1, '1', '2', '3', '4', '5', 70, 0x58, 0x02 };	// 70 ms, 600 ms
+		memcpy(buf, rec, max < sizeof rec ? max : sizeof rec);
+		return (int)sizeof rec;
+	}
+#endif
 	if (key == CODEPLUG_KEY_FORK_DTMF) {
 		if (kv_dtmf[0] == 0)
 			return -1;
@@ -2984,6 +3002,73 @@ static void test_fire_scan(void)
 	fake_afsk = saved;
 }
 
+// N2UGS: the fast scan (radio_sm.c scan_fast_tick) passes a stop 20 ms after the retune. A channel that listens for pages
+// keeps the regular poll's longer look: here the receiver shows the signal 22 ms after a retune, which the fast look misses
+static uint32_t late_tuned;
+static bool late_rx(uint32_t hz, radio_bw_t bw, const subtone_t *t)
+{
+	late_tuned = now;
+	return r_rx(hz, bw, t);
+}
+static void late_status(radio_status_t *st)
+{
+	r_status(st);
+	if (now - late_tuned < 22u) {
+		st->noise = 120;
+	}
+}
+static bool late_scan_status(uint32_t hz, radio_status_t *st)
+{
+	late_status(st);
+	return hz == hw.rx_hz && now - late_tuned >= 7u;
+}
+static void run_ticks(uint32_t ms)
+{
+	for (uint32_t end = now + ms; now != end;) {
+		now += 5u;
+		if (now % RADIO_POLL_MS == 0) {
+			radio_sm_poll(&sm, now);
+		}
+		if (now % RADIO_TICK_MS == 0) {
+			radio_sm_tick(&sm, now);
+		}
+	}
+}
+static void test_fire_scan_fast(void)
+{
+	hal_radio_t radio = fake_radio;
+	for (int watch = 0; watch < 2; watch++) {
+		reset();
+		if (watch) {
+			fire_area();
+		} else {
+			memset(flash_mem, 0xFF, sizeof flash_mem);
+		}
+		cp_serial++;
+		zone.count = 2;
+		zone.channels[1] = 2;
+		fake_radio.rx = late_rx;
+		fake_radio.status = late_status;
+		fake_radio.scan_status = late_scan_status;
+		radio_sm_init(&sm, now);
+		run_ticks(100);
+		req(RREQ_SCAN, RSCAN_ZONE);
+		uint32_t steps = sm.scan.steps;
+		run_ticks(1000);
+		steps = sm.scan.steps - steps;
+		CHECK(watch ? steps >= 35 && steps <= 41 : steps >= 46);	// the fast scan elsewhere, as before
+		hw.noise_on_ch = 30;
+		run_ticks(500);
+		CHECK((sm.scan.phase == SCAN_PH_HOLD) == (watch != 0));
+		hw.noise_on_ch = 0;
+		req(RREQ_SCAN, RSCAN_STOP);
+		run_ticks(200);
+	}
+	fake_radio = radio;
+	memset(flash_mem, 0xFF, sizeof flash_mem);
+	cp_serial++;
+}
+
 // N2UGS: fire tone page loudness (radio/fire_loud.h). The pager warble at twice a beep's level; with the volume all
 // the way down on a radio whose firmware sets the speaker level, the alert volume for the alert and the traffic after
 // it, until the channel has been quiet FIRE_LOUD_HOLD_MS, FIRE_LOUD_MAX_MS have passed, or a key or a volume change
@@ -3419,10 +3504,180 @@ static void test_fire_mute(void)
 }
 #endif
 
+#if CONFIG_SELCALL
+#include <math.h>
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+// N2UGS: CCIR five-tone SelCall (docs/spec/selcall.md). The radio's ID is 12345, tones 70 ms, lead-in 600 ms
+static void ccir_feed(const char *syms)
+{
+	static int16_t pcm[8000 * 2];
+	size_t at = 400;
+	memset(pcm, 0, sizeof pcm);
+	for (; *syms != '\0'; syms++) {
+		for (int n = 0; n < 560; n++, at++)
+			pcm[at] = (int16_t)(6000.0 * sin(2.0 * M_PI * ccir_hz(*syms) * (double)at / 8000.0));
+	}
+	brx.s = pcm;
+	brx.n = sizeof pcm / sizeof pcm[0];
+	brx.pos = 0;
+}
+
+static bool called(const char *syms)		// a call on the air for 2 s, then the carrier drops
+{
+	uint16_t seq = sm.view.dtmf_rx.seq;
+	hw.noise_on_ch = 30;
+	run(100);
+	ccir_feed(syms);
+	run(2000);
+	return sm.view.dtmf_rx.seq != seq;
+}
+
+static bool r_tone_key(bool down)
+{
+	tone_note(hw.tone_hz, down);
+	return true;
+}
+
+static void sel_ticks(uint32_t ms)		// the radio task: a tick every 10 ms, a poll every 25
+{
+	for (uint32_t t = 0; t < ms; t += 5) {
+		now += 5;
+		if (now % RADIO_TICK_MS == 0)
+			radio_sm_tick(&sm, now);
+		if (now % RADIO_POLL_MS == 0)
+			radio_sm_poll(&sm, now);
+	}
+}
+
+static void sel_call(int32_t digits, uint32_t hz)
+{
+	tones_n = 0;
+	radio_req_t req = { .type = RREQ_SELCALL, .arg = digits, .arg2 = hz };
+	radio_sm_request(&sm, &req, now);
+}
+
+static void test_selcall(void)
+{
+	hal_afsk_t saved = fake_afsk;
+	fake_afsk.rx_rate_hz = 8000;
+	fake_afsk.rx_start = b_rx_start;
+	fake_afsk.rx_read = b_rx_read;
+	fake_afsk.rx_stop = b_rx_stop;
+	fake_radio.tx_tone_key = r_tone_key;
+	memset(&brx, 0, sizeof(brx));
+	reset();
+	chan.ani_type = CODEPLUG_ANI_CCIR;
+	chan.ani_id = CODEPLUG_DTMF_SELCALL;
+	codeplug_dtmf_sync(&chan);
+	CHECK(chan.sel_ccir && chan.dtmf_selcall && !chan.dtmf_decode && chan.dtmf_pttid == 0);
+	cp_serial++;
+	radio_sm_init(&sm, now);
+	run(200);
+
+	// Shut until called: another's call opens nothing and isn't shown
+	CHECK(!called("54321") && sm.view.state == RS_RX && !hw.speaker && !sm.view.dtmf_rx.selcall_open);
+	// Ours opens the speaker, which stays open 30 s after the carrier
+	CHECK(called("12345") && sm.view.dtmf_rx.event == RADIO_DTMF_EV_SELCALL && strcmp(sm.view.dtmf_rx.text, "12345") == 0);
+	CHECK(hw.speaker && sm.view.dtmf_rx.selcall_open);
+	hw.noise_on_ch = 0;
+	run(25000);
+	CHECK(sm.view.dtmf_rx.selcall_open);
+	run(7000);
+	CHECK(!sm.view.dtmf_rx.selcall_open);
+	// A group we are in, one we aren't in
+	CHECK(called("123AE") && sm.view.dtmf_rx.selcall_open && strcmp(sm.view.dtmf_rx.text, "123AA") == 0);
+	hw.noise_on_ch = 0;
+	run(32000);
+	CHECK(!called("124AE") && !hw.speaker);
+	// The monitor hears the channel uncalled
+	sm.view.monitor = true;
+	run(100);
+	CHECK(hw.speaker);
+	sm.view.monitor = false;
+	// The channel shows the calls it hears
+	hw.noise_on_ch = 0;
+	run(1000);
+	chan.ani_opts = CODEPLUG_ANI_DECODE;
+	codeplug_dtmf_sync(&chan);
+	cp_serial++;
+	run(200);
+	CHECK(called("5432E") && strcmp(sm.view.dtmf_rx.text, "54322") == 0 && sm.view.dtmf_rx.event == RADIO_DTMF_EV_STRING);
+	CHECK(!sm.view.dtmf_rx.selcall_open && !hw.speaker);
+	hw.noise_on_ch = 0;
+	run(1000);
+
+	// A call sent: 60 ms steps would drift, the ticks don't: silent lead-in, five tones back to back, off the air
+	now = (now / 50 + 1) * 50;
+	CHECK(!hw.keyed);
+	sel_call(0x1233A, CH_HZ);
+	sel_ticks(10);
+	CHECK(hw.keyed && sm.view.state == RS_TX && strcmp(sm.view.dtmf_digits, "1233A") == 0);
+	uint32_t keyed_at = now;
+	sel_ticks(1500);
+	CHECK(!hw.keyed && !sm.ptt && sm.sel_phase == 0 && sm.view.state != RS_TX);
+	static const char want[] = "123EA";
+	CHECK(tones_n >= 8 && tones_sent[0].keyed && !tones_sent[1].keyed && tones_sent[0].ms == tones_sent[1].ms);
+	uint32_t t0 = tones_sent[2].ms;
+	CHECK(t0 - keyed_at >= 580 && t0 - keyed_at <= 620);
+	for (unsigned i = 0; i < 5; i++) {
+		CHECK(tones_sent[2 + i].hz == ccir_hz(want[i]) && tones_sent[2 + i].keyed);
+		CHECK(tones_sent[2 + i].ms - t0 >= 70 * i && tones_sent[2 + i].ms - t0 <= 70 * i + 10);
+	}
+	CHECK(tones_sent[7].hz == 0 && tones_sent[7].ms - t0 >= 350 && tones_sent[7].ms - t0 <= 360);
+	CHECK(sm.view.dtmf_rx.selcall_open);	// and the caller hears the answer
+	run(32000);
+	CHECK(!sm.view.dtmf_rx.selcall_open);
+
+	// PTT during the call takes the transmission over: it goes on after the tones
+	sel_call(0x54321, CH_HZ);
+	sel_ticks(200);
+	radio_req_t ptt = { .type = RREQ_PTT, .arg = 1 };
+	radio_sm_request(&sm, &ptt, now);
+	sel_ticks(1500);
+	CHECK(hw.keyed && sm.sel_phase == 0 && hw.tone_hz == 0);
+	ptt.arg = 0;
+	radio_sm_request(&sm, &ptt, now);
+	sel_ticks(600);
+	CHECK(!hw.keyed);
+	run(1000);
+
+	// Refused: asked on another channel, a receive-only channel, a channel without SelCall
+	unsigned calls = (unsigned)hw.tx_calls;
+	sel_call(0x54321, CH2_HZ);
+	sel_ticks(100);
+	CHECK((unsigned)hw.tx_calls == calls && sm.sel_phase == 0);
+	chan.rx_only = true;
+	cp_serial++;
+	run(200);
+	sel_call(0x54321, CH_HZ);
+	sel_ticks(100);
+	CHECK(sm.view.state == RS_TX_DENIED);
+	sel_ticks(2000);
+	CHECK((unsigned)hw.tx_calls == calls && sm.view.state != RS_TX_DENIED && !sm.ptt && sm.sel_phase == 0);
+	chan.rx_only = false;
+	chan.ani_type = CODEPLUG_ANI_NONE;
+	codeplug_dtmf_sync(&chan);
+	CHECK(!chan.sel_ccir);
+	cp_serial++;
+	run(200);
+	sel_call(0x54321, CH_HZ);
+	sel_ticks(200);
+	CHECK((unsigned)hw.tx_calls == calls);
+	fake_radio.tx_tone_key = NULL;
+	fake_afsk = saved;
+}
+#endif
+
 int main(void)
 {
+#if CONFIG_SELCALL
+	test_selcall();
+#endif
 #if CONFIG_FIRE_TONES
 	test_fire_scan();
+	test_fire_scan_fast();
 	test_fire_loud();
 #endif
 #if CONFIG_FIRE_TONES && CONFIG_DTMF_RX

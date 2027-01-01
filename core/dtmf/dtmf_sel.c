@@ -54,7 +54,7 @@ bool dtmf_gate_update(dtmf_gate_t *g, bool carrier, uint32_t now_ms)
 		g->hang_from = 0;
 	} else if (g->hang_from == 0) {
 		g->hang_from = now_ms != 0 ? now_ms : 1;
-	} else if (now_ms - g->hang_from >= DTMF_SEL_HANG_MS) {
+	} else if (now_ms - g->hang_from >= (g->hang_ms != 0 ? g->hang_ms : DTMF_SEL_HANG_MS)) {
 		dtmf_gate_close(g);
 	}
 	return g->open;

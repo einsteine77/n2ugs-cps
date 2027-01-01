@@ -353,7 +353,8 @@ bool ui_svc_mode(uint8_t mode)
 {
 	if (mode != RADIO_MODE_FM && mode != RADIO_MODE_DMR && !(mode == RADIO_MODE_P25 && CONFIG_P25) &&
 	    !(mode == RADIO_MODE_NXDN && CONFIG_NXDN) && !(mode == RADIO_MODE_YSF && CONFIG_YSF) &&
-	    !(mode == RADIO_MODE_M17 && CONFIG_M17) && !(mode == RADIO_MODE_DSTAR && CONFIG_DSTAR)) {
+	    !(mode == RADIO_MODE_M17 && CONFIG_M17) && !(mode == RADIO_MODE_DSTAR && CONFIG_DSTAR) &&
+	    !(mode == RADIO_MODE_AUTO && CONFIG_MONITOR_SCAN) && !(CONFIG_TETRA && radio_mode_tetra(mode))) {
 		return false;
 	}
 	radio_req_mode(mode);
@@ -704,6 +705,13 @@ bool ui_svc_dtmf_sel_open(void)
 {
 	return radio_dtmf_sel_open();
 }
+
+#if CONFIG_SELCALL
+bool ui_svc_selcall_call(const char *id, uint32_t rx_hz)
+{
+	return radio_req_selcall(id, rx_hz);
+}
+#endif
 
 bool ui_svc_fire_loud(void)
 {

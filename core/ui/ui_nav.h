@@ -72,8 +72,16 @@ typedef enum {
 #if CONFIG_YSF
 	SCR_YSF_WX,			// N2UGS: WIRES-X room control (ui_wiresx.c)
 #endif
+#if CONFIG_SELCALL
+	SCR_SELCALL,			// N2UGS: five-tone SelCall: call an ID, the radio's own (ui_selcall.c)
+#endif
 #if CONFIG_DMR_TRUNK
 	SCR_TALKGROUPS,			// N2UGS: a trunked channel's talkgroups to hear (Up / Down on Home)
+#endif
+#if CONFIG_TETRA
+	SCR_TETRA, SCR_TETRA_GROUPS, SCR_TETRA_VOICE, SCR_TETRA_SEARCH, SCR_TETRA_MEMS, SCR_TETRA_MEM,
+	SCR_TETRA_INFO,			// Tools > TETRA: the system, its options and groups, why no call is heard, searches,
+					// memories, one memory, the network
 #endif
 	SCR_COUNT
 } ui_scr_t;
@@ -279,5 +287,13 @@ void ui_crash_tick(uint32_t now_ms);
 // Text helpers
 void ui_sb_target(char *buf, size_t len, const ui_target_t *t);	// "TG 91 World", "Joe 9991234"
 void ui_sb_age(char *buf, size_t len, uint32_t ms);
+
+#if CONFIG_TETRA
+void ui_tetra_open(void);
+void ui_tetra_home(void);
+void ui_tetra_entered(void);		// a TETRA screen is open: the receiver has the radio
+#endif
+
+bool text_page_key(const input_event_t *ev, uint16_t *first, uint16_t max);
 
 #endif

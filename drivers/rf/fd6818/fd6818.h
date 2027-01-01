@@ -132,6 +132,8 @@ typedef struct {
 // 0x47 AF output words. Bits 11:8 pick the demodulator whose audio the output carries, as on the BK4819 class of chips
 // (docs/spec/airband-and-broadcast.md 3.3): type 1 is FM, type 7 is AM. FD6818_AF_FM is the word the FM and DMR tables
 // write (checked on the radio). FD6818_AF_AM is the radio's own air band word (hardware-dm32.md 8.7)
+#define FD6818_BW_WIDEST	0x7E20u		// 0x43, ORed into a receive word: its widest filters (modem-hrc7000.md 10.5)
+#define FD6818_AF_WIDE		0x6140u	// FM with bits 14:13 set, for the wide tap (modem-hrc7000.md 10.5)
 #define FD6818_AF_FM		0x0140u
 #define FD6818_AF_AM		0x6740u
 // Stock's default AM AF gain. AM previously retained FM's 0xBBBF instead of completing the stock AM audio set-up
@@ -224,6 +226,8 @@ void fd6818_set_state(fd6818_t *dev, uint16_t state);
 bool fd6818_pll_locked(fd6818_t *dev, uint32_t timeout_ms);
 // One read of the lock bit, no wait: for a status poll well after the tune
 bool fd6818_pll_lock_now(fd6818_t *dev);
+// Set to receive on hz: the last frequency written and the RX state (no register read)
+bool fd6818_receiving_at(const fd6818_t *dev, uint32_t hz);
 // Which of n set-ups (variants) the RF section takes: each attached in turn, tuned to hz in RX, the first whose
 // synthesizer locks within timeout_ms. A later one can also lock a section an earlier one is right for, so when one
 // after the first locks, the earlier ones are tried again with FD6818_DETECT_RETRY times the wait. Returns the index,

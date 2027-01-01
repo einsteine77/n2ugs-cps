@@ -362,9 +362,27 @@ static const char *mode_word(const radio_view_t *v)
 {
 	if (p25_phase2(v))
 		return UI_P25_PHASE2;
-	if (v->ch.kind != CODEPLUG_KIND_NONE) {
+	if (v->ch.kind != CODEPLUG_KIND_NONE && v->ch.kind != CODEPLUG_KIND_AUTO && !radio_mode_tetra(v->ch.mode)) {
 		return codeplug_kind_name(v->ch.kind);
 	}
+#if CONFIG_MONITOR_SCAN
+	if (v->monitor_scan.auto_digital && v->monitor_scan.state == MC_HELD) {	// what AUTO found
+		const radio_monitor_view_t *m = &v->monitor_scan;
+		switch (m->mode) {
+		case MC_DMR: return m->dmr_control == MONITOR_DMR_TSCC ? "DMR T3" : "DMR";
+		case MC_P25: return m->control ? "P25T" : "P25";
+		case MC_NXDN48: return m->control ? "NX48T" : "NX48";
+		case MC_NXDN96: return m->control ? "NX96T" : "NX96";
+		case MC_DPMR: return "dPMR";
+		case MC_YSF: return "YSF";
+		case MC_M17: return "M17";
+		case MC_DSTAR: return "D-STAR";
+		default: break;
+		}
+	}
+#endif
+	if (radio_mode_tetra(v->ch.mode))
+		return v->ch.mode == RADIO_MODE_TETRA_DMO ? "DMO" : "TMO";
 	return ui_mode_name_am(v->ch.mode, v->am);
 }
 
@@ -639,8 +657,11 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 #endif
 	if (v->aprs_tx)
 		mw = "FM";
+	bool searching = ui_scan_searching(v);
+	if (searching)
+		mw = "";
 	int lx = gfx_text(f, x, ty, mw, sfg);
-	if (!titled && st == RS_IDLE && !v->hotspot && !v->aprs_tx && lx + f->w + voice_lock_width(f) <= rx) {
+	if (!titled && !searching && st == RS_IDLE && !v->hotspot && !v->aprs_tx && lx + f->w + voice_lock_width(f) <= rx) {
 		bool voice_lock = ui_voice_lock_for_tx(v), voice_clear = ui_voice_clear_for_tx(v);
 #if CONFIG_DUAL_WATCH
 		if (s->dual.on) {
@@ -1113,8 +1134,7 @@ static int draw_wordmark(const font_t *f, const char *word, int y)
 #define SPLASH_EDGE 64u
 #define SPLASH_RECORD 0x2000u
 
-// This buffer is used only by the UI task (normal startup and preview).
-static uint8_t splash_pixels[SPLASH_EDGE * SPLASH_EDGE / 4u];
+_Static_assert(SPLASH_EDGE * SPLASH_EDGE / 4u == UI_SVC_SPLASH_BYTES, "the splash picture's size");
 
 static color_t shade(unsigned level)
 {
@@ -1127,7 +1147,8 @@ static color_t shade(unsigned level)
 
 static bool draw_user_image(void)
 {
-	if (codeplug_kv_get(SPLASH_RECORD, splash_pixels, sizeof(splash_pixels)) != (int)sizeof(splash_pixels))
+	uint8_t *splash_pixels = ui_svc_splash_buf();	// the UI task's (normal startup and preview), used up before returning
+	if (codeplug_kv_get(SPLASH_RECORD, splash_pixels, UI_SVC_SPLASH_BYTES) != (int)UI_SVC_SPLASH_BYTES)
 		return false;
 	// N2UGS: four shades only. The 16-color image the CPS once kept at EEPROM image + 0xB000 is gone: that area holds
 	// the fire tones (mdc/firetone.h)
@@ -1483,10 +1504,18 @@ static void sb_trunk_hz(sbuf_t *b, uint32_t hz, bool vc)
 	sb_freq(b, hz);
 }
 
+bool ui_scan_searching(const radio_view_t *v)
+{
+	return CONFIG_SCAN && v->scan == SCAN_ZONE && v->scan_phase <= SCAN_PH_PROBE && !v->vfo && v->state != RS_TX &&
+	       ui_svc_w2_scan_show() == UI_SCAN_SHOW_SEARCH;
+}
+
 // W2WFP (w2wfp.md 32): the channel's title. In a trunked talk group scan, while another of the scan's groups is heard,
 // that group's channel, so the title says what is heard (the scan runs on one channel)
 const char *ui_title(const radio_view_t *v)
 {
+	if (ui_scan_searching(v))
+		return TR(HOME_STATE_SCANNING, "SCANNING");
 #if CONFIG_P25
 	if (v->state == RS_RX && v->air_dst_chan[0] != '\0' && v->ch.mode == RADIO_MODE_P25 &&
 	    (v->p25.flags & RADIO_P25_RX) != 0 && (v->p25.flags & RADIO_P25_UNIT) == 0 && v->p25.dst == v->air_dst_id)
@@ -1637,7 +1666,8 @@ static void draw_chips_dmr(const radio_view_t *v, const ui_state_t *s);
 static void draw_place(const radio_view_t *v, const ui_state_t *s)
 {
 	const ui_layout_t *L = &ui_layout;
-	bool show_number = !(CONFIG_SCAN && s->home_no_scan_number && v->scan == SCAN_ZONE);
+	bool searching = ui_scan_searching(v);
+	bool show_number = !searching && !(CONFIG_SCAN && s->home_no_scan_number && v->scan == SCAN_ZONE);
 	int w = gfx_width();
 	char buf[40], fit[40];
 	sbuf_t b;
@@ -1658,7 +1688,7 @@ static void draw_place(const radio_view_t *v, const ui_state_t *s)
 				if (b.p[-1] == '0') { b.p[-1] = 0; b.p--; }
 			}
 			sb_chr(&b, 'k');
-		} else if (v->zone_size) {
+		} else if (v->zone_size && !searching) {
 			sb_u32(&b, v->zone_pos + 1u, 1);
 			sb_chr(&b, '/');
 			sb_u32(&b, v->zone_size, 1);
@@ -2950,10 +2980,16 @@ static bool dtmf_here(const radio_view_t *v)
 	       v->dtmf_rx.channel == (v->vfo ? 0 : v->channel_number);
 }
 
+// What the digits are: touch tones, or on a SelCall channel five-tone calls (ui_w2_styles.c looks for these words)
+static const char *dtmf_word(const radio_view_t *v)
+{
+	return v->ch.sel_ccir ? "SELCALL " : "DTMF ";
+}
+
 // "DTMF 1234", and the DTMF contact's name when one has the code
 static void sb_dtmf(sbuf_t *b, const radio_view_t *v)
 {
-	sb_str(b, "DTMF ");
+	sb_str(b, dtmf_word(v));
 	sb_str(b, v->dtmf_rx.text);
 	if (v->dtmf_rx.name[0] != '\0') {
 		sb_chr(b, ' ');
@@ -2975,7 +3011,8 @@ static const char *dtmf_state(const radio_view_t *v)
 		return v->monitor ? NULL : TR(FIRE_MUTE_WAIT, "MUTED: waiting for page");
 #endif
 	if (v->dtmf_rx.selcall && !v->dtmf_rx.selcall_open)
-		return TR(DTMF_SELCALL_WAIT, "SELCALL: waiting for code");
+		return v->ch.sel_ccir ? TR(SELCALL_WAIT, "SELCALL: waiting for call") :
+			TR(DTMF_SELCALL_WAIT, "SELCALL: waiting for code");
 	return NULL;
 }
 #endif
@@ -2989,6 +3026,8 @@ static bool ysf_caller_visible(const radio_view_t *v)
 
 static void draw_activity(const radio_view_t *v, const ui_state_t *s)
 {
+	if (ui_scan_searching(v))	// the last call heard is each mode's own: it would change with every stop
+		return;
 	const ui_layout_t *L = &ui_layout;
 	const font_t *big = L->medium, *sm = L->small;
 	int w = gfx_width();
@@ -3086,7 +3125,7 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
 			sb_init(&b, buf, sizeof buf);
 			if (v->dtmf_digits[0] != 0) {
 				// DTMF sent in this transmission (radio-features.md 3.7): what the other end got, newest last
-				sb_str(&b, "DTMF ");
+				sb_str(&b, v->ch.sel_ccir ? "SELCALL " : "DTMF ");
 				sb_str(&b, v->dtmf_digits);
 				gfx_text(sm, 0, y2, buf, ui_col.fg);
 				break;
@@ -3272,12 +3311,19 @@ static void draw_home_large(const radio_view_t *v, const ui_state_t *s)
 	else if (v->vfo)
 		sb_freq(&b, tx ? v->ch.tx_hz : v->ch.rx_hz);
 	else
-		sb_str(&b, v->ch.name);
+		sb_str(&b, ui_scan_searching(v) ? ui_title(v) : v->ch.name);
 	const font_t *f = large_font(buf, room, form, sizeof form);
 	gfx_text_fit(f, form, w, fit, sizeof fit);
 	int x = centered_home() ? (w - gfx_text_width(f, fit)) / 2 : 0;
 	gfx_text(f, x, y, fit, s->entry ? ui_col.warn : tx ? ui_col.tx : ui_col.fg);
 	y += room;
+	if (ui_scan_searching(v)) {	// no channel to describe yet: the zone
+		f = large_font(v->zone_name, room, form, sizeof form);
+		gfx_text_fit(f, form, w, fit, sizeof fit);
+		x = centered_home() ? (w - gfx_text_width(f, fit)) / 2 : 0;
+		gfx_text(f, x, y, fit, ui_col.dim);
+		return;
+	}
 	sb_init(&b, buf, sizeof buf);
 	if (monitor_air_fields(&b, v)) {
 		gfx_text_fit(L->small, buf, w, fit, sizeof fit);
@@ -3460,7 +3506,7 @@ static void draw_tx(const radio_view_t *v, const ui_state_t *s)
 #endif
 	case RADIO_MODE_FM:
 		if (v->dtmf_digits[0] != '\0') {
-			sb_str(&b, "DTMF ");
+			sb_str(&b, v->ch.sel_ccir ? "SELCALL " : "DTMF ");
 			sb_str(&b, v->dtmf_digits);
 		} else if (v->ch.tx_tone.type != TONE_NONE) {
 			sb_tone(&b, &v->ch.tx_tone);
@@ -3499,7 +3545,7 @@ static void draw_w2_home(const radio_view_t *v)
 	int top = L->channel_y;
 	if (L->zone_y >= 0) {
 		sb_init(&b, right, sizeof right);
-		if (v->zone_size) {
+		if (v->zone_size && !ui_scan_searching(v)) {
 			sb_u32(&b, v->zone_pos + 1u, 1);
 			sb_chr(&b, '/');
 			sb_u32(&b, v->zone_size, 1);
@@ -3815,7 +3861,10 @@ static void draw_home(const radio_view_t *v, const ui_state_t *s)
 			gfx_hline(0, ui_layout.sep_y, gfx_width(), ui_col.line);
 		if (v->state == RS_TX && !sending_data(v))
 			draw_w2_tx(v, s);
-		else if (!draw_w2_call(v, s)) {
+		else if (ui_scan_searching(v)) {
+			if (ui_layout.zone_y < 0)	// a small screen has no zone line
+				call_line(ui_layout.small, ui_layout.activity_y, v->zone_name, ui_col.fg);
+		} else if (!draw_w2_call(v, s)) {
 			draw_activity(v, s);
 #if CONFIG_NXDN
 			draw_w2_nxdn_diag(v, s);
@@ -3847,8 +3896,12 @@ static void draw_home(const radio_view_t *v, const ui_state_t *s)
 		draw_home_large(v, s);
 	} else {
 		draw_place(v, s);
-		draw_talk(v, s->label_first);
-		draw_chips(v, s);
+		if (!ui_scan_searching(v)) {	// else they change with every stop
+			draw_talk(v, s->label_first);
+			draw_chips(v, s);
+		} else if (ui_layout.zone_y < 0) {	// a small screen has no zone line
+			call_line(ui_layout.medium, ui_layout.talk_y, v->zone_name, ui_col.fg);
+		}
 		if (centered_home())
 			gfx_fill(6, ui_layout.sep_y, gfx_width() - 12, 3, ui_theme == 2 ? ui_col.line : ui_col.focus);
 		else if (ui_layout.sep_y >= 0)
@@ -3944,6 +3997,12 @@ static void zone_frame_off(void)
 
 void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 {
+#if CONFIG_TETRA
+	if (radio_mode_tetra(v->ch.mode) && !s->entry && !ui_scan_searching(v)) {
+		ui_tetra_home();
+		return;
+	}
+#endif
 #if !CONFIG_ZONE_BORDER
 	draw_home_colored(v, s);
 #else
@@ -5491,6 +5550,10 @@ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
 			return QT_YSF_WX;	// N2UGS: in place of Bright (Settings keeps it)
 #endif
 	}
+#if CONFIG_SELCALL
+	if (v->ch.sel_ccir && pos == 8)
+		return QT_SELCALL;	// N2UGS: likewise
+#endif
 #if CONFIG_NXDN
 	if (v->vfo && v->ch.mode == RADIO_MODE_NXDN && pos == 8)
 		return QT_NXDN_TRUNK;	// in place of Bright (Settings keeps it)
@@ -5538,6 +5601,7 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
 		[QT_NXDN_TRUNK] = TRN(QUICK_LABEL_TRUNK, "Trunk"),
 		[QT_YSF_DT] = TRX(QUICK_LABEL_YSF_DT, "DT"),
 		[QT_YSF_WX] = TRX(QUICK_LABEL_YSF_WX, "WX"),
+		[QT_SELCALL] = TRN(QUICK_LABEL_SELCALL, TEXT_ALT_OPEN "SelCall" TEXT_ALT_NEXT "Call" TEXT_ALT_CLOSE),
 	};
 	uint8_t kind = ui_quick_kind(tile, v);
 	bool editing = s->quick_edit && s->quick_focus == tile;
@@ -5553,6 +5617,21 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
 		sb_str(&b, v->ch.mode == RADIO_MODE_P25 ? tr(TRX(CHAN_LABEL_NAC, "NAC")) :
 			v->ch.mode == RADIO_MODE_NXDN ? "RAN" : "DG-ID");
 	}
+#if CONFIG_TETRA
+	if (radio_mode_tetra(v->ch.mode) && kind != QT_TO_VFO && kind != QT_BRIGHTNESS) {
+		if (kind == QT_MODE || tile == 4) {
+			sb_init(&b, label, label_len);
+			sb_chr(&b, (char)('1' + tile));
+			sb_str(&b, "TETRA");
+			sb_init(&b, value, value_len);
+			sb_str(&b, tile == 4 ? "..." : mode_word(v));
+			return true;
+		}
+		sb_init(&b, value, value_len);
+		sb_str(&b, kind == QT_POWER ? "RX" : "-");
+		return false;
+	}
+#endif
 	sb_init(&b, value, value_len);
 	switch (kind) {
 	case QT_POWER:
@@ -5572,7 +5651,7 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
 			sb_init(&lb, label, label_len);
 			sb_chr(&lb, (char)('1' + tile));
 			sb_str(&lb, TR(QUICK_NXDN_RATE, "NXDN rate"));
-			sb_str(&b, v->nxdn.flags & RADIO_NXDN_9600 ? "NXDN96" : "NXDN48");
+			sb_str(&b, v->ch.kind == CODEPLUG_KIND_DPMR ? "dPMR" : v->nxdn.flags & RADIO_NXDN_9600 ? "NXDN96" : "NXDN48");
 			return true;
 		}
 #endif
@@ -5723,6 +5802,9 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
 	case QT_YSF_DT:
 		sb_str(&b, ysf_dt_name(v->ysf.tx_dt));
 		return !v->hotspot;
+	case QT_SELCALL:
+		sb_str(&b, "...");
+		return true;
 	case QT_YSF_WX:
 		sb_str(&b, "WIRES-X");
 		return !v->hotspot && (v->ysf.flags & RADIO_YSF_ON) &&
@@ -6337,7 +6419,7 @@ void ui_w2_facts(const radio_view_t *v, const ui_state_t *s, ui_w2_facts_t *f)
 		} else if (here && v->state == RS_RX && s->now_ms - v->dtmf_rx.last_ms < DTMF_SHOW_MS) {
 			f->rx = true;
 			sb_init(&db, f->note, sizeof f->note);
-			sb_str(&db, v->dtmf_rx.event == RADIO_DTMF_EV_SELCALL ? "SELCALL" : "DTMF");
+			sb_str(&db, v->dtmf_rx.event == RADIO_DTMF_EV_SELCALL || v->ch.sel_ccir ? "SELCALL" : "DTMF");
 			f->note_warn = false;
 			sb_init(&db, f->who, sizeof f->who);
 			sb_str(&db, v->dtmf_rx.name[0] ? v->dtmf_rx.name : v->dtmf_rx.text);
@@ -6347,7 +6429,7 @@ void ui_w2_facts(const radio_view_t *v, const ui_state_t *s, ui_w2_facts_t *f)
 		}
 		if (here) {
 			sb_init(&db, f->last, sizeof f->last);
-			sb_str(&db, "DTMF ");
+			sb_str(&db, dtmf_word(v));
 			sb_str(&db, v->dtmf_rx.name[0] ? v->dtmf_rx.name : v->dtmf_rx.text);
 			f->last_mdc = true;	// shown idle in either W2 mode, as an MDC ID is
 		}
@@ -6355,6 +6437,12 @@ void ui_w2_facts(const radio_view_t *v, const ui_state_t *s, ui_w2_facts_t *f)
 #endif
 
 	f->cc = ui_cc_lock(v);
+	if (ui_scan_searching(v)) {	// N2UGS: what changes with every stop is left out
+		f->proto = "";
+		f->power[0] = f->info_l[0] = f->info_r[0] = f->last[0] = '\0';
+		f->last_mdc = false;
+		f->cc = UI_CC_NONE;
+	}
 
 	f->scan = s->scanning || v->scan != 0;
 	if (f->scan && v->scan_list != 0) {

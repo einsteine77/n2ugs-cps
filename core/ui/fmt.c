@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // Small text builders for the UI
 #include "fmt.h"
 #include "font.h"
@@ -83,6 +84,10 @@ void sb_freq(sbuf_t *b, uint32_t hz)
 	sb_chr(b, '.');
 	uint32_t frac = hz % 1000000u;	// Hz
 	sb_u32(b, frac / 1000u, 3);
+	if (frac % 10u == 5u) {
+		sb_u32(b, frac % 1000u, 3);	// dPMR446 centers fall halfway between 10 Hz points
+		return;
+	}
 	uint32_t rest = (frac % 1000u) / 10u;	// 10 Hz units, two more decimals at most
 	if (rest) {
 		sb_chr(b, (char)('0' + rest / 10u));

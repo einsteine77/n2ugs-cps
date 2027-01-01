@@ -27,15 +27,12 @@
 #include "nxdn/nxdn_aes.h"
 #include "hal_time.h"
 #endif
-#if CONFIG_P25 && !defined(HAL_VOCODER_LEND_BYTES)
-#include "radio/radio_p25.h"
-#endif
 
 // The 72-bit voice frame NXDN carries is the one the DMR side's voice path takes and gives (nxdn.md 5): the
 // standard's second FEC test frame (7.2.1) is the DMR side's AMBE+2 silence frame
 _Static_assert(NXDN_EHR_BYTES == DMR_AMBE_FRAME_BYTES, "one voice frame size");
 
-#if CONFIG_P25 && !defined(HAL_VOCODER_LEND_BYTES)
+#if RADIO_P25_LENDS
 // P25's memory is idle while NXDN runs (one air mode at a time): no copy of our own
 #define NXDN_MEM_SHARED	1
 #else
@@ -145,10 +142,17 @@ bool radio_nxdn_fits(void)
 	return ((radio_nxdn_fit(false) | radio_nxdn_fit(true)) & (AIR_FIT_RX | AIR_FIT_TX)) != 0;
 }
 
+bool radio_dpmr_fits(void)
+{
+	return (air_session_fit(board.air, &dpmr_rx_mode) & AIR_FIT_RX) != 0;
+}
+
 bool radio_nxdn_take(channel_t *ch)
 {
-	if (!nxdn_cp_kind(ch->kind) || !codeplug_kind_built(ch->kind) || radio_listen_band(ch->rx_hz))
+	if ((!nxdn_cp_kind(ch->kind) && ch->kind != CODEPLUG_KIND_DPMR) || !codeplug_kind_built(ch->kind) || radio_listen_band(ch->rx_hz))
 		return false;
+	if (ch->kind == CODEPLUG_KIND_DPMR)
+		ch->rx_only = true;
 	ch->mode = RADIO_MODE_NXDN;
 	ch->bw = RADIO_BW_12K5;
 	return true;
@@ -156,6 +160,8 @@ bool radio_nxdn_take(channel_t *ch)
 
 bool radio_nxdn_receives(const channel_t *ch, uint16_t number)
 {
+	if (ch->kind == CODEPLUG_KIND_DPMR)
+		return (air_session_fit(board.air, &dpmr_rx_mode) & AIR_FIT_RX) != 0;
 	uint32_t slow = radio_nxdn_fit(false) & AIR_FIT_RX, fast = radio_nxdn_fit(true) & AIR_FIT_RX;
 	nxdn_conv_cfg_t cc;
 
@@ -217,6 +223,12 @@ static bool trunk_cfg(const channel_t *ch, uint16_t number, nxdn_trunk_cfg_t *t)
 	nxdn_conv_cfg_t cc;
 
 #if CONFIG_MONITOR_SCAN
+	if (ch->kind == CODEPLUG_KIND_AUTO && ch->rx_only) {
+		*t = (nxdn_trunk_cfg_t){ .cc_hz = ch->rx_hz, .all_groups = true,
+			.rate9600 = (ch->vfo_digital & VFO_DIG_NXDN_MASK) == VFO_VARIANT_SECOND };
+		trunk_mode = RADIO_NXDN_TRUNK_ALL;
+		return true;
+	}
 	if (ch->vfo_digital & CODEPLUG_MONITOR_PROBE)
 		return false;
 #endif
@@ -271,6 +283,10 @@ static void params_channel(const channel_t *ch, uint16_t number, nxdn_engine_cfg
 	nxdn_conv_cfg_t cc;
 
 	memset(c, 0, sizeof(*c));
+	if (ch->kind == CODEPLUG_KIND_DPMR) {
+		c->dpmr_rx = true;
+		return;
+	}
 	c->silence = dmr_ambe_silence;
 	// W2WFP (w2wfp.md 23): the radio's alias, sent with every clear call
 	int n = codeplug_kv_get(CODEPLUG_KEY_W2_NXDN_ALIAS, c->alias, sizeof c->alias);
@@ -540,7 +556,7 @@ bool radio_nxdn_begin(const channel_t *ch, uint16_t number)
 
 	radio_nxdn_end();
 	stats.begins++;
-	trunked = trunk_cfg(ch, number, &tcfg);
+	trunked = ch->kind != CODEPLUG_KIND_DPMR && trunk_cfg(ch, number, &tcfg);
 	params(ch, number, &cfg);
 	eng = mem_get();
 	if (eng == NULL || board.air == NULL || nxdn_engine_fit(board.air, cfg.rate9600) == 0) {
@@ -616,7 +632,7 @@ void radio_nxdn_apply(const channel_t *ch, uint16_t number)
 	if (eng == NULL || nxdn_engine_tx_state(eng) != AIR_TX_IDLE)
 		return;
 	nxdn_trunk_cfg_t tcfg;
-	bool want = trunk_cfg(ch, number, &tcfg);
+	bool want = ch->kind != CODEPLUG_KIND_DPMR && trunk_cfg(ch, number, &tcfg);
 
 	if (want != trunked || (want && tcfg.cc_hz != trunk.cfg.cc_hz)) {
 		radio_nxdn_begin(ch, number);	// trunked now or no longer, or another site: start over
@@ -625,7 +641,7 @@ void radio_nxdn_apply(const channel_t *ch, uint16_t number)
 	if (trunked)
 		trunk.cfg = tcfg;	// the group, the plan, digital monitor, what PTT calls
 	params(ch, number, &cfg);
-	if (cfg.rate9600 != eng->cfg.rate9600) {
+	if (cfg.rate9600 != eng->cfg.rate9600 || cfg.dpmr_rx != eng->cfg.dpmr_rx) {
 		radio_nxdn_begin(ch, number);	// the mode is the session's: a new rate is a new session
 		return;
 	}
@@ -773,7 +789,7 @@ bool radio_nxdn_poll(radio_nxdn_view_t *v)
 // A trunked channel transmits only with its follower's transmit side (nxdn-trunking.md 4)
 static bool nxdn_no_tx(void)
 {
-	return eng != NULL && ((eng->session.fit & AIR_FIT_TX) == 0 || (trunked && !trunk.cfg.tx));
+	return eng != NULL && (eng->cfg.dpmr_rx || (eng->session.fit & AIR_FIT_TX) == 0 || (trunked && !trunk.cfg.tx));
 }
 
 bool radio_nxdn_trunked(void)

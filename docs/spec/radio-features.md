@@ -32,7 +32,7 @@ quick changes therefore never reads back a value from before its own last change
 | `scan_hold_s` | 5 | time mode's hold |
 | `scan_delay_ms` | 2000 | wait after a signal ends before moving on (a pause between overs) |
 | `scan_dwell_ms` | 25 | VFO listen time per empty stop, with a 150 ms minimum for dual watch |
-| `zone_scan_dwell_ms` | 25 | zone scan: independent empty-channel dwell, 25-500 ms in 25 ms steps; DMR minimum 50 ms |
+| `zone_scan_dwell_ms` | 20 | zone scan: independent empty-channel dwell, the fast 20 ms or 25-500 ms in 25 ms steps; DMR minimum 50 ms |
 | `scan_priority` | off | zone scan: the start channel again after every 2 others |
 | `scan_beep` | off | a short beep when the scan stops on a signal |
 | `dual_delay_ms` | 1000 | dual watch on one receiver: its wait after a signal ends, in place of `scan_delay_ms` (0-10000; section 2.1) |
@@ -75,7 +75,16 @@ tuned channel or frequency is the core view's as usual.
 
 
 Each stop: VFO, zone and dual-watch scans use a 25 ms settle to ignore readings from the previous frequency.
-Tools > Zone scan speed offers 25, 50, 75, 100, 150, 250 and 500 ms for empty channels. The default is 25 ms.
+Tools > Zone scan speed offers 20, 25, 50, 75, 100, 150, 250 and 500 ms for empty channels. The default is 20 ms, and
+the 25 ms default stored by earlier versions with any other setting reads as it (`SETTINGS_ZONE_SCAN_25` is 25 ms chosen
+since).
+At 20 ms an empty stop of a zone or scan list ends on the 10 ms modem tick instead of the 25 ms poll
+(`scan_fast_tick`), on a board with `hal_radio_t.scan_status`. FM, P25, NXDN and YSF need two quiet readings, 7 to 16
+and 20 ms or more after the retune. DMR needs five, at most 20 ms apart over at least 34 ms, since direct mode is on
+air 27.5 ms in every 60; it leaves at 50 ms, however the stop falls between two polls. Quiet means the squelch
+hysteresis below the opening level, with the synthesizer locked. A signal, an unsure reading or a late tick leaves the
+stop to the poll and its probes, so the fast path can only skip. Look-back checks don't use it. A VFO scan uses it
+while `zone_scan_dwell_ms` is 20 and `scan_dwell_ms` is no more than its 25 ms default. Broadcast FM never does.
 The choice is saved and applies during a zone scan. VFO and dual watch use `scan_dwell_ms`.
 **Resume after call** in the same menu edits the existing `scan_delay_ms` setting for zone and VFO scans.
 The new delay applies to a running scan. Dual watch uses its independent delay.
@@ -290,6 +299,25 @@ The board maps the hook to its chip; the core owns the timing.
 `tools/sdr_fm_check.py` reports the tail on every DCS segment ("sub-audio tail: 134.4 Hz for 0.30 s, ...");
 `test_fm_tx_dcs` requires at least 0.15 s.
 
+### 3.3b CTCSS tail (N2UGS, CONFIG_SUBTONE)
+
+A channel with a CTCSS transmit tone can end its transmissions with a tail, as 3.3a does for DCS
+(`channel_t.ctcss_tail`, the channel editor's **CTCSS tail** row, `open-firmware-cps.md` 7.3.3 byte 0x32). Off, the
+default, unkeys at once.
+
+| Value | On the air for up to `RADIO_SUBTONE_TAIL_MS` |
+|---|---|
+| 180 | the tone with its phase turned 180 degrees |
+| 120 | the tone turned 240 degrees, which is 120 the other way |
+| 55 Hz | 55 Hz in place of the tone |
+
+The core gives the board the channel's choice before each key-up (`hal_radio_t.tx_ctcss_tail`; a board without the hook
+has no row for it), and the rest is 3.3a's `tx_tail`. On an HR_C7000 the two phase shifts are FM_MOD b13:12, set before
+FM_PTT goes on, and FM_PTT off sends them; 55 Hz is a user tone written between FM_PTT off and on, since the chip has no
+such tail. The microphone is off during the tail. A DCS channel sends its turn-off code whatever this says.
+
+Not measured yet: the phase and length of the two shifts, and whether 55 Hz follows without a gap.
+
 ### 3.4 VOX (CONFIG_VOX; the `vox` setting is off by default)
 
 On FM channels (all, or those with the codeplug VOX flag) the microphone level (`mic_level()`, 0-100 logarithmic) at
@@ -320,8 +348,12 @@ An FM channel's byte 0x37 selects its squelch: 0 follows the radio default, 1-21
 that returns to it clears the temporary flag. Digital channels and the VFO continue to use the radio default. An
 always-open channel does not make a scan stop on noise alone: the scan still needs a carrier.
 
-No reverse burst or tone-loss signal from the other station is acted on yet; closing early on CTCSS loss conflicts
-with the tone debounce (8 polls) that keeps fades from chopping audio.
+On a channel with an RX tone the speaker shuts before the squelch does (N2UGS, `tone_tail_tick`), on a board with
+`hal_radio_t.tail_status`. Every 10 ms tick reads the noise and the tone. The speaker shuts at the first reading with the
+noise `RADIO_SQL_FAST_CLOSE_DB` over the close line, or after `RADIO_TAIL_TICKS` (3) readings without the tone while the
+carrier is strong (noise at most `RADIO_TAIL_STRONG`), which is what a reverse burst or a DCS turn-off code looks like.
+A tone that comes back opens it at once. On a weaker carrier the tone debounce (8 polls) alone decides, so that fades
+don't chop audio. Only the speaker is shut: the state, a scan's hold and the page decoders follow the poll.
 
 The noise squelch shortens the tail itself. It closes after `RADIO_SQL_CLOSE_POLLS` (2) polls over the close line
 (base level threshold + `RADIO_SQL_HYST_DB`), 50 ms, but after one poll when the noise is `RADIO_SQL_FAST_CLOSE_DB` (12 dB)

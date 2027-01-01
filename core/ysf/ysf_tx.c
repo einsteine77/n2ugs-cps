@@ -17,7 +17,7 @@ static unsigned cc_frames(const ysf_tx_config *cfg)
 {
 	switch (cfg->dt) {
 	case YSF_DT_VD_MODE1: return cfg->data ? 8u : 3u;
-	case YSF_DT_VD_MODE2: return cfg->data ? 8u : 6u;
+	case YSF_DT_VD_MODE2: return cfg->data ? 8u : cfg->dn_info ? 7u : 6u;
 	case YSF_DT_DATA_FR: return cfg->data_frames ? cfg->data_frames : 8u;
 	case YSF_DT_VOICE_FR: return 8u;
 	default: return 0;
@@ -97,7 +97,12 @@ static void dn_unit(const ysf_tx_config *c, unsigned fn, uint8_t out[10])
 
 static void data_unit(const ysf_tx_config *c, unsigned index, uint8_t out[20])
 {
-	if (c->data) c->data(c->ctx, index, out);
+	// N2UGS: sequence 1, in voice (22), no position (61 5F), the model YSF_WX_MODEL, the end and the sum, as recorded from
+	// a commercial portable (RadioFoundry PR 999, docs/spec/ysf.md 4.2, MIT)
+	static const uint8_t info[20] = { 0x01, 0x22, 0x61, 0x5F, 0x2B, 0x03, 0x11 };
+
+	if (!c->data && c->dn_info && c->dt == YSF_DT_VD_MODE2) memcpy(out, info, 20);
+	else if (c->data) c->data(c->ctx, index, out);
 	else memset(out, 0, 20);
 }
 
@@ -124,6 +129,8 @@ bool ysf_tx_frame_build(const ysf_tx_config *cfg, unsigned frame_no, uint8_t fra
 		if (cfg->dt == YSF_DT_DATA_FR && cfg->data_frames) {
 			f.ft = (uint8_t)(cc_count - 1);
 		}
+		if (cfg->dt == YSF_DT_VD_MODE2 && cfg->dn_info)
+			f.ft = (uint8_t)(cc_count - 1);	// a DN over's too
 		uint8_t d1[20], d2[20];
 		csd1(cfg, d1);
 		csd2(cfg, d2);

@@ -3,6 +3,7 @@
 // Copyright (c) 2026 lyra XE1POC (changes)
 // NXDN conventional voice on a channel (nxdn_engine.h).
 #include "nxdn_engine.h"
+#include "hal_radio.h"
 #if CONFIG_NXDN_SCRAMBLER
 #include "nxdn_scramble.h"
 #endif
@@ -129,6 +130,82 @@ static void on_end(void *ctx)
 	e->played = false;
 }
 
+// ETSI TS 102 658 §§7.1–7.5, 11.1. Each 80 ms traffic frame carries six shortened
+// Hamming(12,8) words, column-interleaved and whitened with PN9, followed by four AMBE+2 frames.
+static bool dpmr_voice_cch(const uint8_t *air, uint8_t *fn)
+{
+	static const uint8_t syndrome[12] = {14,7,10,5,11,12,6,3,8,4,2,1};
+	uint16_t words[6] = {0}, pn = 0x1FF;
+	uint8_t data[6], crc = 0;
+	for (unsigned i = 0; i < 72; i++) {
+		unsigned bit = ((air[i / 8] >> (7 - i % 8)) ^ pn) & 1u;
+		pn = (uint16_t)((pn >> 1) | (((pn ^ (pn >> 4)) & 1u) << 8));
+		words[i % 6] = (uint16_t)((words[i % 6] << 1) | bit);
+	}
+	for (unsigned i = 0; i < 6; i++) {
+		uint8_t err = 0;
+		for (unsigned j = 0; j < 12; j++)
+			if (words[i] & (0x800u >> j))
+				err ^= syndrome[j];
+		if (err) {
+			unsigned j = 0;
+			while (j < 12 && syndrome[j] != err) j++;
+			if (j == 12) return false;
+			words[i] ^= 0x800u >> j;
+		}
+		data[i] = (uint8_t)(words[i] >> 4);
+		for (unsigned j = 0; j < 8; j++) {
+			bool feedback = ((crc >> 6) ^ (data[i] >> (7 - j))) & 1u;
+			crc = (uint8_t)(((crc << 1) & 0x7Fu) ^ (feedback ? 0x09u : 0u));
+		}
+	}
+	*fn = data[0] >> 6;
+	unsigned mode = ((data[1] & 3u) << 1) | (data[2] >> 7);
+	return crc == 0 && mode <= 1 && (data[2] & 0x60u) == 0; // standard voice or voice with slow data
+}
+
+static uint16_t dpmr_head(const air_frame_t *f, void *ctx)
+{
+	uint8_t fn;
+	(void)ctx;
+	return dpmr_voice_cch(f->hard + 3, &fn) && !(fn & 1u) ? 384 : 0;
+}
+
+static void dpmr_frame(const air_frame_t *f, void *ctx)
+{
+	nxdn_engine_t *e = ctx;
+	uint8_t fn;
+	if (f->nsyms != 192 || !dpmr_voice_cch(f->hard + 3, &fn) ||
+	    (f->offset ? fn != e->dpmr_next_fn : (fn & 1u) != 0)) {
+		on_end(e);
+		return;
+	}
+	e->dpmr_next_fn = (uint8_t)((fn + 1u) & 3u);
+	if (!e->played) {
+		view_begin(e);
+		e->view.rx_active = e->view.rx_played = true;
+		e->view.rx_calls++;
+		view_end(e);
+		e->played = true;
+		if (e->hooks.rx_start)
+			e->hooks.rx_start(&e->view.rx, e->ctx);
+	}
+	if (e->hooks.rx_voice) {
+		for (unsigned i = 0; i < 4; i++)
+			e->hooks.rx_voice(f->hard + 12 + i * NXDN_EHR_BYTES, e->ctx);
+	}
+}
+
+// FS2 recurs every two 80 ms traffic frames. Cut each pair at the existing 192-symbol buffer boundary.
+const air_mode_t dpmr_rx_mode = {
+	.name = "dPMR", .frame_syms = 384, .head_syms = 48, .lost_frames = 1,
+	.profile = { .sym_rate = 2400, .levels = 4, .shape = AIR_SHAPE_RRC, .shape_param = 20,
+		.dev_outer_hz = 1050, .timing = AIR_TIMING_CONTINUOUS, .bw = RADIO_BW_12K5,
+		.sync_any_syms = 384, .nsyncs = 1,
+		.sync = { { .nsyms = 12, .max_errs = 1, .syms = {0x5F, 0xF7, 0x7D} } } },
+	.head = dpmr_head, .rx_frame = dpmr_frame, .rx_lost = on_end,
+};
+
 static const nxdn_call_sink_t sink = { on_start, on_update, on_voice, on_end };
 
 // ── Transmit ──
@@ -215,6 +292,12 @@ bool nxdn_engine_begin(nxdn_engine_t *e, const hal_air_t *air, const nxdn_engine
 	fix_dst(&e->cfg);
 	e->hooks = *hooks;
 	e->ctx = ctx;
+	if (cfg->dpmr_rx) {
+		e->mode = &dpmr_rx_mode;
+		if (!(air_session_fit(air, e->mode) & AIR_FIT_RX))
+			return false;
+		return air_session_open(&e->session, air, e->mode, e, e->frame, e->soft, NXDN_FRAME_SYMS, &ops, e);
+	}
 	e->mode = nxdn_engine_mode(cfg->rate9600);
 	nxdn_call_rx_init(&e->rx, cfg->rx_ran, &sink, e);
 	e->rx.rx.cac = hooks->rx_cac;
@@ -253,7 +336,7 @@ void nxdn_engine_set(nxdn_engine_t *e, const nxdn_engine_cfg_t *cfg)
 
 bool nxdn_engine_tx_prepare(nxdn_engine_t *e)
 {
-	if (!air_session_is_open(&e->session) || !(e->session.fit & AIR_FIT_TX) || !e->cfg.silence)
+	if (e->cfg.dpmr_rx || !air_session_is_open(&e->session) || !(e->session.fit & AIR_FIT_TX) || !e->cfg.silence)
 		return false;
 	if (air_session_tx_state(&e->session) == AIR_TX_IDLE) {
 		nxdn_vcall_t v = {
@@ -318,7 +401,7 @@ bool nxdn_engine_tx_prepare(nxdn_engine_t *e)
 
 bool nxdn_engine_tx_burst(nxdn_engine_t *e, const uint8_t *msg)
 {
-	if (!air_session_is_open(&e->session) || !(e->session.fit & AIR_FIT_TX) ||
+	if (e->cfg.dpmr_rx || !air_session_is_open(&e->session) || !(e->session.fit & AIR_FIT_TX) ||
 	    air_session_tx_state(&e->session) != AIR_TX_IDLE)
 		return false;
 	e->tx_stop = e->tx_ended = true;	// one burst: nothing to end

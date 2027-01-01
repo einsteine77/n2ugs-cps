@@ -63,14 +63,18 @@ void scan_tuned(scan_t *s, uint32_t now_ms)
 	phase(s, SCAN_PH_LISTEN, now_ms);
 }
 
-void scan_level(scan_t *s, uint32_t now_ms, int16_t dbm)
+void scan_settled_level(scan_t *s, int16_t dbm)
 {
-	if (now_ms - s->tuned_ms < s->cfg.settle_ms) {
-		return;
-	}
 	if (!s->stop_min_ok || dbm < s->stop_min_dbm) {
 		s->stop_min_dbm = dbm;
 		s->stop_min_ok = true;
+	}
+}
+
+void scan_level(scan_t *s, uint32_t now_ms, int16_t dbm)
+{
+	if (now_ms - s->tuned_ms >= s->cfg.settle_ms) {
+		scan_settled_level(s, dbm);
 	}
 }
 

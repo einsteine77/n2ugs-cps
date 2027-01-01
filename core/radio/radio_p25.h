@@ -20,6 +20,14 @@
 #include "p25/p25_lsd.h"
 #endif
 
+// P25 has memory of its own, which another air mode may run in while P25 doesn't (one at a time: radio_sm.c air_stop
+// ends them all before air_begin). Not where the vocoder lends P25 its memory, unless Phase 2 keeps its own anyway
+#if CONFIG_P25 && (CONFIG_P25_PHASE2 || !defined(HAL_VOCODER_LEND_BYTES))
+#define RADIO_P25_LENDS	1
+#else
+#define RADIO_P25_LENDS	0
+#endif
+
 // The P25 settings (RAM only, reset at start-up). On a stored P25 channel only unit_id counts (a session override)
 #define RADIO_P25_TA_AUTO	0	// talkaround: on a simplex channel (TX = RX), else off (a repeater)
 #define RADIO_P25_TA_ON		1
@@ -203,8 +211,8 @@ void radio_p25_reset_stats(void);
 
 // The transmit side above as radio_sm.c drives every air-framed mode
 extern const radio_air_ops_t radio_p25_air;
-#ifndef HAL_VOCODER_LEND_BYTES
-// The memory P25 runs in while it doesn't (another air mode runs in it, one at a time): NULL while P25 runs
+#if RADIO_P25_LENDS
+// P25's own memory while it doesn't run in it (another air mode does, one at a time): NULL while P25 runs
 void *radio_p25_idle_mem(size_t *len);
 #endif
 #endif

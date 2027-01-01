@@ -65,6 +65,7 @@
 #define C7_RX_TYPE_INFO		0x390u
 #define C7_RX_INFO		0x394u
 #define C7_SYS_INTERP_LIST	0x398u
+#define C7_AUDIO_DIV		0x01Cu
 #define C7_SYS_INTERP_MASK	0x39Cu	// 1 = enabled
 #define C7_SYS_INTERP_CLEAR	0x3A0u
 #define C7_INTERP_CLEAR		0x3B0u
@@ -157,6 +158,8 @@ typedef struct {
 	uint32_t audio_ctl;		// shadow of AUDIO_CONTROL (the CPU's bits)
 	uint32_t subvoice;		// SUBVOICE_COEF before a TX tone (hrc7000_tx_tone)
 	bool tone_on;
+	uint8_t ctcss_tail;		// HRC7000_CTCSS_TAIL_*: how a CTCSS transmission ends; set before hrc7000_set_subtone()
+	uint16_t tx_ctcss;		// the TX tone, Hz x 10, to go back to from the 55 Hz tail
 	uint8_t subaudio_dev;		// SUBVOICE_COEF b15:8 at 12.5 kHz (the chip's reset value, set by power_on_init)
 	// How far the modem advances its TX data, RF_CONTROL b20:16 in 100 us steps: the board's RF TX path delay. A larger
 	// value puts the inbound burst earlier against the outbound. Set before power_on_init; 0 = HRC7000_TX_PRE_ON_DEF
@@ -278,9 +281,12 @@ typedef enum { HRC7000_TONE_NONE, HRC7000_TONE_CTCSS, HRC7000_TONE_DCS, HRC7000_
 // TX and RX sub-audio; value = Hz x 10 for CTCSS, the 9-bit code for DCS (octal digits as written: 023 -> 19). Set the
 // TX tone before hrc7000_fm_tx(): the modem takes the DCS code when FM_PTT goes on
 void hrc7000_set_subtone(hrc7000_t *d, bool tx, hrc7000_tone_t type, uint16_t value);
+// hrc7000_t.ctcss_tail, in ctcss_tail_t's order (hal_radio.h)
+enum { HRC7000_CTCSS_TAIL_OFF, HRC7000_CTCSS_TAIL_180, HRC7000_CTCSS_TAIL_120, HRC7000_CTCSS_TAIL_55HZ };
 // The DCS turn-off tail (8.2), while transmitting DCS with the RF still keyed: on drops FM_PTT, and the modem sends the
-// 134.4 Hz turn-off tone (FM_MOD b9) before its modulation stops; off raises FM_PTT again, back to the code. False
-// without DCS (nothing written)
+// 134.4 Hz turn-off tone (FM_MOD b9) before its modulation stops; off raises FM_PTT again, back to the code. With
+// CTCSS the same way, the tone's phase turned as ctcss_tail says (FM_MOD b13:12), or 55 Hz sent in its place. False
+// without a tone, or with CTCSS and no tail set (nothing written)
 bool hrc7000_tx_tail(hrc7000_t *d, bool on);
 // The received tone or code matches (FM_DECODE_FLAG2 b0 CTCSS / b1 CDCSS); true when no RX tone is set
 bool hrc7000_subtone_ok(hrc7000_t *d);

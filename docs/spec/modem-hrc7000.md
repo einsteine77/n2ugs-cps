@@ -886,7 +886,9 @@ after a 25 kHz transmission and sent CTCSS at 1.9 kHz deviation, measured). When
 the reverse burst / turn-off code before stopping. FM_MOD b9 (reset 1) enables the CDCSS turn-off: a 134.4 Hz
 tone. RadioFoundry sets b9 with DCS and, for the core's tail (`radio-features.md` 3.3a), drops FM_PTT while the RF stays
 keyed; FM_PTT on again resumes the code. On the SDR bench: 134.4 Hz for 0.20 s, then the carrier without
-modulation until the core unkeys (measured). Unkeying together with FM_PTT, as before, put none of it on air. On a detected tone the FM signaling system interrupt fires
+modulation until the core unkeys (measured). Unkeying together with FM_PTT, as before, put none of it on air. A channel's CTCSS tail (3.3b)
+uses b13:12 the same way, set with the tone; its 55 Hz choice writes USER_DEFINE_CTC between FM_PTT off and on (neither
+measured). On a detected tone the FM signaling system interrupt fires
 (SYS_INTERP_LIST b13) and FM_DECODE_FLAG2 b0 (CTCSS) or b1 (CDCSS) goes 1, back to 0 at the end. CDCSS tail
 detection uses FM_FUNCTION_COEF1 = 0x7F499D (134.4 Hz).
 

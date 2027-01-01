@@ -5,7 +5,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 /* Hardware-independent prototype. The radio task must own tuning and inhibit TX. */
-enum mc_mode { MC_UNKNOWN, MC_FM, MC_DMR, MC_P25, MC_NXDN48, MC_NXDN96, MC_YSF, MC_M17, MC_DSTAR, MC_CW };
+enum mc_mode { MC_UNKNOWN, MC_FM, MC_DMR, MC_P25, MC_NXDN48, MC_NXDN96, MC_YSF, MC_M17, MC_DSTAR, MC_CW, MC_DPMR };
 enum mc_filter { MC_ANALOG=1, MC_DIGITAL=2, MC_BOTH=3, MC_MORSE=4 };
 enum mc_action { MC_IDLE, MC_TUNE, MC_PROBE, MC_FOUND, MC_STOP };
 enum mc_state { MC_OFF, MC_SETTLE, MC_LISTEN, MC_VERIFY, MC_HELD, MC_PAUSED };
@@ -18,15 +18,15 @@ struct mc_cfg {
     uint8_t filter;
     uint8_t list_count;
     uint16_t probe_mask;
-    bool auto_resume;
+    bool auto_resume, auto_digital;
     uint32_t list[MC_LIST_MAX];
 };
 typedef uint32_t (*mc_next_allowed)(uint32_t hz, const struct mc_cfg *cfg, void *ctx);
 struct mc_scan { struct mc_cfg cfg; mc_next_allowed next; uint32_t hz, since, tune_id; int16_t peak; uint8_t state, mode; };
-struct mc_sample { uint32_t tune_id; int16_t rssi; uint8_t evidence; bool valid; };
+struct mc_sample { uint32_t tune_id; int16_t rssi; uint8_t evidence; bool valid, carrier; };
 typedef bool (*mc_allowed)(uint32_t hz, void *ctx);
 static inline bool mc_match(const struct mc_cfg *c, unsigned m) {
-    if (m == MC_UNKNOWN || m > MC_CW || !(c->enabled & (1u << m))) return false;
+    if (m == MC_UNKNOWN || m > MC_DPMR || !(c->enabled & (1u << m))) return false;
     return m == MC_CW ? (c->filter & MC_MORSE) != 0 : m == MC_FM ? (c->filter & MC_ANALOG) != 0 : (c->filter & MC_DIGITAL) != 0;
 }
 static inline enum mc_action mc_stop(struct mc_scan *s) { s->state=MC_OFF; return MC_STOP; }
@@ -73,20 +73,25 @@ static inline enum mc_action mc_poll(struct mc_scan *s, uint32_t now, struct mc_
     if (s->state==MC_OFF || s->state==MC_HELD || s->state==MC_PAUSED) return MC_IDLE;
     if (s->state==MC_SETTLE) {
         if (now-s->since<s->cfg.settle) return MC_IDLE;
-        s->state=MC_LISTEN; s->since=now; return MC_IDLE;
+        s->state=MC_LISTEN; s->since=now;
+        if (!s->cfg.auto_digital) return MC_IDLE;
     }
-    bool fresh=a.valid && a.tune_id==s->tune_id;
-    if (fresh && a.rssi>=s->cfg.threshold) {
-        if (a.rssi>s->peak) s->peak=a.rssi;
-        if (mc_match(&s->cfg,a.evidence)) { s->mode=a.evidence; s->state=MC_HELD; return MC_FOUND; }
+    bool fresh=a.tune_id==s->tune_id;
+    bool strong=fresh && a.valid && a.rssi>=s->cfg.threshold;
+    bool matched=fresh && (strong || s->cfg.auto_digital) && mc_match(&s->cfg,a.evidence);
+    if (strong || matched || (fresh && s->cfg.auto_digital && a.carrier)) {
+        if (a.valid && a.rssi>s->peak) s->peak=a.rssi;
+        if (matched) { s->mode=a.evidence; s->state=MC_HELD; return MC_FOUND; }
         if (s->state==MC_LISTEN) { s->state=MC_VERIFY; s->since=now; return MC_PROBE; }
     }
     if (s->state==MC_VERIFY && now-s->since>=s->cfg.verify) {
         /* Unknown strong RF is useful only in combined FM/digital discovery. */
-        if ((s->cfg.filter & MC_BOTH)==MC_BOTH && fresh && a.rssi>=s->cfg.threshold && a.evidence==MC_UNKNOWN) { s->mode=MC_UNKNOWN; s->state=MC_HELD; return MC_FOUND; }
+        if ((s->cfg.filter & MC_BOTH)==MC_BOTH && strong && a.evidence==MC_UNKNOWN) { s->mode=MC_UNKNOWN; s->state=MC_HELD; return MC_FOUND; }
         return mc_advance(s,now,allowed,ctx);
     }
-    if (s->state==MC_LISTEN && now-s->since>=s->cfg.dwell) return mc_advance(s,now,allowed,ctx);
+    if (s->state==MC_LISTEN && now-s->since>=s->cfg.dwell &&
+        (!s->cfg.auto_digital || s->cfg.hi!=s->cfg.lo || s->cfg.list_count))
+        return mc_advance(s,now,allowed,ctx);
     return MC_IDLE;
 }
 /* Fixed-speed Morse codec. 1=dot, 2=dash, 0=end of character. No RF output. */

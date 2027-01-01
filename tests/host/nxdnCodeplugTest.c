@@ -26,6 +26,7 @@ void storage_unlock(void) {}
 // The board's air interface (core/radio/radio_nxdn.c in the firmware): whether the radio runs kind 4 here
 static bool fits;
 bool radio_nxdn_fits(void) { return fits; }
+bool radio_dpmr_fits(void) { return fits; }
 
 #define FLASH_SIZE	0x200000u
 

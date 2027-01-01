@@ -16,6 +16,9 @@ import { m17Kind } from "./mode_m17.js";
 import { amKind } from "./mode_am.js";
 import { dstarKind } from "./mode_dstar.js";
 
+// The receive-only kinds without parameters: a tag on a DMR stand-in record, as AM's
+const rxKind = (id, feature) => ({ ...amKind, id, feature, receiveOnly: true });
+
 // id, the C token, the short name the radio shows, the feature that runs it, its module
 export const KINDS = [
 	{ id: 1, token: "DMR_TRUNK", short: "T3", feature: "DMR_TRUNK", module: t3Kind },
@@ -27,6 +30,10 @@ export const KINDS = [
 	{ id: 7, token: "M17", short: "M17", feature: "M17", module: m17Kind },
 	{ id: 8, token: "NXDN_SCRAMBLER", short: "NXDN-S", feature: "NXDN_SCRAMBLER", module: nxdnScramblerKind },
 	{ id: 9, token: "DSTAR", short: "D-STAR", feature: "DSTAR", module: dstarKind },
+	{ id: 10, token: "DPMR", short: "dPMR", feature: "DPMR", module: rxKind(10, "DPMR") },
+	{ id: 11, token: "AUTO", short: "AUTO", feature: "AUTO_DIGITAL", module: rxKind(11, "AUTO_DIGITAL") },
+	{ id: 12, token: "TETRA_TMO", short: "TETRA TMO", feature: "TETRA", module: rxKind(12, "TETRA") },
+	{ id: 13, token: "TETRA_DMO", short: "TETRA DMO", feature: "TETRA", module: rxKind(13, "TETRA") },
 ];
 
 export const SYSTEM_TYPES = [

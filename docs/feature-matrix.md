@@ -343,7 +343,8 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `M17_META_TEXT` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `APRS_MAP` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `RSSI_GRAPH` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
-| `MONITOR_SCAN` | ○ | … | … | … | … | … | … | … |
+| `MONITOR_SCAN` | ● | … | … | … | … | … | … | … |
+| `TETRA` | ● | … | … | … | … | … | … | … |
 | `CW` | ○ | … | … | … | … | … | … | … |
 | `SIG_TONES` | ● | ● | ● | ● | ● | ● | ● | ● |
 | Voltage reading (board, no switch) | Battery | Battery | Battery | None | Battery | Battery | Supply | Battery |
@@ -517,6 +518,7 @@ off by default, the image with it on minus the default; measured 2026-12-20 at a
 | Signaling tones set in the CPS | `SIG_TONES` | — | Not measured: the build with it off doesn't link yet (`beep_play_custom` is called from `core/radio/radio_sm.c` without it) |
 | DTMF PTT ID (ANI), the signaling record, stun and kill | `DTMF_PTTID` | 5,144 | N2UGS. Includes `DTMF_RX` ([dtmf-signaling.md](spec/dtmf-signaling.md)) |
 | DTMF receive: ANI on Home, selective call, remote stun / kill / revive | `DTMF_RX` | 3,896 | N2UGS. Needs `MDC1200` and `DTMF_PTTID` |
+| Five-tone SelCall, CCIR tones (experimental) | `SELCALL` | — | N2UGS. Size not measured. Needs `DTMF_RX` ([selcall.md](spec/selcall.md)) |
 | Fire tone (Quick Call II) paging | `FIRE_TONES` | 3,732 | N2UGS. Listens through MDC-1200's receive path |
 | M17 packet mode and SMS in Messages | `M17_PACKET` | 2,732 | N2UGS ([m17.md](spec/m17.md) 9). Needs `M17` and `APRS_RX` |
 | M17 META status text with voice | `M17_META_TEXT` | 1,504 | N2UGS ([m17.md](spec/m17.md) 10) |
@@ -527,7 +529,8 @@ off by default, the image with it on minus the default; measured 2026-12-20 at a
 | APRS Map: offline street map and radar view | `APRS_MAP` | 8,332 | N2UGS ([aprs-map.md](spec/aprs-map.md)) |
 | Screen mirror: changed rows over the debug link | `SCREEN_MIRROR` | 600 | From EasyDV by OE4JHW ([debuglink](spec/debuglink.md) 3.3) |
 | RSSI graph (Tools) | `RSSI_GRAPH` | 516 |  |
-| Monitor Scan: receive-only frequency sweep (experimental) | `MONITOR_SCAN` | 5,472 | Off by default; the figure is the cost of turning it on. Needs the board's receive-only hooks |
+| Monitor Scan: receive-only frequency sweep (experimental) | `MONITOR_SCAN` | 5,472 | The figure is without AUTO. Needs the board's receive-only hooks |
+| TETRA receive, TMO and DMO (experimental) | `TETRA` | 45,008 | Host tested only ([tetra.md](spec/tetra.md)) |
 | CW: carrier-envelope Morse reception and practice (experimental) | `CW` | 3,532 | Off by default; the figure is the cost of turning it on |
 
 ## Whole images

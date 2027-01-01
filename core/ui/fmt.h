@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // Small text builders for the UI (no printf: less flash and stack)
 #ifndef UI_FMT_H
 #define UI_FMT_H
@@ -25,7 +26,7 @@ void sb_u32(sbuf_t *b, uint32_t v, int min_digits);
 void sb_i32(sbuf_t *b, int32_t v);
 // Upper-case hex, exactly digits digits (a P25 NAC: 293, F7E)
 void sb_hex(sbuf_t *b, uint32_t v, int digits);
-// MHz with 3 decimals, more (up to 5) when the frequency needs them: 146.520, 446.00625
+// MHz with 3 decimals, more (up to 6) when the frequency needs them: 146.520, 446.00625, 446.003125
 void sb_freq(sbuf_t *b, uint32_t hz);
 // CTCSS 100.0, DCS D023N / D023I, empty for none
 void sb_tone(sbuf_t *b, const subtone_t *t);

@@ -62,6 +62,7 @@
 #define T3_OPT_STUN		0x0400	// accept a stun or revive (6.4.9): authenticated first with K, else as sent
 #define T3_OPT_CAPACITY_PLUS	0x2000	// a Motorola Capacity Plus site, followed listen only (capplus.h)
 #define T3_OPT_CONNECT_PLUS	0x4000	// a Motorola Connect Plus site, followed listen only (cp_pdu.h; GPL)
+#define T3_OPT_XPT		0x8000	// a Hytera XPT site, followed listen only by the Capacity Plus engine (xpt.h; GPL)
 
 // Timers and limits (TS 102 361-4 Annex A ranges in the comments). Fixed, but for the few t3_cfg_t overrides
 // (T_Awake, T_ALS, T_ALS_E, the Vote Now sample)
@@ -525,7 +526,8 @@ void t3_ms_call_burst(t3_ms_t *ms, uint32_t now, uint8_t slot, uint8_t cc);
 void t3_ms_cp_burst(t3_ms_t *ms, uint32_t now, uint8_t slot, uint8_t cc, uint8_t cls);
 // Capacity Plus: whether the system is one, and every burst of a call heard, with what LC it carried (NULL: none; sure: a
 // header's, Reed-Solomon checked). True: the burst is the followed call's, to be played; any other is not
-bool t3_ms_is_cap(const t3_ms_t *ms);
+bool t3_ms_is_cap(const t3_ms_t *ms);	// Capacity Plus or XPT: the engine that follows a free channel
+bool t3_ms_is_xpt(const t3_ms_t *ms);
 bool t3_ms_cap_burst(t3_ms_t *ms, uint32_t now, uint8_t slot, uint8_t cc, const uint8_t *lc, bool sure, bool end);
 void t3_ms_cap_alive(t3_ms_t *ms, uint32_t now, uint8_t slot, uint8_t cc);	// ... every other burst
 // The radio's report on the last burst list the engine handed it (T3_ACT_SEND): sent (ok), or dropped. Optional; a

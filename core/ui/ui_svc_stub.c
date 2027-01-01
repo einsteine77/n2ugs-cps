@@ -9,6 +9,14 @@
 
 #define WEAK __attribute__((weak))
 
+#if CONFIG_SPLASH_IMAGE
+WEAK uint8_t *ui_svc_splash_buf(void)
+{
+	static uint8_t buf[UI_SVC_SPLASH_BYTES];
+	return buf;
+}
+#endif
+
 // What each package provides, ORed; a package defines its own ui_svc_feat_* when it connects its calls
 WEAK uint32_t ui_svc_feat_voice(void) { return 0; }
 WEAK void ui_svc_boot_text(char line1[17], char line2[17]) { line1[0] = line2[0] = '\0'; }
@@ -102,6 +110,11 @@ WEAK void ui_svc_m17_status_get(char out[53]) { out[0] = '\0'; }
 WEAK bool ui_svc_m17_status_set(const char *text) { (void)text; return false; }
 WEAK void ui_svc_dtmf_sel(uint8_t cmd) { (void)cmd; }
 WEAK bool ui_svc_dtmf_sel_open(void) { return false; }
+#if CONFIG_SELCALL
+WEAK void ui_svc_selcall_get(ccir_cfg_t *out) { ccir_cfg_parse(out, NULL, 0); }
+WEAK bool ui_svc_selcall_set(const ccir_cfg_t *c) { (void)c; return false; }
+WEAK bool ui_svc_selcall_call(const char *id, uint32_t rx_hz) { (void)id; (void)rx_hz; return false; }
+#endif
 WEAK bool ui_svc_fire_loud(void) { return false; }
 WEAK void ui_svc_fire_quiet(void) {}
 WEAK bool ui_svc_fire_latched(void) { return false; }

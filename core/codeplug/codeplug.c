@@ -63,6 +63,8 @@ static uint32_t fl_base = DEFAULT_FLASH_BASE;
 #define CH_CONTACT	0x2Eu
 #define CH_FLAG1	0x30u	// bits 0-1 talker alias on TS1, 2-3 on TS2: 0 off, 1 APRS, 2 text, 3 both
 #define CH_FLAG2	0x31u
+#define CH_FLAG3	0x32u	// the vendor's tail bits; ours only with the mark below, so what other writers left is no tail
+#define FLAG3_TAIL_MARK	0x15u	// bits 4-0; bits 7-6 the ctcss_tail_t, bit 5 clear
 #define CH_FLAG4	0x33u
 #define CH_SQUELCH	0x37u
 // Named DMR memory only. AES retains its original marker; adjacent markers
@@ -717,6 +719,7 @@ bool codeplug_openfw_decode(const uint8_t *r, channel_t *out)
 	out->roam = (r[CH_LFLAG1] & LFLAG1_ROAM) != 0;
 	out->accept_bad_crc = (r[CH_SFR_B] & SFRB_CRC_MASK) == SFRB_CRC_RECHECK;
 	out->tone_burst = r[CH_SFR_B] != 0xFFu && (r[CH_SFR_B] & SFRB_TONE_BURST) != 0;	// 0xFF: a writer that fills unknown bytes
+	out->ctcss_tail = (r[CH_FLAG3] & 0x3Fu) == FLAG3_TAIL_MARK ? r[CH_FLAG3] >> 6 : CTCSS_TAIL_OFF;
 	if (r[CH_LFLAG1] & LFLAG1_SFR) {
 		out->sfr_flag1 = LFLAG1_SFR;
 		out->sfr_a = r[CH_SFR_A];
@@ -776,6 +779,11 @@ void codeplug_openfw_encode(const channel_t *ch, uint8_t *r)
 				 (ch->dmr_id != 0 ? LFLAG1_ID : 0) | (ch->no_beep ? LFLAG1_NO_BEEP : 0) |
 				 (ch->no_eco ? LFLAG1_NO_ECO : 0) | (ch->dmo ? LFLAG1_DMO : 0));
 	r[CH_SFR_B] = (uint8_t)((r[CH_SFR_B] & ~SFRB_TONE_BURST) | (ch->tone_burst ? SFRB_TONE_BURST : 0));
+	if (ch->ctcss_tail > CTCSS_TAIL_OFF && ch->ctcss_tail < CTCSS_TAIL_COUNT) {
+		r[CH_FLAG3] = (uint8_t)((ch->ctcss_tail << 6) | FLAG3_TAIL_MARK);
+	} else if ((r[CH_FLAG3] & 0x3Fu) == FLAG3_TAIL_MARK) {
+		r[CH_FLAG3] = 0;
+	}
 	if (ch->accept_bad_crc) {
 		r[CH_SFR_B] = (uint8_t)((r[CH_SFR_B] & ~SFRB_CRC_MASK) | SFRB_CRC_RECHECK);
 	} else if ((r[CH_SFR_B] & SFRB_CRC_MASK) == SFRB_CRC_RECHECK || r[CH_SFR_B] == 0xFFu) {

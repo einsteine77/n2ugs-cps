@@ -25,7 +25,8 @@ space, and trailing spaces are trimmed when read, so a short or absent field rea
 | 10 | 10 | Downlink call sign (Down) |
 | 20 | 10 | Uplink call sign (Up) |
 
-The remote call signs (Rem1-4) are not stored: a handheld does not originate them, so they go out as spaces.
+The remote call signs (Rem1-4) are not stored: Rem1-3 go out as spaces, Rem4 as the
+radio ID made from the source call sign ([ysf.md](ysf.md) 5.1).
 Nothing else is stored radio-wide: the DG-IDs, the data type and the deviation are the channel's (2).
 The VFO also uses these call signs. A nonempty temporary VFO call sign overrides its corresponding field.
 
@@ -56,7 +57,7 @@ The base record carries:
 | Mode, receive only | DMR, receive only, always (the safe stand-in) |
 
 There is no talkaround setting: YSF frames are inbound either way. The record's direct-mode bit is kept and not
-read. The call mode (CM) sent is always group and the relay mode (MR) always direct: the DG-ID already selects the
+read. The call mode (CM) sent is radio ID for `ALL`, else group ([ysf.md](ysf.md) 5.1), and the relay mode (MR) always direct: the DG-ID already selects the
 group, and MR is the repeater's to set on the downlink, not the handheld's on the uplink.
 
 ### 2.1 DG-ID squelch

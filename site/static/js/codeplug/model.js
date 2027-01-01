@@ -148,6 +148,8 @@ function flatChannel(c) {
 	const dmr = c.mode === "dmr" && !c.kind;
 	const privacy = dmr ? (c.dmrPrivacy ?? (c.dmrAesKid ? DMR_PRIV.aes : 0)) || undefined : undefined;
 	const out = { ...c, dmrPrivacy: privacy, dmrPrivacyKey: privacy ? c.dmrPrivacyKey ?? c.dmrAesKid ?? 0 : undefined };
+	// The record holds 10 Hz steps. dPMR and AUTO keep the last 5 Hz in their tag (channelmodes.js), others round it
+	for (const k of ["rxHz", "txHz"]) if (out[k] % 10 === 5) out[k] += c.kind === 10 || c.kind === 11 ? -5 : 5;
 	delete out.dmrAesKid;
 	for (const k of REFS) out[k] = refNumber(c[k]);
 	return out;

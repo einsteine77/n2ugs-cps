@@ -120,14 +120,17 @@ static QueueHandle_t requests;
 
 static volatile uint32_t req_handled, req_dropped;
 
+#if CONFIG_MONITOR_SCAN
+static bool auto_navigation_enabled;
+#endif
+
 static bool send(const radio_req_t *req, TickType_t wait)
 {
 #if CONFIG_MONITOR_SCAN
 	// A producer that arrives before Stop finishes must not wait behind Stop
 	// in the queue and key the restored channel.
 	if (board.radio->monitor_tx_blocked != NULL && board.radio->monitor_tx_blocked() &&
-	    req->type != RREQ_MONITOR_SCAN && req->type != RREQ_SETTINGS &&
-	    req->type != RREQ_POWER_OFF && req->type != RREQ_STANDBY)
+	    !radio_monitor_gate_passes(req->type, __atomic_load_n(&auto_navigation_enabled, __ATOMIC_ACQUIRE)))
 		return false;
 #endif
 	if (xQueueSend(requests, req, wait) != pdTRUE) {
@@ -166,6 +169,22 @@ static void hs_post(const radio_req_t *req, bool must)
 }
 #endif
 
+// The published copy of the radio core's view, under view_lock (or before the tasks run)
+static void share_view(void)
+{
+	shared_view = sm.view;
+#if CONFIG_MONITOR_SCAN
+	__atomic_store_n(&auto_navigation_enabled, sm.monitor_session.owns_rx && shared_view.monitor_scan.auto_digital, __ATOMIC_RELEASE);
+	if (sm.monitor_session.owns_rx && shared_view.monitor_scan.auto_digital) {
+		// AUTO: the screens show its own channel, not the receiver being tried
+		shared_view.ch = sm.monitor_saved_ch;
+		shared_view.ch.rx_only = true;
+		shared_view.vfo = sm.monitor_saved_vfo;
+		shared_view.channel_number = sm.monitor_saved_number;
+	}
+#endif
+}
+
 static void publish(void)
 {
 	xSemaphoreTake(view_lock, portMAX_DELAY);
@@ -173,7 +192,7 @@ static void publish(void)
 	radio_sm_t3_brief(&sm);
 	shared_t3 = radio_t3v;
 #endif
-	shared_view = sm.view;
+	share_view();
 	dtmf_ready = sm.view.dtmf_ready;
 #if CONFIG_DTMF_RX
 	dtmf_sel_open = sm.view.dtmf_rx.selcall_open;
@@ -379,7 +398,7 @@ void radio_core_start(void)
 	radio_sm_t3_brief(&sm);
 	shared_t3 = radio_t3v;
 #endif
-	shared_view = sm.view;
+	share_view();
 	shared_serial = sm.serial;
 	shared_settings = sm.set;
 #if CONFIG_HOTSPOT
@@ -765,6 +784,20 @@ bool radio_dtmf_ready(void)
 // A lost key up would hold the tone until PTT is released: wait a little for room, as PTT does. Without CONFIG_DTMF
 // the radio core drops it
 void radio_req_dtmf(char digit, bool down) { post(RREQ_DTMF, (uint8_t)digit | (down ? 0x100 : 0), pdMS_TO_TICKS(50)); }
+bool radio_req_selcall(const char *id, uint32_t rx_hz)
+{
+#if RADIO_SELCALL
+	if (requests == NULL || !ccir_id_ok(id, true))
+		return false;
+	radio_req_t req = { .type = RREQ_SELCALL, .arg2 = rx_hz };
+	for (unsigned i = 0; i < CCIR_ID_LEN; i++)	// a digit a nibble, the first highest; 10 the group tone
+		req.arg = req.arg * 16 + (id[i] == 'A' ? 10 : id[i] - '0');
+	return send(&req, pdMS_TO_TICKS(50));
+#else
+	(void)id, (void)rx_hz;
+	return false;
+#endif
+}
 void radio_req_dtmf_sel(uint8_t cmd) { post(RREQ_DTMF_SEL, cmd, 0); }
 bool radio_dtmf_sel_open(void)
 {

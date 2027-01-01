@@ -131,6 +131,8 @@ typedef struct {
 	bool home_no_scan_number;
 	uint8_t home_text_color;
 	uint8_t gps_status;	// UI_GPS_*
+	uint8_t gps_sats;	// N2UGS: satellites used in the position
+	bool gps_seen;		// N2UGS: the receiver reports satellites, used or not (no sky table built: it is heard)
 	bool w2_home;		// W2WFP: the simple Home (docs/spec/w2wfp.md 4): the zone and the channel's name, nothing else
 	uint8_t w2_tg;		// W2WFP: simple mode's talkgroups: 0 number and name, 1 number, 2 name
 	bool privacy;		// the next DMR transmission is encrypted
@@ -182,6 +184,7 @@ enum {
 	QT_YSF_DT,		// the YSF VFO voice data type (tile 3)
 	QT_NXDN_TRUNK,		// the NXDN VFO's Type-C trunking: off, our group, every group (tile 9, nxdn-trunking.md)
 	QT_YSF_WX,		// N2UGS: WIRES-X on a YSF channel or the VFO (tile 9)
+	QT_SELCALL,		// N2UGS: call an ID on a SelCall channel (tile 9)
 };
 // N2UGS: open WIRES-X where it can work (a YSF channel), else say what it needs (ui_wiresx.c)
 void ui_wiresx_open(void);
@@ -332,6 +335,9 @@ void ui_draw_emergency(const radio_view_t *v, const ui_state_t *s, uint32_t id, 
 // W2WFP (w2wfp.md 32): the channel's title as Home shows it: in a trunked talk group scan, the scan's channel of the
 // group heard while it is heard, else the channel's name
 const char *ui_title(const radio_view_t *v);
+// N2UGS (w2wfp.md 19): a zone scan is between signals and the scan display is the zone and SCANNING: Home shows nothing
+// of the channel the radio is on for a moment
+bool ui_scan_searching(const radio_view_t *v);
 // N2UGS: on a trunked channel that is running (P25, NXDN Type-C, DMR Tier III), where its receiver really is: *hz the
 // control channel held or tried (shown bare), or the voice channel (*vc true, shown "VC ..."); false on any other channel
 bool ui_trunk_hz(const radio_view_t *v, uint32_t *hz, bool *vc);
@@ -404,6 +410,11 @@ bool ui_w2_style_colors(uint8_t style, bool bright, ui_colors_t *c);
 // Home in the style s->w2_style. false: nothing drawn (Standard, or a theme a style doesn't take: high contrast,
 // night red), the standard Home is drawn instead
 bool ui_w2_style_home(const radio_view_t *v, const ui_state_t *s);
+// N2UGS (w2wfp.md 19): WaveX's moving wave while a scan searches. ui_wave_off before each frame; ui_wave_on: the last
+// frame drew it; ui_wave_due: it has moved on, draw again
+void ui_wave_off(void);
+bool ui_wave_on(void);
+bool ui_wave_due(uint32_t now_ms);
 // W2WFP (w2wfp.md 33): every other screen's status strip and title row in the style, the same height as the standard
 // ones so lists keep their rows; the y under them, or -1 when the standard top is drawn (Standard, a theme the style
 // doesn't take, a short or 1 bpp display)

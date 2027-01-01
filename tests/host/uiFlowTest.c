@@ -10,8 +10,10 @@
 // - long presses keep their one meaning on every screen: long BACK Home, long QUICK lock, long CONTEXT the talk target picker on DMR (P3);
 // - the Transmitting screen names a private call's contact and tells it apart from a group call (P2).
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "sim/ui_sim.h"
+#include "ui/gfx.h"
 #include "ui/ui_app.h"
 #include "ui/ui_nav.h"
 #include "ui/ui_svc.h"
@@ -309,10 +311,36 @@ static const flow_t flows[] = {
 	  "focus=Mode shows=NXDN_4800 shows=RAN", 4, false },
 	{ "NXDN channel's mode: back to NXDN", "p25 nxdn dlmode:nxdn ok 5 up up up ok down down", "ok ok ok ok ok",
 	  "focus=Mode shows=NXDN_9600 shows=RAN", 5, false },
+	// dPMR, receive only, on a radio whose engine receives it: after NXDN 9600, saved as a dPMR channel
+	{ "NXDN channel's mode: dPMR", "p25 dpmr dlmode:nxdn ok 5 up up up ok down down", "ok",
+	  "focus=Mode shows=dPMR hides=RAN hides=Power", 1, false },
+	{ "dPMR channel: saved receive only", "p25 dpmr dlmode:nxdn ok 5 up up up ok down down ok", "long:ok",
+	  "writes=1 saved_kind=10", 1, true },
 	{ "stored NXDN channel as FM: Save asks", "chkind:3,nxdn ok 5 ok down down ok", "long:ok",
 	  "screen=discard shows=Save_as_FM? shows=NXDN_settings_will_be shows=removed writes=0", 1, false },
 #endif
 #endif
+#endif
+#if CONFIG_TETRA
+	// Tools > TETRA: every screen it has, and the page that comes first when the image has no speech tables
+	{ "TETRA: receiver", "tetra:idle", "", "screen=tetra shows=No_call shows=999/12", 0, false },
+	{ "TETRA: a followed call", "tetra:call", "", "screen=tetra shows=10201 shows=From_1002003", 0, false },
+	{ "TETRA: encrypted, not played", "tetra:enc", "", "screen=tetra shows=Encrypted", 0, false },
+	{ "TETRA: direct mode call through a repeater", "tetra:directcall", "", "screen=tetra shows=direct shows=10201", 0, false },
+	{ "TETRA: not on this radio", "tetra:none", "", "screen=tetra shows=Not_on_this_radio", 0, false },
+	{ "TETRA: no speech tables", "tetra:novoice", "", "screen=tetra-voice shows=TETRA", 0, false },
+	{ "TETRA: no speech tables, on to the receiver", "tetra:novoice", "ok", "screen=tetra shows=No_sound", 1, false },
+	{ "TETRA: options", "tetra:idle", "ok", "screen=tetra-groups", 1, false },
+	{ "TETRA: marked groups", "tetra:mark tetra:idle", "ok", "screen=tetra-groups", 1, false },
+	{ "TETRA: info", "tetra:idle", "ctx", "screen=tetra-info shows=999/12", 1, false },
+	{ "TETRA: info without a receiver", "tetra:none", "ctx", "screen=tetra-info", 1, false },
+	{ "TETRA: search", "tetra:idle ok", "down ok", "screen=tetra-search shows=Search_now", 2, false },
+	{ "TETRA: memories", "tetra:idle ok", "down down ok", "screen=tetra-mems", 3, false },
+	{ "TETRA: a memory's page", "tetra:idle ok down down ok ok wait:50 ok wait:50", "ctx", "screen=tetra-mem", 1, false },
+	{ "TETRA channel mode", "p25 dpmr dlmode:nxdn ok 5 up up up ok down down", "ok ok", "focus=Mode shows=TETRA_TMO hides=RAN hides=Power", 2, false },
+	{ "TETRA DMO channel: saved receive only", "p25 dpmr dlmode:nxdn ok 5 up up up ok down down ok ok ok", "long:ok", "writes=1 saved_kind=13", 1, true },
+	{ "AUTO channel: saved receive only", "p25 dpmr dlmode:nxdn ok 5 up up up ok down down ok ok ok ok", "long:ok", "writes=1 saved_kind=11", 1, true },
+	{ "TETRA: frequency typed", "tetra:idle", "4 3 3 5", "screen=tetra shows=433.5", 4, false },
 #endif
 	// The status strip's USB word (#58): IP as a network adapter, with the link arrows once the computer has it up,
 	// none on serial
@@ -405,9 +433,9 @@ static const flow_t flows[] = {
 	{ "11 extended RX On choice survives restart", "extended-bands " TOOLS_LAST_EXISTING " ok ok reboot " TOOLS_LAST_EXISTING, "",
 	  "screen=tools shows=RX_past_bands shows=On", 7, false },
 	{ "11 zone scan speed opens from Tools", "", TOOLS_LAST_EXISTING " ok",
-	  "screen=group shows=Zone_scan_speed shows=Empty-channel_dwell shows=25_ms shows=Resume_after_call", 4 + CONFIG_RSSI_GRAPH + CONFIG_APRS_MAP, false },
+	  "screen=group shows=Zone_scan_speed shows=Empty-channel_dwell shows=20_ms shows=Resume_after_call", 4 + CONFIG_RSSI_GRAPH + CONFIG_APRS_MAP, false },
 	{ "11 zone scan speed survives a restart", TOOLS_LAST_EXISTING " ok ok", "reboot " TOOLS_LAST_EXISTING,
-	  "screen=tools shows=Zone_scan_speed shows=50_ms", 3 + CONFIG_RSSI_GRAPH + CONFIG_APRS_MAP, false },
+	  "screen=tools shows=Zone_scan_speed shows=25_ms", 3 + CONFIG_RSSI_GRAPH + CONFIG_APRS_MAP, false },
 	{ "11 scan resume delay is saved", TOOLS_LAST_EXISTING " ok down ok",
 	  "reboot " TOOLS_LAST_EXISTING " ok", "screen=group shows=Resume_after_call shows=3_s",
 	  4 + CONFIG_RSSI_GRAPH + CONFIG_APRS_MAP, false },
@@ -427,9 +455,14 @@ static const flow_t flows[] = {
 	{ "N2UGS Hub: 7 is still Settings", "", "ok 7", "screen=settings", 2, false },
 	// W2WFP (docs/spec/w2wfp.md 18.6): a zone set to a scan list scans it, and the strip names it, P on a priority stop
 	{ "W scan of a zone set to a list", "scanlist:County", "ok 6 1", "scanning=1 scanlist=County scanpri=0", 3, false },
-	// N2UGS: Home names each channel as the scan gets to it; the codeplug can ask for the start channel instead
-	{ "N2UGS scan: Home names the channel it is on", "goch:1 ok 6 1 scanstop:2", "scanstop:3", "scanning=1 pos=3 shows=COUNTY hides=Base", 1, false },
-	{ "N2UGS scan: ... and on a call", "goch:1 ok 6 1 scanstop:2", "scanstop:3,2", "scanning=1 pos=3 shows=COUNTY hides=Base", 1, false },
+	// N2UGS: Home shows the zone and SCANNING until a stop holds a signal; the codeplug can ask for each channel, or the
+	// start channel
+	{ "N2UGS scan: Home says SCANNING", "goch:1 ok 6 1 scanstop:2", "scanstop:3", "scanning=1 pos=3 shows=SCANNING hides=COUNTY", 1, false },
+	{ "N2UGS scan: ... while a stop is probed", "goch:1 ok 6 1 scanstop:2", "scanstop:3,1", "shows=SCANNING hides=COUNTY", 1, false },
+	{ "N2UGS scan: ... after the call too", "goch:1 ok 6 1 scanstop:2", "scanstop:3,3", "shows=COUNTY hides=SCANNING", 1, false },
+	{ "N2UGS scan: SCANNING for the value older codeplugs stored", "scanshow:1 goch:1 ok 6 1 scanstop:2", "scanstop:3", "shows=SCANNING hides=COUNTY", 1, false },
+	{ "N2UGS scan: each channel", "scanshow:2 goch:1 ok 6 1 scanstop:2", "scanstop:3", "scanning=1 pos=3 shows=COUNTY hides=Base", 1, false },
+	{ "N2UGS scan: a call shows its channel", "goch:1 ok 6 1 scanstop:2", "scanstop:3,2", "scanning=1 pos=3 shows=COUNTY hides=SCANNING", 1, false },
 	{ "N2UGS scan: static display, searching", "scanshow:0 goch:1 ok 6 1 scanstop:2", "scanstop:3", "scanning=1 pos=3 shows=Base hides=COUNTY", 1, false },
 	{ "N2UGS scan: static display, a call", "scanshow:0 goch:1 ok 6 1 scanstop:2", "scanstop:3,2", "scanning=1 pos=3 shows=COUNTY hides=Base", 1, false },
 	// N2UGS: stopping a scan that is still searching goes back to the channel it started on; on a call it stays there
@@ -793,10 +826,19 @@ static const flow_t flows[] = {
 	  "ok 5 5 5 1 back ok", "shows=555 hides=5551", 7, false },
 	{ "E own ID: at most 8 digits", "ok 5 ok down down down down down down down down down down down",
 	  "ok 0 0 0 0 0 0 0 0 0 0", "shows=00000000 hides=000000000", 11, false },
+	// How a CTCSS transmission ends (radio-features.md 3.3b): channel 1, a row under the TX tone while that is CTCSS
+#define CE_FM_TAIL	"ok 5 up up ok down down down down down down down down down down"
+	{ "E CTCSS tail: off by default", CE_FM_TAIL, "", "shows=CTCSS_tail shows=Off", 0, false },
+	{ "E CTCSS tail: 180 degrees", CE_FM_TAIL, "ok", "shows=180\xB0", 1, false },
+	{ "E CTCSS tail: 120 degrees", CE_FM_TAIL, "ok ok", "shows=120\xB0", 2, false },
+	{ "E CTCSS tail: 55 Hz, saved", CE_FM_TAIL, "ok ok ok long:ok", "toast=Saved_channel shows=55_Hz writes=1", 4, true },
+	{ "E CTCSS tail: round to off", CE_FM_TAIL, "ok ok ok ok", "hides=55_Hz hides=180", 4, false },
+	{ "E CTCSS tail: no row without a CTCSS TX tone", CE_FM_TAIL " up", "ok 0 2 3 ok", "hides=CTCSS_tail", 5, false },
+	{ "E a DMR channel has no CTCSS tail", "ok 5 ok", "", "hides=CTCSS_tail", 0, false },
 #if CONFIG_MDC1200
-	// An FM channel's signaling ID (radio-features.md 3.8): channel 1, the ID type on row 13. MDC-1200 brings the rows
+	// An FM channel's signaling ID (radio-features.md 3.8): channel 1, the ID type on row 14. MDC-1200 brings the rows
 	// for when it is sent and the ID, typed in hex as a P25 NAC (the knob steps the last digit through 0-F)
-#define CE_FM_ID	"ok 5 up up ok down down down down down down down down down down down down"
+#define CE_FM_ID	"ok 5 up up ok down down down down down down down down down down down down down"
 	{ "E FM ID type: off, no rows for it", CE_FM_ID, "", "shows=ID_type hides=Send_ID hides=Own_ID hides=MDC-1200", 0, false },
 	{ "E FM ID type MDC-1200: its rows appear", CE_FM_ID, "ok down down",
 	  "shows=MDC-1200 shows=Send_ID shows=Own_ID shows=None", 3, false },
@@ -1803,10 +1845,8 @@ static const flow_t flows_w2[] = {
 	  "rx:9991234,91,g,Alexander_Longname_Of_Station_1 wait:8800", "screen=home shows=ALEXANDER_LO hides=STATION_1", 0, false },
 	{ "W2 WaveX Home: a long alias scrolls to its end", W2_DARK "style:wavex",
 	  "rx:9991234,91,g,Alexander_Longname_Of_Station_1 wait:6200", "screen=home shows=Station_1 hides=Alexander", 0, false },
-	{ "W2 WaveX Home: the last caller's long name scrolls", W2_DARK "style:wavex " W2_P25 "w2name:3101234,Alexander_Long16 p25rx:3101234,101 wait:500 p25rxend", "wait:3300",
-	  "screen=home shows=Long16 hides=Last_Al", 0, false },
-	{ "W2 WaveX Home: the last caller's long name rests after two passes", W2_DARK "style:wavex " W2_P25 "w2name:3101234,Alexander_Long16 p25rx:3101234,101 wait:500 p25rxend", "wait:14000",
-	  "screen=home shows=Last_Al shows=Long16", 0, false },
+	{ "W2 WaveX Home: the last caller's name whole under LAST", W2_DARK "style:wavex " W2_P25 "w2name:3101234,Alexander_Long16 p25rx:3101234,101 wait:500 p25rxend", "wait:3300",
+	  "screen=home shows=LAST shows=Alexander_Long16", 0, false },
 	{ "Home: a long talk target scrolls to its end", "style:standard worst", "wait:5000",
 	  "screen=home shows=North_America_TG hides=TG_16776415", 0, false },
 	{ "Home: a long talk target rests, cut, after two passes", "style:standard worst", "wait:20000",
@@ -1998,14 +2038,29 @@ static const flow_t flows_w2[] = {
 	  "screen=home shows=ON shows=TAC_310 hides=ON_TG", 0, false },
 	{ "W2 WaveX card: IDs only", "theme:light style:wavex w2tg:1 t3 dlpos:3 t3solo t3call:310", "",
 	  "screen=home shows=ON shows=TG_310 hides=TAC_310", 0, false },
+#if CONFIG_SELCALL
+	// N2UGS five-tone SelCall (selcall.md): Quick's key 9 on its channel, calls and groups typed, the radio's own ID
+	{ "SelCall: Quick 9 opens it", "selcall:idle", "quick 9", "screen=selcall shows=Last_heard shows=My_SelCall_ID shows=100_ms shows=500_ms", 2, false },
+	{ "SelCall: Quick 9 is Bright on another channel", "dlmode:fm", "quick 9", "screen=quick", 2, false },
+	{ "SelCall: an ID typed, Back deletes a digit", "selcall:idle quick 9", "1 2 3 4 5 back", "screen=selcall shows=1234 hides=12345", 6, false },
+	{ "SelCall: OK calls it", "selcall:idle quick 9", "1 2 3 4 5 ok", "tx=1 shows=12345", 6, false },
+	{ "SelCall: fewer digits are a group, shown first", "selcall:idle quick 9", "1 2 3 ok", "screen=selcall shows=123AA toast=Group_call:_OK_sends_it tx=0", 4, false },
+	{ "SelCall: and the next OK calls it", "selcall:idle quick 9 1 2 3 ok", "ok", "tx=1", 1, false },
+	{ "SelCall: the radio's ID is five digits", "selcall:idle quick 9 down down", "4 0 3 ok", "screen=selcall toast=Type_5_digits", 4, false },
+	{ "SelCall: the radio's ID is saved", "selcall:idle quick 9 down down", "4 0 3 2 1 ok", "screen=selcall shows=40321 hides=Not_set", 6, false },
+	{ "SelCall: tone length and lead-in go round", "selcall:idle quick 9 down down down", "ok down ok", "screen=selcall shows=40_ms shows=1000_ms", 3, false },
+	{ "SelCall: Home says it waits for a call", "theme:light style:wavex selcall:wait", "", "screen=home shows=SELCALL", 0, false },
+	{ "SelCall: called", "selcall:called", "", "screen=home shows=12345", 0, false },
+	{ "SelCall: another radio's call is the last heard", "theme:light style:wavex selcall:other", "", "screen=home shows=LAST_SELCALL shows=54321", 0, false },
+#endif
 	// The card as it was wherever there is no talkgroup to show: the last caller (MDC-1200 unit, fire tone, DMR)
 #if CONFIG_MDC1200
 	{ "W2 WaveX card: an analog channel's last MDC-1200 unit", "theme:light style:wavex mdc:idle", "",
-	  "screen=home shows=Last_MDC hides=MONITORING", 0, false },
+	  "screen=home shows=LAST_MDC hides=MONITORING", 0, false },
 #endif
 #if CONFIG_FIRE_TONES
 	{ "W2 WaveX card: an analog channel's last fire tone", "theme:light style:wavex fire:idle", "",
-	  "screen=home shows=Tone_ENGINE_1 hides=MONITORING", 0, false },
+	  "screen=home shows=TONE shows=ENGINE_1 hides=MONITORING", 0, false },
 #if CONFIG_DTMF_RX
 	{ "Mute until paged: Home says so while a carrier is heard", "theme:light style:wavex fire:mute", "",
 	  "screen=home shows=MUTED", 0, false },
@@ -2022,22 +2077,15 @@ static const flow_t flows_w2[] = {
 	  "mode=dstar screen=home shows=D-STAR hides=CSQ", 0, false },
 #endif
 	{ "W2 WaveX card: a DMR channel's last caller", "theme:light style:wavex " CALLER, "",
-	  "screen=home shows=Last_ hides=MONITORING", 0, false },
+	  "screen=home shows=LAST shows=Joe hides=MONITORING", 0, false },
 	{ "W2 WaveX card: a trunked channel's last caller before a talkgroup", "theme:light style:wavex t3 dlpos:3 t3solo "
-	  CALLER, "", "screen=home shows=Last_ hides=ON_TG hides=LAST_TG", 0, false },
-	{ "W2 WaveX card: a conventional channel keeps GPS", "theme:light style:wavex t3 dlpos:1", "",
-	  "screen=home shows=GPS_off hides=MONITORING hides=ON_TG", 0, false },
-	// GPS on, nothing heard: "GPS fix" on every kind of channel, a trunked one with no talkgroup to show too
-	{ "W2 WaveX card: GPS fix on an FM channel", "theme:light style:wavex gpson dlpos:1 wait:1500", "",
-	  "screen=home shows=GPS_fix", 0, false },
-	{ "W2 WaveX card: GPS fix on a DMR channel", "theme:light style:wavex gpson dlpos:3 wait:1500", "",
-	  "screen=home shows=GPS_fix", 0, false },
-	{ "W2 WaveX card: GPS fix on a P25 channel", "theme:light style:wavex gpson " W2_P25 "wait:1500", "",
-	  "screen=home shows=GPS_fix", 0, false },
-	{ "W2 WaveX card: GPS fix on a trunked channel before a call", "theme:light style:wavex gpson t3 dlpos:3 t3solo "
-	  "wait:1500", "", "screen=home shows=GPS_fix hides=MONITORING", 0, false },
-	{ "W2 WaveX card: a talkgroup in place of GPS once a call lands", "theme:light style:wavex gpson t3 dlpos:3 t3solo "
-	  "wait:1500 t3call:310", "", "screen=home shows=ON_TG_310 hides=GPS_fix", 0, false },
+	  CALLER, "", "screen=home shows=LAST shows=Joe hides=ON_TG hides=LAST_TG", 0, false },
+	{ "W2 WaveX card: a conventional channel names no talkgroup", "theme:light style:wavex t3 dlpos:1", "",
+	  "screen=home hides=GPS hides=MONITORING hides=ON_TG", 0, false },
+	{ "W2 WaveX card: no talkgroup on a trunked channel before a call", "theme:light style:wavex gpson t3 dlpos:3 t3solo "
+	  "wait:1500", "", "screen=home hides=GPS hides=MONITORING hides=LAST_TG", 0, false },
+	{ "W2 WaveX card: a talkgroup once a call lands", "theme:light style:wavex gpson t3 dlpos:3 t3solo "
+	  "wait:1500 t3call:310", "", "screen=home shows=ON_TG_310", 0, false },
 	{ "W2 Bright / Dark mode from high contrast goes dark", "theme:high_contrast " W2_P25, "brightdarkkey",
 	  "toast=Dark_mode set7=0", 1, false },
 };
@@ -2045,6 +2093,12 @@ static const flow_t flows_w2[] = {
 
 static void run_flow(const flow_t *f, const sim_geom_t *g, sim_map_t map, const char *mapname)
 {
+#if CONFIG_TETRA
+	// The other flows count key presses through the Mode row and Tools as they are without the optional receivers:
+	// uiFlowTest runs them
+	if (strncmp(f->name, "TETRA", 5) != 0 && strncmp(f->name, "AUTO", 4) != 0)
+		return;
+#endif
 	if (strcmp(f->name, "G GPS grid page") == 0 && g->h - 2 * g->inset_tb >= UI_TALL_PX)
 		return; // On a tall panel the locator already appears on Status.
 
@@ -2722,7 +2776,7 @@ static void scan_channel_number_checks(void)
 		}
 		zone.channels[v->zone_pos] = 100;
 		if (!codeplug_set_channel(100, &ch) || !codeplug_set_zone(v->zone_index, &zone) ||
-		    !sim_run("dlpos:3 scankey expect:scanning=1", error, sizeof error) || !sim_text_height(number)) {
+		    !sim_run("scanshow:2 dlpos:3 scankey expect:scanning=1", error, sizeof error) || !sim_text_height(number)) {
 			printf("FAIL scan channel number default [%s, style %u]: %s\n", cases[i].geom, cases[i].style, error);
 			fails++;
 			continue;
@@ -2735,7 +2789,7 @@ static void scan_channel_number_checks(void)
 			     "expect:focus=Scan_channel_number ok long:back wait:2000",
 			     error, sizeof error) || ui_svc_setting_get(UI_SET_SCAN_CHANNEL_NUMBER) != 0 ||
 		    !sim_run("reboot expect:scanning=0", error, sizeof error) || !sim_text_height(number) ||
-		    !sim_run("scankey expect:scanning=1 expect:shows=SCAN", error, sizeof error) ||
+		    !sim_run("scanshow:2 scankey expect:scanning=1 expect:shows=SCAN", error, sizeof error) ||
 		    sim_text_height(number) || !sim_text_height(name) ||
 		    (strcmp(cases[i].geom, "128x64") == 0 && sim_text_height(name) <= name_height) ||
 		    !sim_run("back expect:scanning=0", error, sizeof error) || !sim_text_height(number)) {
@@ -2743,6 +2797,256 @@ static void scan_channel_number_checks(void)
 			fails++;
 		}
 	}
+}
+#endif
+
+#if CONFIG_SCAN
+// The picture; but_wave: without the rows of WaveX's wave under SCANNING, which moves by the clock
+static uint32_t frame_hash(bool but_wave)
+{
+	uint32_t h = 2166136261u;	// FNV-1a
+	for (int y = 0; y < gfx_height(); y++)
+		for (int x = 0; x < gfx_width() && !(but_wave && y >= 94 && y < 174); x++)
+			h = (h ^ gfx_get_pixel(x, y)) * 16777619u;
+	return h;
+}
+
+// RFOUNDRY_LAYOUT_SHOTS=DIR, as uiSim: the first stops of each, as DIR/scan-<display>-<style>-<extra>-<stop>.png
+static void scan_shot(const char *geom, const char *style, size_t extra, unsigned stop)
+{
+	const char *dir = getenv("RFOUNDRY_LAYOUT_SHOTS");
+	char path[300];
+	if (dir == NULL || stop > 4)
+		return;
+	snprintf(path, sizeof path, "%s/scan-%s-%s-%u-%u.png", dir, geom, style, (unsigned)extra, stop);
+	sim_save_png(path, 1);
+}
+
+// N2UGS (w2wfp.md 19): while a scan searches, the same picture at every stop, in every Home style and display class:
+// nothing of the channel the radio is on for 20 ms. The channel is there once a stop holds
+#if CONFIG_W2_STYLES
+// WaveX's wave (w2wfp.md 19): it moves by the clock and comes round again, the stops don't draw it, and it ends with
+// the scan and when a signal stops it
+static void scan_wave_checks(void)
+{
+	static const char *const themes[] = { "", "theme:light " };
+	for (int g = 0; g < sim_geom_count; g++) {
+		if (strcmp(sim_geoms[g].name, "240x320i10x5") != 0)
+			continue;
+		for (size_t t = 0; t < sizeof themes / sizeof themes[0]; t++) {
+			char err[300] = "", script[200];
+			const char *bad = NULL;
+			sim_reset(&sim_geoms[g], SIM_MAP_K);
+			snprintf(script, sizeof script, "%sstyle:wavex goch:1 wait:300 scankey wait:5000 expect:scanning=1", themes[t]);
+			if (!sim_run(script, err, sizeof err) || !sim_run("scanstop:1", err, sizeof err))
+				bad = err;
+			else if (!ui_wave_on())
+				bad = "no wave";
+			uint32_t first = frame_hash(false), rest = frame_hash(true);
+			if (bad == NULL && (!sim_run("wait:100", err, sizeof err) || frame_hash(false) == first))
+				bad = "the wave stands still";
+			if (bad == NULL && frame_hash(true) != rest)
+				bad = "more than the wave moves";
+			if (bad == NULL && (!sim_run("wait:2300", err, sizeof err) || frame_hash(false) != first))
+				bad = "the wave doesn't come round";
+			if (bad == NULL && (!sim_run("scanstop:2,2 wait:300 expect:shows=MHz", err, sizeof err) || ui_wave_on()))
+				bad = "the wave stays on a stop with a signal";
+			if (bad == NULL && (!sim_run("scanstop:3 wait:300", err, sizeof err) || !ui_wave_on()))
+				bad = "no wave as the scan goes on";
+			if (bad == NULL && (!sim_run("scankey wait:4000 expect:scanning=0 expect:shows=MHz", err, sizeof err) || ui_wave_on()))
+				bad = "the wave stays after the scan";
+			if (bad != NULL) {
+				printf("FAIL scan wave [%s]: %s (%s)\n", themes[t], bad, err);
+				fails++;
+			}
+		}
+	}
+}
+#endif
+
+#if CONFIG_W2_STYLES && CONFIG_GPS_SKY
+// WaveX's status card: how many satellites the position uses and a satellite after it at its right end, the number in its state's color, on
+// every kind of channel and beside the last caller or a talkgroup. The status row: the signal and the GPS pin left,
+// the clock in the middle or as near as the site and the key lock let it, the battery's percentage beside the battery
+static void gps_card_checks(void)
+{
+	const color_t green = RGB565(48, 209, 88), red = RGB565(255, 69, 58), yellow = RGB565(255, 214, 10),
+		      deep = RGB565(190, 130, 0);
+	const struct { const char *name, *script; color_t dark, light; const char *sats; } st[] = {
+		{ "locked", "dlpos:1 gpson wait:1500", green, green, "9" },
+		{ "searching", "dlpos:1 gpson pos:nofix wait:1500", yellow, deep, "0" },
+		{ "nothing-heard", "dlpos:1 gpson pos:nosat wait:1500", red, red, "0" },
+		{ "off", "dlpos:1 wait:1500", 0, 0, NULL },
+		{ "lost-again", "dlpos:1 gpson wait:1500 pos:nofix wait:1500", yellow, deep, "0" },
+		{ "dmr", "dlpos:3 gpson wait:1500", green, green, "9" },
+		{ "caller", "gpson " CALLER "wait:1500 expect:shows=LAST expect:shows=Joe", green, green, "9" },
+		{ "talkgroup", "gpson t3 dlpos:3 t3solo wait:1500 t3call:310 wait:300 expect:shows=ON_TG_310", green,
+		  green, "9" },
+		{ "locked-keys", "dlpos:1 gpson lockkey wait:4000 battery:100 wait:1500 expect:locked=1 expect:hides=LOCKED", green, green, "9" },
+		{ "site-locked-keys", "gpson t3 dlpos:3 t3solo lockkey wait:4000 battery:100 wait:1500 expect:locked=1 expect:hides=SITE", green, green,
+		  "9" },
+		{ "site-full", "gpson t3 dlpos:3 t3solo battery:100 wait:1500 expect:shows=100%", green, green, "9" },
+	};
+	const sim_geom_t *g = sim_geom_find("240x320i10x5");
+	const char *dir = getenv("RFOUNDRY_LAYOUT_SHOTS");
+	for (size_t i = 0; i < 2 * sizeof st / sizeof st[0]; i++) {
+		size_t n = i / 2;
+		bool light = i % 2 != 0;
+		char err[300] = "", script[300], found[4][160];
+		sim_reset(g, SIM_MAP_K);
+		snprintf(script, sizeof script, "%sstyle:wavex %s expect:hides=GPS expect:shows=%s expect:shows=%%",
+			 light ? "theme:light " : "", st[n].script, st[n].sats != NULL ? "12:35" : "--:--");
+		bool ok = sim_run(script, err, sizeof err);
+		if (dir != NULL) {
+			char path[300];
+			snprintf(path, sizeof path, "%s/gps-%s-%s.png", dir, light ? "light" : "dark", st[n].name);
+			sim_save_png(path, 1);
+		}
+		// The number's own color left of the satellite, which ends the card, and none of the other states'
+		int word = 0, other = 0, late = 0;
+		for (int y = gfx_height() - 38; y < gfx_height(); y++) {
+			for (int x = gfx_width() - 60; x < gfx_width(); x++) {
+				color_t c = gfx_get_pixel(x, y);
+				if (st[n].sats != NULL && c == (light ? st[n].light : st[n].dark))
+					x < gfx_width() - 34 ? word++ : late++;
+				else if (c == green || c == red || c == yellow || c == deep)
+					other++;
+			}
+		}
+		if (ok && ((st[n].sats != NULL && word < 10) || other != 0)) {
+			ok = false;
+			snprintf(err, sizeof err, "%d pixels in its color, %d in another state's", word, other);
+		}
+		if (ok && late != 0) {
+			ok = false;
+			snprintf(err, sizeof err, "the number is not left of the satellite");
+		}
+		if (ok && st[n].sats != NULL ? !sim_text_height(st[n].sats) : ok && (sim_text_height("0") || sim_text_height("9"))) {
+			ok = false;
+			snprintf(err, sizeof err, "the number of satellites");
+		}
+		if (ok && sim_layout_issues(found, 4) > 0) {
+			ok = false;
+			snprintf(err, sizeof err, "layout: %s", found[0]);
+		}
+		if (!ok) {
+			printf("FAIL GPS card %s [%s]: %s\n", st[n].name, light ? "light" : "dark", err);
+			fails++;
+		}
+	}
+}
+#endif
+
+#if CONFIG_W2_STYLES
+// WaveX's card through a scan: the last caller stays, small LAST over it, the same at every stop; a name too long for
+// it scrolls for as long as the scan searches; a caller heard at a stop takes its place
+static void card_shot(const char *name)
+{
+	const char *dir = getenv("RFOUNDRY_LAYOUT_SHOTS");
+	char path[300];
+	if (dir == NULL)
+		return;
+	snprintf(path, sizeof path, "%s/last-%s.png", dir, name);
+	sim_save_png(path, 1);
+}
+
+static void scan_last_checks(void)
+{
+	static const struct { const char *name, *script; } steps[] = {
+		{ "before", "style:wavex goch:3 wait:300 " CALLER "expect:shows=LAST expect:shows=Joe" },
+		{ "scan", "scankey wait:5000 expect:scanning=1 scanstop:1 expect:shows=SCANNING expect:shows=LAST expect:shows=Joe" },
+		{ "long-name", "scanstop:3,2 rx:9995678,91,g,Christopher_Montgomery_W1XYZ wait:500 rxend scanstop:1 expect:shows=SCANNING "
+		  "expect:shows=LAST expect:hides=Joe" },
+		{ "heard", "scanstop:3,2 rx:9995678,91,g,Dana_K6XYZ wait:500 rxend wait:300" },
+		{ "after", "scanstop:1 expect:shows=SCANNING expect:shows=LAST expect:shows=Dana_K6XYZ expect:hides=Christopher" },
+		{ "no-caller", "scanstop:2,2 wait:300 expect:hides=SCANNING expect:shows=LAST expect:shows=Dana_K6XYZ" },
+		{ "ended", "scanstop:1 scankey wait:4000 expect:scanning=0" },
+	};
+	char err[300] = "", found[4][160];
+	sim_reset(sim_geom_find("240x320i10x5"), SIM_MAP_K);
+	for (size_t i = 0; i < sizeof steps / sizeof steps[0]; i++) {
+		bool ok = sim_run(steps[i].script, err, sizeof err);
+		card_shot(steps[i].name);
+		if (ok && sim_layout_issues(found, 4) > 0) {
+			ok = false;
+			snprintf(err, sizeof err, "layout: %s", found[0]);
+		}
+		if (ok && strcmp(steps[i].name, "long-name") == 0) {
+			// Still moving a minute into the scan
+			(void)sim_run("wait:60000 scanstop:1", err, sizeof err);
+			int moves = 0;
+			uint32_t was = frame_hash(true);
+			for (int k = 0; k < 100; k++) {
+				(void)sim_run(k % 2 ? "scanstop:1" : "scanstop:2", err, sizeof err);
+				uint32_t h = frame_hash(true);
+				moves += h != was;
+				was = h;
+			}
+			if (moves < 5) {
+				ok = false;
+				snprintf(err, sizeof err, "the name moved %d times in 10 s", moves);
+			}
+			card_shot("scrolled");
+		}
+		if (!ok) {
+			printf("FAIL scan's last caller, %s: %s\n", steps[i].name, err);
+			fails++;
+		}
+	}
+}
+#endif
+
+static void scan_search_checks(void)
+{
+	static const char *const styles[] = {
+		"standard",
+#if CONFIG_W2_STYLES
+		"tactical", "modern", "wavex",
+#endif
+	};
+	static const char *const extras[] = { "", "w2home ", "ok 7 2 down down down down down ok long:back wait:4000 ",
+		"rx:9991234,3100,g wait:500 rxend wait:4000 " };
+	uint32_t first = 0;
+	int seen = 0;
+	for (int g = 0; g < sim_geom_count; g++) {
+		bool styled = CONFIG_W2_STYLES && strcmp(sim_geoms[g].name, "240x320i10x5") == 0;
+		for (size_t st = 0; st < (styled ? sizeof styles / sizeof styles[0] : 1); st++) {
+			for (size_t x = 0; x < sizeof extras / sizeof extras[0]; x++) {
+				char err[300] = "", script[300], found[4][160];
+				sim_reset(&sim_geoms[g], SIM_MAP_K);
+				snprintf(script, sizeof script, "%s%s %sgoch:1 wait:300 scankey wait:5000 expect:scanning=1",
+					 styled ? "style:" : "", styled ? styles[st] : "", extras[x]);
+				bool ok = sim_run(script, err, sizeof err);
+				unsigned size = sim_view()->zone_size;
+				for (unsigned n = 1; ok && n <= size; n++) {
+					char stop[40];
+					snprintf(stop, sizeof stop, "scanstop:%u", n);
+					ok = sim_run(stop, err, sizeof err);
+					scan_shot(sim_geoms[g].name, styles[st], x, n);
+					if (n == 1) {
+						first = frame_hash(strcmp(styles[st], "wavex") == 0);
+						const char *said = strcmp(styles[st], "tactical") == 0 ?
+								   "expect:shows=LOCAL_REPEATERS" :	// SCANNING is drawn a letter at a time
+								   "expect:shows=SCANNING expect:shows=Local_repeaters";
+						ok = ok && sim_run(said, err, sizeof err);
+						if (ok && sim_layout_issues(found, 4) > 0) {
+							ok = false;
+							snprintf(err, sizeof err, "layout: %s", found[0]);
+						}
+					} else if (ok && frame_hash(strcmp(styles[st], "wavex") == 0) != first) {
+						ok = false;
+						snprintf(err, sizeof err, "stop %u draws another picture", n);
+					}
+					seen++;
+				}
+				if (!ok || size < 3) {
+					printf("FAIL scan search [%s] %s: %s\n", sim_geoms[g].name, script, err);
+					fails++;
+				}
+			}
+		}
+	}
+	printf("# %d scan stops checked\n", seen);
 }
 #endif
 
@@ -2836,6 +3140,14 @@ int main(void)
 		return 1;
 #if CONFIG_SCAN
 	scan_channel_number_checks();
+	scan_search_checks();
+#if CONFIG_W2_STYLES
+	scan_wave_checks();
+	scan_last_checks();
+#if CONFIG_GPS_SKY
+	gps_card_checks();
+#endif
+#endif
 #endif
 	static const struct { sim_map_t map; const char *name, *geom; } runs[] = {
 		{ SIM_MAP_K, "K DM-1701", "160x120i5" },

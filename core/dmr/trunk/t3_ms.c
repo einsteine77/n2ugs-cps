@@ -17,7 +17,13 @@ static bool is_cp(const t3_ms_t *ms)
 
 bool t3_ms_is_cap(const t3_ms_t *ms)
 {
-	return ms->cfg != NULL && (ms->cfg->opts & (T3_OPT_CAPACITY_PLUS | T3_OPT_CONNECT_PLUS)) == T3_OPT_CAPACITY_PLUS;
+	return ms->cfg != NULL && (ms->cfg->opts & T3_OPT_CONNECT_PLUS) == 0 &&
+	       (ms->cfg->opts & (T3_OPT_CAPACITY_PLUS | T3_OPT_XPT)) != 0;
+}
+
+bool t3_ms_is_xpt(const t3_ms_t *ms)
+{
+	return t3_ms_is_cap(ms) && (ms->cfg->opts & T3_OPT_CAPACITY_PLUS) == 0;
 }
 
 static bool since(uint32_t now, uint32_t t, uint32_t ms)
@@ -2322,7 +2328,7 @@ static void udt_rx(t3_ms_t *ms, uint32_t now, uint8_t slot, uint8_t dt, const ui
 	}
 }
 
-// ---- Capacity Plus (listen only) ----
+// ---- Capacity Plus and Hytera XPT (listen only) ----
 
 // The engine is capplus.c. Here: its settings from the system's, and its state shown as this engine's, which the radio
 // core reads: the rest channel as the TSCC, the call followed as a grant's. A repeater's number is its channel's LCN
@@ -2387,6 +2393,9 @@ static void cap_begin(t3_ms_t *ms, uint32_t now)
 		}
 	}
 	c.opts = (ms->cfg->opts & T3_OPT_PRIVATE) != 0 ? CAP_OPT_PRIVATE : 0u;
+	if (t3_ms_is_xpt(ms)) {
+		c.opts |= CAP_OPT_XPT;
+	}
 	c.own_id = ms->cfg->own_id;
 	c.wants = cap_wants;
 	c.ctx = ms;
@@ -2413,6 +2422,11 @@ bool t3_ms_cap_burst(t3_ms_t *ms, uint32_t now, uint8_t slot, uint8_t cc, const 
 {
 	if (!t3_ms_is_cap(ms) || ms->state == T3_OFF || ms->killed) {
 		return false;
+	}
+	if (lc != NULL && cap_ms_setup(&ms->cap, lc)) {
+		cap_ms_lc(&ms->cap, now, slot, cc, lc, sure);
+		cap_mirror(ms);
+		return false;		// not the call's own: nothing of it is for the call stack, a terminator's end least
 	}
 	if (lc != NULL && !end) {
 		cap_ms_lc(&ms->cap, now, slot, cc, lc, sure);

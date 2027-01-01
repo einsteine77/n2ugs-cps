@@ -1158,6 +1158,52 @@ static void test_gmsk_raw(bool rf_a)
 }
 #endif
 
+static int wide_got, wide_gaps;
+static bool wide_ok;
+static void on_wide(const int16_t *s, uint16_t n, bool gap, void *ctx)
+{
+	wide_ok &= ctx == &wide_got && n == HALF;
+	for (uint16_t i = 1; i < n; i++) {
+		wide_ok &= s[i] == (int16_t)((s[0] + i) & 0x7FFF);
+	}
+	wide_got += n;
+	wide_gaps += gap;
+}
+
+// The wide tap: the audio divider a quarter while it runs and through a copy restart, back after; halves by the task
+static void test_wide(void)
+{
+	int16_t out[8];
+
+	setup();
+	REG(C7_AUDIO_DIV) = 0x2E001234u;
+	wide_got = wide_gaps = 0;
+	wide_ok = true;
+	CHECK(hrc7000_air_wide_start(A, on_wide, &wide_got));
+	CHECK(REG(C7_AUDIO_DIV) == 0x29801234u && copy_set_up() && lock_depth == 0);
+	CHECK(!hrc7000_air_wide_start(A, on_wide, &wide_got) && !hrc7000_air_tap_start(A));
+	CHECK(REG(C7_AUDIO_DIV) == 0x29801234u);
+	for (int i = 0; i < 10; i++) {
+		copy_half();
+		hrc7000_air_poll(A);
+	}
+	CHECK(wide_got == 10 * HALF && wide_gaps == 1 && wide_ok);	// the first half follows nothing
+	CHECK(A->st.modem_span_us == 80000u);				// 8 ms a half
+	copy_half();
+	CHECK(hrc7000_air_tap_read(A, out, 8) == 0);			// the task's, not the reader's
+	hrc7000_air_suspend(A);
+	hrc7000_air_resume(A);
+	CHECK(REG(C7_AUDIO_DIV) == 0x29801234u);
+	hrc7000_air_tap_stop(A);
+	CHECK(REG(C7_AUDIO_DIV) == 0x2E001234u && dmr_set_up());
+
+	setup();
+	REG(C7_AUDIO_DIV) = 0x21001234u;	// a clock this doesn't know: refused, nothing touched
+	CHECK(!hrc7000_air_wide_start(A, on_wide, NULL) && REG(C7_AUDIO_DIV) == 0x21001234u);
+	REG(C7_AUDIO_DIV) = 0x2E001234u;
+	CHECK(hrc7000_air_tap_start(A) && REG(C7_AUDIO_DIV) == 0x2E001234u);	// the plain tap leaves it
+	hrc7000_air_tap_stop(A);
+}
 int main(void)
 {
 	test_pure();
@@ -1174,6 +1220,7 @@ int main(void)
 	test_open_close_dmr();
 	test_fuzz();
 #if CONFIG_DSTAR_TX_GMSK
+	test_wide();
 	test_gmsk_tx(45);
 	test_gmsk_tx(50);
 	test_gmsk_raw(false);

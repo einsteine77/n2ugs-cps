@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 M17Forge contributors
+# Third-party code in TETRA receive, shown on Settings > Advanced > About (tools/gen_about.py): the speech decoder
+# (tetra_acelp.c) is mbelib-neo's, the Reed-Muller decoder (tetra_dl.c) tetra-kit's
+mbelib-neo: GPL 2+
+tetra-kit: GPL 3

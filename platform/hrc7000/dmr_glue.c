@@ -685,6 +685,27 @@ HRC_FLASHFUNC static bool tap_start(void)
 	return true;
 }
 
+HRC_FLASHFUNC static bool hrc_wide_start(hal_baseband_wide_fn_t fn, void *ctx)
+{
+	if (brd == NULL || brd->air_wide == NULL || !air_take()) {
+		return false;
+	}
+	bool ok = hrc7000_air_wide_start(AIR, fn, ctx);
+	if (!ok) {
+		air_give();
+		return false;
+	}
+	air_on = true;
+	unlock(NULL);
+	brd->air_wide(true);
+	return true;
+}
+
+// The wide copy (modem-hrc7000.md 10.5): its inverse to 9 kHz, fitted on two TETRA carriers' own symbols. Upside down
+static const int16_t wide_eq[16] = {
+	691, -2510, 4512, -4832, 2921, 3821, -13069, 17,
+	3362, -3634, 3119, -1440, 297, 285, -305, 128 };
+
 HRC_FLASHFUNC static uint16_t tap_read(int16_t *buf, uint16_t max) { return air_on ? hrc7000_air_tap_read(AIR, buf, max) : 0; }
 
 HRC_FLASHFUNC static void tap_stop(void)
@@ -692,6 +713,8 @@ HRC_FLASHFUNC static void tap_stop(void)
 	if (!air_on || !AIR->tap) {
 		return;
 	}
+	if (AIR->wide)
+		brd->air_wide(false);
 	lock(NULL);
 	hrc7000_air_tap_stop(AIR);
 	air_give();
@@ -714,6 +737,8 @@ const hal_baseband_t hrc_baseband = {
 	.rx_hi_hz = HRC7000_AIR_RX_HI_HZ, .rx_counts_per_khz = 0, .rx_start = tap_start, .rx_read = tap_read,
 	.rx_stop = tap_stop, .tx_start = NULL, .tx_write = NULL, .tx_stop = NULL, .now_us = air_now_us,
 	.rx_time_us = tap_time, .rx_read_timed = tap_read_timed,
+	.rx_wide_rate_hz = HRC7000_AIR_WIDE_HZ, .rx_wide_start = hrc_wide_start,
+	.rx_wide_counts_per_khz = 1200, .rx_wide_eq = wide_eq, .rx_wide_eq_n = 16,
 };
 
 HRC_FLASHFUNC void hrc_air_stats(hrc7000_air_stats_t *st)

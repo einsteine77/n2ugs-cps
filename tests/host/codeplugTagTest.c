@@ -623,8 +623,37 @@ static void test_systems(void)
 	CHECK(r.fb_check == codeplug_name_check(get(12).name));
 }
 
+static void test_dpmr_centers(void)
+{
+	fresh();
+	channel_t c = make("dPMR", RADIO_MODE_DMR, true);
+	c.kind = CODEPLUG_KIND_DPMR;
+	for (unsigned i = 0; i < 32; i++) {
+		uint32_t hz = 446003125u + 6250u * i;
+		c.rx_hz = c.tx_hz = hz;
+		CHECK(codeplug_set_channel(10, &c));
+		if (i == 0) {
+			CHECK(get(10).rx_hz == 446003120u);	// legacy BCD, still RX only
+			codeplug_tag_t t = { .kind = c.kind, .system = c.system, .flags = codeplug_tag_rx_flags(&c, 0) };
+			CHECK(codeplug_tag_write(10, c.name, &t, NULL, 0));
+		}
+		codeplug_init();
+		c = get(10);
+		CHECK(c.rx_hz == hz && c.tx_hz == hz && c.kind == CODEPLUG_KIND_DPMR && c.rx_only);
+	}
+	CHECK(codeplug_set_channel(11, &c) && codeplug_tag_copy(10, 11, &c));
+	CHECK(get(11).rx_hz == 446196875u);
+	c.rx_hz = c.tx_hz = 446003120u;
+	CHECK(codeplug_set_channel(10, &c) && get(10).rx_hz == 446003120u);
+	c.rx_hz = c.tx_hz = 446003125u;
+	CHECK(codeplug_set_channel(10, &c) && get(10).rx_hz == 446003125u);
+	tagged(12, "Other", CODEPLUG_TAG_RX_5HZ, NULL, 0);
+	CHECK(get(12).rx_hz == 451000000u);
+}
+
 int main(void)
 {
+	test_dpmr_centers();
 	test_name_check();
 	test_tag();
 	test_live_rule();

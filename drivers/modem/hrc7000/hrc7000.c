@@ -18,6 +18,8 @@
 #define FM_MOD_CDCSS_RX_INV	(1u << 10)
 #define FM_MOD_CDCSS_TURN_OFF	(1u << 9)	// at FM_PTT off, the 134.4 Hz turn-off tone before the modulation stops
 #define FM_MOD_DTMF		(1u << 1)
+#define FM_MOD_CTCSS_TAIL	(3u << 12)	// at FM_PTT off, CTCSS's phase shift: 1 = 240 degrees (120 the other way), 2 = 180
+#define CTCSS_TAIL_HZ_X10	550u
 #define TONE_SEND_START		(1u << 7)	// dtmf_send: the digit on
 #define TONE_DIGIT_1		1u		// 697 + 1209 Hz: FM_TONE1 and FM_TONE3 high halves
 #define FM_TONE1_DEFAULT	0x05930629u
@@ -329,8 +331,13 @@ uint32_t hrc7000_user_ctcss(uint16_t hz_x10)
 
 void hrc7000_set_subtone(hrc7000_t *d, bool tx, hrc7000_tone_t type, uint16_t value)
 {
-	uint32_t mod = hrc7000_rd(d, C7_FM_MOD) & ~(FM_MOD_CTCSS | FM_MOD_CDCSS | FM_MOD_CDCSS_TX_INV | FM_MOD_CDCSS_RX_INV);
+	uint32_t mod = hrc7000_rd(d, C7_FM_MOD) & ~(FM_MOD_CTCSS | FM_MOD_CDCSS | FM_MOD_CDCSS_TX_INV | FM_MOD_CDCSS_RX_INV |
+							FM_MOD_CTCSS_TAIL);
 	if (type == HRC7000_TONE_CTCSS) {
+		if (tx) {
+			d->tx_ctcss = value == CTCSS_TAIL_HZ_X10 ? d->tx_ctcss : value;
+			mod |= d->ctcss_tail == HRC7000_CTCSS_TAIL_120 ? 1u << 12 : d->ctcss_tail == HRC7000_CTCSS_TAIL_180 ? 2u << 12 : 0u;
+		}
 		uint8_t addr = hrc7000_ctcss_addr(value);
 		uint32_t a = hrc7000_rd(d, C7_CTCSS_ADDR);
 		a = tx ? ((a & ~0xFFu) | addr) : ((a & ~0xFF00u) | ((uint32_t)addr << 8));
@@ -352,8 +359,17 @@ void hrc7000_set_subtone(hrc7000_t *d, bool tx, hrc7000_tone_t type, uint16_t va
 
 bool hrc7000_tx_tail(hrc7000_t *d, bool on)
 {
-	if ((hrc7000_rd(d, C7_FM_MOD) & FM_MOD_CDCSS) == 0) {
+	uint32_t mod = hrc7000_rd(d, C7_FM_MOD);
+	if ((mod & FM_MOD_CDCSS) == 0 && ((mod & FM_MOD_CTCSS) == 0 || d->ctcss_tail == HRC7000_CTCSS_TAIL_OFF)) {
 		return false;
+	}
+	if ((mod & FM_MOD_CDCSS) == 0 && d->ctcss_tail == HRC7000_CTCSS_TAIL_55HZ) {
+		// The chip has no such tail: another tone, written with FM_PTT off in case it is taken when that goes on, as
+		// the DCS code is
+		hrc7000_wr(d, C7_FM_PTT, 0);
+		hrc7000_set_subtone(d, true, HRC7000_TONE_CTCSS, on ? CTCSS_TAIL_HZ_X10 : d->tx_ctcss);
+		hrc7000_wr(d, C7_FM_PTT, 1);
+		return true;
 	}
 	hrc7000_wr(d, C7_FM_PTT, on ? 0u : 1u);
 	return true;

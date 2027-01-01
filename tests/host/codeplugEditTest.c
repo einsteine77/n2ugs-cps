@@ -172,6 +172,23 @@ static void test_encode(void)
 	d.tone_burst = true;
 	codeplug_openfw_encode(&d, r);
 	CHECK(r[0x2A] == 0xCF && codeplug_openfw_decode(r, &d) && d.tone_burst);
+	// The CTCSS tail (7.3.3): the vendor's byte 0x32 with our mark; what other writers left there is no tail and stays
+	static const uint8_t left[] = { 0x00, 0xC0, 0x40, 0x20, 0xFF, 0xE0, 0x35, 0x95 | 0x20 };
+	for (unsigned i = 0; i < sizeof left; i++) {
+		r[0x32] = left[i];
+		CHECK(codeplug_openfw_decode(r, &d) && d.ctcss_tail == CTCSS_TAIL_OFF);
+		codeplug_openfw_encode(&d, r);
+		CHECK(r[0x32] == left[i]);
+	}
+	static const uint8_t stored[] = { [CTCSS_TAIL_180] = 0x55, [CTCSS_TAIL_120] = 0x95, [CTCSS_TAIL_55HZ] = 0xD5 };
+	for (uint8_t i = CTCSS_TAIL_180; i < CTCSS_TAIL_COUNT; i++) {
+		d.ctcss_tail = i;
+		codeplug_openfw_encode(&d, r);
+		CHECK(r[0x32] == stored[i] && codeplug_openfw_decode(r, &d) && d.ctcss_tail == i);
+	}
+	d.ctcss_tail = CTCSS_TAIL_OFF;
+	codeplug_openfw_encode(&d, r);
+	CHECK(r[0x32] == 0 && codeplug_openfw_decode(r, &d) && d.ctcss_tail == CTCSS_TAIL_OFF);
 }
 
 static void test_channel_dmr_aes(void)

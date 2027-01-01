@@ -98,6 +98,7 @@ below are for an STM32F4 radio.
 | `CONFIG_M17_PACKET` | = M17 and APRS_RX | N2UGS: M17 packet mode and its text messages (SMS), kept and answered in Messages with the APRS ones (`docs/spec/m17.md` 9). Needs `M17` and `APRS_RX` (the store it shares) |
 | `CONFIG_M17_META_TEXT` | = M17 | N2UGS: M17 META text: a status text (Settings > My radio, codeplug key 0x7E07) sent with M17 voice, and the caller's shown on Home (`docs/spec/m17.md` 10) |
 | `CONFIG_DTMF_RX` | = MDC1200 and DTMF_PTTID | N2UGS: DTMF decoded on FM receive, the ANI shown on Home, selective call and the remote stun / kill / revive codes (`docs/spec/dtmf-signaling.md` 5) |
+| `CONFIG_SELCALL` | = DTMF_RX | N2UGS: CCIR five-tone selective calling on FM channels, sent and received (`docs/spec/selcall.md`) |
 | `CONFIG_VOX` | = FM (n where the mic level hook isn't written) | voice-operated transmit on FM, from the microphone level (`hal_power_t.mic_level`; `docs/spec/radio-features.md` 3.4) |
 | `CONFIG_BATTERY_SAVE` | = FM | receiver duty cycling on an idle FM channel (`docs/spec/radio-features.md` 5.4) |
 | `CONFIG_VIBRATE` | n (radios with a vibration motor: y) | vibration alerts on the board's motor (`hal_power_t.vibrate`) for messages, call alerts, private calls and emergencies, and Settings > Sound > Vibrate (`docs/spec/radio-features.md` 4.1). No radio on main has a motor yet; a board without one shows the row dimmed |
@@ -168,7 +169,8 @@ below are for an STM32F4 radio.
 | `CONFIG_RX_EXT` | y (n on a radio whose chip documents give no range) | receive past the band table: the board's receive-only range, switched on in Settings > Advanced ([radio-features.md](spec/radio-features.md) 6.2) |
 | `CONFIG_RX_EXT_ON` | `CONFIG_RX_EXT` | that switch starts on, on a first start and after a factory reset (RadioFoundry's own default is off). A radio that stored the switch off keeps it off |
 | `CONFIG_RSSI_GRAPH` | n | Tools > RSSI graph: a time history of the signal level on the tuned receive frequency |
-| `CONFIG_MONITOR_SCAN` | n | experimental receive-only frequency sweep (Tools > Monitor Scan). Needs `FM`, `VFO` and the board's receive-only hooks (`hal_radio_t.monitor_rx_only`, `monitor_tx_blocked`); a board without them lists it in `BOARD_NOT_WRITTEN` |
+| `CONFIG_MONITOR_SCAN` | n | experimental receive-only frequency sweep (Tools > Monitor Scan), and AUTO channels and the VFO's AUTO mode ([auto-receive.md](spec/auto-receive.md)). Needs `FM`, `VFO` and the board's receive-only hooks (`hal_radio_t.monitor_rx_only`, `monitor_tx_blocked`); a board without them lists it in `BOARD_NOT_WRITTEN` |
+| `CONFIG_TETRA` | n (a board may turn it on) | TETRA receive, trunked (TMO) and direct (DMO) mode: TETRA channels, the VFO's TETRA modes and Tools > TETRA (`core/tetra`, [tetra.md](spec/tetra.md)). Never transmits, plays no encrypted call. An image has no speech tables of its own: `tools/tetra_tables.py`. Host tested only. Needs the board's wide receive tap (`hal_baseband_t.rx_wide_start`) and a vocoder that lends its memory |
 | `CONFIG_CW` | n | experimental carrier-envelope Morse reception and local practice (`core/radio/morse.c`). Needs `FM`, `VFO`, `BEEP` and the same receive-only hook as `MONITOR_SCAN` |
 | `CONFIG_REF_TRIM` | y | reference oscillator trim: Settings > Advanced > Freq trim moves receive and transmit together ([radio-features.md](spec/radio-features.md) 6.1). Needs the board's `hal_radio_t.ref_trim` |
 | `CONFIG_USB` | y (n on a radio without a USB data connector) | USB device (CDC serial) |

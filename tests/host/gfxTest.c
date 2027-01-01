@@ -565,6 +565,7 @@ int main(void)
 	char buf[32];
 	sbuf_t b;
 	sb_init(&b, buf, sizeof buf); sb_freq(&b, 146520000); CHECK(strcmp(buf, "146.520") == 0);
+	sb_init(&b, buf, sizeof buf); sb_freq(&b, 446003125); CHECK(strcmp(buf, "446.003125") == 0);
 	sb_init(&b, buf, sizeof buf); sb_freq(&b, 446006250); CHECK(strcmp(buf, "446.00625") == 0);
 	sb_init(&b, buf, sizeof buf); sb_freq(&b, 145312500); CHECK(strcmp(buf, "145.3125") == 0);
 	subtone_t t = { TONE_DCS, 023 };

@@ -115,6 +115,8 @@ continuation keeps the reserved bytes and the header length as it found them.
 | 0x1900 | Traffic keys | record list | 0x1900-0x1CFF: keys that encrypt traffic, each a system's ([channel-modes.md](channel-modes.md) 5.4) | none | a type that uses them built |
 | 0x1D00 | Zone tags | record list | 0x1D00-0x1DFF: reserved for per-zone mode records ([channel-modes.md](channel-modes.md) 5.6) | none | none yet |
 | 0x1E00 | Zone priority | record list | 0x1E00-0x1E43: zone slot n's priority channel, a u16 channel number (little endian); absent = none ([radio-features.md](radio-features.md) 2) | none | read in every build |
+| 0x2100 | TETRA memories | record list | 0x2100-0x210F: the memories of Tools > TETRA ([tetra.md](tetra.md)) | none | read |
+| 0x2110 | TETRA state | record | the receiver's band, last carriers and groups ([tetra.md](tetra.md)) | none | read |
 | 0x7D01 | PTT hold delay (W2WFP) | uint | PTT held this many ms before the radio keys, 0-3000; absent or 0 = none ([w2wfp.md](w2wfp.md) 3) | `radio_w2_t.ptt_delay_ms` (RAM) | read in every build |
 | 0x7D02 | Up / Down on Home (W2WFP) | enum | 0 channel, 1 zone, 2 talk target | `w2_ui_keys_t.updown` (RAM) | read in every build |
 | 0x7D03 | Auto lock (W2WFP) | uint | Lock the keys after this many s without a key press, 0-3600; 0 = never | `w2_ui_keys_t.auto_lock_s` (RAM) | read in every build |
@@ -135,7 +137,7 @@ continuation keeps the reserved bytes and the header length as it found them.
 | 0x7D12 | Scan lists (W2WFP) | record list | 0x7D12-0x7D21: scan list n: its channels, priority channels, revert channel and timing ([w2wfp.md](w2wfp.md) 18.2) | none | read in every build |
 | 0x7D22 | Zone scan map (W2WFP, retired) | record | The old per-zone list map; no longer read, removed by the editor's next write | none | none |
 | 0x7D23 | Scan resume (W2WFP) | uint | Seconds after transmit before a paused scan resumes, 0-60; 0 = PTT ends the scan, absent = 5 | `radio_w2_t.scan_resume_s` (RAM) | read in every build |
-| 0x7D24 | Scan display (W2WFP) | enum | 0 static (the start channel), 1 each channel; absent = 1 | `w2_ui_keys_t.scan_show` (RAM) | read in every build |
+| 0x7D24 | Scan display (W2WFP) | enum | 0 static (the start channel), 1 the zone and SCANNING, 2 each channel; absent = 1 | `w2_ui_keys_t.scan_show` (RAM) | read in every build |
 | 0x7D25 | Contact modes (W2WFP) | record | Contact n's mode in bits 2(n-1)..+1: 0 any, 1 DMR, 2 NXDN, 3 P25 | none | read in every build |
 | 0x7D26 | NXDN alias (W2WFP) | string | The alias sent with our NXDN calls, Kenwood format, up to 14 printable ASCII characters | none | NXDN in the build (`CONFIG_NXDN`) |
 | 0x7D27 | NXDN talk confirmation (W2WFP) | enum | 0 off, else on (2, once "screen and tone", is on); absent = on | `radio_w2_t.talk_confirm` (RAM) | `CONFIG_NXDN` |
@@ -160,6 +162,7 @@ continuation keeps the reserved bytes and the header length as it found them.
 | 0x7E06 | DTMF signaling (N2UGS) | record | u8 version 1; the ANI, selective call, stun, kill and revive codes (16 bytes each, NUL padded); u8 tone ms, u8 gap ms; u16 clear token: a new nonzero value clears a stun or kill once ([dtmf-signaling.md](dtmf-signaling.md)) | `settings_t.dtmf_inhibit` and `dtmf_clear_token` hold the stun or kill state and the last clear token taken | DTMF PTT ID in the build (`CONFIG_DTMF_PTTID`) |
 | 0x7E07 | M17 status text (N2UGS) | string | ASCII, up to 52 bytes, no terminator: the text sent in the META of M17 voice (Settings > My radio; [m17.md](m17.md) 10); absent = none | none (the radio writes the key itself) | M17 META text in the build (`CONFIG_M17_META_TEXT`) |
 | 0x7E08 | RX group list links (N2UGS) | bytes | Byte n - 1 is the list slot RX group list n continues in (1-76), 0 none; up to 76 bytes, a shorter value leaves the rest 0. A list is its first slot and up to 3 continuation slots, 128 contacts ([open-firmware-cps.md](open-firmware-cps.md) 7.3.6.1) | `codeplug.c` keeps a copy, read again when the codeplug or the settings area changes | RX group lists in the build (`CONFIG_DMR`) |
+| 0x7E09 | Five-tone SelCall (N2UGS) | record | u8 version 1; the radio's ID, 5 ASCII digits or NULs for none; u8 tone length ms (40-100); u16 lead-in ms (0-4000) ([selcall.md](selcall.md) 2) | none (the radio writes the key itself) | SelCall in the build (`CONFIG_SELCALL`) |
 
 **Radio's own copy** is the setting's field in the settings store ([settings-store.md](settings-store.md) 3). Every
 scalar key has one (3.2).
@@ -273,7 +276,7 @@ it had them, and the other five follow):
 
 | Call | |
 |---|---|
-| `codeplug_kv_get(key, buf, max)` | The value's length (copies at most `max` bytes), or -1 when the key is absent or the area invalid. Checks the whole area (its CRC) each call |
+| `codeplug_kv_get(key, buf, max)` | The value's length (copies at most `max` bytes), or -1 when the key is absent or the area invalid. Checks the whole area (its CRC) the first time and after each write (`codeplug_kv_serial()`), and only the header while nothing changed |
 | `codeplug_kv_begin(&c, lo, hi)`, `codeplug_kv_next(&c, &key, buf, max)` | A walk over the keys `lo`..`hi` in the area's order, a later entry of a key skipped. The area is checked once, at the first `next`; each later one reads the header again and ends the walk if the area changed. The cursor is on the caller's stack |
 | `codeplug_kv_uint`, `codeplug_kv_int`, `codeplug_kv_id` | A scalar from a value already read (3.1); false for one the reader can't take |
 | `codeplug_kv_write(ops, n)` | Applies `n` sets and removes (`len` = `CODEPLUG_KV_REMOVE`) in order, then one journaled rewrite through the shared sector buffer. `len \| CODEPLUG_KV_HEAD` sets a record from the front (4). All or nothing. Moves `codeplug_kv_serial()` when a byte changed, not `codeplug_serial()`, so a key written doesn't reload the whole codeplug; a batch that changes nothing writes nothing |
@@ -425,6 +428,13 @@ conversion copies the entries as they are. There is one key space for both forma
 - The header is outside the CRC. A damaged version byte reads as an invalid area (version 0) or as a newer one.
 - Per-channel settings: a key whose value starts with a channel number, or a table key. Not needed yet.
 - The Codeplug Editor stores the signaling tone records (3.3) using `putKeys`.
+
+### TETRA receiver keys
+
+| Key | Content |
+|---|---|
+| `0x2100`-`0x210F` | The 16 memories of Tools > TETRA: frequency, trunked or direct mode, name and groups (`core/tetra/tetra_mem.h`) |
+| `0x2110` | The receiver's own state: band, last carriers, marked and heard groups (`core/radio/radio_tetra.c`) |
 
 ### Startup image asset
 

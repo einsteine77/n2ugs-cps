@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // Channel tags (docs/spec/channel-modes.md 2): a key in the codeplug settings area that makes a codeplug channel one
 // of another kind (a digital mode the open-firmware record can't say). Built in every configuration, so a channel of a
 // kind the build doesn't run is an unsupported mode, never a plain DMR channel. Knows no kind's fields: a kind's
@@ -24,6 +25,22 @@
 #define CODEPLUG_TAG_BASE_OWN	0x02u	// the base record stands on its own: any record shape (a mixed channel's FM)
 #define CODEPLUG_TAG_FALLBACK	0x04u	// a fallback channel follows the header
 #define CODEPLUG_TAG_COMMON	0x0Fu	// bit 3 is reserved: written 0, kept as found
+
+// dPMR and AUTO are receive only. Their base record holds the lower 10 Hz point in both fields, this flag adds 5 Hz
+// (dPMR446's centers: 446.003125 MHz)
+#define CODEPLUG_TAG_RX_5HZ	0x10u
+static inline bool codeplug_tag_fine_rx(uint8_t kind)
+{
+	return kind == CODEPLUG_KIND_DPMR || kind == CODEPLUG_KIND_AUTO;
+}
+
+static inline uint8_t codeplug_tag_rx_flags(const channel_t *ch, uint8_t flags)
+{
+	if (!codeplug_tag_fine_rx(ch->kind)) {
+		return flags;
+	}
+	return (uint8_t)((flags & ~CODEPLUG_TAG_RX_5HZ) | (ch->rx_hz % 10u == 5u ? CODEPLUG_TAG_RX_5HZ : 0u));
+}
 
 typedef struct {
 	uint8_t kind;

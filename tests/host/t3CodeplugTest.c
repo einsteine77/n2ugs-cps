@@ -203,6 +203,11 @@ static void test_load(void)
 	CHECK(radio_t3_usable(4) && radio_t3_load(4, &s));
 	CHECK(s.cfg.opts == (T3_OPT_CAPACITY_PLUS | T3_OPT_PRIVATE | T3_OPT_LISTEN_ONLY | T3_OPT_NO_ROAM) && !s.ip_gw);
 	CHECK(s.nchans == 2 && s.cfg.nctrl == 1 && s.cfg.ctrl[0].lcn == 2 && s.chans[1].cc == 2);
+	// Hytera XPT likewise
+	sys_rec(v, "XPT", TX, T3_OPT_XPT | T3_OPT_PRIVATE | T3_OPT_STUN | T3_OPT_REG_TG | 0x1000, 0, 0);
+	CHECK(codeplug_kv_set(SYS(4), v, sizeof v));
+	CHECK(radio_t3_usable(4) && radio_t3_load(4, &s));
+	CHECK(s.cfg.opts == (T3_OPT_XPT | T3_OPT_PRIVATE | T3_OPT_LISTEN_ONLY | T3_OPT_NO_ROAM) && !s.ip_gw && s.nchans == 2);
 	CHECK(sim_flash_violations() == 0);
 }
 

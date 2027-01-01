@@ -47,7 +47,7 @@
 #include "hotspot/hotspot.h"
 #endif
 
-#define UI_STACK_MAX		6
+#define UI_STACK_MAX		9
 #define TOAST_MS		1800
 #define VOLUME_MS		3000	// the volume screen closes this long after the last key, the knob's bar after its last turn
 #define ENTRY_TIMEOUT_MS	10000
@@ -69,6 +69,10 @@ ui_target_t ui_target;
 static const radio_view_t *view;
 static const radio_view_t view_none;	// until the first tick (const: flash, not RAM)
 static ui_frame_t stack[UI_STACK_MAX];
+#if CONFIG_TETRA
+static bool tetra_open;
+void ui_tetra_entered(void) { tetra_open = true; }
+#endif
 static uint8_t sp;			// stack[sp] is on screen; stack[0] is Home
 static uint32_t toast_until, entry_last, last_refresh, now;
 #if CONFIG_VOLUME_BAR
@@ -1156,7 +1160,8 @@ static bool scan_zone_only;	// W2WFP: the next scan, the zone's own channels (w2
 
 // W2WFP (w2wfp.md 19): the static scan screen. While a zone scan searches, Home keeps showing the channel the scan
 // started from (its name, zone, frequencies and mode, taken while the radio wasn't scanning), with the strip's scan
-// chip; a stop that holds on a signal shows as it is. With the scan display set to each channel, the view is left alone
+// chip; a stop that holds on a signal shows as it is. With the scan display set to each channel, the view is left alone;
+// set to the zone and SCANNING, only the zone is kept and the screens leave the channel out (ui_scan_searching)
 static struct {
 	char name[CODEPLUG_NAME_LEN + 1];
 	char zone[CODEPLUG_NAME_LEN + 1];
@@ -1200,11 +1205,14 @@ void ui_app_scan_view(radio_view_t *v)
 		return;
 	}
 	// zone scans only (1), while searching: listen (0) or probe (1); hold (2) and resume (3) show the signal's channel
-	if (v->scan != 1 || v->scan_phase > 1 || !scan_home.have || ui_svc_w2_scan_show() != 0) {
+	if (v->scan != 1 || v->scan_phase > 1 || !scan_home.have || ui_svc_w2_scan_show() == UI_SCAN_SHOW_EACH) {
+		return;
+	}
+	memcpy(v->zone_name, scan_home.zone, sizeof scan_home.zone);
+	if (ui_svc_w2_scan_show() == UI_SCAN_SHOW_SEARCH) {
 		return;
 	}
 	memcpy(v->ch.name, scan_home.name, sizeof scan_home.name);
-	memcpy(v->zone_name, scan_home.zone, sizeof scan_home.zone);
 	v->ch.rx_hz = scan_home.rx_hz;
 	v->ch.tx_hz = scan_home.tx_hz;
 	v->ch.mode = scan_home.mode;
@@ -1757,6 +1765,13 @@ static void quick_activate(int tile)
 {
 	char label[20], value[12];
 	ui_st.quick_focus = (uint8_t)tile;
+#if CONFIG_TETRA
+	if (tile == 4 && radio_mode_tetra(view->ch.mode)) {
+		ui_pop();
+		ui_tetra_open();
+		return;
+	}
+#endif
 	uint8_t kind = ui_quick_kind(tile, view);
 	if (!ui_quick_tile(tile, view, &ui_st, label, sizeof label, value, sizeof value)) {
 		quick_unavailable(kind);
@@ -1836,6 +1851,12 @@ static void quick_activate(int tile)
 #if CONFIG_DSTAR
 			{ RADIO_MODE_DSTAR, 0, UI_FEAT_DSTAR },
 #endif
+#if CONFIG_TETRA
+			{ RADIO_MODE_TETRA_TMO, 0, 0 }, { RADIO_MODE_TETRA_DMO, 0, 0 },
+#endif
+#if CONFIG_MONITOR_SCAN
+			{ RADIO_MODE_AUTO, 0, 0 },
+#endif
 		};
 		uint32_t features = ui_svc_features();
 		unsigned count = sizeof modes / sizeof modes[0];
@@ -1846,6 +1867,8 @@ static void quick_activate(int tile)
 				current = i;
 		for (unsigned step = 1; step < count; step++) {
 			unsigned i = (current + step) % count;
+			if (radio_mode_tetra(modes[i].mode) && !view->vfo)
+				continue;
 			if ((modes[i].feature == 0 || (features & modes[i].feature)) &&
 			    (modes[i].mode != RADIO_MODE_DMR || CONFIG_VFO_DMR) &&
 			    (modes[i].variant != VFO_VARIANT_AM || radio_am_vfo_allowed(view->ch.rx_hz)) &&
@@ -1940,6 +1963,11 @@ static void quick_activate(int tile)
 		ui_st.air_edit = quick_air_target_current();
 		ui_st.quick_edit = true;
 		break;
+#if CONFIG_SELCALL
+	case QT_SELCALL:
+		ui_push(SCR_SELCALL, 0);
+		break;
+#endif
 #if CONFIG_YSF
 	case QT_YSF_WX:
 		ui_wiresx_open();
@@ -2643,6 +2671,13 @@ bool ui_key_is_injected(void) { return injected_action; }
 
 void ui_app_key(const input_event_t *ev)
 {
+#if CONFIG_TETRA
+	if (ev->action == ACT_PTT && (tetra_open || radio_mode_tetra(view->ch.mode))) {
+		if (ev->gesture == GESTURE_DOWN)
+			ui_toast(TR(DENY_WHY_TETRA, "TETRA: receive only"));
+		return;
+	}
+#endif
 #if CONFIG_STARTUP_PIN
 	injected_action = ev->injected;
 	if (ev->injected && stack[sp].scr == SCR_PIN)
@@ -2685,8 +2720,9 @@ void ui_app_key(const input_event_t *ev)
 			return;
 	}
 #if CONFIG_DTMF_RX
-	// N2UGS: an open selective call channel shuts again at any key but PTT (PTT answers, and the gate stays open)
-	if (ev->action != ACT_PTT && ev->gesture == GESTURE_PRESS && ui_svc_dtmf_sel_open())
+	// N2UGS: an open selective call channel shuts again at any key but PTT (PTT answers, and the gate stays open); a
+	// five-tone SelCall channel at Back alone, so a call back can be typed while it is open
+	if ((view->ch.sel_ccir ? ev->action == ACT_BACK : ev->action != ACT_PTT) && ev->gesture == GESTURE_PRESS && ui_svc_dtmf_sel_open())
 		ui_svc_dtmf_sel(RADIO_DTMF_SEL_CLOSE);
 #endif
 	last_use_ms = now;
@@ -3084,6 +3120,22 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 #endif
 	now = now_ms;
 	ui_st.now_ms = now_ms;
+#if CONFIG_TETRA
+	// The TETRA screens show a receiver with no radio view of its own: twice a second
+	static uint32_t tetra_drawn;
+	bool tetra_now = false;
+	for (uint8_t i = 1; i <= sp; i++)
+		tetra_now = tetra_now || stack[i].scr == SCR_TETRA;
+	if (tetra_open && !tetra_now)
+		ui_svc_tetra_run(false);
+	tetra_open = tetra_now;
+	if (((stack[sp].scr >= SCR_TETRA && stack[sp].scr <= SCR_TETRA_INFO) ||
+	     (sp == 0 && radio_mode_tetra(v->ch.mode))) && now - tetra_drawn >= 500u) {
+		tetra_drawn = now;
+		dirty = true;
+	}
+#endif
+
 #if CONFIG_RSSI_GRAPH
 	if (ui_app_rssi_graph_open())
 		ui_rssi_tick(v, now_ms);
@@ -3215,6 +3267,13 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 	}
 	if (ui_name_due(now))	// a long name scrolls on
 		dirty = true;
+#if CONFIG_W2_STYLES
+	bool wave = ui_wave_on() && ui_scan_searching(v);
+	if (ui_wave_due(now))	// the scan's wave moves on
+		dirty = true;
+#else
+	const bool wave = false;
+#endif
 	knob_moved(v);
 #if CONFIG_VOLUME_BAR
 	if (ui_st.volbar >= 0 && (int32_t)(now - volbar_until) >= 0) {
@@ -3367,7 +3426,7 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 	uint32_t serial = radio_view_serial();
 	if (serial != serial_seen) {
 		serial_seen = serial;
-		dirty = true;
+		dirty = dirty || !wave;	// the next stop shows nothing new: the wave's own steps draw
 	}
 	bool has_batt = board_has_battery();
 	uint8_t bat = has_batt && board.power != NULL && board.power->battery_pct != NULL ? board.power->battery_pct() : 0;
@@ -3390,8 +3449,17 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 		if (stack[sp].scr == SCR_HOME) {
 			ui_position_t pos;
 			ui_st.gps_status = UI_GPS_OFF;
-			if ((ui_svc_features() & UI_FEAT_GPS) && ui_svc_setting_get(UI_SET_GPS) != 0)
-				ui_st.gps_status = ui_svc_position(&pos) && pos.fix ? UI_GPS_FIX : UI_GPS_SEARCHING;
+			ui_st.gps_sats = 0;
+			ui_st.gps_seen = false;
+			if ((ui_svc_features() & UI_FEAT_GPS) && ui_svc_setting_get(UI_SET_GPS) != 0) {
+				ui_st.gps_status = UI_GPS_SEARCHING;
+				if (ui_svc_position(&pos)) {
+					if (pos.fix)
+						ui_st.gps_status = UI_GPS_FIX;
+					ui_st.gps_sats = pos.sats;
+					ui_st.gps_seen = !CONFIG_GPS_SKY || pos.in_view > 0;
+				}
+			}
 		}
 #endif
 		last_refresh = now;
@@ -3418,7 +3486,10 @@ void ui_app_draw(void)
 	uint32_t hints = ui_hint_draws;
 #endif
 	ui_home_frame_clear();
-	ui_name_frame(now, view->state != RS_IDLE);
+	ui_name_frame(now, view->state != RS_IDLE || ui_scan_searching(view));	// a scan's last caller scrolls on
+#if CONFIG_W2_STYLES
+	ui_wave_off();
+#endif
 	draw_screen();
 #if CONFIG_VOLUME_BAR
 	volbar_top = ui_hint_draws == hints;

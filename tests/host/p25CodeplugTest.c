@@ -422,6 +422,23 @@ static void test_trunk_load(void)
 	CHECK(!p25_trunk_follow_save(20, &c, true));
 	CHECK(codeplug_tag_write(21, "County TG", &t, &p, 1));
 
+	// The channel's own key: its algorithm and id, kept when the radio sets "follow every group"; ARC4 wins over DES;
+	// without the "has a key" bit the rest says nothing
+	static const struct { uint8_t b0, alg; } keyed[] = {
+		{ P25_TCH_KEY, P25_CP_ALG_AES }, { P25_TCH_KEY | P25_TCH_KEY_DES, P25_CP_ALG_DES },
+		{ P25_TCH_KEY | P25_TCH_KEY_ADP, P25_CP_ALG_ADP }, { P25_TCH_KEY | P25_TCH_KEY_ADP | P25_TCH_KEY_DES, P25_CP_ALG_ADP },
+		{ P25_TCH_KEY_ADP | P25_TCH_KEY_DES, 0 }, { 0, 0 },
+	};
+	for (size_t i = 0; i < sizeof keyed / sizeof keyed[0]; i++) {
+		uint8_t kb[P25_TCH_LEN] = { keyed[i].b0, 0x34, 0x12 };
+		CHECK(codeplug_tag_write(21, "County TG", &t, kb, sizeof kb));
+		CHECK(p25_trunk_follow_save(21, &c, true));
+		CHECK(p25_trunk_load(21, &c, &cfg) && cfg.follow_all && cfg.key_alg == keyed[i].alg &&
+		      cfg.key_id == (keyed[i].alg ? 0x1234 : 0));
+	}
+	CHECK(codeplug_tag_write(21, "County TG", &t, &p, 1));
+	CHECK(p25_trunk_load(21, &c, &cfg) && cfg.key_alg == 0);
+
 	// The channel's own "no fallback"; a fallback renamed under the system: none
 	t.flags = P25_TAG_NO_FALLBACK;
 	CHECK(codeplug_tag_write(21, "County TG", &t, NULL, 0));

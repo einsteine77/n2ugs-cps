@@ -100,6 +100,10 @@ int gfx_text(const font_t *f, int x, int y, const char *s, color_t fg);
 // The same with each glyph cell filled with bg first
 int gfx_text_bg(const font_t *f, int x, int y, const char *s, color_t fg, color_t bg);
 int gfx_text_width(const font_t *f, const char *s);
+#if CONFIG_W2_STYLES
+// N2UGS: ASCII text at twice the font's size, its edges smoothed; false (nothing drawn) for a text with other characters
+bool gfx_text_2x(const font_t *f, int x, int y, const char *s, color_t fg);
+#endif
 // Text alternates (font.h): s with every group at its alternative number level (or its last one) into out; *more says
 // whether a higher level would give something different. Returns the length
 size_t gfx_text_alt(const char *s, int level, char *out, size_t cap, bool *more);

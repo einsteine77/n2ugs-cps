@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // Channel tags (codeplug_tag.h, docs/spec/channel-modes.md 2). No kind's fields here: the parameter block is bytes
 // for the kind's mode module
 #include <string.h>
@@ -137,7 +138,7 @@ bool codeplug_tag_copy(uint16_t from, uint16_t to, const channel_t *ch)
 	}
 	v[1] = ch->system;
 	wr16(&v[2], codeplug_name_check(ch->name));
-	v[4] = (uint8_t)((t.flags & ~CODEPLUG_TAG_TX) | (ch->rx_only ? 0u : CODEPLUG_TAG_TX));
+	v[4] = codeplug_tag_rx_flags(ch, (uint8_t)((t.flags & ~CODEPLUG_TAG_TX) | (ch->rx_only ? 0u : CODEPLUG_TAG_TX)));
 	return codeplug_kv_set(tag_key(to), v, (uint16_t)len);
 }
 
@@ -177,6 +178,10 @@ void codeplug_tag_apply(uint16_t number, channel_t *ch)
 	ch->kind = t.kind;
 	ch->system = t.system;
 	ch->rx_only = (t.flags & CODEPLUG_TAG_TX) == 0;
+	if (codeplug_tag_fine_rx(t.kind) && (t.flags & CODEPLUG_TAG_RX_5HZ) != 0) {
+		ch->rx_hz += 5u;
+		ch->tx_hz = ch->rx_hz;
+	}
 }
 
 uint8_t codeplug_tag_before_write(uint16_t number, const channel_t *ch, bool in_use, const char *old_name,
@@ -214,7 +219,7 @@ bool codeplug_tag_after_write(uint16_t number, const channel_t *ch, uint8_t acti
 	v[0] = t->kind;
 	v[1] = ch->system;
 	wr16(&v[2], codeplug_name_check(ch->name));
-	v[4] = (uint8_t)((t->flags & ~CODEPLUG_TAG_TX) | (ch->rx_only ? 0u : CODEPLUG_TAG_TX));
+	v[4] = codeplug_tag_rx_flags(ch, (uint8_t)((t->flags & ~CODEPLUG_TAG_TX) | (ch->rx_only ? 0u : CODEPLUG_TAG_TX)));
 	codeplug_kv_op_t op = { tag_key(number), (uint16_t)(CODEPLUG_TAG_HDR | CODEPLUG_KV_HEAD), v };
 	return codeplug_kv_write(&op, 1);
 }

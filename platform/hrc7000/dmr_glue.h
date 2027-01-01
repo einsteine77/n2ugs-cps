@@ -37,6 +37,7 @@ typedef struct {
 	bool listen_split;
 	// The air interface provider (hrc_air) has been checked on air on this board, receive and transmit: its fits lose
 	// AIR_FIT_UNTESTED
+	void (*air_wide)(bool on);
 	bool air_verified;
 #if CONFIG_AIR
 	// Optional: the RF chip's receive set-up for a session (NULL profile: closed, the DMR one back). Task level, with

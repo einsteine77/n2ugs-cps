@@ -30,6 +30,7 @@
 #include "ui/ui.h"
 #include "ui/ui_pin.h"
 #include "ui/ui_svc.h"
+#include "radio/radio_tetra.h"
 #include "config.h"
 #if CONFIG_AIR_AES
 #include "crypto/air_nonce.h"
@@ -131,6 +132,9 @@ static void startup_task(void *arg)
 	ui_pin_startup();
 #endif
 	codeplug_init();
+#if CONFIG_TETRA
+	radio_tetra_load();
+#endif
 	board.radio->init();
 	radio_core_start();
 	input_start();

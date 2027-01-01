@@ -279,7 +279,8 @@ static bool set_one(radio_settings_t *s, uint8_t id, uint16_t v)
 	case 33: if (v >= RADIO_CWID_CODES || !CONFIG_SFR_CWID) return false; s->sfr_cwid = (uint8_t)v; break;
 	case 34: if (v > 2 || (v == 2 && !CONFIG_SFR_DUALPATH_RX)) return false; s->sfr_rx = (uint8_t)v; break;
 	case 38:
-		if (v < RADIO_ZONE_SCAN_DWELL_MIN_MS || v > RADIO_ZONE_SCAN_DWELL_MAX_MS || v % 25u != 0) return false;
+		if (v != RADIO_ZONE_SCAN_FAST_MS &&
+		    (v < RADIO_ZONE_SCAN_DWELL_MIN_MS || v > RADIO_ZONE_SCAN_DWELL_MAX_MS || v % 25u != 0)) return false;
 		s->zone_scan_dwell_ms = v;
 		break;
 	default: return false;

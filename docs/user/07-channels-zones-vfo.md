@@ -130,7 +130,7 @@ row ends with the RX frequency and the talkgroup (DMR) or FM. A long name stays 
 ## Editing a channel
 
 The channel's page lists every setting: name, mode, RX and TX frequency, power, RX only, then bandwidth, tones,
-VOX and tone burst on FM, or color code, timeslot, TX contact, RX group list, own ID, direct mode, talk permit beeps and talker
+the CTCSS tail (with a CTCSS transmit tone), VOX and tone burst on FM, or color code, timeslot, TX contact, RX group list, own ID, direct mode, talk permit beeps and talker
 alias on DMR, then TX time-out, scan, battery saver and the zones that hold it. The list scrolls.
 
 <img src="../ux/screens/160x120i5/channel.png" width="200" alt="A channel's settings">
@@ -140,6 +140,7 @@ Focus a row and press **OK**:
 | Row | What OK does |
 |---|---|
 | Two choices (mode, timeslot, bandwidth, RX only, scan, VOX, tone burst, direct mode, beeps, talker alias, battery saver) | switches to the other one |
+| CTCSS tail | goes to the next choice: Off, 180°, 120°, 55 Hz ([CTCSS tail](08-fm.md#ctcss-tail)) |
 | Power, RX CTCSS/DCS, TX CTCSS/DCS, color code, TX time-out | opens a picker: turn the knob (or Up / Down) to the value, **OK** keeps it, **Back** cancels. Color code and time-out also take digits |
 | RX CTCSS/DCS, TX CTCSS/DCS, typed | type a CTCSS tone with its tenths digit: **8 8 5** is 88.5, **1 3 1 8** is 131.8. Under 60 the digits are whole Hz: **6 7** is 67.0, **1 0 0** is 100.0. Start with **0** for a DCS code: **0 2 3** is D023N. **Back** takes the last digit back. For an inverted DCS code, turn the knob one step: each code's I follows its N (D023N, D023I, D025N) |
 | Zones | opens every zone, marked "In" where the channel is. **OK** puts the channel in a zone or takes it out, saved at once. A new channel shows the row once saved |
@@ -172,9 +173,11 @@ The radio refuses PTT if the programmed DES key is unavailable. Use this mode fo
 40-bit key gives little protection: use AES-256 where every radio has it. The law in most countries forbids encryption
 on amateur frequencies.
 
-On a **P25 trunked** channel you don't pick a key. Open the channel's system in the codeplug editor and turn on **Play
-encrypted calls with my keys**: the radio plays each Phase 1 call with the key whose type and ID it names. It uses up to
-16 P25 keys. The system is listen only while this is on, and encrypted Phase 2 calls stay silent. Listen only to systems
+On a **P25 trunked** channel, pick the key in the codeplug editor under the channel's **Encryption**: the radio plays the
+Phase 1 calls that use that key. If a system's groups use several keys, leave the channel's Encryption off, open its
+system and turn on **Play encrypted calls with my keys** instead: the radio then plays each call with the key whose type
+and ID it names, from up to 16 P25 keys. Either way the radio only listens there, and encrypted Phase 2 calls stay
+silent. Listen only to systems
 whose operator gave you the key and permission: in many countries anything else is illegal.
 
 ### Text entry
@@ -264,7 +267,7 @@ what you typed as you go.
 - A digit that can't lead to a frequency in the radio's bands is refused, and the radio shows the bands. The bands
   depend on the radio ([Radio reference](23-radios.md)). On a radio with extended receive, a digit past the rated
   bands is refused while **Tools > RX past bands** is Off.
-- Up to eight digits (10 Hz) — nine on a radio with receive above 1 GHz, where a ninth digit switches the whole
+- Up to eight digits (10 Hz), nine for a dPMR446 center (**4 4 6 0 0 3 1 2 5** is 446.003125 MHz) — nine on a radio with receive above 1 GHz, where a ninth digit switches the whole
   entry to four MHz digits: **1 1 2 0 0 0 0 0 0** is 1120.00000 MHz (the first digits read as 112 MHz until the
   ninth lands). Above 1 GHz needs **Tools > RX past bands** On and tunes receive only. After 10 s without a key,
   the entry is dropped.
@@ -482,6 +485,46 @@ squelch and the group (when a contact has that group; else group 1).
 - Scan stops on NXDN channels and holds on a call you would hear there, at a rate the radio can receive. Dual watch
   takes one as A or B.
 
+### dPMR channels
+
+dPMR is receive only. In a channel's settings, **OK** on Mode steps to **dPMR** after the NXDN rates. Save the channel:
+it is RX only and has no tone, power or width rows. The Codeplug Editor makes dPMR channels too. The VFO has no dPMR
+mode of its own, but its **AUTO** mode recognizes dPMR. PTT says "This mode: receive only".
+
+For dPMR446, type all nine digits: channel 1 is **446003125**, channel 2 is **446009375**.
+
+### AUTO channels
+
+**AUTO** listens on one frequency, finds out which digital mode is on it and follows it. It is receive only.
+
+- Choose it as a channel's Mode, or with **Quick**, **4** (Mode) in the VFO.
+- Home shows AUTO until a signal is identified, then the mode found.
+- It recognizes the digital modes the radio's firmware receives, dPMR, and the control channels of DMR Tier III, P25
+  and NXDN trunked systems.
+- Finding the mode takes a moment, so the start of a call can be lost. Use a channel in the right mode when you know it.
+- A zone scan and dual watch leave AUTO channels out.
+
+### TETRA channels
+
+A radio with TETRA receives it in two modes. Both are receive only: PTT says "TETRA: receive only".
+
+| Mode | Use |
+|---|---|
+| **TETRA TMO** | A carrier of a trunked TETRA network. The radio follows the network's calls |
+| **TETRA DMO** | Direct mode between TETRA radios, also through a repeater or a gateway |
+
+- Choose the mode in a channel's settings, or with **Quick**, **4** (Mode) in the VFO. The Codeplug Editor makes TETRA
+  channels too.
+- Encrypted calls are shown and stay silent. Many networks encrypt every call.
+- **Voice needs ETSI's speech tables.** The firmware may not contain them. Without them the radio shows the network, the
+  groups and who talks, and says "No sound: no tables". The flasher adds them while it installs: choose the ZIP file
+  you downloaded from ETSI. Do it again with each new firmware version.
+- A zone scan and dual watch leave TETRA channels out.
+- It is experimental: tested with generated signals, not on the air.
+
+**Quick**, **5** on a TETRA channel, or **Tools > TETRA**, opens the receiver's own pages. **OK** there has the search,
+the group filter and 16 memories. **#** shows the network's details. **Back** returns to the channel or the VFO.
+
 ### YSF in the VFO
 
 On a radio that runs YSF, YSF is one of the VFO's modes, after NXDN ("VFO: YSF"). It
@@ -527,7 +570,8 @@ the radio's YSF call sign, the frequencies and the deviation. For a hotspot, use
 destination ALL and DG-ID 00 to start. Set the channel's deviation to match the hotspot's MMDVMHost `LowDeviation`
 (0: Wide, 1: Narrow). Use Wide for WIRES-X: commercial nodes and radios do. End a scan or dual
 watch first. "Heard, not read" means the node answered but the signal was too poor to read; "No reply" means nothing
-came. The cp35 requests haven't been checked on the air yet.
+came. Set the radio's YSF call sign before you talk: the voice then names your radio as other makes' radios do, which
+a node may need to pass it to the room.
 
 ### M17 text with voice
 

@@ -87,6 +87,8 @@
 #define CODEPLUG_KEY_TARGET	0x1000u		// call targets the contact record can't hold (0x1000-0x17FF)
 #define CODEPLUG_KEY_TLIST	0x1800u		// receive lists of call targets (0x1800-0x18FF)
 #define CODEPLUG_KEY_TRAFFIC	0x1900u		// traffic keys, each a system's (0x1900-0x1CFF)
+#define CODEPLUG_KEY_TETRA 0x2100u	// Tools > TETRA: 16 memories, 0x2100-0x210F
+#define CODEPLUG_KEY_TETRA_STATE 0x2110u	// ... and its mode, frequency, filter and groups
 #define CODEPLUG_KEY_ZONE_PRIORITY 0x1E00u	// little-endian channel number, keyed by physical zone slot
 #define CODEPLUG_KEY_ZONE_TAG	0x1D00u		// reserved: per-zone mode records, 0x1D00 + zone (0x1D00-0x1DFF)
 #define CODEPLUG_KEY_FORK_MDC_ZONES 0x7E00u	// GPL fork: the MDC-1200 zone list table (radio/radio.h CODEPLUG_KEY_MDC_ZONES)
@@ -99,6 +101,8 @@
 					// ASCII, up to 52 bytes, no terminator (radio/radio_m17.c, docs/spec/m17.md 10)
 #define CODEPLUG_KEY_FORK_LIST_NEXT 0x7E08u	// GPL fork: bytes, byte n - 1 is the RX group list slot list n continues
 					// in (1-76), 0 none: lists of more than 32 contacts (codeplug.h CODEPLUG_LIST_CHAIN)
+#define CODEPLUG_KEY_FORK_SELCALL 0x7E09u	// GPL fork: record, five-tone SelCall: u8 1, own ID (5 ASCII digits or NULs), u8
+					// tone ms, u16 lead-in ms (dtmf/ccir.h)
 
 // How a key's value is encoded (docs/spec/codeplug-settings.md 3.1): the encoding, never a width. A type is never
 // redefined, only grown by appending bytes
@@ -119,6 +123,10 @@ typedef enum {
 	CODEPLUG_KV_BAD,	// something there that isn't a valid area (version 0 too): read as empty, a write starts a new one
 	CODEPLUG_KV_NEWER,	// our magic with a later version: read as empty and never written
 } codeplug_kv_state_t;
+
+// The next lookup checks the whole area again (after its flash was written past the storage, or damaged by a test).
+// Without it a lookup trusts a check that passed, while the header and codeplug_kv_serial() are the same
+void codeplug_kv_recheck(void);
 
 // The value's length (at most max bytes are copied to buf), or -1 when the key is absent or the area isn't valid. Each
 // call checks the whole area: to read several keys, walk them with codeplug_kv_next

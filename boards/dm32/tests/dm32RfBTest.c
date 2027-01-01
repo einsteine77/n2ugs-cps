@@ -152,6 +152,8 @@ static bool hrc_pin_read(uint8_t pin)
 
 // ---- What the radio file calls besides the FD6818's driver ----
 
+static uint32_t clock_ms;
+uint32_t hal_millis(void) { return clock_ms; }
 void hal_delay_ms(uint32_t ms) { (void)ms; }
 void hal_delay_us(uint32_t us) { (void)us; }
 bool bf_cal_valid(void) { return true; }
@@ -167,7 +169,8 @@ void hrc7000_fm_tx(hrc7000_t *d, bool wide) {}
 void hrc7000_fm_idle(hrc7000_t *d) {}
 void hrc7000_dmr_enter(hrc7000_t *d, uint32_t b, uint8_t g) {}
 void hrc7000_audio_bits(hrc7000_t *d, uint32_t set, uint32_t clear) {}
-void hrc7000_codec_mute(hrc7000_t *d, bool m, bool l) {}
+static bool mic_muted;
+void hrc7000_codec_mute(hrc7000_t *d, bool m, bool l) { mic_muted = m; }
 void hrc7000_set_subtone(hrc7000_t *d, bool tx, hrc7000_tone_t type, uint16_t value) {}
 uint8_t hrc7000_dtmf_dev(uint32_t hz, bool wide) { return 0; }
 bool hrc7000_tx_tail(hrc7000_t *d, bool on) { return true; }
@@ -264,6 +267,35 @@ static void gmsk_over(void)
 	SETTLED();
 }
 #endif
+
+// The fast scan's reading: only on the frequency asked for, 7 ms after the retune, with the synthesizer locked, while
+// receiving. The same level and noise as the regular poll
+static void scan_reading(void)
+{
+	radio_status_t f = { 0 }, p = { 0 };
+	CHECK(dm32_radio.rx(SPLIT_RX, RADIO_BW_12K5, NULL));
+	clock_ms += 6;
+	CHECK(!dm32_radio.scan_status(SPLIT_RX, &f));
+	clock_ms += 1;
+	chip.regs[FD_REG_RSSI] = 0x0090;
+	chip.regs[FD_REG_NOISE] = 0x0035;
+	CHECK(dm32_radio.scan_status(SPLIT_RX, &f));
+	dm32_radio.status(&p);
+	CHECK(f.rssi_dbm == p.rssi_dbm && f.noise == p.noise);
+	CHECK(!dm32_radio.scan_status(SPLIT_TX, &f));
+	chip.unlock = true;
+	CHECK(!dm32_radio.scan_status(SPLIT_RX, &f));
+	chip.unlock = false;
+	CHECK(dm32_radio.scan_status(SPLIT_RX, &f));
+	dm32_radio.rx_sleep(true);
+	CHECK(!dm32_radio.scan_status(SPLIT_RX, &f));
+	dm32_radio.rx_sleep(false);
+	clock_ms += 10;
+	CHECK(dm32_radio.scan_status(SPLIT_RX, &f));
+	KEYED(SPLIT_TX);
+	CHECK(!dm32_radio.scan_status(SPLIT_RX, &f));
+	dm32_radio.tx_off();
+}
 
 // ---- Sessions of the other digital modes (hrc_dmr_board_t.rx_profile) ----
 
@@ -504,12 +536,37 @@ static void life(bool newer)
 	CHECK(newer || (boot_24 == 0 && chip.writes[0x24] == 0));
 }
 
+// The CTCSS tail (radio-features.md 3.3b): the microphone is off while it goes out, back with PTT again and at the end.
+// A transmission without one, or with DCS, leaves the microphone alone
+static void ctcss_tail(void)
+{
+	const subtone_t ctcss = { TONE_CTCSS, 1000 }, dcs = { TONE_DCS, 19 };
+	dm32_radio.set_mode(RADIO_MODE_FM);
+	CHECK(dm32_radio.rx(SIMPLEX, RADIO_BW_12K5, NULL));
+	dm32_radio.tx_ctcss_tail(CTCSS_TAIL_180);
+	CHECK(modem.ctcss_tail == HRC7000_CTCSS_TAIL_180 && !dm32_radio.tx_tail(true));
+	CHECK(dm32_radio.tx(SIMPLEX, RADIO_BW_12K5, 0, &ctcss) && !mic_muted);
+	CHECK(dm32_radio.tx_tail(true) && mic_muted);
+	CHECK(dm32_radio.tx_tail(false) && !mic_muted);
+	CHECK(dm32_radio.tx_tail(true) && mic_muted);
+	dm32_radio.tx_off();
+	CHECK(!mic_muted);
+	CHECK(dm32_radio.tx(SIMPLEX, RADIO_BW_12K5, 0, &dcs) && dm32_radio.tx_tail(true) && !mic_muted);
+	dm32_radio.tx_off();
+	dm32_radio.tx_ctcss_tail(CTCSS_TAIL_OFF);
+	CHECK(dm32_radio.tx(SIMPLEX, RADIO_BW_12K5, 0, &ctcss));
+	CHECK(dm32_radio.tx_tail(true) && !mic_muted);
+	dm32_radio.tx_off();
+}
+
 // One section a run: the radio file's state is static. "trace" prints every FD6818 write
 int main(int argc, char **argv)
 {
 	bool newer = argc > 1 && argv[1][0] == 'B';
 	chip.trace = argc > 2 && strcmp(argv[2], "trace") == 0;
 	life(newer);
+	scan_reading();
+	ctcss_tail();
 	if (failures) {
 		printf("dm32RfBTest %c: %d failures\n", newer ? 'B' : 'A', failures);
 		return 1;

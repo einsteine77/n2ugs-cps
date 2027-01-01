@@ -416,7 +416,7 @@ codeplug names no list scans exactly as it did before.
   (the channel of the last call the scan stopped on), Last used, Priority (priority 1), or Selected + Talkback (the
   stop the scan stopped on when it stopped there for a call, the start channel otherwise).
 - **Timing**: dwell, dropout delay, look-back and look-back while holding, in ms. 0 dwell and dropout mean the
-  radio's own setting (`scan_dwell_ms`, `scan_delay_ms`). 0 look-back means 2000 ms when the list names a priority
+  radio's own setting (`zone_scan_dwell_ms`, `scan_delay_ms`). 0 look-back means 2000 ms when the list names a priority
   channel (a codeplug that names one means it to be looked at), and no check at all without one. 0 look-back while
   holding means the priority channels are not checked while the scan holds a signal (18.4).
 - Each channel's Scan Add (its zone skip flag) holds in a list as in a zone, and a channel that is gone from the
@@ -519,8 +519,15 @@ Problems).
   or zone step, the VFO, dual watch) or any scan request ends the wait; Back and the scan key end it too, since the UI
   shows the paused scan as scanning (`radio_view_t.scan_resume`). Key 0x7D23, seconds, 0-60: 0 PTT ends the scan as
   before, absent 5.
-- **Static scan screen.** Key 0x7D24: 0 static, 1 (or absent, `UI_SCAN_SHOW_DEFAULT`) each channel: Home names the
-  channel the scan is on. Absent was static up to cp37, and read as a scan that never moved. Static: while a zone scan searches
+- **Scan screen.** Key 0x7D24: 0 static, 1 (or absent, `UI_SCAN_SHOW_DEFAULT`) the zone and SCANNING, 2 each channel.
+  1 was each channel up to cp37, so a codeplug that stored it gets the new screen. 1: while a zone scan searches (`ui_scan_searching`), Home shows the zone's name and SCANNING in the channel's place,
+  and leaves out all that changes with a stop (number, position, mode, power, talk line, chips, frequency). WaveX's
+  main card is SCANNING at twice the medium font over a pixel wave (`wx_scanning`): it says that the scan runs, not
+  what is heard, moves a step every 100 ms by the clock, and paces the redraws, a new stop alone draws nothing. Its
+  status card keeps the latest caller heard, which each stop would clear (`wx_keep_last`). A stop
+  holding a call shows its channel. A fast scan makes up to 50 stops a second and the screen redraws at most 20
+  times, so with 2 (Home names the channel the scan is on) the names seem to skip channels. Absent was static up to
+  cp37, and read as a scan that never moved. Static: while a zone scan searches
   (listen or probe), Home shows the channel the scan started from (its name, zone, frequencies and mode, kept by the
   UI while the radio isn't scanning, `ui_app_scan_view`), with the strip's scan chip; a stop holding a call shows as it
   is. The radio core's view is never changed: the UI's copy is.
@@ -531,7 +538,8 @@ Problems).
   `ui_svc_scan_list_for`), "Scanning this zone" only for a zone without a name.
 - **Lighter traffic.** An FM stop without a tone that hears a carrier the squelch hasn't opened on yet probes it for
   250 ms (`RADIO_SCAN_FM_CARRIER_MS`) instead of moving on at once: a weak or just-keyed signal gets the time to open
-  the squelch. A new scan list's dwell is 250 ms in the editor (the radio's own stays 150).
+  the squelch. A new scan list has no dwell of its own in the editor, so it scans at the radio's speed; up to cp37 it
+  was given 250 ms, and the editor offers to clear that.
 - **Editor:** the Scan tab's "Every scan" box (resume, display); the Scan tab says which list scans (the first holding the
   channel); undo covers scan lists.
 

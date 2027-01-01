@@ -27,8 +27,11 @@ bool radio_p25_fits(void);
 // (core/radio/radio_nxdn.c)
 #if CONFIG_NXDN
 bool radio_nxdn_fits(void);
+bool radio_dpmr_fits(void);	// dPMR receive on the same engine (radio_nxdn.c)
 #define CODEPLUG_RUNS_NXDN	radio_nxdn_fits()
+#define CODEPLUG_RUNS_DPMR	radio_dpmr_fits()
 #else
+#define CODEPLUG_RUNS_DPMR	0
 #define CODEPLUG_RUNS_NXDN	0
 #endif
 
@@ -67,7 +70,11 @@ bool radio_dstar_fits(void);
 	X(6, YSF, "YSF", CODEPLUG_RUNS_YSF)	/* YSF conventional: the radio core runs it (core/radio/radio_ysf.c) */ \
 	X(7, M17, "M17", CODEPLUG_RUNS_M17)	/* M17 stream mode voice: the radio core runs it (core/radio/radio_m17.c) */ \
 	X(8, NXDN_SCRAMBLER, "NXDN-S", CONFIG_NXDN_SCRAMBLER && CODEPLUG_RUNS_NXDN)	/* conventional NXDN, 15-bit voice scrambler */ \
-	X(9, DSTAR, "D-STAR", CODEPLUG_RUNS_DSTAR)	/* D-STAR DV simplex */
+	X(9, DSTAR, "D-STAR", CODEPLUG_RUNS_DSTAR)	/* D-STAR DV simplex */ \
+	X(10, DPMR, "dPMR", CODEPLUG_RUNS_DPMR)	/* dPMR conventional voice, receive only, on the NXDN engine (core/radio/radio_nxdn.c) */ \
+	X(11, AUTO, "AUTO", CONFIG_MONITOR_SCAN)	/* the digital modes tried in turn, receive only (radio_sm.c, monitor) */ \
+	X(12, TETRA_TMO, "TETRA TMO", CONFIG_TETRA)	/* TETRA through its network, receive only (core/radio/radio_tetra.c) */ \
+	X(13, TETRA_DMO, "TETRA DMO", CONFIG_TETRA)	/* TETRA direct mode, receive only */
 
 // System types: the first byte of a system record
 #define CODEPLUG_SYSTEM_TYPES(X) \

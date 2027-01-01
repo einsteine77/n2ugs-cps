@@ -147,7 +147,7 @@ enum { P25_TALK_OK, P25_TALK_OFF, P25_TALK_NO_CC, P25_TALK_NOT_REG };
 typedef struct {
 	uint8_t state;		// P25_FOLLOW_*
 	uint8_t cc;		// the control channel tried or held: index into cfg.cc, then the learned ones; 0xFF none
-	bool fallback;		// the fallback was reported for this loss
+	bool fallback : 1, unit_call : 1, enc : 1;		// the fallback was reported for this loss
 	uint8_t refused;	// P25_REFUSE_* of the last grant not followed
 	// Phase 2 (TDMA): the control channel held is one; its inbound channel is known; the voice channel is one, its slot
 	bool cc_tdma, cc_pair_known, voice_tdma;
@@ -159,7 +159,7 @@ typedef struct {
 	uint8_t rfss, site;	// 0xFF until heard
 	uint32_t cc_hz, voice_hz;
 	// The call followed (now, or last)
-	bool unit_call, enc;
+	uint16_t refused_channel;
 	uint16_t tg;
 	uint16_t patch_tg;	// tg is a patch's supergroup: its member followed for, else 0
 	uint16_t alias;		// the other talk group this call may name on the air (the member, a simulselect's supergroup)

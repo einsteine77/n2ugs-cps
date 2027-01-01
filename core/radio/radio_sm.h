@@ -15,6 +15,7 @@
 #if CONFIG_DTMF_RX
 #include "dtmf/dtmf_rx.h"
 #include "dtmf/dtmf_sel.h"
+#include "dtmf/ccir.h"
 #endif
 #if CONFIG_MONITOR_SCAN
 #include "radio/monitor_session.h"
@@ -47,6 +48,8 @@
 // MDC-1200 IDs decoded from an FM channel's receive audio (radio-features.md 3.8): the board's AFSK receive path
 #define RADIO_MDC_RX		(CONFIG_MDC1200 && CONFIG_APRS_RX)
 #define RADIO_DTMF_RX		(CONFIG_DTMF_RX && RADIO_MDC_RX)	// DTMF receive listens through MDC-1200's audio
+#define RADIO_SELCALL		(CONFIG_SELCALL && RADIO_DTMF_RX && CONFIG_FM_TX_TONES)	// five-tone SelCall
+#define RADIO_SELCALL_HANG_MS	30000u	// a called SelCall channel's speaker stays open this long after the last carrier
 #define RADIO_MDC_RX_LEAD_MS	1000u	// an ID heard this long before the squelch opened belongs to that reception
 #define RADIO_POLL_MS		25	// status poll and squelch period
 #define RADIO_RETUNE_SETTLE_MS	400	// RREQ_RETUNE: tune once the reference trim has held this long
@@ -97,6 +100,11 @@
 // polls in a row (the chip's own detector already takes some 100-250 ms to report a match)
 #define RADIO_TONE_ON_POLLS	2
 #define RADIO_TONE_OFF_POLLS	8
+// N2UGS: the speaker alone shuts sooner, on the 10 ms tick (tone_tail_tick), where the board has hal_radio_t.tail_status:
+// at the first reading with the carrier gone, or after this many without the tone on a carrier at least this strong
+// (noise reading), where a missing tone is no flutter but the other station's reverse burst or DCS turn-off code
+#define RADIO_TAIL_TICKS	3
+#define RADIO_TAIL_STRONG	40
 
 // RSSI moves smaller than this don't bump the view serial (the snapshot still carries the latest value)
 #define RADIO_RSSI_DEADBAND_DB	2
@@ -124,7 +132,8 @@
 					// LC from the second complete superframe at worst: about 1.1 s from the retune)
 #define RADIO_SCAN_DMR_CARRIER_MS 150	// DMR: a carrier this recent still counts (direct mode: 30 ms on air in 60)
 #define RADIO_SCAN_DMR_SYNC_AGE_MS 400	// DMR: bursts this recent are sync (a superframe and a slot)
-#define RADIO_SCAN_AIR_PROBE_MS	700	// P25, NXDN, YSF: a carrier, waiting for a call of the channel's NAC, RAN or DG-ID (the engine
+#define RADIO_SCAN_NXDN_PROBE_MS 450	// NXDN: the same, shorter: a frame with its RAN comes every 80 ms
+#define RADIO_SCAN_AIR_PROBE_MS	700	// P25, YSF: a carrier, waiting for a call of the channel's NAC, RAN or DG-ID (the engine
 					// starts at the retune; a P25 voice frame and its NID come every 180 ms)
 #define RADIO_SCAN_AIR_SYNC_MS	1500	// P25, NXDN, YSF: such a call heard, waiting for the field its squelch needs (a P25
 					// late entry's link control comes every 360 ms, an NXDN VCALL in each SACCH superframe)
@@ -222,6 +231,7 @@ typedef enum {
 	RREQ_NXDN_SET,		// radio_task.c: the pending NXDN settings were copied (radio_nxdn_set_settings); applied here
 	RREQ_YSF_SET,		// radio_task.c: the pending YSF settings were copied (radio_ysf_set_settings); applied here
 	RREQ_YSF_WX,		// WIRES-X: arg = room << 8 | command, arg2 = the receive frequency of the channel it was asked on
+	RREQ_SELCALL,		// N2UGS: send a SelCall: arg = the ID (radio_selcall_pack), arg2 = the channel's RX frequency
 	RREQ_M17_SMS,		// N2UGS: send the M17 text message queued (radio_m17_sms_queue); arg2 = the channel's RX frequency
 	RREQ_TONE_SCAN,		// arg: radio_tscan_cmd_t
 #if CONFIG_CW
@@ -237,6 +247,35 @@ typedef enum {
 	RREQ_FIRE_RESET,	// N2UGS: shut the speaker a page opened until reset
 	RREQ_TALKAROUND,	// N2UGS: arg 1 transmit on the receive frequency, 0 as the channel says
 } radio_req_type_t;
+
+#if CONFIG_MONITOR_SCAN
+// What still reaches the radio core while AUTO listens: its alerts and the volume
+static inline bool radio_auto_alert(radio_req_type_t type)
+{
+	return type == RREQ_BEEP || type == RREQ_VIBRATE || type == RREQ_VOLUME;
+}
+
+// ... and what ends it: another channel, frequency, mode or scan
+static inline bool radio_auto_navigation(radio_req_type_t type)
+{
+	switch (type) {
+	case RREQ_MODE: case RREQ_VFO_SET: case RREQ_VFO_STEP: case RREQ_VFO:
+	case RREQ_CH_STEP: case RREQ_ZONE: case RREQ_ZONE_POS: case RREQ_RELOAD:
+	case RREQ_SCAN: case RREQ_DUAL: case RREQ_SCAN_VFO:
+		return true;
+	default:
+		return false;
+	}
+}
+
+// The requests that pass while a monitor session holds the receiver: the session's own, settings, power, and for AUTO
+// navigation and alerts. A TX producer waits for Stop instead of keying the restored channel
+static inline bool radio_monitor_gate_passes(radio_req_type_t type, bool automatic)
+{
+	return (automatic && (radio_auto_navigation(type) || radio_auto_alert(type))) || type == RREQ_MONITOR_SCAN ||
+	       type == RREQ_SETTINGS || type == RREQ_POWER_OFF || type == RREQ_STANDBY;
+}
+#endif
 
 // RREQ_TONE's argument: which (RADIO_TONE_*) in bits 25:24, the tone type in 23:16, the value in 15:0
 static inline int32_t radio_tone_arg(uint8_t which, subtone_t t)
@@ -318,10 +357,13 @@ typedef struct {
 	channel_t monitor_saved_ch;
 	uint32_t monitor_probe_ms, monitor_clock;
 	uint32_t monitor_hold_clear_ms;
+	bool auto_suspended, auto_voice_header;
+	uint32_t auto_evidence_ms, auto_control_count;
 	uint16_t monitor_saved_number;
 	uint8_t monitor_probe, monitor_fm_polls;
 	bool monitor_saved_vfo, monitor_saved_open;
 #if CONFIG_DMR
+	uint32_t monitor_slc_count;	// valid CACH short LCs seen before this DMR probe
 	bool monitor_saved_hear_all, monitor_saved_manual, monitor_saved_one_shot;
 #endif
 #if CONFIG_CW
@@ -403,6 +445,8 @@ typedef struct {
 	uint32_t retune_due_ms;
 	uint32_t tx_start_ms;
 	uint8_t close_count;		// polls in a row above the close threshold
+	uint8_t tail_count;		// ticks in a row without the RX tone (N2UGS, tone_tail_tick)
+	bool tail_mute;			// the speaker off for the end of a transmission on a channel with an RX tone
 	uint8_t tone_count;		// polls in a row disagreeing with view.tone_ok (debounce)
 	int16_t rssi_published;
 #if CONFIG_DMR
@@ -439,7 +483,11 @@ typedef struct {
 	bool p25_req;			// PTT on a trunked channel (P25 or NXDN): a voice request waits for its grant
 	bool p25_talk;			// the transmission runs on the voice channel granted to us
 #endif
-#if CONFIG_AIR_RAW
+#if CONFIG_AIR_RAW || CONFIG_TETRA
+#if CONFIG_TETRA
+	uint32_t tetra_tuned;		// last successful board tune, including a followed traffic carrier
+	bool tetra_restore;
+#endif
 	bool air_bench;			// the debug link's air interface bench has the modem (RREQ_AIR_BENCH)
 	bool bench_keyed;		// ... and the transmitter keyed for it (RREQ_AIR_TX)
 	uint16_t bench_max_ms;		// its cap
@@ -545,7 +593,7 @@ typedef struct {
 	firetone_t fire;		// fire tones (N2UGS): this channel's departments and the decoder
 	uint16_t fire_ch;		// the channel fire was loaded for, 0xFFFF: not loaded
 	bool fire_on;			// the channel watches departments
-	uint8_t fire_mutes[CODEPLUG_CHANNELS_MAX / 4];	// the channels that mute until paged: FIRETONE_MUTE_*, two bits each
+	uint8_t fire_mutes[CODEPLUG_CHANNELS_MAX / 4];	// the channels that listen for pages: firetone_area_mutes
 	uint32_t fire_mutes_serial;	// the codeplug they were read from
 	bool fire_mutes_read;
 	bool fire_open;			// a page opened channel fire_open_ch's speaker
@@ -558,6 +606,14 @@ typedef struct {
 	dtmf_rx_t dtmfr;		// DTMF receive (N2UGS): the decoder on the channel's receive audio
 	dtmf_gate_t dtmf_gate;		// the selective call gate
 	uint32_t dtmf_key;		// the channel the strings were heard on: its number, or the VFO's RX Hz
+#endif
+#if CONFIG_SELCALL
+	ccir_rx_t ccir;			// N2UGS five-tone SelCall: the decoder on the channel's receive audio
+	char sel_sym[CCIR_ID_LEN];	// the call going out: its tones
+	uint8_t sel_phase;		// radio_sm.c SEL_*
+	uint8_t sel_i;			// the tone sounding
+	bool sel_keyed;			// the call keyed the transmitter and unkeys it (a PTT press takes it over)
+	uint32_t sel_ms;		// SEL_WAIT: when it was asked; SEL_TONES: when the first tone started
 #endif
 #if CONFIG_DTMF
 	bool dtmf_held;			// the key of the digit sounding (view.dtmf) is still down

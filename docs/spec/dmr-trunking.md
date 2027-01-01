@@ -1064,6 +1064,39 @@ Plus. Not yet heard on a real system.
 
 Tests: `tests/host/capPlusTest.c`, `test_t3_capacity_plus` in `tests/host/radioCoreTest.c`.
 
+## 13b. Hytera XPT (N2UGS fork, GPL)
+
+<!-- XPT messages: core/dmr/trunk/xpt.{h,c}, GPL-3.0-or-later. Layouts after trunk-recorder-pro and dsd-neo (GPL-3.0). -->
+
+A Hytera XPT (eXtended Pseudo Trunk) site is followed **listen only**. System option `0x8000` (`T3_OPT_XPT`) marks it;
+with `0x2000` or `0x4000` set too it is a Capacity Plus or Connect Plus system. XPT works much like Capacity Plus, so the
+engine of 13a follows it (`CAP_OPT_XPT`) and `core/dmr/trunk/xpt.c` reads its messages. There is no public specification
+of them: the layouts are trunk-recorder-pro's and dsd-neo's readings of recorded systems, the behavior and the ID ranges
+are from Hytera's XPT System Application Notes R5.0.
+
+There is no control channel. Each talkgroup has a home repeater, where its radios wait and its calls start; with that
+one busy they use the site's **free repeater**, which every repeater of the site names. This radio waits on the free
+repeater (Hytera's radios can too: Follow Free Channel) and learns of the calls elsewhere from the site status. Repeaters
+and slots are numbered as in 13a. Whatever isn't in this table is as there.
+
+| Item | XPT |
+|---|---|
+| Channels | Each entry is a voice repeater, its LCN the repeater's number (1-8), with its own color code: a site's repeaters may differ. Data repeaters (16-30) aren't used |
+| IDs | Radios have 16 bits. Talkgroups are 1-240, emergency groups 250-254, the all-call is 255 |
+| Free repeater | Named by the short LC (SLCO 8, octet 0x68, repeater in bits 15-12), the site status and a call's setup. 0, or a number above 8: none is free, and the radio stays on the repeater it hears; so it does when the codeplug lacks the free one |
+| Site status | CSBKO 0x0A, FID 0x68. The top two bits of octet 0 are the block's number (0-2), not last block and protect flags; each block stands alone and tells of 6 slots. Octet 2: free repeater in bits 7-4; then six 2-bit states (1 unknown, 2 private, 3 group) and six octets of IDs. A group call with ID 0 is a repeater not on the air. A private call's ID is a hash of its target, so it can't be matched |
+| Setup | A full LC with FLCO 9, FID 0x68, in a header's or a terminator's burst: octet 0 bit 7 slot 2, bit 6 group; octet 2 bits 7-4 repeater; octet 3 bits 7-4 free repeater; target in octets 4-5, radio in 7-8. It says where a call is, so the radio goes there. It is not the end of a call, and the call stack never sees it. The followed call's next over is followed to another repeater once the last one has ended |
+| Voice LC | FLCO 0 and 3, FID 0x68 or 0. Octets 3 and 6 aren't part of the IDs: the call stack reads them as 0 (`xpt_lc_std`) |
+| Other messages | CSBKO 0x0B (neighbor sites and their free repeaters) and 0x3D (preamble): only signs of life |
+| Hunt | As in 13a: a beacon comes every 2.16 s by default. A site may set up to 18 s; there the hunt takes several rounds |
+| Camped | Nothing for `CAP_XPT_NOSIG_MS` (20 s, for the longest beacon interval): hunt |
+| Private calls | Only from a setup or a header heard, never from the status |
+
+Not built: transmitting, moving between the sites of a multi-site system (one system per site), data. Encrypted calls are
+handled as on any DMR channel. Not yet heard on a real system.
+
+Tests: `tests/host/xptTest.c`, `test_t3_xpt` in `tests/host/radioCoreTest.c`.
+
 ## 14. MDC-1200 unit names (N2UGS fork, GPL)
 
 <!-- Copyright (c) 2026 Jeremy Medinac N2UGS, GPL-3.0-or-later -->

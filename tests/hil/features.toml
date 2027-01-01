@@ -621,6 +621,11 @@ switch = "DTMF_RX"
 spec = "docs/spec/dtmf-signaling.md"
 source = ["core/dtmf/dtmf_rx.c", "core/dtmf/dtmf_rx.h", "core/dtmf/dtmf_sel.c", "core/dtmf/dtmf_sel.h"]
 
+[feature.selcall]
+switch = "SELCALL"
+spec = "docs/spec/selcall.md"
+source = ["core/dtmf/ccir.c", "core/dtmf/ccir.h", "core/dtmf/ccir_cfg.c", "core/ui/ui_selcall.c"]
+
 [feature.splash_image]
 switch = "SPLASH_IMAGE"
 spec = "docs/spec/codeplug-settings.md"
@@ -683,3 +688,8 @@ source = ["core/radio/monitor_session.h", "core/radio/radio_sm.c", "hal/hal_radi
 switch = "CW"
 spec = "docs/build-config.md"
 source = ["core/radio/morse.c", "core/radio/morse.h", "core/radio/monitor_cw.h"]
+
+[feature.tetra]
+switch = "TETRA"
+spec = "docs/spec/tetra.md"
+source = ["core/tetra/tetra_rx.c", "core/radio/radio_tetra.c", "core/ui/ui_tetra.c"]

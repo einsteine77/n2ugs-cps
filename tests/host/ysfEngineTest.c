@@ -455,7 +455,10 @@ static void testVoiceOnlyCall(uint8_t dt)
 	begin(1, &cfg, &voice_only_hooks);
 	steps(10);
 	over(50, 0, 0);
-	CHECK(r[1].starts == 1 && r[1].ends == 1 && r[1].ndata == 0 &&
+	// DN's cycle ends with the radio's own message (5.1), V/D mode 1 carries no data
+	CHECK(dt == YSF_DT_VD_MODE2 ? r[1].ndata >= 1 && !memcmp(r[1].data[0], "\x01\x22\x61\x5F\x2B\x03\x11", 8) : r[1].ndata == 0,
+	      "voice-only engine mode %u: data units %u", dt, r[1].ndata);
+	CHECK(r[1].starts == 1 && r[1].ends == 1 &&
 	      !strcmp(r[1].call.src, "XE1ARS") && !strcmp(r[1].call.rem1, "REM1") &&
 	      !strcmp(r[1].call.rem2, "REM2") && !strcmp(r[1].call.rem3, "REM3") &&
 	      !strcmp(r[1].call.rem4, "REM4") && r[1].call.fich.cs == 2,
@@ -633,6 +636,44 @@ static void testVW(bool narrow)
 
 // WIRES-X (ported with donttellmeimcute nxdn-p25 fork ysf-wiresx patches, GPL-3.0-or-later, lyra XE1POC): the
 // request packets, a request burst through the RF engine, and a reply gathered from Data FR frames
+// Voice names the radio as a WIRES-X request does (docs/spec/ysf.md 5.1): "*****" and our radio ID to everyone with CM 1,
+// the ID last in the remarks. A call to one station keeps its destination, and no callsign means no ID
+static void testVoiceNames(uint8_t dt)
+{
+	for (unsigned k = 0; k < 4; k++) {
+		static const char *const dest[] = { "ALL       ", "          ", "K1ABC     ", "ALL       " };
+		ysf_engine_cfg_t cfg = base_cfg(dt, false);
+		ysf_engine_hooks_t h = voice_only_hooks;
+		char id[YSF_WX_RADIO_ID + 1] = "";
+
+		memcpy(cfg.dest, dest[k], 10);
+		memset(cfg.rem4, ' ', 10);
+		if (k == 3)
+			memset(cfg.src, ' ', 10);
+		ysf_wx_radio_id((const uint8_t *)cfg.src, (uint8_t *)id);
+		begin(0, &cfg, &h);
+		begin(1, &cfg, &h);
+		steps(10);
+		over(100, 0, 0);
+		const ysf_call_t *c = &r[1].call;
+
+		CHECK(r[1].starts == 1 && r[1].ends == 1, "mode %u names %u: one call", dt, k);
+		if (k < 2)
+			CHECK(c->fich.cm == YSF_CM_RADIO_ID && !strncmp(c->dest, "*****", 5) && !strcmp(c->dest + 5, id) &&
+			      !strcmp(c->rem4, id) && !strcmp(c->src, "XE1ARS"),
+			      "mode %u names %u: cm %u dest %s rem4 %s", dt, k, c->fich.cm, c->dest, c->rem4);
+		else if (k == 2)
+			CHECK(c->fich.cm == YSF_CM_GROUP && !strcmp(c->dest, "K1ABC") && !strcmp(c->rem4, id),
+			      "mode %u: one station's call: cm %u dest %s rem4 %s", dt, c->fich.cm, c->dest, c->rem4);
+		else
+			CHECK(c->fich.cm == YSF_CM_GROUP && !c->rem4[0], "mode %u: no callsign, no ID: rem4 %s", dt, c->rem4);
+		if (dt == YSF_DT_VD_MODE2)
+			CHECK(c->fich.ft == 6, "DN: FT %u", c->fich.ft);
+		ysf_engine_end(&r[0].e);
+		ysf_engine_end(&r[1].e);
+	}
+}
+
 static void testWiresX(void)
 {
 	// Requests as radios send them: these two were logged by YSFGateway from commercial radios (model bytes 0x24 and
@@ -839,6 +880,8 @@ int main(int argc, char **argv)
 	testBadData(YSF_DT_VD_MODE2);
 	testVW(false);
 	testVW(true);
+	testVoiceNames(YSF_DT_VD_MODE1);
+	testVoiceNames(YSF_DT_VD_MODE2);
 	testWiresX();
 	printf("ysfEngineTest: %d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;

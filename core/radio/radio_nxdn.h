@@ -16,6 +16,7 @@
 #include <stdint.h>
 #include "config.h"
 #include "codeplug/codeplug.h"
+#include "radio/radio_p25.h"	// RADIO_P25_LENDS
 
 // The NXDN settings (RAM only, reset at start-up; nxdn.md 6.2): the VFO's, and the shape of what is in force
 typedef struct {
@@ -95,6 +96,8 @@ void radio_nxdn_init(void);
 // The board's provider gives NXDN something (receive or transmit) at either rate (any task): what the UI and the
 // mode request offer NXDN on
 bool radio_nxdn_fits(void);
+// The provider receives dPMR (the NXDN engine's dPMR receive mode; any task): what the channel editor offers dPMR on
+bool radio_dpmr_fits(void);
 // What the provider gives the rate (AIR_FIT_*; any task)
 uint32_t radio_nxdn_fit(bool rate9600);
 // A channel read from the codeplug, as the radio runs it: a live NXDN channel (kind 4) becomes RADIO_MODE_NXDN where
@@ -163,7 +166,7 @@ void radio_nxdn_stats(radio_nxdn_stats_t *out);
 void radio_nxdn_reset_stats(void);
 // N2UGS: where NXDN keeps its engine in memory of its own (not P25's), YSF runs in it while NXDN is idle (one air
 // mode at a time): the memory when NXDN isn't running, else NULL
-#if !(CONFIG_P25 && !defined(HAL_VOCODER_LEND_BYTES))
+#if !RADIO_P25_LENDS
 #define RADIO_NXDN_LENDS	1
 void *radio_nxdn_idle_mem(size_t *len);
 #else

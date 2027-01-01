@@ -530,6 +530,32 @@ static void testTxVoiceSequence(void)
 	}
 }
 
+// A DN over as commercial portables send it (docs/spec/ysf.md 5.1): FT 6, also in the header and the terminator, and the
+// radio's message without a position as FN 6. The other modes don't change
+static void testTxDnInfo(void)
+{
+	static const uint8_t info[10] = { 0x01, 0x22, 0x61, 0x5F, 0x2B, 0x03, 0x11 };
+	ysf_tx_config c;
+
+	make_tx_cfg(&c, YSF_DT_VD_MODE2);
+	c.data = NULL;
+	c.voice = NULL;
+	c.dn_info = true;
+	CHECK(ysf_tx_total_frames(&c) == 9, "dn info: header, seven frames, terminator");
+	for (unsigned fn = 0; fn < 9; fn++) {
+		uint8_t frame[YSF_FRAME_BYTES], dch[20], dch2[20];
+		ysf_fich f;
+		unsigned len = 99;
+
+		CHECK(ysf_tx_frame_build(&c, fn, frame) && ysf_frame_decode(frame, &f, dch, dch2, &len) && f.ft == 6 &&
+		      f.fn == (fn == 0 || fn == 8 ? 0 : fn - 1), "dn info frame %u: FN %u FT %u", fn, f.fn, f.ft);
+		if (fn == 7)
+			CHECK(len == 10 && !memcmp(dch, info, 10), "dn info: the message in FN 6");
+	}
+	c.dt = YSF_DT_VD_MODE1;
+	CHECK(ysf_tx_total_frames(&c) == 5, "dn info: V/D mode 1 as it was");
+}
+
 // ── The DN voice field ──
 static void testVoiceDn(void)
 {
@@ -596,6 +622,7 @@ int main(void)
 	testTx();
 	testTxGroupDest();
 	testTxVoiceSequence();
+	testTxDnInfo();
 	testVoiceDn();
 	printf("ysfTest: %d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;

@@ -29,6 +29,10 @@ The battery percentage turns to the warning color at the low battery warning lev
 
 When GPS is on, a satellite dish blinks while searching and stays visible after a position fix. It gives way to other status icons on narrow screens.
 
+The WaveX style's top bar has the signal and the GPS pin on the left, the time in the middle, and the battery with its
+percentage on the right. The satellite at the right of the bottom card has the number of satellites your position uses on its left:
+green with a position, yellow while searching, red when none is heard. With GPS off the satellite is gray, with no number.
+
 On supported large color screens, choose **Settings > Display > Visual style > Centered Home** for a centered
 channel and talk target on single-channel Home, a highlighted divider, and larger battery and signal icons when space permits.
 **Zone name on Home** controls the zone row independently of **Large text**.

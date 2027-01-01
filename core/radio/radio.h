@@ -52,9 +52,12 @@ typedef enum { RADIO_VOX_OFF, RADIO_VOX_CHANNEL, RADIO_VOX_ALL } radio_vox_t;
 // Zone scan has its own settle and empty-channel dwell: speeding them up does not shorten VFO or dual-watch visits.
 // Other scans still get SCAN_SETTLE_MS; 500 ms is the slowest choice offered by Tools > Zone scan speed
 #define RADIO_ZONE_SCAN_DWELL_MIN_MS	25u
+// The fast choice: an empty stop ends after two quiet readings on the 10 ms tick, 20 ms after the retune (DMR 50 ms), on
+// a board with hal_radio_t.scan_status. A signal, or a reading that isn't sure, gets the normal stop
+#define RADIO_ZONE_SCAN_FAST_MS		20u
 #define RADIO_MDC_LEVEL_DEFAULT	8u	// N2UGS: hal_afsk_t level 80 at 25 kHz, 40 at 12.5 kHz (was 50 and 25)
 #define RADIO_MDC_LEVEL_MAX	20u
-#define RADIO_ZONE_SCAN_DWELL_MS	RADIO_ZONE_SCAN_DWELL_MIN_MS
+#define RADIO_ZONE_SCAN_DWELL_MS	RADIO_ZONE_SCAN_FAST_MS
 #define RADIO_ZONE_SCAN_DWELL_MAX_MS	500u
 
 typedef enum { RADIO_LED_NORMAL, RADIO_LED_SCAN_AMBER, RADIO_LED_OFF } radio_led_mode_t;
@@ -78,7 +81,7 @@ typedef struct {
 	uint8_t scan_hold_s;	// time mode: move on after this long on a signal
 	uint16_t scan_delay_ms;	// after the signal ends, move on after this long
 	uint16_t scan_dwell_ms;	// VFO / dual watch: listen time per stop with nothing heard
-	uint16_t zone_scan_dwell_ms;	// zone scan: its independent empty-channel dwell (25-500 ms)
+	uint16_t zone_scan_dwell_ms;	// zone scan: its independent empty-channel dwell (20, the fast one, or 25-500 ms)
 	bool scan_priority;	// zone scan: revisit the start channel between the others
 	bool scan_beep;		// a short beep when the scan stops on a signal
 	uint8_t led_mode;	// radio_led_mode_t
@@ -522,6 +525,7 @@ static inline void radio_mdc_blocks(const uint8_t *t, int len, const char *zone,
 #if CONFIG_MONITOR_SCAN
 #include "radio/monitor_cw.h"
 
+enum { MONITOR_DMR_NO_CONTROL, MONITOR_DMR_CONTROL, MONITOR_DMR_TSCC };
 enum { RADIO_MONITOR_STOP, RADIO_MONITOR_PAUSE, RADIO_MONITOR_RESUME, RADIO_MONITOR_SKIP };
 typedef struct {
 	uint32_t hz, tg;		// tg = UINT32_MAX when unavailable; private IDs are omitted
@@ -529,7 +533,10 @@ typedef struct {
 	uint16_t id;		// NAC, RAN, DG-ID or CAN; UINT16_MAX when unavailable
 	uint8_t state, mode;	// MC_* scan state and evidence
 	uint8_t cc, ts;		// CC = UINT8_MAX, TS = 0 when unavailable
-	bool restore_fault;
+	bool restore_fault, auto_digital, control;	// AUTO runs it; a trunked control channel is followed
+	uint32_t voice_hz, network, source_id;	// AUTO: the voice channel followed, the system, who talks
+	uint16_t system_id, site, missing;	// ... and a grant whose channel has no known frequency (UINT16_MAX none)
+	uint8_t dmr_control;	// CRC-verified control block or Tier III control-channel signalling
 	bool narrow;		// verified narrow profile on a YSF hit
 	char source[11];
 } radio_monitor_view_t;
@@ -932,6 +939,10 @@ void radio_req_dtmf(char digit, bool down);
 #define RADIO_DTMF_SEL_CLOSE	0
 #define RADIO_DTMF_SEL_REVIVE	1
 void radio_req_dtmf_sel(uint8_t cmd);
+// N2UGS five-tone SelCall (docs/spec/selcall.md): call id (five digits, trailing ones may be the group tone 'A') on the
+// SelCall channel received on rx_hz: the radio keys up, sends the tones and unkeys. False when id isn't one or the
+// request wasn't taken
+bool radio_req_selcall(const char *id, uint32_t rx_hz);
 // The view's dtmf_rx.selcall_open as last published, cheap for the UI's key handling (false without CONFIG_DTMF_RX)
 bool radio_dtmf_sel_open(void);
 // N2UGS: the volume set in force again after a fire tone page (a key), and whether the alert volume is held now

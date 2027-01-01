@@ -748,6 +748,62 @@ int gfx_text_bg(const font_t *f, int x, int y, const char *s, color_t fg, color_
 	return text(f, x, y, s, fg, true, bg);
 }
 
+#if CONFIG_W2_STYLES
+// A glyph pixel's coverage, 0..3; 0 outside the glyph's stored rows and its cell
+static unsigned glyph_cover(const font_t *f, const uint8_t *g, int top, int rows, int col, int row)
+{
+	if (row < top || row >= top + rows || col < 0 || col >= f->w)
+		return 0;
+	g += (row - top) * ((f->w * f->bpp + 7) / 8);
+	return f->bpp == 2 ? (g[col >> 2] >> (6 - 2 * (col & 3))) & 3u : (g[col >> 3] & (0x80u >> (col & 7))) ? 3u : 0;
+}
+
+bool gfx_text_2x(const font_t *f, int x, int y, const char *s, color_t fg)
+{
+	for (const char *c = s; *c; c++)
+		if (*c < ' ' || *c > '~')
+			return false;
+#ifdef GFX_FIT_TRACE
+	const char *s0 = s;
+	int x0 = x;
+#endif
+	for (; *s; s++, x += 2 * f->w) {
+		int top, rows;
+		const uint8_t *g = font_glyph(f, (uint8_t)*s, &top, &rows);
+		if (g == NULL)
+			continue;
+		for (int r = 2 * top - 1; r < 2 * (top + rows) + 1; r++) {
+			for (int c = 0; c < 2 * f->w; c++) {
+				// Between the four nearest glyph pixels: 9, 3, 3 and 1 of 16
+				int col = c >> 1, row = (r + 2) / 2 - 1, dc = (c & 1) ? 1 : -1, dr = (r & 1) ? 1 : -1;
+				unsigned a = 9u * glyph_cover(f, g, top, rows, col, row) +
+					     3u * glyph_cover(f, g, top, rows, col + dc, row) +
+					     3u * glyph_cover(f, g, top, rows, col, row + dr) +
+					     glyph_cover(f, g, top, rows, col + dc, row + dr);
+				a = a < 12u ? 0 : a < 21u ? 1u : a < 30u ? 2u : 3u;	// of 48: sharper than a plain blur
+				int xx = x + c + ox, yy = y + r + oy;
+				if (a == 0 || xx < clip_x0 || xx >= clip_x1 || yy < clip_y0 || yy >= clip_y1)
+					continue;
+#if CONFIG_FONT_AA
+				if (a != 3u) {
+					edge_pixel(xx, yy, fg, a);
+					continue;
+				}
+#else
+				if (a == 1u)
+					continue;
+#endif
+				span(xx, xx + 1, yy, fg);
+			}
+		}
+	}
+#ifdef GFX_FIT_TRACE
+	trace(GFX_TRACE_TEXT, x0, y, 2 * gfx_text_width(f, s0), 2 * f->h, s0);
+#endif
+	return true;
+}
+#endif
+
 int gfx_text_width(const font_t *f, const char *s)
 {
 #if CONFIG_LANG_ZH

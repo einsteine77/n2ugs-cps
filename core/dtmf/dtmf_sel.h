@@ -29,11 +29,12 @@ uint8_t dtmf_sel_inhibit(uint8_t now, uint8_t act);
 typedef struct {
 	bool open;
 	uint32_t hang_from;		// when the carrier dropped while open, 0 = it hasn't
+	uint32_t hang_ms;		// how long it then stays open, 0 = DTMF_SEL_HANG_MS
 } dtmf_gate_t;
 
 void dtmf_gate_open(dtmf_gate_t *g);
 void dtmf_gate_close(dtmf_gate_t *g);
-// Each poll with the carrier (squelch) state: the gate closes DTMF_SEL_HANG_MS after the carrier drops. The gate's state
+// Each poll with the carrier (squelch) state: the gate closes its hang time after the carrier drops. The gate's state
 bool dtmf_gate_update(dtmf_gate_t *g, bool carrier, uint32_t now_ms);
 
 #endif

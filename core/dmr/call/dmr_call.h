@@ -148,6 +148,7 @@ typedef struct {
 	// A Motorola Capacity Plus system (core/dmr/trunk/capplus.h): its voice LCs (FID 0x10) are read as the ETSI ones
 	// they stand for
 	bool capplus;
+	bool xpt;	// a Hytera XPT system's (core/dmr/trunk/xpt.h): its IDs have 16 bits, the octet above is something else
 } dmr_call_config_t;
 
 // Caller info for the UI

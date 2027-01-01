@@ -252,7 +252,8 @@ typedef struct {
 	uint8_t vfo_nxdn_key[2];
 	uint8_t vfo_dmr_kid[2];
 	uint8_t classic_style;	// 0: Pink, 1: RadioFoundry, 2: Centered Home
-	// Zone scan's independent empty-channel dwell, in 25 ms units (25-500 ms). 0 or the old 50 ms default = 25 ms now
+	// Zone scan's independent empty-channel dwell, in 25 ms units (50-500 ms). 0 and 1 are the default, the fast 20 ms:
+	// 1 was the 25 ms default, saved with any other setting. 25 ms chosen since then is SETTINGS_ZONE_SCAN_25
 	uint8_t zone_scan_dwell_25ms;	// was reserved_vfo
 	uint8_t home_name_first;	// 1: emphasize the memory channel name in Pink Home
 	uint8_t rs_led_mode;		// radio_led_mode_t; 0 keeps the original indicators
@@ -442,6 +443,7 @@ static inline void settings_set_tones_off(settings_t *s, uint8_t off)
 #define SETTINGS_RS_SCAN_BEEP		0x08u
 #define SETTINGS_RS_KEY_BEEP		0x10u
 #define SETTINGS_RS_NO_TALK_PERMIT	0x20u	// the talk permit tone off (0 = on, as before)
+#define SETTINGS_ZONE_SCAN_25		22u	// settings_t.zone_scan_dwell_25ms: 25 ms, chosen by the user
 #define SETTINGS_RS_SCAN_DWELL_SET	0x40u	// dwell saved explicitly; old records migrate the legacy 150 ms default
 #define SETTINGS_RS_DMR_ROGER		0x80u	// local DMR PTT release tone (off in older settings)
 // settings_t.rpt_beacon (taken with the roam_ fields)

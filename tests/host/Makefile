@@ -306,6 +306,9 @@ TESTS   += fireAlertTest
 fireAlertTest: fireAlertTest.c $(CORE)/radio/beep.c $(CORE)/radio/beep.h $(CORE)/radio/fire_loud.h
 	$(CC) $(CFLAGS) $(CORE_HAL) -Wshadow -o $@ fireAlertTest.c $(CORE)/radio/beep.c
 
+TESTS   += ccirTest
+ccirTest: ccirTest.c $(CORE)/dtmf/ccir.c $(CORE)/dtmf/ccir.h
+	$(CC) $(CFLAGS) -o $@ ccirTest.c $(CORE)/dtmf/ccir.c -lm
 TESTS   += dtmfRxTest
 dtmfRxTest: dtmfRxTest.c $(CORE)/dtmf/dtmf_rx.c $(CORE)/dtmf/dtmf_sel.c $(wildcard $(CORE)/dtmf/*.h)
 	$(CC) $(CFLAGS) -o $@ dtmfRxTest.c $(CORE)/dtmf/dtmf_rx.c $(CORE)/dtmf/dtmf_sel.c -lm
@@ -365,6 +368,7 @@ run: $(TESTS)
 	./fireToneTest
 	./fireAlertTest
 	./dtmfRxTest
+	./ccirTest
 	./dtmfSeqTest
 ifneq ($(TSHARK),)
 	@# Independent check of the frames the gateway sent: no malformed packets or bad checksums
@@ -390,7 +394,7 @@ TESTS   += radioCoreTest inputTest switchFollowTest quadratureTest serialmicTest
 
 # A Tier III trunked system on the radio (radio_sm.c's trunk block): the engine and what it reads PDUs with
 T3RADIO := $(CORE)/radio/radio_trunk.c $(CORE)/radio/radio_trunk_cp.c $(CORE)/codeplug/codeplug_tag.c $(CORE)/codeplug/codeplug_records.c \
-           $(CORE)/dmr/trunk/t3_ms.c $(CORE)/dmr/trunk/t3_pdu.c $(CORE)/dmr/trunk/cp_pdu.c $(CORE)/dmr/trunk/capplus.c $(CORE)/dmr/trunk/t3_sys.c \
+           $(CORE)/dmr/trunk/t3_ms.c $(CORE)/dmr/trunk/t3_pdu.c $(CORE)/dmr/trunk/cp_pdu.c $(CORE)/dmr/trunk/capplus.c $(CORE)/dmr/trunk/xpt.c $(CORE)/dmr/trunk/t3_sys.c \
            $(CORE)/dmr/trunk/t3_plan.c sim/codeplug_copy_stub.c
 # With the DMR call stack, the AMBE voice glue and the simulated modem behind board.dmr
 # N2UGS DTMF PTT ID: the settings record and the digit sequencer (core/dtmf)
@@ -556,6 +560,16 @@ radioCoreTestAirInterop: $(RCINTEROP) $(wildcard $(CORE)/radio/*.h) $(wildcard $
 		-DCONFIG_P25=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_AIR_RAW=1 -DHAL_VOCODER_LEND_BYTES=0x4000 \
 		-o $@ $(RCINTEROP) -lm
 
+# N2UGS: ... and with Phase 2 receive, as the DM-32UV is built: the vocoder lends P25 its memory, and NXDN and YSF run in
+# the block P25 keeps for Phase 2 (RADIO_P25_LENDS)
+TESTS += radioCoreTestAirInteropP2
+RCINTEROPP2 := $(sort $(RCINTEROP) $(RCP25P2))
+radioCoreTestAirInteropP2: $(RCINTEROPP2) $(CORE)/radio/phase2_radio.inc $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/air/*.h) \
+                         $(wildcard $(CORE)/nxdn/*.h $(CORE)/p25/*.h $(CORE)/p25p2/*.h $(CORE)/ysf/*.h)
+	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=1 -DCONFIG_MDC1200=1 \
+		-DCONFIG_P25=1 -DCONFIG_P25_ALIAS=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_PHASE2=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_AIR_RAW=1 -DHAL_VOCODER_LEND_BYTES=0x4000 \
+		-o $@ $(RCINTEROPP2) -lm
+
 # The same with APRS over DMR only (CONFIG_APRS_AFSK=0): the engine and the DMR backend, nothing of AX.25 compiled
 TESTS   += radioCoreTestAprsDmr
 RCAPRSD := $(RCORE) $(CORE)/aprs/aprs.c $(CORE)/aprs/aprs_dmr.c $(CORE)/aprs/aprs_host.c $(CORE)/aprs/aprs_fmt.c \
@@ -642,6 +656,13 @@ aprsRadioFireDtmfTest: $(APRSRT) $(CORE)/mdc/mdc1200.c $(CORE)/mdc/firetone.c $(
 	$(CC) $(CFLAGS) $(CORE_HAL) -I. $(FMONLY) -DCONFIG_MDC1200=1 -DCONFIG_FIRE_TONES=1 -DCONFIG_DTMF_RX=1 -o $@ $(APRSRT) \
 		$(CORE)/mdc/mdc1200.c $(CORE)/mdc/firetone.c $(CORE)/dtmf/dtmf_rx.c $(CORE)/dtmf/dtmf_sel.c -lm
 
+# N2UGS: CCIR five-tone SelCall through the radio core: calls heard and sent
+TESTS   += aprsRadioSelcallTest
+aprsRadioSelcallTest: $(APRSRT) $(CORE)/mdc/mdc1200.c $(CORE)/dtmf/dtmf_rx.c $(CORE)/dtmf/dtmf_sel.c $(CORE)/dtmf/ccir.c $(CORE)/dtmf/ccir_cfg.c \
+		      $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/aprs/*.h) $(wildcard $(CORE)/mdc/*.h) $(wildcard $(CORE)/dtmf/*.h)
+	$(CC) $(CFLAGS) $(CORE_HAL) -I. $(FMONLY) -DCONFIG_MDC1200=1 -DCONFIG_DTMF_RX=1 -DCONFIG_SELCALL=1 -o $@ $(APRSRT) \
+		$(CORE)/mdc/mdc1200.c $(CORE)/dtmf/dtmf_rx.c $(CORE)/dtmf/dtmf_sel.c $(CORE)/dtmf/ccir.c $(CORE)/dtmf/ccir_cfg.c -lm
+
 # Air band AM receive through the radio core (docs/spec/airband-and-broadcast.md 3), a fake board with CAP_AM_RX
 TESTS   += radioListenBandsTest
 AMTEST  := radioListenBandsTest.c $(filter-out radioFeaturesTest.c,$(RFTEST))
@@ -708,7 +729,7 @@ run: run-core
 run-core: radioCoreTest radioCoreTestNoVfoDmr radioCoreTestP25 radioCoreTestP25T radioCoreTestP25P2 radioCoreTestNxdn radioCoreTestNxdnScrambler radioCoreTestP25Nxdn radioCoreTestYsf radioCoreTestM17 radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest aprsRadioMdcTest quadratureTest serialmicTest miclevelTest resampleTest \
           rx2LinkTest keyassignTest powerSwitchTest powerKeyTest boardBandTest batteryTest aesTest voiceCipherTest \
           radioCoreTestMonitor radioCoreTestW2 radioCoreTestCw radioCoreTestMonitorCw radioCoreTestDstar \
-          radioCoreTestAirInterop radioFeaturesReplayTest aprsRadioFireTest aprsRadioFireDtmfTest
+          radioCoreTestAirInterop radioFeaturesReplayTest aprsRadioFireTest aprsRadioFireDtmfTest aprsRadioSelcallTest
 	./aprsRadioTest
 	./aprsRadioMdcTest
 	./radioCoreTest
@@ -750,6 +771,7 @@ run-core: radioCoreTest radioCoreTestNoVfoDmr radioCoreTestP25 radioCoreTestP25T
 	./radioFeaturesReplayTest
 	./aprsRadioFireTest
 	./aprsRadioFireDtmfTest
+	./aprsRadioSelcallTest
 .PHONY: run-core
 
 # The read-only codeplug (open-firmware layout and built-in channels), on fake flash images
@@ -930,7 +952,7 @@ i18nTestDefault: i18nTest.c $(I18N) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/
 # the long-press rules; uiSim renders screens to PNG (make ui-gallery: docs/ux/screens/, contact sheets in
 # docs/ux/screens/sheets/). Built without the __attribute__ override above so the weak service stubs
 # (ui_svc_stub.c) give way to the simulator's.
-UIAPP   := $(UI) $(CORE)/ui/ui_app.c $(CORE)/ui/ui_menus.c $(CORE)/ui/ui_find.c $(CORE)/ui/ui_aprs.c $(CORE)/ui/ui_aprs_map.c $(CORE)/ui/ui_wiresx.c $(CORE)/aprs/aprs_map.c $(CORE)/ui/ui_position.c $(CORE)/ui/ui_gps.c $(CORE)/ui/ui_rssi.c $(CORE)/ui/ui_dual.c $(CORE)/radio/tones.c \
+UIAPP   := $(UI) $(CORE)/ui/ui_app.c $(CORE)/ui/ui_menus.c $(CORE)/ui/ui_find.c $(CORE)/ui/ui_aprs.c $(CORE)/ui/ui_aprs_map.c $(CORE)/ui/ui_wiresx.c $(CORE)/ui/ui_selcall.c $(CORE)/dtmf/ccir.c $(CORE)/aprs/aprs_map.c $(CORE)/ui/ui_position.c $(CORE)/ui/ui_gps.c $(CORE)/ui/ui_rssi.c $(CORE)/ui/ui_dual.c $(CORE)/radio/tones.c \
            $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/zone_edit.c $(CORE)/codeplug/zone_shift.c $(CORE)/radio/radio_am.c \
            $(CORE)/radio/radio_bcast.c sim/ui_sim.c sim/ui_png.c
 # The About page's data header, as the firmware build makes it (tools/gen_about.py; the STM32F4 list stands in)
@@ -954,6 +976,12 @@ uiFlowTestReplay: uiFlowTest.c $(UIDEPS)
 uiFlowTest: uiFlowTest.c $(UIDEPS)
 	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_ALIAS=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_PHASE2=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_W2_STYLES=1 -DCONFIG_W2_AUDIO=1 -o $@ uiFlowTest.c $(UIAPP) -lz -lm
 
+# The receive-only modes with a receiver or screens of their own: TETRA and AUTO
+TESTS += uiFlowTestTetra
+uiFlowTestTetra: UIFLAGS += -DCONFIG_M17=1 -DCONFIG_M17_PACKET=1
+uiFlowTestTetra: uiFlowTest.c $(UIDEPS)
+	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_ALIAS=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_PHASE2=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_W2_STYLES=1 -DCONFIG_W2_AUDIO=1 -DCONFIG_MONITOR_SCAN=1 -DCONFIG_TETRA=1 -o $@ uiFlowTest.c $(UIAPP) $(CORE)/ui/ui_tetra.c $(sort $(wildcard $(CORE)/tetra/*.c)) -lz -lm
+
 TESTS += uiFlowTestDstar
 uiFlowTestDstar: uiFlowTest.c $(UIDEPS) $(CORE)/dstar/dstar_codeplug.c $(CORE)/dstar/dstar_codeplug.h
 	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_DSTAR=1 -o $@ uiFlowTest.c $(UIAPP) $(CORE)/dstar/dstar_codeplug.c -lz -lm
@@ -966,7 +994,7 @@ uiFlowTestNxdnScrambler: uiFlowTest.c $(UIDEPS)
 TESTS   += uiFlowTestMdc
 uiFlowTestMdc: uiFlowTest.c $(UIDEPS)
 	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_ALIAS=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_PHASE2=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_MDC1200=1 \
-		-DCONFIG_FIRE_TONES=1 -DCONFIG_DTMF_RX=1 -DCONFIG_DSTAR=1 -DCONFIG_W2_STYLES=1 -DCONFIG_W2_AUDIO=1 -DCONFIG_APRS_MAP=1 -DCONFIG_DIGITAL_RX_TRIM=1 -o $@ uiFlowTest.c \
+		-DCONFIG_FIRE_TONES=1 -DCONFIG_DTMF_RX=1 -DCONFIG_SELCALL=1 -DCONFIG_DSTAR=1 -DCONFIG_W2_STYLES=1 -DCONFIG_W2_AUDIO=1 -DCONFIG_APRS_MAP=1 -DCONFIG_DIGITAL_RX_TRIM=1 -o $@ uiFlowTest.c \
 		$(UIAPP) $(CORE)/dstar/dstar_codeplug.c -lz -lm
 
 # The same flows built as a radio with only a monochrome screen builds them (CONFIG_UI_COLOR=n): no color rows;
@@ -1160,7 +1188,7 @@ run-ambe: voiceAudioTest ambeFecTest ambeVoiceTest ambeVoiceCaptureTest ambeVoic
 .PHONY: run-ambe
 
 # The DMR voice call stack (core/dmr/call) against a simulated modem; LC coding cross-checked with sfr.c and dmrData.c
-CALL    := dmrCallTest.c sim/dmr_sim_modem.c $(CORE)/dmr/call/dmr_call.c $(CORE)/dmr/trunk/capplus.c $(CORE)/dmr/fec/dmrCach.c $(CORE)/dmr/call/dmr_lc.c $(CORE)/dmr/sfr.c $(DATA) $(FRAME) \
+CALL    := dmrCallTest.c sim/dmr_sim_modem.c $(CORE)/dmr/call/dmr_call.c $(CORE)/dmr/trunk/capplus.c $(CORE)/dmr/trunk/xpt.c $(CORE)/dmr/fec/dmrCach.c $(CORE)/dmr/call/dmr_lc.c $(CORE)/dmr/sfr.c $(DATA) $(FRAME) \
            $(CORE)/dmr/dmrPrivacy.c $(CORE)/dmr/ambe/ambeFec.c
 TESTS   += dmrCallTest
 
@@ -1206,7 +1234,7 @@ run-modem: hrc6000DmrTest hrc6000ToneTest
 # The DMR receive chain: a model of the HR_C6000's reports through the slot engine, a batching board task and the call
 # stack to the voice sink (every burst on air out once, in order, nothing concealed)
 TESTS   += dmrRxChainTest
-RXCHAIN := dmrRxChainTest.c $(HRCDMR)/hrc6000_dmr.c $(HRC6K)/hrc6000.c $(HRCDMR)/hrc.c $(CORE)/dmr/call/dmr_call.c $(CORE)/dmr/trunk/capplus.c $(CORE)/dmr/fec/dmrCach.c \
+RXCHAIN := dmrRxChainTest.c $(HRCDMR)/hrc6000_dmr.c $(HRC6K)/hrc6000.c $(HRCDMR)/hrc.c $(CORE)/dmr/call/dmr_call.c $(CORE)/dmr/trunk/capplus.c $(CORE)/dmr/trunk/xpt.c $(CORE)/dmr/fec/dmrCach.c \
            $(CORE)/dmr/sfr.c $(CORE)/dmr/call/dmr_lc.c $(CORE)/dmr/fec/dmrFec.c $(CORE)/dmr/ambe/ambeFec.c
 
 dmrRxChainTest: $(RXCHAIN) $(HRCDMR)/hrc6000_dmr.h $(HRCDMR)/hrc.h $(HRC6K)/hrc6000.h $(ROOT)/hal/hal_dmr_modem.h $(wildcard $(CORE)/dmr/call/*.h)
@@ -1214,7 +1242,7 @@ dmrRxChainTest: $(RXCHAIN) $(HRCDMR)/hrc6000_dmr.h $(HRCDMR)/hrc.h $(HRC6K)/hrc6
 
 # DMR data end to end: chip model -> slot engine -> call stack -> data service, and its answers back out the engine
 TESTS   += dmrDataChainTest
-DCHAIN  := dmrDataChainTest.c $(HRCDMR)/hrc6000_dmr.c $(HRC6K)/hrc6000.c $(HRCDMR)/hrc.c $(CORE)/dmr/call/dmr_call.c $(CORE)/dmr/trunk/capplus.c $(CORE)/dmr/fec/dmrCach.c \
+DCHAIN  := dmrDataChainTest.c $(HRCDMR)/hrc6000_dmr.c $(HRC6K)/hrc6000.c $(HRCDMR)/hrc.c $(CORE)/dmr/call/dmr_call.c $(CORE)/dmr/trunk/capplus.c $(CORE)/dmr/trunk/xpt.c $(CORE)/dmr/fec/dmrCach.c \
            $(CORE)/dmr/sfr.c \
            $(CORE)/dmr/call/dmr_lc.c $(DATA) $(FRAME) $(CORE)/dmr/dmrDataService.c $(CORE)/dmr/dmrLrrp.c \
            $(CORE)/dmr/dmr_emergency.c $(CORE)/dmr/zoneShare.c $(CORE)/dmr/zoneShareSvc.c $(CORE)/dmr/dmrAirQueue.c $(CORE)/dmr/ambe/ambeFec.c
@@ -1914,7 +1942,7 @@ endif
 .PHONY: run-cpsclient
 
 # DMR Tier III PDUs, system identity and channel plans (core/dmr/trunk): the shared vectors, then the rules
-T3PDU   := $(CORE)/dmr/trunk/t3_pdu.c $(CORE)/dmr/trunk/cp_pdu.c $(CORE)/dmr/trunk/capplus.c $(CORE)/dmr/trunk/t3_sys.c $(CORE)/dmr/trunk/t3_plan.c $(CORE)/dmr/call/dmr_lc.c \
+T3PDU   := $(CORE)/dmr/trunk/t3_pdu.c $(CORE)/dmr/trunk/cp_pdu.c $(CORE)/dmr/trunk/capplus.c $(CORE)/dmr/trunk/xpt.c $(CORE)/dmr/trunk/t3_sys.c $(CORE)/dmr/trunk/t3_plan.c $(CORE)/dmr/call/dmr_lc.c \
            $(CORE)/dmr/fec/dmrCach.c $(CORE)/dmr/fec/dmrFec.c
 TESTS   += t3PduTest
 
@@ -1928,6 +1956,7 @@ run-t3pdu: t3PduTest
 TESTS   += t3MsTest
 TESTS   += t3CpTest
 TESTS   += capPlusTest
+TESTS   += xptTest
 # Tier III systems from the codeplug (core/radio/radio_trunk_cp.c) and DL_CMD_CPKV, on a simulated flash
 T3CP    := t3CodeplugTest.c $(CORE)/radio/radio_trunk.c $(CORE)/radio/radio_trunk_cp.c $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/codeplug_records.c \
 	   $(CORE)/debuglink/debuglink_cpkv.c $(CPEDIT)
@@ -1936,10 +1965,11 @@ TESTS   += t3CodeplugTest
 t3CodeplugTest: $(T3CP) $(wildcard $(CORE)/codeplug/*.h $(CORE)/radio/radio_trunk.h $(CORE)/debuglink/*.h sim/sim_flash.h)
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -o $@ $(T3CP)
 run: run-t3cp
-run-t3cp: t3CodeplugTest t3CpTest capPlusTest
+run-t3cp: t3CodeplugTest t3CpTest capPlusTest xptTest
 	./t3CodeplugTest
 	./t3CpTest
 	./capPlusTest
+	./xptTest
 .PHONY: run-t3cp
 
 t3CpTest: t3CpTest.c $(T3PDU) $(CORE)/dmr/trunk/t3_ms.c $(wildcard $(CORE)/dmr/trunk/*.h)
@@ -1947,6 +1977,9 @@ t3CpTest: t3CpTest.c $(T3PDU) $(CORE)/dmr/trunk/t3_ms.c $(wildcard $(CORE)/dmr/t
 
 capPlusTest: capPlusTest.c $(T3PDU) $(CORE)/dmr/trunk/t3_ms.c $(wildcard $(CORE)/dmr/trunk/*.h)
 	$(CC) $(CFLAGS) -o $@ capPlusTest.c $(T3PDU) $(CORE)/dmr/trunk/t3_ms.c
+
+xptTest: xptTest.c $(T3PDU) $(CORE)/dmr/trunk/t3_ms.c $(wildcard $(CORE)/dmr/trunk/*.h)
+	$(CC) $(CFLAGS) -o $@ xptTest.c $(T3PDU) $(CORE)/dmr/trunk/t3_ms.c
 
 t3MsTest: t3MsTest.c $(T3PDU) $(CORE)/dmr/trunk/t3_ms.c $(wildcard $(CORE)/dmr/trunk/*.h)
 	$(CC) $(CFLAGS) -o $@ t3MsTest.c $(T3PDU) $(CORE)/dmr/trunk/t3_ms.c
@@ -2156,3 +2189,35 @@ run: run-hrc-pcm
 run-hrc-pcm: hrc7000PcmTest
 	./hrc7000PcmTest
 .PHONY: run-hrc-pcm
+
+# TETRA receive (core/tetra), from lyra XE1POC's DM32-nxdn-p25 and M17Forge
+
+TETRA_RX = $(CORE)/tetra/tetra_rx.c $(CORE)/tetra/tetra_scan.c $(CORE)/tetra/tetra_mem.c $(CORE)/tetra/tetra_speech.c $(CORE)/tetra/tetra_acelp.c $(CORE)/tetra/tetra_tables.c
+TETRA = $(CORE)/tetra/tetra_fm.c $(CORE)/tetra/tetra_code.c $(CORE)/tetra/tetra_dl.c \
+	$(CORE)/tetra/tetra_burst.c $(CORE)/tetra/tetra_dmo.c
+tetraTest: tetraTest.c tetraSignal.h $(TETRA) $(CORE)/tetra/tetra_fm.h $(CORE)/tetra/tetra_dl.h
+	$(CC) $(CFLAGS) -Wshadow -o $@ tetraTest.c $(TETRA) -lm
+
+tetraVoiceTest: tetraVoiceTest.c $(TETRA) $(CORE)/tetra/tetra_follow.c $(TETRA_RX) $(wildcard $(CORE)/tetra/*.h)
+	$(CC) $(CFLAGS) -Wshadow -o $@ tetraVoiceTest.c $(TETRA) $(CORE)/tetra/tetra_follow.c $(TETRA_RX) -lm
+
+tetraRxTest: tetraRxTest.c $(TETRA) $(CORE)/tetra/tetra_follow.c $(TETRA_RX) $(wildcard $(CORE)/tetra/*.h)
+	$(CC) $(CFLAGS) -Wshadow -o $@ tetraRxTest.c $(TETRA) $(CORE)/tetra/tetra_follow.c $(TETRA_RX) -lm
+
+tetraScanTest: tetraScanTest.c $(TETRA) $(CORE)/tetra/tetra_follow.c $(TETRA_RX) $(wildcard $(CORE)/tetra/*.h)
+	$(CC) $(CFLAGS) -Wshadow -o $@ tetraScanTest.c $(TETRA) $(CORE)/tetra/tetra_follow.c $(TETRA_RX) -lm
+
+tetraDmoTest: tetraDmoTest.c tetraSignal.h $(TETRA) $(CORE)/tetra/tetra_follow.c $(TETRA_RX) $(wildcard $(CORE)/tetra/*.h)
+	$(CC) $(CFLAGS) -Wshadow -o $@ tetraDmoTest.c $(TETRA) $(CORE)/tetra/tetra_follow.c $(TETRA_RX) -lm
+
+tetraFollowTest: tetraFollowTest.c $(TETRA) $(CORE)/tetra/tetra_follow.c $(wildcard $(CORE)/tetra/*.h)
+	$(CC) $(CFLAGS) -Wshadow -o $@ tetraFollowTest.c $(TETRA) $(CORE)/tetra/tetra_follow.c -lm
+
+radioCoreTestTetra: $(RCORE) $(wildcard $(CORE)/radio/*.h) $(CORE)/ui/ui_svc.h
+	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 -DCONFIG_TETRA=1 -o $@ $(RCORE) -lm
+
+.PHONY: run-tetra
+run: run-tetra
+run-tetra: radioCoreTestTetra tetraScanTest tetraTest tetraFollowTest tetraRxTest tetraVoiceTest tetraDmoTest hrc7000AirTest
+	@set -e; for t in $^; do ./$$t; done
+	python3 $(ROOT)/tools/tetra_tables.py --self-test

@@ -112,15 +112,16 @@ with a second radio is unverified.
 ### 2.7 Trunked systems
 
 A P25 trunked system plays encrypted Phase 1 calls when bit 3 of its options is set
-([p25-codeplug.md](p25-codeplug.md) 3). It is off in a new system. The channel names no key.
+([p25-codeplug.md](p25-codeplug.md) 3), and on a channel that names a key of its own (4 there), whatever that bit says.
+Both are off in a new system and channel.
 
 | Item | Rule |
 |---|---|
-| Keys | The keyring's P25 keys (system 0xFF) of an algorithm in the build, in stored order, the first `RADIO_P25_TRUNK_KEYS` (16). Read when the channel starts and cleared when it stops: the receive task can't read the codeplug |
+| Keys | The keyring's P25 keys (system 0xFF) of an algorithm in the build, in stored order, the first `RADIO_P25_TRUNK_KEYS` (16). Read when the channel starts and cleared when it stops: the receive task can't read the codeplug. A channel with its own key has that key alone; when the radio doesn't hold it, none |
 | Choice | Each call plays with the key of its own algorithm and key ID (`p25_call_rx_set_keys`). Other calls are shown, not played |
 | Skip encrypted calls | Leaves only the calls whose key the radio lacks ([p25-trunking.md](p25-trunking.md) 4) |
 | Late entry | Silent until an LDU2 has given the key ID and the next indicator |
-| Transmit | Off for the whole system, whatever it and the channel allow: PTT would answer an encrypted call in the clear |
+| Transmit | Off for the whole system, or for the channel with its own key, whatever they allow: PTT would answer an encrypted call in the clear |
 | Phase 2 | Encrypted calls on two-slot channels are never played |
 
 Two systems that use one key ID for different keys can't both be served. `p25EngineTestKeys`, `p25TrunkTest` and

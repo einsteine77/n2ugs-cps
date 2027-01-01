@@ -4,6 +4,7 @@
 // changed for the N2UGS fork: capplus.h says what
 #include <string.h>
 #include "dmr/trunk/capplus.h"
+#include "dmr/trunk/xpt.h"
 
 #define CSBKO_NEIGHBORS		0x3B
 #define CSBKO_PREAMBLE		0x3D
@@ -210,6 +211,25 @@ static void rest_seen(cap_ms_t *ms, uint32_t now, uint8_t lsn)
 	}
 }
 
+static bool is_xpt(const cap_ms_t *ms) { return (ms->cfg.opts & CAP_OPT_XPT) != 0; }
+
+// XPT: a message of the site, naming its free repeater (0: none, or none named). The radio waits there; with none free
+// it stays where it hears the site, every repeater listing all the calls
+static void free_seen(cap_ms_t *ms, uint32_t now, uint8_t rep)
+{
+	if (rep != 0 && have_rep(ms, rep)) {
+		rest_seen(ms, now, (uint8_t)(2u * rep - 1u));
+		return;
+	}
+	ms->msgs++;
+	ms->unmapped += rep != 0;
+	if (ms->state != CAP_CALL) {
+		ms->rest = (uint8_t)(2u * ms->tuned - 1u);
+		ms->state = CAP_REST;
+		ms->last_ms = now;
+	}
+}
+
 static bool wants(const cap_ms_t *ms, const cap_lc_t *l)
 {
 	if (l->group) {
@@ -260,15 +280,21 @@ void cap_ms_start(cap_ms_t *ms, const cap_cfg_t *cfg, uint32_t now)
 
 void cap_ms_slc(cap_ms_t *ms, uint32_t now, uint32_t slc)
 {
-	if (ms->tuned != 0 && since(now, ms->tuned_ms, CAP_SETTLE_MS)) {
+	uint8_t rep;
+	if (ms->tuned == 0 || !since(now, ms->tuned_ms, CAP_SETTLE_MS)) {
+		return;
+	}
+	if (!is_xpt(ms)) {
 		rest_seen(ms, now, cap_slc_rest(slc));
+	} else if (xpt_slc(slc, &rep)) {
+		free_seen(ms, now, rep);
 	}
 }
 
-// Join a wanted call the status lists
-static void late_entry(cap_ms_t *ms, uint32_t now, const activity_t *a)
+// Join a wanted call the status lists. all: the LSNs it tells of (bit n - 1: LSN n)
+static void late_entry(cap_ms_t *ms, uint32_t now, const activity_t *a, uint16_t all)
 {
-	if (ms->left.lsn != 0) {
+	if (ms->left.lsn != 0 && (all & (1u << (ms->left.lsn - 1u))) != 0) {
 		uint16_t bit = (uint16_t)(1u << (ms->left.lsn - 1u));
 		uint16_t on = ms->left.group ? a->voice & bit : a->radio & bit;
 		uint16_t id = ms->left.group ? a->dst[ms->left.lsn - 1u] : a->rid[ms->left.lsn - 1u];
@@ -294,9 +320,42 @@ static void late_entry(cap_ms_t *ms, uint32_t now, const activity_t *a)
 	}
 }
 
+// An XPT site's: each status block stands by itself, for six timeslots. A private call's target is a hash there, so only
+// its LC can tell whose it is
+static void xpt_csbk(cap_ms_t *ms, uint32_t now, const uint8_t d[12])
+{
+	xpt_status_t st;
+	if (!xpt_status(d, &st)) {
+		free_seen(ms, now, 0);
+		return;
+	}
+	activity_t a;
+	uint16_t all = 0;
+	memset(&a, 0, sizeof(a));
+	for (uint8_t i = 0; i < XPT_BANK; i++) {
+		uint8_t n = (uint8_t)(st.bank * XPT_BANK + i);
+		if (n >= CAP_LSN_MAX) {
+			break;
+		}
+		all |= (uint16_t)(1u << n);
+		if (st.state[i] == XPT_SLOT_GROUP && st.id[i] != 0) {
+			a.voice |= (uint16_t)(1u << n);
+			a.dst[n] = st.id[i];
+		}
+	}
+	free_seen(ms, now, st.free);
+	if (ms->state == CAP_REST) {
+		late_entry(ms, now, &a, all);
+	}
+}
+
 void cap_ms_csbk(cap_ms_t *ms, uint32_t now, uint8_t slot, uint8_t cc, const uint8_t d[12])
 {
-	if (d[1] != CAP_FID || !heard(ms, now, slot, cc)) {
+	if (d[1] != (is_xpt(ms) ? XPT_FID : CAP_FID) || !heard(ms, now, slot, cc)) {
+		return;
+	}
+	if (is_xpt(ms)) {
+		xpt_csbk(ms, now, d);
 		return;
 	}
 	switch (d[0] & 0x3Fu) {
@@ -334,14 +393,61 @@ void cap_ms_csbk(cap_ms_t *ms, uint32_t now, uint8_t slot, uint8_t cc, const uin
 	}
 	rest_seen(ms, now, rest);	// may retune: the status is read before it
 	if (ready && ms->state == CAP_REST) {
-		late_entry(ms, now, &a);
+		late_entry(ms, now, &a, 0xFFFFu);
 	}
+}
+
+bool cap_ms_setup(const cap_ms_t *ms, const uint8_t lc[9])
+{
+	xpt_lc_t x;
+	return is_xpt(ms) && xpt_lc_parse(lc, &x) && x.setup;
+}
+
+// An XPT call's setup names the call's timeslot, on this repeater or another
+static void xpt_setup(cap_ms_t *ms, uint32_t now, const xpt_lc_t *x)
+{
+	cap_lc_t l = { .dst = x->dst, .src = x->src, .group = x->group };
+	uint8_t lsn = (uint8_t)(2u * (x->rep - 1u) + x->slot);
+	if (ms->state == CAP_CALL) {
+		// The call followed goes on elsewhere: only once its last over has ended
+		if (same(&ms->call, &l) && lsn != ms->call.lsn && ms->end_ms != 0) {
+			follow(ms, now, lsn, &l);
+		}
+	} else if (wants(ms, &l) && have_rep(ms, x->rep)) {
+		follow(ms, now, lsn, &l);
+		if (x->free != 0) {
+			rest_note(ms, now, (uint8_t)(2u * x->free - 1u));
+		}
+	} else {
+		free_seen(ms, now, x->free);
+	}
+}
+
+static bool lc_parse(const cap_ms_t *ms, const uint8_t lc[9], cap_lc_t *l)
+{
+	xpt_lc_t x;
+	if (!is_xpt(ms)) {
+		return cap_lc_parse(lc, l);
+	}
+	if (!xpt_lc_parse(lc, &x) || x.setup) {
+		return false;
+	}
+	*l = (cap_lc_t){ .dst = x.dst, .src = x.src, .group = x.group };
+	return true;
 }
 
 void cap_ms_lc(cap_ms_t *ms, uint32_t now, uint8_t slot, uint8_t cc, const uint8_t lc[9], bool sure)
 {
 	cap_lc_t l;
-	if (!heard(ms, now, slot, cc) || !cap_lc_parse(lc, &l)) {
+	xpt_lc_t x;
+	if (!heard(ms, now, slot, cc)) {
+		return;
+	}
+	if (is_xpt(ms) && sure && xpt_lc_parse(lc, &x) && x.setup) {
+		xpt_setup(ms, now, &x);
+		return;
+	}
+	if (!lc_parse(ms, lc, &l)) {
 		return;
 	}
 	// The call is where it is heard, whatever the rest channel was
@@ -414,7 +520,7 @@ void cap_ms_leave(cap_ms_t *ms, uint32_t now)
 
 bool cap_ms_poll(cap_ms_t *ms, uint32_t now, uint8_t *rep, uint8_t *slot)
 {
-	if (ms->state == CAP_REST && since(now, ms->last_ms, CAP_NOSIG_MS)) {
+	if (ms->state == CAP_REST && since(now, ms->last_ms, is_xpt(ms) ? CAP_XPT_NOSIG_MS : CAP_NOSIG_MS)) {
 		hunt(ms);
 	} else if (ms->state == CAP_CALL &&
 		   ((ms->end_ms != 0 && since(now, ms->end_ms, CAP_HANG_MS)) ||

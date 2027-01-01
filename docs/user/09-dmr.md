@@ -299,6 +299,20 @@ RadioFoundry has two kinds of basic privacy: Motorola basic privacy (keys 1 to 2
 privacy is a fixed scrambling of the voice. It keeps casual listeners out but isn't encryption. The scrambling hasn't
 been checked against another radio yet ([Radio reference](23-radios.md)).
 
+### Motorola Basic Privacy
+
+Both radios need the same key number, 1 to 255. It isn't a traffic key: there is nothing to add under **Traffic keys**.
+
+| Where | What to set |
+|---|---|
+| One channel, in the Codeplug Editor | Open the DMR channel. Set **Privacy** to **Motorola Basic Privacy**, then pick the number in **key ID** |
+| One channel, on the radio | Edit the DMR channel. Set **Privacy** to **Moto Basic**, then **Key ID** to the number |
+| Every DMR channel whose **Privacy** is **Radio's** | **Settings > Privacy**, see [The radio-wide key](#the-radio-wide-key) |
+
+A channel set to **Moto Basic** without a number refuses **PTT**.
+
+### Enhanced Privacy and AES
+
 In the Codeplug Editor, open **Radio → Traffic keys**. Choose **DMR AES-128** for a 32-character hexadecimal key,
 **DMR AES-256** for a 64-character key, or **DMR Enhanced Privacy** for a 10-character key. Use the encryption ID
 from the other radio's codeplug. In the channel editor, pick the matching **Privacy** type and **Key ID**. On the DMR
@@ -314,6 +328,8 @@ VFO, open **Quick → AES key**. When the tile reads **AES-128** or **128**, its
   key is unavailable, no privacy symbol appears.
   The caller's name gets a shield when the radio starts decoding protected voice. When the cipher withholds audio, the
   call says **Encrypted: not played**.
+
+### The radio-wide key
 
 To set the radio-wide Basic Privacy key, open **Settings > Privacy** (**OK**, **7**, **4**).
 
@@ -445,6 +461,20 @@ Home shows **Searching** until the radio finds the rest channel, up to a few sec
 Encrypted calls need their key, as on any DMR channel. Systems with several linked sites (Linked Capacity Plus) aren't
 supported. This is new and has been tested with simulated signals only.
 
+### Hytera XPT
+
+A Hytera XPT site can be listened to in the same way. This radio waits on the site's free repeater and goes to a call of
+your talkgroups when the site announces it. It never transmits there.
+
+1. On the **Systems** tab add a system of type DMR Tier III Trunking and tick **Hytera XPT**. The network model, NET and
+   category don't matter.
+2. Enter every voice repeater with its frequency, **Control** ticked. Its **LCN** is the repeater's number in the system,
+   1 to 8. Set the color code of each repeater: on XPT they may differ.
+3. Make a channel of the system as above. Talkgroups are 1 to 240, emergency groups 250 to 254.
+
+You may miss the first few seconds of a call that starts on another repeater. Add each site of a multi-site system as
+its own system. This is new and has been tested with simulated signals only.
+
 ### On the air
 
 Select the channel. Home shows the system's name and what the radio is doing there, in place of slot and color code:
@@ -472,9 +502,9 @@ or another channel hears the whole list again. The talk target picker can pick a
 hears every talkgroup. On a system you transmit on, a picked talkgroup changes only who you talk to.
 
 With the WaveX display style, the card at the foot of Home shows the talkgroup on a trunked channel, in place of the
-last caller or GPS. A channel with one talkgroup, or one you picked alone, shows **MONITORING** and that talkgroup. A
+last caller. A channel with one talkgroup, or one you picked alone, shows **MONITORING** and that talkgroup. A
 channel with an RX group list shows **ON** and the talkgroup a call landed on, in green while it's heard, and **LAST**
-with it after the call. Before any call there is no talkgroup to show, and the card shows GPS as usual. The talkgroup's ID and name
+with it after the call. Before any call there is no talkgroup to show, and the card shows the last caller as usual. The talkgroup's ID and name
 follow the talkgroup setting of the display style.
 
 Zone and channel lists name a trunked channel's system where the frequency would be. A channel whose system isn't set

@@ -166,7 +166,7 @@ speech: the engine, the call layer, the tests and `nxdntool` move made-up patter
 ## 6. The radio core (`core/radio/radio_nxdn.c`)
 
 `RADIO_MODE_NXDN` runs the engine on the board's air interface with the board in its digital mode and the DMR stack
-stopped, as P25 does ([p25.md](p25.md) 7). The engine's memory is its own, or with P25 built and no lending vocoder
+stopped, as P25 does ([p25.md](p25.md) 7). The engine's memory is its own, or with P25 built and either Phase 2 receive or no lending vocoder
 the memory P25 keeps for itself (one engine runs at a time).
 
 | State | Engine | PTT |

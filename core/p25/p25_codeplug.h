@@ -118,6 +118,16 @@ void p25_iden_encode(const p25_iden_t *i, uint8_t out[P25_CP_IDEN_LEN]);
 
 // A trunked channel's parameter block (4)
 #define P25_TCH_FOLLOW_ALL	0x01u
+// N2UGS: the key this channel plays encrypted Phase 1 calls with (air-encryption.md 2.7): byte 0 says there is one and
+// its algorithm (AES-256, or one of the next two), bytes 1-2 are the key id (LE). The layout is lyra XE1POC's editor's
+#define P25_TCH_KEY		0x02u
+#define P25_TCH_KEY_DES		0x04u
+#define P25_TCH_KEY_ADP		0x08u	// ... wins over DES
+#define P25_TCH_LEN		3u
+// ... and as a traffic key's record names its algorithm (the air's ALGID, p25.h)
+#define P25_CP_ALG_DES		0x81u
+#define P25_CP_ALG_AES		0x84u
+#define P25_CP_ALG_ADP		0xAAu
 #define P25_TAG_NO_FALLBACK	0x10u	// tag flag (a kind bit): no fallback on this channel
 
 // What following a system needs: the system, its sites' control channels in hunt order, the plan; the channel's
@@ -135,10 +145,13 @@ typedef struct {
 	p25_iden_t iden[P25_CP_IDEN_MAX];
 	uint16_t talk_group;
 	bool follow_all;
+	uint8_t key_alg;		// the channel's own key: its P25_CP_ALG_*, 0 = none (the system's options say)
+	uint16_t key_id;
 	uint16_t fallback;		// channel number, 0 = none
 } p25_trunk_cfg_t;
 // Channel number's set-up from its tag, its system and its record ch; false when it isn't a live P25 trunked channel
 // or its system is missing
+void p25_trunk_discover(uint32_t hz, p25_trunk_cfg_t *out);
 bool p25_trunk_load(uint16_t number, const channel_t *ch, p25_trunk_cfg_t *out);
 // N2UGS: the trunked channel's "follow every group" (P25_TCH_FOLLOW_ALL in its block), for the radio's channel editor.
 // read: false when number isn't a live P25 trunked channel under ch's name. save: sets or clears that bit only; the

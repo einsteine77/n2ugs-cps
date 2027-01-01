@@ -30,7 +30,7 @@ radio-side feature, and this one uses only:
 - optionally the standard BS downlink activation CSBK (BS_Dwn_Act, TS 102 361-2), the same burst the radio sends
   before every transmission through a repeater that is not up, to wake a silent site for a measurement.
 
-It does not implement, imitate or interoperate with any vendor's multi-site signaling: no Motorola IP Site Connect,
+Roaming does not implement, imitate or interoperate with any vendor's multi-site signaling: no Motorola IP Site Connect,
 Capacity Plus or Linked Capacity Plus site beacons, rest channel or site announcements, no Hytera XPT, and no
 proprietary CSBK or data opcodes. Picking the strongest of several programmed
 channels by signal strength, and waking a repeater with the standard activation burst, are generic radio behavior

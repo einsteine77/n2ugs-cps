@@ -140,9 +140,10 @@ export function decodeModes(m, b) {
 		if (!tagLive(t, c)) continue;
 		const mod = kindRow(t.kind)?.module;
 		Object.assign(c, {
-			kind: t.kind, system: t.system === 0xFF ? null : find(m.systems, t.system + 1), tagTx: (t.flags & TAG.tx) !== 0,
+			kind: t.kind, system: t.system === 0xFF ? null : find(m.systems, t.system + 1), tagTx: !mod?.receiveOnly && (t.flags & TAG.tx) !== 0,
 			baseOwn: (t.flags & TAG.baseOwn) !== 0, fallback: null, params: mod ? mod.decode(t.params) : null, tagRaw: raw,
 		});
+		if (fineRx(c) && (t.flags & RX_5HZ)) c.txHz = c.rxHz += 5;
 		for (const [k, bit] of Object.entries(mod?.flags ?? {})) c[k] = (t.flags & bit) !== 0;
 		if (c.aniType) {
 			// not a signaling ID: this kind's unit ID, which reads as one
@@ -166,11 +167,17 @@ export function decodeModes(m, b) {
 	}
 }
 
+// dPMR and AUTO: the tag's own flag for 5 Hz more than the record's 10 Hz steps can say (dPMR446's centers, 446.003125 MHz)
+export const RX_5HZ = 0x10;
+const FINE_KINDS = [10, 11];
+export const fineRx = (c) => FINE_KINDS.includes(c.kind);
+
 // --- The record a channel of a kind keeps (2.3) ---
 
 // The base record's fields for channel c: the safe stand-in (DMR, receive only) unless the tag says the base stands
 // on its own; a kind without frequencies of its own takes its system's first control channel's
 export function standIn(m, c) {
+	if (kindRow(c.kind)?.module.receiveOnly) return { mode: "dmr", rxOnly: true, txHz: c.rxHz, tagTx: false, baseOwn: false };
 	if (!c.kind || c.baseOwn) return {};
 	const out = { mode: "dmr", rxOnly: true };
 	const mod = kindRow(c.kind)?.module;
@@ -362,7 +369,8 @@ export function modeEntries(m, entries, baseNames = () => new Map()) {
 		const mod = kindRow(c.kind)?.module;
 		let params = src ? src.params : new Uint8Array(0);
 		if (mod && !(src && sameValue(mod.decode(src.params), c.params))) params = mod.encode(c.params, src?.params ?? null);
-		let flags = (src ? src.flags & (0xF0 | TAG.reserved) : 0) | (c.tagTx ? TAG.tx : 0) | (c.baseOwn ? TAG.baseOwn : 0);
+		let flags = (src ? src.flags & (0xF0 | TAG.reserved) : 0) | (c.tagTx && !mod?.receiveOnly ? TAG.tx : 0) | (c.baseOwn ? TAG.baseOwn : 0);
+		if (fineRx(c)) flags = c.rxHz % 10 === 5 ? flags | RX_5HZ : flags & ~RX_5HZ;
 		for (const [k, bit] of Object.entries(mod?.flags ?? {})) flags = c[k] ? flags | bit : flags & ~bit;
 		const fb = fallbackOut(c.fallback, src?.fbChan, src?.fbCheck);
 		if (fb.chan) flags |= TAG.fallback;

@@ -16,6 +16,7 @@
 #include "hrc_afsk.h"
 #include "radio/ref_trim.h"
 #include "radio/pa_keyup.h"
+#include "radio/radio_tetra.h"
 
 #define DAC_C_INIT		0x06E2u
 
@@ -118,6 +119,9 @@ static radio_mode_t mode = RADIO_MODE_FM;
 static uint32_t rx_hz;
 static radio_bw_t rx_bw = RADIO_BW_12K5;
 static subtone_t rx_tone;
+#if CONFIG_SCAN
+static uint32_t rx_ready_ms;	// when the last retune was done
+#endif
 static bool have_rx;
 static bool transmitting;
 static uint32_t tx_hz;		// TX frequency: the FM tone deviation, the LNA band between DMR bursts
@@ -404,10 +408,37 @@ static void rx_profile(const air_profile_t *p)
 
 // burst_off() puts the FD6818 back on the RX frequency: the slots between our bursts hear a repeater's outbound
 // air_verified: P25 (conventional and trunked) and NXDN at both rates checked both ways (hardware-dm32.md 17.3)
+#if CONFIG_TETRA
+static volatile bool wide_rx;	// the wide tap holds the receiver: its filter at every tune
+#endif
+
+// 0x43 for DMR mode receive
+static uint16_t dmr_rx_bw(void)
+{
+#if CONFIG_TETRA
+	if (wide_rx) {
+		return (uint16_t)(fd.variant->bw_dmr | FD6818_BW_WIDEST);
+	}
+#endif
+	return fd6818_dmr_bw(&fd);
+}
+
+#if CONFIG_TETRA
+static void air_wide(bool on)
+{
+	wide_rx = on;
+	fd6818_set_bandwidth(&fd, dmr_rx_bw());
+	fd6818_write(&fd, FD6818_REG_AF, on ? FD6818_AF_WIDE : FD6818_AF_FM);
+}
+#endif
+
 static const hrc_dmr_board_t dmr_board = { .burst = &rf_board, .tx_end = dmr_tx_end, .listen_split = true,
 	.air_verified = true,
 #if CONFIG_AIR
 	.rx_profile = rx_profile,
+#endif
+#if CONFIG_TETRA
+	.air_wide = air_wide,
 #endif
 };
 
@@ -585,12 +616,12 @@ static bool rx_tune(uint32_t hz, radio_bw_t bw, const subtone_t *tone, bool am, 
 	lna(hz, true);
 	if (back) {
 		// Receiving already, on the transmission's filter: set-up B's burst switch doesn't write 0x43
-		if (fd.bw_reg != fd6818_dmr_bw(&fd)) {
-			fd6818_set_bandwidth(&fd, fd6818_dmr_bw(&fd));
+		if (fd.bw_reg != dmr_rx_bw()) {
+			fd6818_set_bandwidth(&fd, dmr_rx_bw());
 		}
 	} else if (mode == RADIO_MODE_DMR) {
 		fd6818_set_freq(&fd, synth_hz(hz));
-		fd6818_set_bandwidth(&fd, fd6818_dmr_bw(&fd));
+		fd6818_set_bandwidth(&fd, dmr_rx_bw());
 		fd_rx();
 	} else {
 		fd6818_set_freq(&fd, synth_hz(hz));
@@ -616,6 +647,9 @@ static bool rx_tune(uint32_t hz, radio_bw_t bw, const subtone_t *tone, bool am, 
 	rx_bw = bw;
 	rx_tone = tone != NULL ? *tone : (subtone_t){ TONE_NONE, 0 };
 	have_rx = true;
+#if CONFIG_SCAN
+	rx_ready_ms = hal_millis();
+#endif
 	transmitting = false;
 	speaker_source();
 	return true;
@@ -680,10 +714,17 @@ static void keyup_plan(uint32_t hz)
 }
 #endif
 
+static bool ctcss_tail_set;	// this transmission's tone is CTCSS and ends with a tail
+static bool tail_mic_off;
+
 static void tx_off(void);
 
 static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
 {
+#if CONFIG_TETRA
+	if (radio_tetra_requested() || radio_tetra_running())
+		return false;
+#endif
 #if CONFIG_MONITOR_SCAN
 	if (monitor_tx_blocked())
 		return false;
@@ -741,6 +782,7 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
 		tx_wide = bw == RADIO_BW_25K;
 		hrc7000_set_subtone(&modem, true, c7_tone(tone != NULL ? tone->type : TONE_NONE),
 			tone != NULL ? tone->value : 0);	// before FM_PTT: the modem takes the DCS code then
+		ctcss_tail_set = tone != NULL && tone->type == TONE_CTCSS && modem.ctcss_tail != CTCSS_TAIL_OFF;
 		hrc7000_fm_tx(&modem, tx_wide);
 		hrc_pin_write(PIN_MIC_PATH, true);
 		fd6818_set_bandwidth(&fd, fm_bw_reg(bw));
@@ -765,6 +807,10 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
 
 static void tx_end(bool keep)
 {
+	if (tail_mic_off) {
+		tail_mic_off = false;
+		hrc7000_codec_mute(&modem, false, false);
+	}
 	dmr_disarm();
 	pa_off();
 #if CONFIG_APRS_AFSK
@@ -817,7 +863,21 @@ static bool tx_tail(bool on)
 	if (!transmitting || mode != RADIO_MODE_FM) {
 		return false;
 	}
-	return hrc7000_tx_tail(&modem, on);
+	if (!hrc7000_tx_tail(&modem, on)) {
+		return false;
+	}
+	if (ctcss_tail_set) {	// the microphone reaches the RF chip by its own path: off while the tail goes out
+		tail_mic_off = on;
+		hrc7000_codec_mute(&modem, on, false);
+		hrc_pin_write(PIN_MIC_PATH, !on);
+	}
+	return true;
+}
+
+static void tx_ctcss_tail(ctcss_tail_t tail)
+{
+	_Static_assert((int)CTCSS_TAIL_55HZ == (int)HRC7000_CTCSS_TAIL_55HZ, "the driver's order");
+	modem.ctcss_tail = (uint8_t)tail;
 }
 
 static bool tx_tone(uint16_t hz)
@@ -889,6 +949,36 @@ static void status(radio_status_t *st)
 	}
 #endif
 }
+
+#if CONFIG_SCAN
+// The fast scan's reading (hal_radio_t.scan_status). From donttellmeimcute/DM32-nxdn-p25 (adaptive-zone-scan)
+static bool scan_status(uint32_t hz, radio_status_t *st)
+{
+	if (!have_rx || asleep || transmitting || dmr_keyed || rf_unlocked || hz != rx_hz ||
+	    hal_millis() - rx_ready_ms < 7u || !fd6818_receiving_at(&fd, synth_hz(hz)) || !fd6818_pll_lock_now(&fd)) {
+		return false;
+	}
+	uint16_t r65 = fd6818_read(&fd, FD_REG_NOISE);
+	st->rssi_dbm = fd6818_rssi_dbm(fd6818_read(&fd, FD_REG_RSSI));
+	st->noise = mode == RADIO_MODE_FM && !fd6818_am_on(&fd) ? fd6818_band_fm_noise(r65, rx_hz) : fd6818_noise(r65);
+#if CONFIG_AM_RX
+	if (fd6818_am_on(&fd)) {
+		st->noise = fd6818_am_noise(r65, fd.am_noise_off);
+	}
+#endif
+	return true;
+}
+
+// ... and with the RX tone (hal_radio_t.tail_status)
+static bool tail_status(uint32_t hz, radio_status_t *st)
+{
+	if (mode != RADIO_MODE_FM || !scan_status(hz, st)) {
+		return false;
+	}
+	st->tone_ok = fd6818_rx_tone_ok(&fd, fd_tone(rx_tone.type));
+	return true;
+}
+#endif
 
 // The speaker hears one of two sources (PTB15, checked on the radio): 1 = the FD6818's audio output directly (FM
 // receive), 0 = the HR_C7000's codec output (beeps, DMR voice). PTB15 = 1 also takes the FD6818's audio off the
@@ -1086,6 +1176,7 @@ const hal_radio_t dm32_radio = {
 	.dmr_tx_end = hrc_dmr_tx_end,
 	.tx_tone = tx_tone,
 	.tx_tail = tx_tail,
+	.tx_ctcss_tail = tx_ctcss_tail,
 	.tx_tone_key = tx_tone_key,
 	.tx_tone_side = tx_tone_side,
 #if CONFIG_DTMF
@@ -1098,6 +1189,9 @@ const hal_radio_t dm32_radio = {
 	.rx_am_vfo_ok = rx_am_vfo_ok,
 #endif
 	.status = status,
+#if CONFIG_SCAN
+	.scan_status = scan_status, .tail_status = tail_status,
+#endif
 	.audio = audio,
 #if CONFIG_DSTAR
 	.dstar_mic_preamp_q8 = 512u,	// +6 dB for the quiet microphone PCM path

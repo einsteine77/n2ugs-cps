@@ -246,6 +246,7 @@ export const p25TrunkKind = {
 	recordFields: ["contact", "rxList"],
 	flags: { noFallback: 0x10 },
 	newParams: () => ({ followAll: false }),
+	// Bits 1-3 and the key ID after them (p25-codeplug.md 4) are kept as stored
 	decode: (b) => ({ followAll: (u8(b, 0) & 1) !== 0 }),
 	encode: (p, prev) => {
 		const v = grow(prev, 1);

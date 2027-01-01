@@ -14,16 +14,22 @@ static hal_audio_t wrapped;
 static audio_block_cb_t volatile prim_cb;	// the radio's user that started the stream (DMR voice or a beep)
 static void *volatile prim_ctx;
 static bool running;				// the board's stream runs (radio task)
+#if CONFIG_NET_USRP
 static volatile audio_mux_rx_t host_rx;
 static volatile bool host_tx_dmr;
 #define host_rx_on	(host_rx != AUDIO_MUX_RX_OFF)
+#else
+#define host_rx_on	false			// no host session in the build: the stream is the radio's and APRS's only
+#endif
 static uint32_t retry_ms;
 static bool retry_armed;
 
+#if CONFIG_NET_USRP
 static int16_t rx_ring[AUDIO_MUX_RX_CAP];
 static volatile uint32_t rx_wr, rx_rd;		// free-running: the audio task writes, the host task reads
 static pcm_slip_t slip;
 static int16_t host_mic[AUDIO_BLOCK_SAMPLES];
+#endif
 #if CONFIG_APRS_RX
 static volatile bool aprs_on;
 static int16_t aprs_ring[AUDIO_MUX_APRS_CAP];
@@ -34,6 +40,7 @@ static volatile uint32_t aprs_wr, aprs_rd;	// the audio task writes, the radio t
 #endif
 static audio_mux_stats_t st;
 
+#if CONFIG_NET_USRP
 static void rx_put(const int16_t *pcm, uint32_t n)
 {
 	uint32_t room = AUDIO_MUX_RX_CAP - (rx_wr - rx_rd);
@@ -49,17 +56,20 @@ static void rx_put(const int16_t *pcm, uint32_t n)
 	rx_wr = w + n;
 	st.rx_samples += n;
 }
+#endif
 
 static void block(const int16_t *mic, int16_t *spk, void *ctx)
 {
 	(void)ctx;
 	st.blocks++;
 	const int16_t *in = mic;
+#if CONFIG_NET_USRP
 	if (host_tx_dmr) {
 		pcm_slip_pull(&slip, host_mic, AUDIO_BLOCK_SAMPLES);
 		in = host_mic;
 		st.tx_blocks++;
 	}
+#endif
 	audio_block_cb_t cb = prim_cb;
 	if (cb != NULL) {
 		cb(in, spk, prim_ctx);
@@ -79,6 +89,7 @@ static void block(const int16_t *mic, int16_t *spk, void *ctx)
 		}
 	}
 #endif
+#if CONFIG_NET_USRP
 	audio_mux_rx_t src = host_rx;
 	if (src == AUDIO_MUX_RX_SILENT) {
 		static const int16_t silence[AUDIO_BLOCK_SAMPLES];
@@ -86,6 +97,7 @@ static void block(const int16_t *mic, int16_t *spk, void *ctx)
 	} else if (src != AUDIO_MUX_RX_OFF) {
 		rx_put(src == AUDIO_MUX_RX_OUTPUT ? spk : mic, AUDIO_BLOCK_SAMPLES);
 	}
+#endif
 }
 
 static bool hw_start(void)
@@ -139,10 +151,13 @@ const hal_audio_t *audio_mux_wrap(const hal_audio_t *board_audio)
 	wrapped.speaker_lead_ms = board_audio->speaker_lead_ms;	// the beep player reads these through the wrapper
 	wrapped.speaker_warm = board_audio->speaker_warm;
 	wrapped.speaker_hang_s = board_audio->speaker_hang_s;
+#if CONFIG_NET_USRP
 	pcm_slip_init(&slip, AUDIO_MUX_TX_TARGET, AUDIO_BLOCK_SAMPLES);
+#endif
 	return &wrapped;
 }
 
+#if CONFIG_NET_USRP
 // --- host side ---
 
 void audio_mux_host_rx(audio_mux_rx_t src)
@@ -202,6 +217,7 @@ uint32_t audio_mux_host_tx_fill(void)
 {
 	return pcm_slip_fill(&slip);
 }
+#endif
 
 #if CONFIG_APRS_RX
 // --- APRS (radio task) ---
@@ -255,6 +271,7 @@ void audio_mux_service(uint32_t now_ms)
 	}
 }
 
+#if CONFIG_NET_USRP
 // --- the board's FM transmit path ---
 
 void audio_mux_fm_pull(int16_t *pcm, uint16_t n)
@@ -272,6 +289,7 @@ void audio_mux_slip_stats(pcm_slip_stats_t *out)
 {
 	*out = slip.stats;
 }
+#endif
 
 void audio_mux_reset(void)
 {
@@ -280,10 +298,12 @@ void audio_mux_reset(void)
 	prim_cb = NULL;
 	prim_ctx = NULL;
 	running = false;
+#if CONFIG_NET_USRP
 	host_rx = AUDIO_MUX_RX_OFF;
 	host_tx_dmr = false;
-	retry_armed = false;
 	rx_wr = rx_rd = 0;
+#endif
+	retry_armed = false;
 #if CONFIG_APRS_RX
 	aprs_on = false;
 	aprs_wr = aprs_rd = 0;

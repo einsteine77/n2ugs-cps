@@ -60,6 +60,8 @@ _Static_assert(RADIO_P25_TRUNK_HUNT == P25_FOLLOW_HUNT && RADIO_P25_TRUNK_CONTRO
 #endif
 
 #if CONFIG_P25_TRUNK && CONFIG_AIR_AES
+_Static_assert(P25_CP_ALG_AES == P25_ALGID_AES256 && P25_CP_ALG_DES == P25_ALGID_DES_OFB && P25_CP_ALG_ADP == P25_ALGID_ADP,
+	       "the codeplug's algorithms are the air's");
 // The keyring's P25 keys while a trunked system that plays encrypted calls is on (air-encryption.md 2.7). The receive
 // task chooses among them, and it can't read the codeplug
 static struct {
@@ -92,9 +94,18 @@ typedef struct {
 // The platform's DMR vocoder lends its memory while P25 runs (hal_vocoder_t.lend): no copy here
 _Static_assert(sizeof(p25_mem_t) <= HAL_VOCODER_LEND_BYTES, "P25 does not fit the memory the vocoder lends");
 #endif
-#if CONFIG_P25_PHASE2 || !defined(HAL_VOCODER_LEND_BYTES)
+#if RADIO_P25_LENDS
 // A trunked channel that can follow Phase 2 calls keeps its own: the DMR vocoder decodes those, so it lends nothing
 _Alignas(8) static p25_mem_t own_mem;
+// What runs in it while P25 doesn't (radio_p25_idle_mem)
+#if CONFIG_NXDN
+#include "nxdn/nxdn_engine.h"
+_Static_assert(sizeof(nxdn_engine_t) <= sizeof(p25_mem_t), "NXDN does not fit P25's memory");
+#endif
+#if CONFIG_YSF
+#include "ysf/ysf_engine.h"
+_Static_assert(sizeof(ysf_engine_t) <= sizeof(p25_mem_t), "YSF does not fit P25's memory");
+#endif
 #endif
 
 #if CONFIG_IMBE
@@ -470,8 +481,8 @@ static void trunk_params(p25_trunk_t *t, const p25_trunk_cfg_t *l, bool tx, uint
 		c->flags |= P25_FOLLOW_ALL_GROUPS;
 	c->unit_id = (set.unit_id != 0 ? set.unit_id : l->unit_id) & 0xFFFFFFu;
 	c->talk_group = l->talk_group;
-	// A system whose encrypted calls play is listen only: PTT would answer them in the clear
-	if (tx && !l->listen_only && !(l->sys.options & P25_TSYS_KEYS) && c->unit_id != 0 && c->talk_group != 0)
+	// Where encrypted calls play it is listen only: PTT would answer them in the clear
+	if (tx && !l->listen_only && !(l->sys.options & P25_TSYS_KEYS) && l->key_alg == 0 && c->unit_id != 0 && c->talk_group != 0)
 		c->flags |= P25_FOLLOW_TX;
 	if (l->sys.options & P25_TSYS_NO_REG)
 		c->flags |= P25_FOLLOW_NO_REG;
@@ -496,8 +507,16 @@ static void trunk_params(p25_trunk_t *t, const p25_trunk_cfg_t *l, bool tx, uint
 	cfg->trunk = true;
 #if CONFIG_AIR_AES
 	memset(&tkeys, 0, sizeof tkeys);
-	if (l->sys.options & P25_TSYS_KEYS)
+	if (l->key_alg != 0) {	// the channel's own key, and no other
+		uint8_t key[AES256_KEY_BYTES];
+		int len = codeplug_traffic_key(CODEPLUG_SYSTEM_NONE, l->key_alg, l->key_id, key, sizeof key);
+
+		if (len > 0)
+			(void)trunk_key_add(l->key_alg, l->key_id, key, (uint16_t)len, NULL);
+		memset(key, 0, sizeof key);
+	} else if (l->sys.options & P25_TSYS_KEYS) {
 		codeplug_traffic_keys(CODEPLUG_SYSTEM_NONE, trunk_key_add, NULL);
+	}
 	cfg->rx_keys = tkeys.key;
 	cfg->rx_nkeys = tkeys.n;
 	if (tkeys.n)
@@ -840,11 +859,14 @@ bool radio_p25_begin(const channel_t *ch, uint16_t number, uint32_t own_id)
 #if CONFIG_P25_TRUNK
 	p25_engine_hooks_t th;
 
-	trunk = ch->kind == CODEPLUG_KIND_P25_TRUNK;
+	bool discover = ch->kind == CODEPLUG_KIND_AUTO && ch->rx_only;
+	trunk = discover || ch->kind == CODEPLUG_KIND_P25_TRUNK;
 	if (trunk) {
 		// The codeplug's set-up goes where the voice path's memory will be: read and turned into the follower's
 		// before that starts
-		if (!p25_trunk_load(number, ch, &mem->load)) {
+		if (discover) {
+			p25_trunk_discover(ch->rx_hz, &mem->load);
+		} else if (!p25_trunk_load(number, ch, &mem->load)) {
 			trunk = false;
 			mem = NULL;
 			stats.begin_fails++;
@@ -1257,7 +1279,7 @@ const radio_air_ops_t radio_p25_air = {
 	radio_p25_tx_state, radio_p25_tx_clear, NULL,
 };
 
-#ifndef HAL_VOCODER_LEND_BYTES
+#if RADIO_P25_LENDS
 void *radio_p25_idle_mem(size_t *len)
 {
 	*len = sizeof(own_mem);

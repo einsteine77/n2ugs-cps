@@ -104,6 +104,9 @@ CORE_DIRS += core/aprs
 endif
 ifeq ($(CONFIG_AIR),y)
 CORE_DIRS += core/air core/fec
+ifeq ($(CONFIG_TETRA),y)
+CORE_DIRS += core/tetra
+endif
 endif
 ifneq ($(filter y,$(CONFIG_AIR_AES) $(CONFIG_STARTUP_PIN)),)
 CORE_DIRS += core/crypto
@@ -380,6 +383,9 @@ $(shell echo '$(RFOUNDRY_PRESET) $(RFOUNDRY_OFF)' | cmp -s - $(BUILD)/build_info
 ABOUT_OBJ := $(patsubst %.c,$(BUILD)/%.o,$(shell grep -l rfoundry_about.h $(APP_SRC) 2>/dev/null))
 # A feature built from third-party code adds its own list
 ABOUT_MORE :=
+ifeq ($(CONFIG_TETRA),y)
+ABOUT_MORE += core/tetra/THIRD_PARTY
+endif
 ifeq ($(CONFIG_IMBE),y)
 ABOUT_MORE += core/mbe/THIRD_PARTY
 endif

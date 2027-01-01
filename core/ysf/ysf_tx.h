@@ -83,6 +83,7 @@ typedef struct {
 	char rem3[YSF_CALLSIGN_LEN];
 	char rem4[YSF_CALLSIGN_LEN];
 	bool vw_subheader;  // send the CSD3 sub-header in the first VW communication frame
+	bool dn_info;  // DN without data: the cycle ends with the radio's message without a position (FT 6), as commercial portables send
 	uint8_t data_frames;  // Data FR only: communication frames in the burst (0 uses the full cycle); WIRES-X uses 2
 	unsigned cycles;  // communication-cycle repeats, >= 1
 	ysf_tx_data_fn data;  // NULL: voice modes omit DT units and rotate only CSD
@@ -91,7 +92,7 @@ typedef struct {
 } ysf_tx_config;
 
 // Total frames: header + cycles of the mode's CSD/data sequence + terminator.
-// Voice-only V/D-1 cycles have 3 CC frames; DN has 6; cycles with data and the
+// Voice-only V/D-1 cycles have 3 CC frames; DN has 6, 7 with dn_info; cycles with data and the
 // FR modes have 8.
 unsigned ysf_tx_total_frames(const ysf_tx_config *cfg);
 

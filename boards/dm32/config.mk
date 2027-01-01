@@ -38,6 +38,10 @@ CONFIG_P25_DES ?= $(if $(and $(filter y,$(CONFIG_P25)),$(filter y,$(CONFIG_AIR_A
 # N2UGS: P25 ARC4-40 (ADP), the same way
 CONFIG_P25_ADP ?= $(if $(and $(filter y,$(CONFIG_P25)),$(filter y,$(CONFIG_AIR_AES))),y,n)
 CONFIG_NXDN_SCRAMBLER ?= $(CONFIG_NXDN)
+# N2UGS: TETRA receive (TMO and DMO channels, Tools > TETRA)
+CONFIG_TETRA ?= y
+# N2UGS: AUTO channels (the digital modes tried in turn) and Tools > Monitor Scan, receive only
+CONFIG_MONITOR_SCAN ?= $(if $(and $(filter y,$(CONFIG_FM)),$(filter y,$(CONFIG_VFO))),y,n)
 # N2UGS: P25 Phase 2 calls on trunked channels, receive only (experimental)
 CONFIG_P25_PHASE2 ?= $(CONFIG_P25_TRUNK)
 # N2UGS: the name a P25 Phase 1 caller sends with its voice

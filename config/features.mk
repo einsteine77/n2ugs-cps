@@ -366,6 +366,10 @@ CONFIG_P25_ADP ?= n
 # diagnostics: debug link commands that open an air interface session and move raw symbols, for bench tests (needs an
 # air-framed mode such as P25 or NXDN, and DEBUGLINK; docs/spec/debuglink.md)
 CONFIG_AIR_RAW ?= n
+# TETRA receive (core/tetra, docs/spec/tetra.md): TETRA TMO and DMO channels and Tools > TETRA. Needs the board's wide
+# discriminator tap (hal_baseband_t.rx_wide_start) and an audio stream. Voice needs ETSI's speech tables, which the user
+# adds to the image (tools/tetra_tables.py)
+CONFIG_TETRA ?= n
 # P25 trunked: the codec of its systems and channels (docs/spec/p25-codeplug.md 3), a control channel decoded and voice
 # channel grants followed, and where the system allows it registration, voice requests and transmit on the grant
 # (core/p25/p25_follow.c, docs/spec/p25-trunking.md). Needs P25
@@ -387,7 +391,7 @@ CONFIG_GPS_UTM ?= $(CONFIG_GPS_SKY)
 FEATURES := USB_SERIAL_REQUEST FM SUBTONE TONE_SCAN DMR DMR_PRIVACY DMR_TALKER_ALIAS DMR_GPS DMR_SMS DMR_TMS DMR_ARS DMR_LRRP DMR_SIGNALING DMR_EMERGENCY DMR_ROAMING DMR_TRUNK DMR_TRUNK_TX DMR_TRUNK_SUPL DMR_TRUNK_GW VOICE_CAPTURE DMR_REPLAY DMR_IP_GATEWAY ZONE_SHARE DMR_UDP_COMPRESS NET_TCP NET_KISS NET_HTTP NET_HTTP_GZIP NET_WEBCTL NET_RIGCTL NET_APRSIS NET_USRP MDNS TFTP TFTP_IDDB IDDB_COMPACT DMR_CONTROL_STATION SNMP SFR SFR_DUALPATH_RX SFR_CWID TASK_STACKS \
 	USB HOSTLINK USB_NETWORK NET_PPP HOTSPOT HOTSPOT_SPLIT DEBUGLINK SCREEN_MIRROR CPS_OPENFW CPS_FAST VFO VFO_FM VFO_DMR DIAG BACKLIGHT_TEST FONT_XL FONT_AA FONT_BIG LANG_ES LANG_IT LANG_FR LANG_ZH LANG_DEFAULT_ES LANG_DEFAULT_IT LANG_DEFAULT_FR LANG_DEFAULT_ZH UI_COLOR UI_SETTINGS STARTUP_PIN SCAN DUAL_WATCH BEEP DIGITAL_RX_TRIM FM_TX_TONES DTMF DTMF_PTTID \
 	RX_EXT RX_EXT_ON AIR_AES VOX REF_TRIM BATTERY_SAVE VIBRATE GPS AUDIO_PROBE STUB_ENTRY NAND_STORAGE CRASH_LOG CRASH_SCREEN CRASH_REPORT WATCHDOG FAULT_TRACE AM_RX BCAST_FM SPLASH_IMAGE APRS APRS_AFSK APRS_DMR APRS_RX APRS_IGATE GPS_SKY GPS_UTM KEY_ASSIGN CHANNEL_LIST CHANNEL_EDIT ZONE_EDIT CONTACT_EDIT VOLUME_BAR P25 P25_TRUNK P25_PHASE2 P25_ALIAS P25_DES P25_ADP NXDN NXDN_SCRAMBLER YSF M17 DSTAR DSTAR_TX_GMSK AIR_RAW MDC1200 FIRE_TONES W2_STYLES W2_AUDIO \
-	DTMF_RX M17_PACKET M17_META_TEXT APRS_MAP RSSI_GRAPH MONITOR_SCAN CW
+	DTMF_RX M17_PACKET M17_META_TEXT APRS_MAP RSSI_GRAPH MONITOR_SCAN CW TETRA SELCALL
 
 # The panel's width in pixels: the display class the board's board.toml names (hardware.gallery = "160x128", the width
 # first). Empty when it names none, which counts as a narrow panel
@@ -428,6 +432,15 @@ CONFIG_DTMF_RX ?= $(if $(and $(filter y,$(CONFIG_MDC1200)),$(filter y,$(CONFIG_D
 ifeq ($(CONFIG_DTMF_RX),y)
 ifneq ($(CONFIG_MDC1200)$(CONFIG_DTMF_PTTID),yy)
 $(error CONFIG_DTMF_RX=y needs $(if $(filter y,$(CONFIG_MDC1200)),CONFIG_DTMF_PTTID=y (its codes),CONFIG_MDC1200=y (its receive audio path)))
+endif
+endif
+
+# CCIR five-tone selective calling (N2UGS): a channel that is called, and calls, with SelCall tones (core/dtmf/ccir.c,
+# docs/spec/selcall.md). It shares DTMF receive's audio, view and gate, so it needs it
+CONFIG_SELCALL ?= $(CONFIG_DTMF_RX)
+ifeq ($(CONFIG_SELCALL),y)
+ifneq ($(CONFIG_DTMF_RX),y)
+$(error CONFIG_SELCALL=y needs CONFIG_DTMF_RX=y (its receive path))
 endif
 endif
 

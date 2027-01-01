@@ -407,6 +407,7 @@ static bool consider(p25_follow_t *f, uint8_t op, bool unit, uint16_t ch, uint16
 	}
 	if (!(i->flags & IDEN_VALID) || !(hz = chan_hz(f, ch))) {
 		count(&f->view.no_iden);
+		f->view.refused_channel = ch;
 		refuse(f, P25_REFUSE_NO_IDEN, tg);
 		return false;
 	}

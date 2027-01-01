@@ -15,6 +15,9 @@
 #ifndef CONFIG_TONE_SCAN
 #define CONFIG_TONE_SCAN		CONFIG_SUBTONE
 #endif
+#ifndef CONFIG_MONITOR_SCAN
+#define CONFIG_MONITOR_SCAN 0
+#endif
 #ifndef CONFIG_DMR
 #define CONFIG_DMR			1
 #endif
@@ -432,6 +435,9 @@
 #ifndef CONFIG_P25_ALIAS
 #define CONFIG_P25_ALIAS		0
 #endif
+#ifndef CONFIG_TETRA
+#define CONFIG_TETRA 0
+#endif
 #ifndef CONFIG_AIR_RAW
 #define CONFIG_AIR_RAW			0
 #endif
@@ -477,6 +483,9 @@
 #endif
 #ifndef CONFIG_DTMF_RX
 #define CONFIG_DTMF_RX 0
+#endif
+#ifndef CONFIG_SELCALL
+#define CONFIG_SELCALL 0	// N2UGS: CCIR five-tone selective calling (docs/spec/selcall.md)
 #endif
 
 // N2UGS: hot code a board runs faster from RAM (a platform whose program flash is slower to execute from names its

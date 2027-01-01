@@ -16,11 +16,9 @@
 #if CONFIG_P25 && CONFIG_IMBE
 #include "p25/p25Voice.h"
 #endif
-#if CONFIG_P25 && !defined(HAL_VOCODER_LEND_BYTES)
-#include "radio/radio_p25.h"
-#endif
+#include "radio/radio_p25.h"	// RADIO_P25_LENDS
 
-#if CONFIG_P25 && !defined(HAL_VOCODER_LEND_BYTES)
+#if RADIO_P25_LENDS
 // P25's memory is idle while YSF runs (one air mode at a time): no copy of our own
 #define YSF_MEM_SHARED	1
 #else

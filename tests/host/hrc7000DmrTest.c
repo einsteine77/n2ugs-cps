@@ -1196,6 +1196,31 @@ static void test_subtone(void)
 	CHECK(hrc7000_tx_tail(&dev, false) && REG(C7_FM_PTT) == 1);
 	hrc7000_set_subtone(&dev, true, HRC7000_TONE_CTCSS, 1000);
 	CHECK(!hrc7000_tx_tail(&dev, true) && REG(C7_FM_PTT) == 1);
+	// CTCSS with a tail set: FM_MOD b13:12 before FM_PTT goes on, 1 for 240 (120) degrees and 2 for 180, then as DCS's
+	dev.ctcss_tail = HRC7000_CTCSS_TAIL_180;
+	hrc7000_set_subtone(&dev, true, HRC7000_TONE_CTCSS, 1000);
+	CHECK((REG(C7_FM_MOD) >> 12 & 3u) == 2u && hrc7000_tx_tail(&dev, true) && REG(C7_FM_PTT) == 0);
+	CHECK(hrc7000_tx_tail(&dev, false) && REG(C7_FM_PTT) == 1);
+	dev.ctcss_tail = HRC7000_CTCSS_TAIL_120;
+	hrc7000_set_subtone(&dev, true, HRC7000_TONE_CTCSS, 1000);
+	CHECK((REG(C7_FM_MOD) >> 12 & 3u) == 1u && hrc7000_tx_tail(&dev, true) && REG(C7_FM_PTT) == 0);
+	// 55 Hz: the tone changes and the modulation goes on; back to the channel's tone when PTT is pressed again
+	dev.ctcss_tail = HRC7000_CTCSS_TAIL_55HZ;
+	hrc7000_set_subtone(&dev, true, HRC7000_TONE_CTCSS, 1000);
+	uint32_t tone_addr = REG(C7_CTCSS_ADDR) & 0xFFu;
+	CHECK((REG(C7_FM_MOD) >> 12 & 3u) == 0 && tone_addr == 0x0Cu);
+	CHECK(hrc7000_tx_tail(&dev, true) && REG(C7_FM_PTT) == 1);
+	CHECK((REG(C7_CTCSS_ADDR) & 0xFFu) == 0 && REG(C7_USER_DEFINE_CTC) == hrc7000_user_ctcss(550) && (REG(C7_FM_MOD) & 0x8u));
+	CHECK(hrc7000_tx_tail(&dev, false) && REG(C7_FM_PTT) == 1);
+	CHECK((REG(C7_CTCSS_ADDR) & 0xFFu) == tone_addr && REG(C7_USER_DEFINE_CTC) == 0);
+	// No tone, or receiving: no phase shift left set, and no tail
+	dev.ctcss_tail = HRC7000_CTCSS_TAIL_180;
+	hrc7000_set_subtone(&dev, true, HRC7000_TONE_CTCSS, 1000);
+	hrc7000_set_subtone(&dev, false, HRC7000_TONE_CTCSS, 1000);
+	CHECK((REG(C7_FM_MOD) >> 12 & 3u) == 0);
+	hrc7000_set_subtone(&dev, true, HRC7000_TONE_NONE, 0);
+	CHECK((REG(C7_FM_MOD) >> 12 & 3u) == 0 && !hrc7000_tx_tail(&dev, true));
+	dev.ctcss_tail = HRC7000_CTCSS_TAIL_OFF;
 	hrc7000_set_subtone(&dev, true, HRC7000_TONE_DCS_INV, 0023);
 	// DCS gets three times the CTCSS value (the field sends it at a third of the deviation, 100 Hz at 0x28), up to
 	// 0x7F: DCS reads the field as signed, and 0xF0 sent the code inverted

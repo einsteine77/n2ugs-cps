@@ -17,7 +17,7 @@ _Static_assert(RADIO_T3_SYSTEMS == CODEPLUG_SYSTEMS_RUN, "an imported system lan
 // it only heard
 #define CP_OPTS		(T3_OPT_ALLCALL | T3_OPT_EMERGENCY_ANY | T3_OPT_MONITOR | T3_OPT_LEARN_SYSCODE | T3_OPT_PRIVATE | \
 			 T3_OPT_REG_TG | T3_OPT_ALS | T3_OPT_KILL | T3_OPT_NO_ROAM | T3_OPT_STUN | T3_OPT_CONNECT_PLUS | \
-			 T3_OPT_CAPACITY_PLUS)
+			 T3_OPT_CAPACITY_PLUS | T3_OPT_XPT)
 #define OPT_IP_GW	0x1000u		// off-net IP through the system's IP gateway (the radio core's, not the engine's)
 
 // The type's block (1): the fields up to the site count, then the sites
@@ -32,7 +32,7 @@ _Static_assert(RADIO_T3_SYSTEMS == CODEPLUG_SYSTEMS_RUN, "an imported system lan
 // control channel or not (both options set: Connect Plus)
 static bool is_cap(uint16_t opts)
 {
-	return (opts & (T3_OPT_CAPACITY_PLUS | T3_OPT_CONNECT_PLUS)) == T3_OPT_CAPACITY_PLUS;
+	return (opts & T3_OPT_CONNECT_PLUS) == 0 && (opts & (T3_OPT_CAPACITY_PLUS | T3_OPT_XPT)) != 0;
 }
 
 static bool cap_repeater(uint16_t lcn, uint32_t rx_hz) { return lcn >= 1 && lcn <= CAP_REP_MAX && rx_hz != 0; }
@@ -103,7 +103,7 @@ bool radio_t3_load(uint8_t n, radio_t3_setup_t *s)
 	bool cap = is_cap(c->opts);
 	if (cap) {
 		// Capacity Plus likewise, and none of Tier III's registration, commands or roaming
-		c->opts &= T3_OPT_CAPACITY_PLUS | T3_OPT_MONITOR | T3_OPT_PRIVATE | T3_OPT_ALLCALL;
+		c->opts &= T3_OPT_CAPACITY_PLUS | T3_OPT_XPT | T3_OPT_MONITOR | T3_OPT_PRIVATE | T3_OPT_ALLCALL;
 		c->opts |= T3_OPT_LISTEN_ONLY | T3_OPT_NO_ROAM;
 	}
 	s->ip_gw = !cap && (opts & OPT_IP_GW) != 0;

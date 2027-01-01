@@ -211,6 +211,19 @@ int main(void)
 	CHECK(run(all, NULL) == 0);
 	reset_buf(); voice(20.0);
 	CHECK(run(all, NULL) == 0);
+	// A scan that stops on the channel late in tone A: what is left of A and the whole B are enough ...
+	reset_buf(); tone(349.0, 0.25, 9000, 200); tone(368.5, 3.0, 9000, 200); hiss(1.0, 300);
+	CHECK(run(all, &times) == 1u << 0);
+	CHECK(times == 1);
+	reset_buf(); hiss(0.1, 300); tone(1011.6, 0.25, 9000, 0); tone(1062.9, 3.0, 9000, 0);
+	CHECK(run(all, NULL) == 1u << 2);
+	// ... but not on a channel already listened to, nor B alone, nor with a B too short
+	reset_buf(); hiss(1.0, 300); tone(349.0, 0.25, 9000, 0); tone(368.5, 3.0, 9000, 0);
+	CHECK(run(all, NULL) == 0);
+	reset_buf(); tone(368.5, 3.0, 9000, 0);
+	CHECK(run(all, NULL) == 0);
+	reset_buf(); tone(349.0, 0.25, 9000, 0); tone(368.5, 1.0, 9000, 0); hiss(2.0, 300);
+	CHECK(run(all, NULL) == 0);
 	// A department this channel doesn't watch
 	reset_buf(); tone(349.0, 1.0, 9000, 0); tone(368.5, 3.0, 9000, 0);
 	CHECK(run(all & ~1u, NULL) == 0);
@@ -253,13 +266,13 @@ int main(void)
 			uint8_t mutes[256], was = w[9];
 			memset(mutes, 0xFF, sizeof mutes);
 			firetone_area_mutes(area_read, area, mutes, sizeof mutes);
-			unsigned any = 0;
-			for (unsigned i = 0; i < sizeof mutes; i++)
-				any |= mutes[i];
-			CHECK(any == 0);
+			unsigned marked = 0;		// the two watching channels are marked, nothing else
+			for (unsigned i = 0; i < sizeof mutes * 4u; i++)
+				marked += (mutes[i / 4] >> (i % 4 * 2) & 3u) == FIRETONE_WATCHES;
+			CHECK(marked == 2 && mutes[11 / 4] == 3u << (11 % 4 * 2) && mutes[299 / 4] == 3u << (299 % 4 * 2));
 			w[9] = FIRETONE_MUTE_TIMED;		// channel 300's flags
 			firetone_area_mutes(area_read, area, mutes, sizeof mutes);
-			CHECK(mutes[299 / 4] == 1u << (299 % 4 * 2) && mutes[11 / 4] == 0);
+			CHECK(mutes[299 / 4] == 1u << (299 % 4 * 2) && mutes[11 / 4] == 3u << (11 % 4 * 2));
 			w[9] = FIRETONE_MUTE_LATCH;
 			firetone_area_mutes(area_read, area, mutes, sizeof mutes);
 			CHECK(mutes[299 / 4] == 2u << (299 % 4 * 2));

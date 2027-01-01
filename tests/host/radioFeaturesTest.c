@@ -77,6 +77,8 @@ static struct {
 	bool has_tx_tone;
 	bool has_tail;		// tx_tail starts one (the board's TX tone is DCS)
 	bool tail_on;
+	ctcss_tail_t ctcss_tail;	// tx_ctcss_tail, as last set
+	ctcss_tail_t tx_tail_at;	// ... when tx() was called
 	int tail_starts;
 	int vibes;		// vibrate() calls
 	uint16_t vibe_ms[8];	// their lengths
@@ -121,10 +123,12 @@ static bool r_tx(uint32_t hz, radio_bw_t bw, uint8_t p, const subtone_t *t)
 	(void)p;
 	(void)t;
 	hw.tx_calls++;
+	hw.tx_tail_at = hw.ctcss_tail;
 	hw.tx_hz = hz;
 	return true;
 }
 static void r_tx_off(void) { hw.tx_off_calls++; hw.tone_hz = 0; hw.tail_on = false; }
+static void r_tx_ctcss_tail(ctcss_tail_t tail) { hw.ctcss_tail = tail; }
 static bool r_tx_tail(bool on)
 {
 	if (on && !hw.has_tail) {
@@ -206,16 +210,25 @@ static bool r_rx_tone_test(const subtone_t *tone)
 }
 #endif
 
-static const hal_radio_t fake_radio = {
+static bool scan_unlocked;	// the synthesizer isn't locked: no fast reading
+static bool r_scan_status(uint32_t hz, radio_status_t *st)
+{
+	if (hz != hw.rx_hz || now - hw.rx_ms < 7u || scan_unlocked) {
+		return false;
+	}
+	r_status(st);
+	return true;
+}
+static hal_radio_t fake_radio = {	// scan_status: only in the tests that turn it on (test_fast_scan)
 #if CONFIG_TONE_SCAN
 	.rx_tone_test = r_rx_tone_test,
 #endif
 	.init = r_init, .set_mode = r_set_mode, .rx = r_rx, .tx = r_tx, .tx_off = r_tx_off, .status = r_status,
-	.audio = r_audio, .tx_tone = r_tx_tone, .tx_dtmf = r_tx_dtmf, .rx_sleep = r_rx_sleep, .tx_tail = r_tx_tail,
+	.audio = r_audio, .tx_tone = r_tx_tone, .tx_dtmf = r_tx_dtmf, .rx_sleep = r_rx_sleep, .tx_tail = r_tx_tail, .tx_ctcss_tail = r_tx_ctcss_tail,
 };
 static const hal_radio_t fake_radio_no_dtmf = {
 	.init = r_init, .set_mode = r_set_mode, .rx = r_rx, .tx = r_tx, .tx_off = r_tx_off, .status = r_status,
-	.audio = r_audio, .tx_tone = r_tx_tone, .rx_sleep = r_rx_sleep, .tx_tail = r_tx_tail,
+	.audio = r_audio, .tx_tone = r_tx_tone, .rx_sleep = r_rx_sleep, .tx_tail = r_tx_tail, .tx_ctcss_tail = r_tx_ctcss_tail,
 };
 
 static void p_led(uint8_t which, bool on) { hw.led[which] = on; }
@@ -1919,7 +1932,7 @@ static void set_priority(radio_settings_t *s) { s->scan_priority = true; }
 static void test_zone_scan_dwell_setting(void)
 {
 	start();
-	CHECK(sm.set.zone_scan_dwell_ms == RADIO_ZONE_SCAN_DWELL_MS && RADIO_ZONE_SCAN_DWELL_MS == 25);
+	CHECK(sm.set.zone_scan_dwell_ms == RADIO_ZONE_SCAN_DWELL_MS && RADIO_ZONE_SCAN_DWELL_MS == 20);
 	CHECK(sm.set.scan_dwell_ms == RADIO_SCAN_DWELL_MS && RADIO_SCAN_DWELL_MS == 25);
 	req(RREQ_SCAN, RSCAN_ZONE);
 	// A slower choice applies to the scan already running, not only to the next one
@@ -2047,6 +2060,147 @@ static void test_fast_dmr_scan(void)
 	CHECK(sm.view.ch.rx_hz == first);
 	run(RADIO_POLL_MS);
 	CHECK(sm.view.ch.rx_hz != first);
+}
+
+// The stops a zone or list scan makes in a while
+static uint32_t stops_in(uint32_t ms)
+{
+	uint32_t from = sm.scan.steps;
+	run(ms);
+	return sm.scan.steps - from;
+}
+
+// The fast scan: empty stops left on the 10 ms tick, and nothing on the air passed by for it
+static void test_fast_scan(void)
+{
+	static const uint16_t fm[] = { 1, 2, 5 };	// three FM channels
+	uint32_t was, is;
+	fake_radio.scan_status = NULL;
+	start();
+	kv_scanlist(0, fm, 3, 0, 0, 0, 0, SCAN_REVERT_SELECTED, 250, 0, 0, 0, "Slow");	// the editor's old default
+	kv_only(0);
+	req(RREQ_SCAN, RSCAN_ZONE);
+	was = stops_in(3000);
+	kv_scanlist(0, fm, 3, 0, 0, 0, 0, SCAN_REVERT_SELECTED, 0, 0, 0, 0, "Fast");	// the radio's own speed
+	fake_radio.scan_status = r_scan_status;
+	req(RREQ_SCAN, RSCAN_STOP);
+	req(RREQ_SCAN, RSCAN_ZONE);
+	is = stops_in(3000);
+	printf("radioFeaturesTest: list, 3 FM channels, 3 s: %u stops at 250 ms, %u at the radio's own speed\n",
+	       (unsigned)was, (unsigned)is);
+	CHECK(was <= 12 && is >= 140);
+	// A list may ask for less than the 50 ms it was held to
+	kv_scanlist(0, fm, 3, 0, 0, 0, 0, SCAN_REVERT_SELECTED, 25, 0, 0, 0, "25");
+	req(RREQ_SCAN, RSCAN_STOP);
+	req(RREQ_SCAN, RSCAN_ZONE);
+	is = stops_in(3000);
+	CHECK(is >= 115 && is <= 125);
+	kv_only(KV_LISTS);
+	req(RREQ_SCAN, RSCAN_STOP);
+
+	// The whole zone, FM and DMR mixed: faster than before too
+	fake_radio.scan_status = NULL;
+	start();
+	req(RREQ_SCAN, RSCAN_ZONE);
+	was = stops_in(3000);
+	fake_radio.scan_status = r_scan_status;
+	start();
+	req(RREQ_SCAN, RSCAN_ZONE);
+	is = stops_in(3000);
+	printf("radioFeaturesTest: mixed zone, 3 s: %u stops by the poll, %u by the tick\n", (unsigned)was, (unsigned)is);
+	CHECK(is > was);
+
+	// A signal stops the scan as before: FM, and one just at the squelch
+	signal_on(0, 145500000, 30, no_tone);
+	run(2000);
+	CHECK(sm.view.channel_number == 5 && sm.scan.phase == SCAN_PH_HOLD);
+
+	// Without a lock the reading can't be trusted: the poll's own pace, and nothing is skipped early
+	start();
+	scan_unlocked = true;
+	req(RREQ_SCAN, RSCAN_ZONE);
+	run(20);
+	CHECK(sm.scan.steps <= 1 && sm.scan.quiet_samples <= 0);
+	CHECK(stops_in(3000) > 60);
+	scan_unlocked = false;
+
+	// DMR direct mode, on air 27 ms in 60, only by signal strength: found at every phase of its burst, and wherever the
+	// stop begins between two polls
+	for (unsigned at = 0; at < 50; at += 5) {
+		for (uint8_t offset = 0; offset < 60; offset++) {
+			start();
+			run(at);
+			req(RREQ_ZONE_POS, 4);
+			signal_on(0, 438500000, 120, no_tone);
+			hw.sig[0].tdma = true;
+			hw.sig[0].phase_ms = offset;
+			req(RREQ_SCAN, RSCAN_ZONE);
+			run(RADIO_SCAN_DMR_FALLBACK_MS + RADIO_POLL_MS);
+			CHECK(sm.view.zone_pos == 5 && sm.scan.phase == SCAN_PH_PROBE);
+		}
+	}
+	// ... and an empty one is left after 50 to 60 ms
+	start();
+	req(RREQ_ZONE_POS, 4);
+	req(RREQ_SCAN, RSCAN_ZONE);
+	run(45);
+	CHECK(sm.view.zone_pos == 5);
+	run(15);
+	CHECK(sm.view.zone_pos == 6);
+	req(RREQ_SCAN, RSCAN_STOP);
+	fake_radio.scan_status = NULL;
+}
+
+// The VFO scan: the same method, on while the zone scan speed is 20 ms
+static void test_fast_vfo_scan(void)
+{
+	uint32_t n[4];
+	for (int i = 0; i < 4; i++) {	// by the poll, by the tick, with a slower zone speed, with a longer VFO dwell
+		fake_radio.scan_status = i == 0 ? NULL : r_scan_status;
+		start();
+		radio_settings_t rs = sm.set;
+		if (i == 2) {
+			rs.zone_scan_dwell_ms = 25;
+		} else if (i == 3) {
+			rs.scan_dwell_ms = 100;
+		}
+		radio_sm_set_settings(&sm, &rs, now);
+		req(RREQ_VFO_SET, 146000000);
+		req2(RREQ_SCAN_VFO, 146000000, 147000000);
+		CHECK(sm.view.scan == SCAN_VFO && sm.view.ch.mode == RADIO_MODE_FM);
+		n[i] = stops_in(3000);
+	}
+	printf("radioFeaturesTest: VFO FM, 3 s: %u steps by the poll, %u by the tick\n", (unsigned)n[0], (unsigned)n[1]);
+	CHECK(n[0] >= 115 && n[0] <= 121 && n[1] >= 148);
+	CHECK(n[2] >= 115 && n[2] <= 121 && n[3] <= 31);
+
+	// It stops on a signal wherever that is in the sweep, and on no other step
+	for (uint32_t k = 1; k < 24; k++) {
+		start();
+		req(RREQ_VFO_SET, 146000000);
+		uint32_t hz = 146000000u + k * sm.view.vfo_step_hz;
+		signal_on(0, hz, 30, no_tone);
+		req2(RREQ_SCAN_VFO, 146000000, 147000000);
+		run(1500);
+		CHECK(sm.view.ch.rx_hz == hz && sm.scan.phase == SCAN_PH_HOLD);
+	}
+
+	// DMR direct mode, at every phase of its burst, however the step falls between two polls
+	for (unsigned at = 0; at < 50; at += 5) {
+		for (uint8_t offset = 0; offset < 60; offset++) {
+			start();
+			req(RREQ_VFO_SET, 146000000);
+			req(RREQ_MODE, RADIO_MODE_DMR);
+			run(at);
+			req2(RREQ_SCAN_VFO, 146000000, 146100000);
+			signal_on(0, sm.view.ch.rx_hz, 120, no_tone);	// the step it is on, only by signal strength
+			hw.sig[0].tdma = true;
+			hw.sig[0].phase_ms = offset;
+			run(RADIO_SCAN_DMR_FALLBACK_MS + RADIO_POLL_MS);
+			CHECK(sm.view.ch.rx_hz == hw.sig[0].hz && sm.scan.phase == SCAN_PH_PROBE);
+		}
+	}
+	fake_radio.scan_status = NULL;
 }
 
 static void test_scan_boundaries_and_leds(void)
@@ -3739,8 +3893,14 @@ static void test_subtone_tail(void)
 	req(RREQ_PTT, 1);
 	req(RREQ_PTT, 0);
 	CHECK(sm.view.state == RS_IDLE && hw.tx_off_calls == 1 && hw.tail_starts == 0);
+	CHECK(hw.tx_tail_at == CTCSS_TAIL_OFF);
 	hw.has_tail = true;
+	// The board knows the channel's CTCSS tail before it keys, and the next channel's isn't the last one's
+	uint8_t was = sm.view.ch.ctcss_tail;
+	sm.view.ch.ctcss_tail = CTCSS_TAIL_180;
 	req(RREQ_PTT, 1);
+	CHECK(hw.tx_tail_at == CTCSS_TAIL_180);
+	sm.view.ch.ctcss_tail = was;
 	run(500);
 	req(RREQ_PTT, 0);
 	CHECK(sm.view.state == RS_TX && hw.tail_on && hw.tail_starts == 1 && hw.tx_off_calls == 1);
@@ -5768,6 +5928,8 @@ int main(void)
 	test_w2_scan_resume();
 	test_scan_ptt_and_modes();
 	test_zone_scan_dwell_setting();
+	test_fast_scan();
+	test_fast_vfo_scan();
 	test_zone_priority_watch();
 	test_zone_scan_timing_options();
 	test_fast_dmr_scan();

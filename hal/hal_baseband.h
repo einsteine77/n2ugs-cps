@@ -12,6 +12,8 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+typedef void (*hal_baseband_wide_fn_t)(const int16_t *s, uint16_t n, bool gap, void *ctx);
+
 typedef struct {
 	// Receive: discriminator samples, signed 16 bit, positive = above the carrier
 	uint32_t rx_rate_hz;		// 8000 or more: the soft modem interpolates, so what a tap serves is set by its band
@@ -24,6 +26,17 @@ typedef struct {
 	// Up to max samples (frames x rx_channels) received since the last call; the board buffers 60 ms or more
 	uint16_t (*rx_read)(int16_t *buf, uint16_t max);
 	void (*rx_stop)(void);
+	// Optional: the discriminator at a higher rate, for data a voice band can't carry. fn gets every block of samples
+	// from the provider's task (gap: they don't follow the last block's) and must keep up: a block comes every few
+	// milliseconds. One receiver at a time, this or rx_start's; rx_stop ends either. Audio clocks may run fast
+	// meanwhile, so the owner keeps beeps off
+	uint32_t rx_wide_rate_hz;
+	bool (*rx_wide_start)(hal_baseband_wide_fn_t fn, void *ctx);
+	uint16_t rx_wide_counts_per_khz;	// of the samples through rx_wide_eq; 0 not measured
+	// The wide path's measured inverse, rx_wide_eq_n taps, Q14, newest sample first; negative where the path turns the
+	// discriminator upside down. NULL: flat
+	const int16_t *rx_wide_eq;
+	uint8_t rx_wide_eq_n;
 	// Transmit: samples to the modulator, signed 16 bit
 	uint32_t tx_rate_hz;
 	uint16_t tx_lo_hz, tx_hi_hz;

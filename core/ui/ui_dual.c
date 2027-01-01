@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // Dual watch (docs/ux/dual-watch.md): two channels on Home, A and B, each a channel of any zone or the VFO. One of
 // them is selected: PTT transmits on it and the watch goes on after, and Home's keys (Up / Down, the knob, digits,
 // quick settings) act on it as they act on the one channel of the single Home. The A/B key, Left / Right or # 1
@@ -184,6 +185,10 @@ static uint8_t shown_mode(const channel_t *c)
 {
 	if (!codeplug_kind_built(c->kind))
 		return c->mode;
+	if (c->kind == CODEPLUG_KIND_TETRA_TMO || c->kind == CODEPLUG_KIND_TETRA_DMO)
+		return c->kind == CODEPLUG_KIND_TETRA_DMO ? RADIO_MODE_TETRA_DMO : RADIO_MODE_TETRA_TMO;
+	if (c->kind == CODEPLUG_KIND_DPMR)
+		return RADIO_MODE_NXDN;
 	// The kinds a build runs: P25 (trunked too), NXDN and YSF
 	if (c->kind == CODEPLUG_KIND_DSTAR)
 		return RADIO_MODE_DSTAR;

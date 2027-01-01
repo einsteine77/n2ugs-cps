@@ -172,6 +172,22 @@ starts with a live audio callback and a fresh microphone route: the stream
 otherwise runs since the channel was selected, and a beep or a stream
 takeover can leave it stale or dead and every over goes out silent.
 
+### 5.1 Who talks (N2UGS)
+
+Voice names the radio as commercial radios' voice does (captures in RadioFoundry PR 999, `docs/spec/ysf.md` 4.2 there):
+
+| Field | Sent |
+|---|---|
+| FICH CM | 1 in a call to everyone; 0 to a callsign set on the channel |
+| Destination | `*****` and our radio ID (9.1) in a call to everyone |
+| Remarks 4 | the radio ID, in every mode |
+| DN, FN 6 | `01 22 61 5F 2B 03 11 00 00 00`: the radio's message without a position; FT is 6, in the header and terminator too |
+
+Without a callsign there is no radio ID and the fields stay as they were (`**********`, CM 0). Up to test 22 voice went out
+that way with blank remarks and FT 5: a user's radio connected a hardware repeater's node to a room (its requests carry the
+radio ID, 9.1), the repeater repeated the voice, and the room didn't get it. That these fields are the cause is not proven:
+not checked on the air yet.
+
 ## 6. DG-ID squelch
 
 First cut, to confirm against a real Yaesu radio: a call is taken when the

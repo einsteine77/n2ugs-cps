@@ -37,6 +37,7 @@ typedef struct {
 } nxdn_engine_hooks_t;
 
 typedef struct {
+	bool dpmr_rx;		// standard dPMR conventional voice on a dedicated receive-only memory
 	bool rate9600;		// 9600 bit/s, 12.5 kHz (EHR voice); else 4800 bit/s, 6.25 kHz
 	uint8_t rx_ran;		// NXDN_RAN_ANY: every system's calls
 	uint8_t tx_ran;
@@ -87,6 +88,7 @@ typedef struct {
 	void *ctx;
 	volatile bool tx_stop;		// the radio core let go: end at the next frame boundary
 	bool tx_ended;			// ... and the call layer knows
+	uint8_t dpmr_next_fn;	// odd numbered CCH expected after the last FS2
 	bool played;			// the call in hand passes the squelch
 	volatile bool recheck;		// nxdn_engine_set changed what passes it
 	volatile uint8_t seq;		// odd while the provider's task writes view
@@ -94,6 +96,8 @@ typedef struct {
 	uint8_t frame[NXDN_FRAME_BYTES];	// the framer's frame buffer ...
 	int8_t soft[NXDN_FRAME_SYMS];		// ... and its soft values, for the Viterbi decoder
 } nxdn_engine_t;
+
+extern const air_mode_t dpmr_rx_mode;
 
 // The mode for a rate
 const air_mode_t *nxdn_engine_mode(bool rate9600);

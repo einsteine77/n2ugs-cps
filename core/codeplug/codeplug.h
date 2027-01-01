@@ -44,6 +44,7 @@ typedef struct {
 	bool no_eco;		// no receiver battery saving on this channel
 	bool roam;		// a roaming site (the open-firmware Roaming flag; docs/spec/dmr-roaming.md 5.2), read only
 	bool accept_bad_crc;
+	uint8_t ctcss_tail;	// FM: ctcss_tail_t, how a transmission with a CTCSS tone ends
 	bool tone_burst;	// FM: the 1750 Hz access burst at each PTT key-up (repeaters that need it)
 	// SFR (docs/spec/sfr.md 4): flag 1 bit 1 and the two SFR bytes as stored, for sfrChannelDecode(); read only
 	// (the encoder keeps them as read), all 0 when the channel has none
@@ -69,6 +70,7 @@ typedef struct {
 	uint8_t dtmf_pttid;	// 0 off, 1 at the start (BOT), 2 at the end (EOT), 3 both
 	bool dtmf_decode;	// decode the DTMF heard on the channel and show the caller's ANI
 	bool dtmf_selcall;	// selective call: the speaker stays shut until our code is heard
+	bool sel_ccir;		// N2UGS: CCIR five-tone SelCall on the channel (dtmf/ccir.h); decode and selcall above are its
 } channel_t;
 
 enum { CP_DMR_PRIV_DEFAULT, CP_DMR_PRIV_AES, CP_DMR_PRIV_BASIC, CP_DMR_PRIV_ENHANCED, CP_DMR_PRIV_OFF,
@@ -78,8 +80,9 @@ enum { CP_DMR_PRIV_DEFAULT, CP_DMR_PRIV_AES, CP_DMR_PRIV_BASIC, CP_DMR_PRIV_ENHA
 #define CODEPLUG_ANI_NONE	0u
 #define CODEPLUG_ANI_MDC1200	1u
 #define CODEPLUG_ANI_DTMF	2u	// N2UGS: the radio's DTMF ANI (dtmf/dtmf_cfg.h); ani_id holds CODEPLUG_DTMF_* flags
-#define CODEPLUG_ANI_TYPES	3u
-// channel_t.ani_id with ani_type CODEPLUG_ANI_DTMF
+#define CODEPLUG_ANI_CCIR	3u	// N2UGS: five-tone SelCall (dtmf/ccir.h); ani_id holds CODEPLUG_DTMF_* flags
+#define CODEPLUG_ANI_TYPES	4u
+// channel_t.ani_id with ani_type CODEPLUG_ANI_DTMF or CODEPLUG_ANI_CCIR
 #define CODEPLUG_DTMF_SELCALL	0x0001u	// selective call on the channel
 
 // channel_t.ani_opts
@@ -92,8 +95,10 @@ enum { CP_DMR_PRIV_DEFAULT, CP_DMR_PRIV_AES, CP_DMR_PRIV_BASIC, CP_DMR_PRIV_ENHA
 static inline void codeplug_dtmf_sync(channel_t *c)
 {
 	bool d = c->mode == RADIO_MODE_FM && c->ani_type == CODEPLUG_ANI_DTMF;
+	c->sel_ccir = CONFIG_SELCALL && c->mode == RADIO_MODE_FM && c->ani_type == CODEPLUG_ANI_CCIR;
 	c->dtmf_pttid = d ? (uint8_t)(((c->ani_opts & CODEPLUG_ANI_PRE) ? 1u : 0u) |
 				      ((c->ani_opts & CODEPLUG_ANI_POST) ? 2u : 0u)) : 0u;
+	d = d || c->sel_ccir;	// how they listen is the same; only DTMF has a PTT ID
 	c->dtmf_decode = d && (c->ani_opts & CODEPLUG_ANI_DECODE) != 0;
 	c->dtmf_selcall = d && (c->ani_id & CODEPLUG_DTMF_SELCALL) != 0;
 }
