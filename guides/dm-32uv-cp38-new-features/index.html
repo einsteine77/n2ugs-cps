@@ -1,0 +1,159 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#1C2530">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>N2UGS Firmware cp38 for the Baofeng DM-32UV: How to Use What&#x27;s New</title>
+<meta name="description" content="How to use the new features of N2UGS Firmware cp38 on a Baofeng DM-32UV: TETRA, dPMR and AUTO receive, faster scanning, P25 keys, CTCSS tail, Talkaround and RadioReference import.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="FlashMyDM32">
+<meta property="og:title" content="N2UGS Firmware cp38 for the Baofeng DM-32UV: How to Use What&#x27;s New">
+<meta property="og:description" content="How to use the new features of N2UGS Firmware cp38 on a Baofeng DM-32UV: TETRA, dPMR and AUTO receive, faster scanning, P25 keys, CTCSS tail, Talkaround and RadioReference import.">
+<meta property="og:locale" content="en_US">
+<link rel="canonical" href="https://www.flashmydm32.com/guides/dm-32uv-cp38-new-features/">
+<meta property="og:url" content="https://www.flashmydm32.com/guides/dm-32uv-cp38-new-features/">
+<meta property="og:image" content="https://www.flashmydm32.com/static/img/og-card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="N2UGS Firmware cp38 for the Baofeng DM-32UV: How to Use What&#x27;s New">
+<meta name="twitter:description" content="How to use the new features of N2UGS Firmware cp38 on a Baofeng DM-32UV: TETRA, dPMR and AUTO receive, faster scanning, P25 keys, CTCSS tail, Talkaround and RadioReference import.">
+<meta name="twitter:image" content="https://www.flashmydm32.com/static/img/og-card.jpg">
+<meta name="author" content="N2UGS">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="article:modified_time" content="2027-01-01">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"FlashMyDM32","item":"https://www.flashmydm32.com/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://www.flashmydm32.com/guides/"},{"@type":"ListItem","position":3,"name":"New in cp38","item":"https://www.flashmydm32.com/guides/dm-32uv-cp38-new-features/"}]},{"@type":"TechArticle","@id":"https://www.flashmydm32.com/guides/dm-32uv-cp38-new-features/#article","headline":"New in cp38: how to use it","description":"How to use the new features of N2UGS Firmware cp38 on a Baofeng DM-32UV: TETRA, dPMR and AUTO receive, faster scanning, P25 keys, CTCSS tail, Talkaround and RadioReference import.","url":"https://www.flashmydm32.com/guides/dm-32uv-cp38-new-features/","mainEntityOfPage":"https://www.flashmydm32.com/guides/dm-32uv-cp38-new-features/","inLanguage":"en","datePublished":"2027-01-01","dateModified":"2027-01-01","author":{"@type":"Person","name":"N2UGS","url":"https://github.com/einsteine77"},"publisher":{"@type":"Organization","name":"FlashMyDM32","url":"https://www.flashmydm32.com/","logo":{"@type":"ImageObject","url":"https://www.flashmydm32.com/static/img/icon-192.png"}},"isPartOf":{"@id":"https://www.flashmydm32.com/#site"},"about":[{"@type":"Thing","name":"Baofeng DM-32UV"}],"image":["https://www.flashmydm32.com/static/img/guides/radio-screens.webp"],"proficiencyLevel":"Beginner"},{"@type":"FAQPage","@id":"https://www.flashmydm32.com/guides/dm-32uv-cp38-new-features/#faq","mainEntity":[{"@type":"Question","name":"Do I lose my channels when I update to cp38?","acceptedAnswer":{"@type":"Answer","text":"No. Update in the flasher keeps your channels. Save a copy of your codeplug first anyway."}},{"@type":"Question","name":"Can the DM-32UV transmit TETRA or dPMR?","acceptedAnswer":{"@type":"Answer","text":"No. TETRA, dPMR, AUTO, Capacity Plus and Hytera XPT are receive only in N2UGS Firmware."}},{"@type":"Question","name":"Why does TETRA show calls but stay silent?","acceptedAnswer":{"@type":"Answer","text":"Either the call is encrypted, or the speech tables are missing. ETSI publishes the tables, so the firmware can't include them. Add them in the flasher under TETRA voice, and again after each firmware update."}},{"@type":"Question","name":"Why does my scan still stop slowly on every channel?","acceptedAnswer":{"@type":"Answer","text":"Scan lists made in older versions of the CPS carry a 250 ms wait. Open Scan Lists in the CPS, press Use the radio's speed, and write the radio."}}]}]}</script>
+<style>
+.page-guide .prose img, .page-guide .prose video { image-rendering: auto; max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border); }
+.page-guide figure { margin: var(--space-4) 0 var(--space-5); }
+.page-guide figcaption { font-size: var(--text-sm); color: var(--muted); margin-top: var(--space-2); }
+.page-guide .prose table { width: 100%; border-collapse: collapse; margin: var(--space-4) 0; display: block; overflow-x: auto; }
+.page-guide .prose th, .page-guide .prose td { border: 1px solid var(--border); padding: 0.5rem 0.65rem; text-align: left; vertical-align: top; }
+.page-guide .prose thead th { background: var(--surface-2, var(--code-bg)); position: sticky; top: 0; }
+.page-guide .prose tr.us td { background: var(--accent-soft); }
+.page-guide .byline { font-size: var(--text-sm); color: var(--muted); margin: var(--space-2) 0 var(--space-4); }
+.page-guide .tldr { background: var(--accent-soft); border-left: 4px solid var(--accent); border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4); margin: var(--space-4) 0; }
+.page-guide .tldr > :last-child { margin-bottom: 0; }
+.page-guide .guide-card { text-decoration: none; color: inherit; display: block; }
+.page-guide .guide-card:hover { border-color: var(--accent); }
+.page-guide .video { position: relative; aspect-ratio: 16/9; border-radius: 12px; overflow: hidden; background: #000; margin: var(--space-4) 0; }
+.page-guide .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.page-guide .doc-side .eyebrow { margin-top: var(--space-4); }
+.page-guide .doc-side .eyebrow:first-child { margin-top: 0; }
+@media (max-width: 760px) { .page-guide .doc-side { display: none; } }
+.page-guide kbd { font: inherit; font-size: 0.85em; padding: 0.05em 0.4em; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; background: var(--code-bg); }
+.page-guide ol.steps-big > li { margin-bottom: var(--space-3); }
+</style>
+<meta name="generator" content="N2UGS CPS">
+<link rel="icon" href="../../favicon.ico" sizes="48x48">
+<link rel="icon" href="../../static/img/icon-96.png?v=4c14fb2962" type="image/png" sizes="96x96">
+<link rel="icon" href="../../static/img/icon-192.png?v=23cffa42d1" type="image/png" sizes="192x192">
+<link rel="icon" href="../../static/img/icon.svg?v=4484d2c189" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../static/img/apple-touch-icon.png?v=d7574842ef">
+<link rel="stylesheet" href="../../static/css/tokens.css?v=c0e10843f4">
+<link rel="stylesheet" href="../../static/css/site.css?v=5af926aa8e">
+<link rel="stylesheet" href="../../static/css/station.css?v=87930ce693">
+<link rel="stylesheet" href="../../static/css/tech.css?v=308b0641c3">
+<script>try{var t=localStorage.getItem("rfoundry-theme");document.documentElement.dataset.theme=t||"dark"}catch(e){}</script>
+</head>
+<body class="page-guide" data-root="../../" data-home="../../" data-gl-more="More">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+	<div class="wrap header-row">
+		<a class="brand" href="../../index.html" aria-label="N2UGS CPS"><svg class="brand-mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect width="64" height="64" rx="12" class="bm-plate"/><rect x="14" y="38" width="8" height="12" rx="1.5" class="bm-bar"/><rect x="28" y="28" width="8" height="22" rx="1.5" class="bm-bar"/><rect x="42" y="16" width="8" height="34" rx="1.5" class="bm-bar"/><circle cx="18" cy="21" r="3.2" class="bm-tx"/></svg><span class="brand-word"><span class="brand-call">N2UGS</span><span class="brand-prod">CPS</span></span></a>
+		<div class="header-tools">
+			<button class="theme-toggle" type="button" aria-label="Switch light and dark" title="Switch light and dark">◐</button>
+			<button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+		</div>
+		<nav id="site-nav" class="site-nav" aria-label="Main">
+			<a href="../../index.html">Home</a><a href="../../flash/index.html">Flasher</a><a href="../../codeplug/index.html">Codeplug editor</a><a class="nav-use" href="../../operation/">Operation</a><a class="nav-mirror" href="../../mirror/index.html">Screen mirror</a><a class="nav-guides" aria-current="page" href="../../guides/">Guides</a><a class="nav-id" href="https://radioid.net/" target="_blank" rel="noopener">Get your Digital ID</a>
+		</nav>
+	</div>
+</header>
+<main id="main">
+<div class="wrap doc-layout">
+<nav class="doc-side" aria-label="Guides"><p class="eyebrow">Guides</p><ul><li><a href="../../guides/">All guides</a></li><li><a href="../../operation/">Operation</a></li><li><a href="../../guides/how-to-flash-dm-32uv/">How to flash the DM-32UV</a></li><li><a href="../../guides/program-dm-32uv-cps/">Program it with the free CPS</a></li><li><a href="../../guides/dm-32uv-p25-dmr-trunking/">P25 and DMR trunking</a></li><li><a href="../../guides/dm-32uv-aprs-map/">APRS and the APRS Map</a></li><li><a href="../../guides/dm-32uv-fire-tones-mdc1200/">Fire tones and MDC-1200</a></li><li><a href="../../guides/dm-32uv-cp38-new-features/" aria-current="page">New in cp38: how to use it</a></li><li><a href="../../guides/dm-32uv-dual-watch-dual-vfo/">Dual watch and dual VFO</a></li><li><a href="../../guides/dm-32uv-troubleshooting/">Troubleshooting and recovery</a></li><li><a href="../../guides/dm-32-vs-dm-32uv-vs-uv-32/">DM-32 vs DM-32UV vs UV-32</a></li></ul><p class="eyebrow">More</p><ul><li><a href="../../compare/">Firmware compared</a></li><li><a href="../../changelog/">Changelog</a></li></ul><p class="eyebrow">Tools</p><ul><li><a href="../../flash/">Web flasher</a></li><li><a href="../../codeplug/">Codeplug editor</a></li></ul></nav>
+<article class="prose">
+<p class="small muted"><a href="../../">Home</a> › <a href="../../guides/">Guides</a> › New in cp38</p>
+<h1>New in cp38: how to use it</h1>
+<p class="byline">By <a href="https://github.com/einsteine77">N2UGS</a> · Updated <time datetime="2027-01-01">January 1, 2027</time> · 6 min read</p>
+<p class="lead">N2UGS Firmware cp38 adds new things to listen to, a much faster scan and several requests from users. This page shows where each one is and how to turn it on.</p>
+<div class="tldr"><p><strong>Before you start:</strong> read the radio in the <a href="../../codeplug/">editor</a> and save your codeplug to a file. Then use <strong>Update</strong> in the <a href="../../flash/">flasher</a>: your channels stay.</p></div>
+<p>The new receive modes, P25 keys and SelCall are <strong>experimental</strong>. They were tested with simulated signals, and most haven't been checked on the air yet. Tell us on <a href="https://github.com/einsteine77/n2ugs-cps/issues">GitHub</a> or Discord what you hear.</p>
+<h2 id="modes">New receive modes</h2>
+<p>In the editor, open a channel and choose the <strong>Mode</strong>. All of these are receive only.</p>
+<table><thead><tr><th>Mode</th><th>What it's for</th></tr></thead><tbody>
+<tr><td>AUTO</td><td>Finds the digital mode on the frequency and follows it. The start of a call can be lost while it looks</td></tr>
+<tr><td>dPMR</td><td>dPMR and dPMR446. Enter the full frequency, such as 446.003125</td></tr>
+<tr><td>TETRA TMO</td><td>A trunked TETRA network</td></tr>
+<tr><td>TETRA DMO</td><td>Direct, radio to radio</td></tr>
+</tbody></table>
+<h3 id="tetra-voice">TETRA voice</h3>
+<p>TETRA voice needs speech tables that only ETSI publishes. In the <a href="../../flash/">flasher</a>, under <strong>TETRA voice</strong>, download ETSI's ZIP and choose it before you install. Do this again with every new firmware version. Encrypted calls are shown but stay silent, and many networks encrypt everything.</p>
+<h3 id="monitor-scan">Monitor Scan</h3>
+<p>To search a band for activity, open <strong>Tools › Monitor Scan</strong> on the radio, set the band, range and step, and choose <strong>Start sweep</strong>. When it stops on a signal, you can skip it or save it as a receive-only channel.</p>
+<h3 id="cap-plus">Motorola Capacity Plus and Hytera XPT</h3>
+<p>Both are set up as a system in the editor: <a href="../../guides/dm-32uv-p25-dmr-trunking/#capacity-plus">steps in the trunking guide</a>.</p>
+<h2 id="scan">Faster scanning</h2>
+<p>An empty FM channel now takes about 20 ms. Scan lists made in an older CPS carry a 250 ms wait that keeps them slow, so clear it once:</p>
+<ol>
+<li>Read the radio in the editor and open <strong>Scan Lists</strong>.</li>
+<li>Press <strong>Use the radio's speed</strong>.</li>
+<li>Write the radio.</li>
+</ol>
+<ul>
+<li>While a zone scan searches, Home shows the <strong>zone name</strong> and <strong>SCANNING</strong>. When it stops on a signal, Home shows the channel. To change this, use <strong>Scan Lists › Every scan › Scan display</strong>.</li>
+<li>Stopping the scan while it searches goes back to the channel you started on.</li>
+<li>If a scan passes weak stations, set <strong>Tools › Zone scan speed</strong> to 50 ms or slower.</li>
+</ul>
+<h2 id="p25">P25 names and keys</h2>
+<ul>
+<li><strong>Caller names</strong> show by themselves when the other radio sends one. To turn them off: <strong>Settings › Talk &amp; listen › Show talker alias</strong>.</li>
+<li><strong>Send your name:</strong> open a regular P25 channel in the editor and turn on <strong>Talker alias</strong>. Bulk Edit sets many channels at once. It sends the first 8 characters of your radio name.</li>
+<li><strong>Keys:</strong> under <strong>Radio › Traffic keys</strong>, add the key, including <strong>P25 ARC4-40 (ADP)</strong>, then pick it under <strong>Encryption</strong> on the channel. For trunked systems, see <a href="../../guides/dm-32uv-p25-dmr-trunking/#encrypted">encrypted P25 calls</a>.</li>
+</ul>
+<p>Encryption isn't allowed on amateur frequencies in most countries.</p>
+<h2 id="fm">FM: tail and SelCall</h2>
+<h3 id="tail">CTCSS tail</h3>
+<p>A tail tells the other radios to close their squelch before your signal drops, so they don't hear a burst of noise. Open an FM channel that sends a CTCSS tone and set <strong>CTCSS tail</strong> to 180°, 120° or 55 Hz, whichever the repeater or the other radios expect. It's off to begin with.</p>
+<p>On receive there's nothing to set: a channel with a receive tone now goes quiet as soon as the tone stops.</p>
+<h3 id="selcall">Five-tone SelCall (CCIR)</h3>
+<p>Call one radio or a group by a five-digit ID: <a href="../../guides/dm-32uv-fire-tones-mdc1200/#selcall">SelCall steps</a>.</p>
+<h2 id="talkaround">Talkaround key</h2>
+<p>Talkaround transmits on the repeater's output, so you can reach a nearby radio without the repeater. In <strong>Settings › Keys</strong>, pick a key and choose <strong>Talkaround</strong>. Press that key to turn it on: Home shows <strong>TA</strong>. Press it again, or change channel, to turn it off.</p>
+<h2 id="level">Even out loud and quiet talkers</h2>
+<p><strong>Settings › Sound › Digital RX level</strong> works on digital voice. <strong>Auto level</strong> brings quiet talkers up and loud ones down. <strong>Auto boost</strong> only raises the quiet ones.</p>
+<h2 id="home">What moved on the WaveX Home screen</h2>
+<div class="op-shots"><figure><img src="../../static/img/screens/cp38/dw-on.png" width="220" height="310" alt="DM-32UV screen: The new top bar and satellite count, here with dual watch on" loading="lazy" decoding="async"><figcaption>The new top bar and satellite count, here with dual watch on</figcaption></figure></div>
+<ul>
+<li><strong>Top bar:</strong> signal and GPS pin on the left, time in the middle, battery percentage and battery on the right.</li>
+<li><strong>Bottom card:</strong> the number of satellites in use, left of the satellite. Green means your position is known, yellow means it's searching, and red means no satellites are heard.</li>
+<li>Names too long for the screen now scroll.</li>
+</ul>
+<h2 id="more">More guides</h2>
+<ul>
+<li><a href="../../guides/dm-32uv-dual-watch-dual-vfo/">Dual watch and dual VFO</a>, step by step.</li>
+<li><a href="../../guides/program-dm-32uv-cps/#radioreference">Import from RadioReference</a>: sign in and pick a system.</li>
+<li><a href="../../guides/program-dm-32uv-cps/#basic-privacy">Motorola Basic Privacy</a> on a DMR channel.</li>
+</ul>
+
+<h2 id="faq">Questions</h2><div class="faq-list"><details class="faq-item" open><summary>Do I lose my channels when I update to cp38?</summary><p>No. Update in the flasher keeps your channels. Save a copy of your codeplug first anyway.</p></details><details class="faq-item"><summary>Can the DM-32UV transmit TETRA or dPMR?</summary><p>No. TETRA, dPMR, AUTO, Capacity Plus and Hytera XPT are receive only in N2UGS Firmware.</p></details><details class="faq-item"><summary>Why does TETRA show calls but stay silent?</summary><p>Either the call is encrypted, or the speech tables are missing. ETSI publishes the tables, so the firmware can't include them. Add them in the flasher under TETRA voice, and again after each firmware update.</p></details><details class="faq-item"><summary>Why does my scan still stop slowly on every channel?</summary><p>Scan lists made in older versions of the CPS carry a 250 ms wait. Open Scan Lists in the CPS, press Use the radio's speed, and write the radio.</p></details></div>
+<h2 id="related">Related guides</h2><div class="cards"><a class="card guide-card" href="../../guides/program-dm-32uv-cps/"><h3>Program it with the free CPS</h3><p class="small muted">Program the Baofeng DM-32UV without Baofeng&#x27;s CPS: a free codeplug editor in your browser for channels, zones, contacts, talkgroups, RadioReference import and the DMR ID database.</p></a><a class="card guide-card" href="../../guides/dm-32uv-p25-dmr-trunking/"><h3>P25 and DMR trunking</h3><p class="small muted">Set up P25 Phase 1, P25 Phase 2 and DMR Tier III / Connect Plus trunking on a Baofeng DM-32UV with N2UGS Firmware: control channels, talkgroups, RadioReference import and listen-only scanning.</p></a><a class="card guide-card" href="../../guides/dm-32uv-dual-watch-dual-vfo/"><h3>Dual watch and dual VFO</h3><p class="small muted">Watch two channels, or two typed frequencies, on a Baofeng DM-32UV with N2UGS Firmware: turn it on, switch sides, choose where PTT talks, and turn it off.</p></a></div>
+</article>
+<nav class="doc-toc" aria-label="On this page"><p class="eyebrow">On this page</p><ul><li class="l2"><a href="#modes">New receive modes</a></li><li class="l3"><a href="#tetra-voice">TETRA voice</a></li><li class="l3"><a href="#monitor-scan">Monitor Scan</a></li><li class="l3"><a href="#cap-plus">Motorola Capacity Plus and Hytera XPT</a></li><li class="l2"><a href="#scan">Faster scanning</a></li><li class="l2"><a href="#p25">P25 names and keys</a></li><li class="l2"><a href="#fm">FM: tail and SelCall</a></li><li class="l3"><a href="#tail">CTCSS tail</a></li><li class="l3"><a href="#selcall">Five-tone SelCall (CCIR)</a></li><li class="l2"><a href="#talkaround">Talkaround key</a></li><li class="l2"><a href="#level">Even out loud and quiet talkers</a></li><li class="l2"><a href="#home">What moved on the WaveX Home screen</a></li><li class="l2"><a href="#more">More guides</a></li><li class="l2"><a href="#faq">Questions</a></li></ul></nav>
+</div>
+</main>
+<footer class="site-footer">
+	<div class="wrap footer-row">
+		<p class="footer-links"><a href="../../guides/">Guides</a> · <a href="../../guides/how-to-flash-dm-32uv/">How to flash</a> · <a href="../../guides/dm-32uv-troubleshooting/">Troubleshooting</a> · <a href="../../compare/">Compare firmware</a> · <a href="../../changelog/">Changelog</a> · <a href="https://www.youtube.com/@flashmydm32">YouTube</a> · <a href="https://www.facebook.com/flashmydm32">Facebook</a> · <a href="https://discord.gg/dTmbPCrXvA">Discord</a> · <a href="https://github.com/einsteine77/n2ugs-cps">GitHub</a></p>
+		<p class="footer-brand">Built by N2UGS for the DM-32UV</p>
+		<p>N2UGS CPS · Buffalo, NY. Site MIT, firmware GPL-3.0-or-later. Built on RadioFoundry, Open25 (XE1POC) and RadioWorks (W2WFP).</p>
+		<p class="build-stamp">N2UGS Firmware 2027.01.01-cp38-n2ugs · <time datetime="2027-01-01T17:04Z">2027-01-01 17:04 UTC</time></p>
+	</div>
+</footer>
+<script type="module" src="../../static/js/site.js?v=2102b0caba"></script>
+
+</body>
+</html>

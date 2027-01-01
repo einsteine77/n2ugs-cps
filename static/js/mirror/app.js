@@ -2,9 +2,9 @@
 // Copyright (c) 2026 OE4JHW
 // Copyright (c) 2026 N2UGS (changes)
 // The Screen mirror page, from EasyDV's site/mirror.js (https://github.com/AlpineRadioWaves/EasyDV)
-import { page } from "../i18n.js?v=f636a51c5e";
-import { SerialStream, Link, browserErrorKey, knownRadioPort, serialApi, serialSupported } from "../flasher/link.js?v=f4c1cf0b07";
-import { Mirror } from "./link.js?v=65e0c6ec81";
+import { page } from "../i18n.js?v=c0ea2b4cfd";
+import { SerialStream, Link, browserErrorKey, knownRadioPort, serialApi, serialSupported } from "../flasher/link.js?v=133367856f";
+import { Mirror } from "./link.js?v=b6c96864fe";
 
 const { t } = page;
 // The programming cables' USB-serial chips, as the flasher and the editor list them

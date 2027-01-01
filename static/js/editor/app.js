@@ -5,47 +5,48 @@
 // written back to the radio. Everything runs in the page; the codeplug never leaves it unless the user puts it in a
 // bug report (report.js). The working codeplug is kept in this browser (IndexedDB) so a reload doesn't lose edits.
 
-import { openRrImport } from "./rrpart.js?v=d1d2c70534";
-import { w2RadioPart } from "./w2radio.js?v=3ef8edbed8";
-import { personalityTab } from "./kpg.js?v=1a9d8c8856";
-import { scanTab } from "./scan.js?v=475e9b1265";
-import { talkgroupsTab } from "./talkgroups.js?v=7a26df482e";
-import { isTalkgroup } from "../codeplug/contactfolders.js?v=02b1eb0c69";
-import { supportAfterSuccess } from "../support.js?v=441a5049a5";
-import { h, t, ROOT, HOME, button, notice, download, progressBar, num as fmtNum, date as fmtDate } from "../flasher/dom.js?v=404b7c358d";
-import { equal } from "../flasher/bytes.js?v=f8ce7ad275";
-import { SerialStream, serialSupported, serialApi, N2UGS_USB, browserErrorKey, knownRadioPort } from "../flasher/link.js?v=f4c1cf0b07";
-import { CodeplugImage, IDDB_HEADER, EDITOR_REGIONS } from "../codeplug/image.js?v=d97c37d829";
-import { decode, encode, empty, remove, validate, newChannel, newContact, numberAll, assignNumbers } from "../codeplug/model.js?v=82055078ae";
-import { LIMITS, decodeGeneral } from "../codeplug/records.js?v=06530d204a";
-import { BOOT_IMAGE_EDGE, packBootImage } from "../codeplug/bootimage.js?v=319e4f860d";
-import { CpsSerial, TransportError, estimate, keepIdentity, IDENTITY, iddbRanges } from "../codeplug/transport.js?v=a81f5b15e4";
-import { FastError } from "../codeplug/fastlink.js?v=8947218acc";
-import { areaForWrite, KEYS, RECORD_KEYS, SIG_STEPS, SIG_HZ_MAX, SIG_HZ_UNIT, SIG_MS_MAX, recordValid, sameRecord } from "../codeplug/kv.js?v=6bc116ec2c";
-import { toSerial, CLICK_WAIT_MS } from "../flasher/netmode.js?v=5d423114fe";
-import { convert as convertDb, readHeader as dbHeader } from "../codeplug/iddb.js?v=c6bcec0b8c";
-import { convertIddb, iddbEnd } from "../codeplug/sources/output.js?v=f2a48f1547";
-import { FakeCpsRadio } from "../codeplug/fakecps.js?v=ea724d3590";
-import { Grid } from "./grid.js?v=f47de724c8";
-import { History } from "./undo.js?v=8362f10ddb";
-import { unitHex, mdcIddbChanged } from "../codeplug/mdcunits.js?v=13da41c0b6";
-import { mdcHex, parseMdcId } from "../codeplug/mdctx.js?v=e0ce75c173";
-import { FIRE_MAX, QC2_GROUPS, newFireTone, playFire } from "../codeplug/firetones.js?v=153ec702c7";
-import { ID_RANGE_MAX, newIdRange } from "../codeplug/idranges.js?v=6ed59caae6";
-import { WX_ROOM_MAX, newWxRoom } from "../codeplug/wxrooms.js?v=9b094b5509";
+import { openRrImport } from "./rrwizard.js";
+import { w2RadioPart } from "./w2radio.js?v=434d1e9f48";
+import { personalityTab } from "./kpg.js?v=05b742e8a8";
+import { scanTab } from "./scan.js?v=df6ef3c42a";
+import { talkgroupsTab } from "./talkgroups.js?v=6e262ed6d7";
+import { isTalkgroup } from "../codeplug/contactfolders.js?v=682c5c42c6";
+import { supportAfterSuccess } from "../support.js?v=10ba9525e4";
+import { h, t, ROOT, HOME, button, notice, download, progressBar, num as fmtNum, date as fmtDate } from "../flasher/dom.js?v=e2c534bcab";
+import { equal } from "../flasher/bytes.js?v=b13dcbcbc9";
+import { SerialStream, serialSupported, serialApi, N2UGS_USB, browserErrorKey, knownRadioPort } from "../flasher/link.js?v=133367856f";
+import { CodeplugImage, IDDB_HEADER, EDITOR_REGIONS } from "../codeplug/image.js?v=703fd88836";
+import { decode, encode, empty, remove, validate, newChannel, newContact, numberAll, assignNumbers } from "../codeplug/model.js?v=8e54b41c33";
+import { LIMITS, decodeGeneral } from "../codeplug/records.js?v=35cfc1ecc9";
+import { BOOT_IMAGE_EDGE, packBootImage } from "../codeplug/bootimage.js?v=07cf76cb91";
+import { CpsSerial, TransportError, estimate, keepIdentity, IDENTITY, iddbRanges } from "../codeplug/transport.js?v=8c88c38a4b";
+import { FastError } from "../codeplug/fastlink.js?v=4a17f375e3";
+import { areaForWrite, KEYS, RECORD_KEYS, SIG_STEPS, SIG_HZ_MAX, SIG_HZ_UNIT, SIG_MS_MAX, recordValid, sameRecord } from "../codeplug/kv.js?v=c53c22b580";
+import { toSerial, CLICK_WAIT_MS } from "../flasher/netmode.js?v=ebc3e0e00a";
+import { convert as convertDb, readHeader as dbHeader } from "../codeplug/iddb.js?v=516acbc38e";
+import { convertIddb, iddbEnd } from "../codeplug/sources/output.js?v=67614fda51";
+import { FakeCpsRadio } from "../codeplug/fakecps.js?v=15dc15e7a8";
+import { Grid } from "./grid.js?v=d5a9ab286c";
+import { History } from "./undo.js?v=e35edbc824";
+import { unitHex, mdcIddbChanged } from "../codeplug/mdcunits.js?v=2f7643dc8e";
+import { mdcHex, parseMdcId } from "../codeplug/mdctx.js?v=0279d31f35";
+import { FIRE_MAX, QC2_GROUPS, newFireTone, playFire } from "../codeplug/firetones.js?v=868c54c298";
+import { ID_RANGE_MAX, newIdRange } from "../codeplug/idranges.js?v=f9fbec4b54";
+import { WX_ROOM_MAX, newWxRoom } from "../codeplug/wxrooms.js?v=a6464a9815";
 import { DTMF_DIGITS, DTMF_MS_MIN, DTMF_MS_MAX, emptyDtmf, dtmfDigitsOk, normDigits, newClearToken } from "../codeplug/dtmfsig.js";
-import { bulkColumns, columns, channelForm, formDialog, membersDialog, refLabel, parseAreaKey } from "./views.js?v=0210565b2f";
-import { systemsTab, systemsShown, modeSettingsPart, keyringPart } from "./modesview.js?v=ecaead1b2e";
-import { drawBootPreview, BOOT_PREVIEW_WIDTH, BOOT_PREVIEW_HEIGHT } from "./bootpreview.js?v=848f596ef3";
-import { syncModes, withoutSecrets, MODE_KEY } from "../codeplug/channelmodes.js?v=2bb96c1abe";
-import { openFile, saveBytes, secretFreeBytes, stockAesAreaForWrite, tftpBytes, datedName, FileError, imageFrom, saveDraft, loadDraft, clearDraft } from "./files.js?v=d4220cadf8";
-import { extensions } from "./extensions.js?v=5b14859727";
-import "./parts.js?v=6ea2b5aea8";
-import { aprsMapTab } from "./aprsmappart.js?v=7c73a8e7c3";
-import * as diag from "../diag.js?v=bd3cd564e7";
-import { initReporting, reportedLine } from "../report.js?v=4c767cea88";
-import { initUsage, reportWrite } from "./usage.js?v=c22eb53457";
-import { updateFor } from "../flasher/version.js?v=a4f08950fe";
+import { SELCALL_TONES, SELCALL_LEAD_MAX, emptySelcall, selcallIdOk } from "../codeplug/selcall.js";
+import { bulkColumns, columns, channelForm, formDialog, membersDialog, refLabel, parseAreaKey } from "./views.js?v=b23c48b219";
+import { systemsTab, systemsShown, modeSettingsPart, keyringPart } from "./modesview.js?v=6350e5a294";
+import { drawBootPreview, BOOT_PREVIEW_WIDTH, BOOT_PREVIEW_HEIGHT } from "./bootpreview.js?v=81b37ee323";
+import { syncModes, withoutSecrets, MODE_KEY } from "../codeplug/channelmodes.js?v=f2a90a5c1f";
+import { openFile, saveBytes, secretFreeBytes, stockAesAreaForWrite, tftpBytes, datedName, FileError, imageFrom, saveDraft, loadDraft, clearDraft } from "./files.js?v=e22dd42b8a";
+import { extensions } from "./extensions.js?v=f1b127df20";
+import "./parts.js?v=babe0c2c38";
+import { aprsMapTab } from "./aprsmappart.js?v=be7784c691";
+import * as diag from "../diag.js?v=0363cffb3c";
+import { initReporting, reportedLine } from "../report.js?v=f731d27c9a";
+import { initUsage, reportWrite } from "./usage.js?v=0af4d388d2";
+import { updateFor } from "../flasher/version.js?v=7514186121";
 
 const CABLES = [0x0403, 0x1A86, 0x10C4, 0x067B].map((usbVendorId) => ({ usbVendorId }));
 // The rail's groups (N2UGS CPS); every tab in TABS sits in one
@@ -496,6 +497,13 @@ function bulkSet(tab, g) {
 			const opts = c.options(rows[0]);
 			input = h("select", {}, ...opts.map(([, label], i) => h("option", { value: String(i) }, label)));
 			input._opts = opts;
+			// what the channels have now; nothing chosen yet when they differ or it isn't in the list
+			if (c.currentBulk) {
+				const now = c.currentBulk(rows[0]), mixed = rows.some((r) => c.currentBulk(r) !== now);
+				const at = mixed ? -1 : opts.findIndex(([v]) => v === now);
+				if (at < 0) input.prepend(h("option", { value: "", disabled: true }, t(mixed ? "editor.bulk_mixed_privacy" : "editor.bulk_choose_privacy")));
+				input.value = at < 0 ? "" : String(at);
+			}
 		} else if (c.type === "bool") {
 			input = h("select", {}, h("option", { value: "1" }, t("editor.yes")), h("option", { value: "0" }, t("editor.no")));
 		} else input = h("input", { type: "text" });
@@ -508,7 +516,8 @@ function bulkSet(tab, g) {
 		h("div", { class: "form-row" }, h("label", { for: "bulk-field" }, t("editor.field")), pickCol), slot);
 	dialog(t("editor.bulk_edit_n", { n: rows.length }), [fields, errs], t("editor.apply"), (close) => {
 		const c = cols[pickCol.selectedIndex];
-		const v = c.type === "select" ? input._opts[input.selectedIndex][0] : c.type === "bool" ? input.value === "1" : input.value;
+		if (c.type === "select" && input.value === "") return;
+		const v = c.type === "select" ? input._opts[Number(input.value)][0] : c.type === "bool" ? input.value === "1" : input.value;
 		let err = null;
 		change(t("editor.undo.edit"), () => {
 			for (const r of rows) {
@@ -653,6 +662,42 @@ function dtmfSection() {
 					t("editor.dtmf.clear_help")))));
 }
 
+// N2UGS: five-tone SelCall (settings area key 0x7E09): the radio's own ID and how it calls
+function selcallSection() {
+	const d = { ...emptySelcall(), ...S.model.selcall };
+	const set = (patch) => change(t("editor.undo.edit"), () => (S.model.selcall = { ...emptySelcall(), ...S.model.selcall, ...patch }));
+	const input = (key, attrs, label, help, parse) => {
+		const el = h("input", { ...attrs, value: d[key], id: "selcall-" + key });
+		const err = h("span", { class: "small ed-err" });
+		el.addEventListener("change", () => {
+			const r = parse(el.value.trim());
+			err.textContent = r.err ?? "";
+			if (!r.err) set({ [key]: r.v });
+		});
+		return h("div", { class: "form-row" }, h("label", { for: "selcall-" + key }, label), el,
+			help ? h("span", { class: "small muted" }, help) : null, err);
+	};
+	const tones = SELCALL_TONES.includes(d.toneMs) ? SELCALL_TONES : [...SELCALL_TONES, d.toneMs].sort((a, b) => a - b);
+	const tone = h("select", { id: "selcall-toneMs" }, tones.map((n) => h("option", { value: n }, `${n} ms`)));
+	tone.value = String(d.toneMs);
+	tone.addEventListener("change", () => set({ toneMs: Number(tone.value) }));
+	return h("div", {},
+		h("h3", {}, t("editor.selcall.section")),
+		h("p", { class: "small muted" }, t("editor.selcall.intro")),
+		h("div", { class: "form-grid" },
+			input("id", { type: "text", inputmode: "numeric", maxlength: 5, spellcheck: "false", autocomplete: "off", placeholder: "12345" },
+				t("editor.selcall.id"), t("editor.selcall.id_help"),
+				(v) => (selcallIdOk(v) ? { v } : { err: t("editor.problem.selcall_id") })),
+			h("div", { class: "form-row" }, h("label", { for: "selcall-toneMs" }, t("editor.selcall.tone")), tone,
+				h("span", { class: "small muted" }, t("editor.selcall.tone_help"))),
+			input("leadMs", { type: "number", min: 0, max: SELCALL_LEAD_MAX, step: 100 }, t("editor.selcall.lead"), t("editor.selcall.lead_help"),
+				(v) => {
+					const n = Number(v);
+					return v !== "" && Number.isInteger(n) && n >= 0 && n <= SELCALL_LEAD_MAX ? { v: n } :
+						{ err: t("editor.err.range", { min: 0, max: SELCALL_LEAD_MAX }) };
+				})));
+}
+
 function radioTab() {
 	const g = S.model.general;
 	const field = (key, label, max, help, parse) => {
@@ -721,7 +766,8 @@ function radioTab() {
 			section(t("editor.general.section_times"),
 				field("groupHang", t("editor.general.group_hang"), 3, t("editor.general.hang_help"), num(0, 255)),
 				field("privateHang", t("editor.general.private_hang"), 3, t("editor.general.hang_help"), num(0, 255))),
-			h("p", { class: "small muted" }, t("editor.general.on_radio_display_help")),
+			h("p", { class: "small muted" }, t("editor.general.on_radio_display_help"), " ",
+				h("a", { href: "https://www.flashmydm32.com/guides/dm-32uv-dual-watch-dual-vfo/", target: "_blank", rel: "noopener" }, t("editor.general.dual_guide"))),
 			section(t("editor.general.section_audio"),
 				onOff("callEndTone", t("editor.general.call_end_tone")),
 				onOff("totWarnTone", t("editor.general.tot_warn_tone")),
@@ -729,6 +775,7 @@ function radioTab() {
 				onOff("txDenyTone", t("editor.general.tx_deny_tone"))),
 			signalingTones(g),
 			dtmfSection(),
+			selcallSection(),
 			section(t("editor.general.section_network"),
 				field("arsServer", t("editor.general.ars_server"), 8, t("editor.general.ars_server_help"), areaKey("arsServer")),
 				field("ipGateway", t("editor.general.ip_gateway"), 8, t("editor.general.ip_gateway_help"), areaKey("ipGateway"))),

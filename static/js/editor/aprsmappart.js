@@ -4,7 +4,7 @@
 // (Overpass), built here (aprsmap.js), previewed, saved as a .n2map file or written to the radio's last 2 MiB. The map
 // is not part of the codeplug file: it is written on its own.
 
-import * as amap from "../codeplug/aprsmap.js?v=0083c0a843";
+import * as amap from "../codeplug/aprsmap.js?v=40db970e7a";
 
 const NOMINATIM = "https://nominatim.openstreetmap.org/search";
 const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];

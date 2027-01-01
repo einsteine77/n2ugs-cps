@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
-import { h, t, button } from "./dom.js?v=404b7c358d";
-import * as diag from "../diag.js?v=bd3cd564e7";
+import { h, t, button } from "./dom.js?v=e2c534bcab";
+import * as diag from "../diag.js?v=0363cffb3c";
 
 // Asked when Install is pressed on an install that leaves the radio without the DMR voice codec (no codec to write,
 // or a kept codec known to be missing): the step's notice says it once, this says it again where the click is.

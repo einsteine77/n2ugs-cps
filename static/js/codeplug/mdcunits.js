@@ -13,8 +13,8 @@
 // m.mdcTable keeps the table's entries as read ([{ hash, block, zone }]), so a zone's block, and any entry this editor
 // has no use for, stay as they were.
 
-import { decodeArea, getValue, setValue, dedupe, putArea } from "./kv.js?v=6bc116ec2c";
-import * as iddb from "./iddb.js?v=c6bcec0b8c";
+import { decodeArea, getValue, setValue, dedupe, putArea } from "./kv.js?v=c53c22b580";
+import * as iddb from "./iddb.js?v=516acbc38e";
 
 export const MDC_ZONES_KEY = 0x7E00;
 export const MDC_TABLE_MAX = 68;	// RADIO_MDC_ZONES_MAX

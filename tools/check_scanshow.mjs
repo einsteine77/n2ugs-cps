@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 N2UGS
-// The Scan tab's Scan display (static/js/editor/scan.js): none stored shows each channel, as the radio does from cp38
-// on, and both choices are stored as such and read back from the image. A minimal DOM stands in for the browser. Run
+// The Scan tab's Scan display (static/js/editor/scan.js): none stored shows the zone and SCANNING, as the radio does from
+// cp38 on, and every choice is stored as such and read back from the image. A minimal DOM stands in for the browser. Run
 // from the repository root:
 //
 //     node tools/check_scanshow.mjs
@@ -24,8 +24,8 @@ const label = (s) => s.kids.find((o) => o.attrs.value === s.value)?.kids[0];
 const again = (m) => { const r = decode(encode(m)); return r.model ?? r; };
 
 let m = empty();
-check("none stored: each channel", label(show(m)) === "editor.w2s.show_each", label(show(m)));
-for (const [value, key] of [["0", "editor.w2s.show_static"], ["1", "editor.w2s.show_each"]]) {
+check("none stored: the zone and SCANNING", label(show(m)) === "editor.w2s.show_search", label(show(m)));
+for (const [value, key] of [["0", "editor.w2s.show_static"], ["1", "editor.w2s.show_search"], ["2", "editor.w2s.show_each"]]) {
 	const s = show(m);
 	s.value = value;
 	s.on.change();

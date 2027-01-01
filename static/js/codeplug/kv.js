@@ -4,8 +4,8 @@
 // for settings the open-firmware layout has no field for. Entries are {key, value: Uint8Array}, in the area's order.
 // A writer keeps the keys it doesn't know byte for byte and never writes over an area of a version it doesn't know.
 
-import { EE } from "./image.js?v=d97c37d829";
-import { crc32 } from "../flasher/bytes.js?v=f8ce7ad275";
+import { EE } from "./image.js?v=703fd88836";
+import { crc32 } from "../flasher/bytes.js?v=b13dcbcbc9";
 
 export const KV_ADDR = EE + 0x0E000;
 export const KV_SIZE = 0x1000;
@@ -39,7 +39,7 @@ export const KEYS = [
 	{ name: "nightColor", key: 0x7D10, type: "enum", size: 1, min: 0, max: 1 },
 	{ name: "nightLevel", key: 0x7D11, type: "uint", size: 1, min: 1, max: 100 },
 	{ name: "scanResume", key: 0x7D23, type: "uint", size: 1, min: 0, max: 60 },
-	{ name: "scanShow", key: 0x7D24, type: "enum", size: 1, min: 0, max: 1 },
+	{ name: "scanShow", key: 0x7D24, type: "enum", size: 1, min: 0, max: 2 },
 	{ name: "talkConfirm", key: 0x7D27, type: "enum", size: 1, min: 0, max: 2 },
 	{ name: "displayStyle", key: 0x7D29, type: "enum", size: 1, min: 0, max: 3 },	// 3: WaveX (N2UGS)
 	{ name: "displayMode", key: 0x7D2A, type: "enum", size: 1, min: 0, max: 1 },

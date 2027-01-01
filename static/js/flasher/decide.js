@@ -7,7 +7,7 @@
 // English (the trail and the tests read them); the page shows whyKey and riskKey from its catalog, with args (a value
 // {key, args} is itself a catalog string).
 
-import { KEEP, MERGE } from "./plan.js?v=c6d63ff1b9";
+import { KEEP, MERGE } from "./plan.js?v=60b41549c4";
 
 // message: the whole sentence (n2ugs-flash's wording); reason: why, without the advice, for a page that gives its own
 // key, args: the reason in the page's catalog; hint: the page adds that a stock file gives the codec

@@ -50,12 +50,12 @@
 <link rel="icon" href="../../favicon.ico" sizes="48x48">
 <link rel="icon" href="../../static/img/icon-96.png?v=4c14fb2962" type="image/png" sizes="96x96">
 <link rel="icon" href="../../static/img/icon-192.png?v=23cffa42d1" type="image/png" sizes="192x192">
-<link rel="icon" href="../../static/img/icon.svg?v=d384566733" type="image/svg+xml">
+<link rel="icon" href="../../static/img/icon.svg?v=4484d2c189" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../../static/img/apple-touch-icon.png?v=d7574842ef">
-<link rel="stylesheet" href="../../static/css/tokens.css?v=14a85c0fac">
+<link rel="stylesheet" href="../../static/css/tokens.css?v=c0e10843f4">
 <link rel="stylesheet" href="../../static/css/site.css?v=5af926aa8e">
-<link rel="stylesheet" href="../../static/css/station.css?v=ae3ae37bb1">
-<link rel="stylesheet" href="../../static/css/tech.css?v=14f341545b">
+<link rel="stylesheet" href="../../static/css/station.css?v=87930ce693">
+<link rel="stylesheet" href="../../static/css/tech.css?v=308b0641c3">
 <script>try{var t=localStorage.getItem("rfoundry-theme");document.documentElement.dataset.theme=t||"dark"}catch(e){}</script>
 </head>
 <body class="page-guide" data-root="../../" data-home="../../" data-gl-more="More">
@@ -74,7 +74,7 @@
 </header>
 <main id="main">
 <div class="wrap doc-layout">
-<nav class="doc-side" aria-label="Guides"><p class="eyebrow">Guides</p><ul><li><a href="../../guides/">All guides</a></li><li><a href="../../operation/">Operation</a></li><li><a href="../../guides/how-to-flash-dm-32uv/">How to flash the DM-32UV</a></li><li><a href="../../guides/program-dm-32uv-cps/">Program it with the free CPS</a></li><li><a href="../../guides/dm-32uv-p25-dmr-trunking/">P25 and DMR trunking</a></li><li><a href="../../guides/dm-32uv-aprs-map/">APRS and the APRS Map</a></li><li><a href="../../guides/dm-32uv-fire-tones-mdc1200/" aria-current="page">Fire tones and MDC-1200</a></li><li><a href="../../guides/dm-32uv-troubleshooting/">Troubleshooting and recovery</a></li><li><a href="../../guides/dm-32-vs-dm-32uv-vs-uv-32/">DM-32 vs DM-32UV vs UV-32</a></li></ul><p class="eyebrow">More</p><ul><li><a href="../../compare/">Firmware compared</a></li><li><a href="../../changelog/">Changelog</a></li></ul><p class="eyebrow">Tools</p><ul><li><a href="../../flash/">Web flasher</a></li><li><a href="../../codeplug/">Codeplug editor</a></li></ul></nav>
+<nav class="doc-side" aria-label="Guides"><p class="eyebrow">Guides</p><ul><li><a href="../../guides/">All guides</a></li><li><a href="../../operation/">Operation</a></li><li><a href="../../guides/how-to-flash-dm-32uv/">How to flash the DM-32UV</a></li><li><a href="../../guides/program-dm-32uv-cps/">Program it with the free CPS</a></li><li><a href="../../guides/dm-32uv-p25-dmr-trunking/">P25 and DMR trunking</a></li><li><a href="../../guides/dm-32uv-aprs-map/">APRS and the APRS Map</a></li><li><a href="../../guides/dm-32uv-fire-tones-mdc1200/" aria-current="page">Fire tones and MDC-1200</a></li><li><a href="../../guides/dm-32uv-cp38-new-features/">New in cp38: how to use it</a></li><li><a href="../../guides/dm-32uv-dual-watch-dual-vfo/">Dual watch and dual VFO</a></li><li><a href="../../guides/dm-32uv-troubleshooting/">Troubleshooting and recovery</a></li><li><a href="../../guides/dm-32-vs-dm-32uv-vs-uv-32/">DM-32 vs DM-32UV vs UV-32</a></li></ul><p class="eyebrow">More</p><ul><li><a href="../../compare/">Firmware compared</a></li><li><a href="../../changelog/">Changelog</a></li></ul><p class="eyebrow">Tools</p><ul><li><a href="../../flash/">Web flasher</a></li><li><a href="../../codeplug/">Codeplug editor</a></li></ul></nav>
 <article class="prose">
 <p class="small muted"><a href="../../">Home</a> › <a href="../../guides/">Guides</a> › Fire tones and MDC-1200</p>
 <h1>Fire tone paging and MDC-1200 on the Baofeng DM-32UV</h1>
@@ -99,12 +99,20 @@
 <p>With MDC decode on for a channel, the radio shows the unit ID of each MDC-1200 burst it hears, with the unit's name from the <strong>MDC Units</strong> list: a shared list for every zone, or a list per zone. Unit IDs are in hex. The Home screen keeps the Last ID.</p>
 <h3 id="mdc-encode">Encode: send your ID</h3>
 <p>Each channel can send an MDC-1200 burst <em>at the start</em>, <em>at the end</em>, or <em>at both ends</em> of each transmission, so dispatch and other radios see who is talking. Enter a unit ID in hex (1 to FFFF) or leave it blank to send the radio's MDC ID, set on the <strong>Radio</strong> tab under Identity.</p>
+<h2 id="selcall">Five-tone SelCall (CCIR)</h2>
+<p>SelCall calls one radio, or a group, by a five-digit ID sent as five short tones. It is <strong>experimental</strong>: it hasn't been checked against another maker's CCIR radio yet, so test it with yours first and don't rely on it for emergency calling.</p>
+<ol>
+<li>On the <strong>Radio</strong> tab, enter <strong>This radio's SelCall ID</strong>. Pick the tone length your other radios use (40, 70 or 100 ms) and a lead-in.</li>
+<li>Open an FM channel and set <strong>SelCall (CCIR)</strong> to <em>On</em>, or to <em>On, muted until called</em> to keep the speaker quiet until someone calls you.</li>
+<li>To call from the radio, open <strong>Quick</strong> on that channel, press 9, type the five digits and press OK. Fewer digits call a group.</li>
+</ol>
+<p>Other tone sets such as ZVEI, six-tone calls and automatic replies aren't supported.</p>
 <div class="notice"><p>Monitor public safety channels only where it's legal, and transmit only where you are licensed and authorized.</p></div>
 
 <h2 id="faq">Questions</h2><div class="faq-list"><details class="faq-item" open><summary>Can the DM-32UV decode fire pager tones?</summary><p>Yes, with N2UGS Firmware. Add Quick Call II departments (two-tone or long tone) in the editor and choose the FM channels that listen for them. When a department is paged, the radio sounds a pager-style alert and shows a banner.</p></details><details class="faq-item"><summary>How many departments can one channel watch?</summary><p>Up to 32 departments per channel.</p></details><details class="faq-item"><summary>Does it show MDC-1200 caller ID?</summary><p>Yes. MDC-1200 decode shows the unit ID of each burst heard on a channel, with its name from the MDC Units list, and the Last ID on the Home screen.</p></details><details class="faq-item"><summary>Can it send MDC-1200?</summary><p>Yes. Each channel can send an MDC-1200 burst with a unit ID at the start, the end, or both, of each transmission. Leave the ID blank to send the radio's own MDC ID from the Radio tab.</p></details></div>
 <h2 id="related">Related guides</h2><div class="cards"><a class="card guide-card" href="../../guides/how-to-flash-dm-32uv/"><h3>How to flash the DM-32UV</h3><p class="small muted">Install free N2UGS firmware on a Baofeng DM-32UV from Chrome or Edge: no drivers, no software. Back up, install and verify in about 5 minutes, with screenshots and a video.</p></a><a class="card guide-card" href="../../guides/program-dm-32uv-cps/"><h3>Program it with the free CPS</h3><p class="small muted">Program the Baofeng DM-32UV without Baofeng&#x27;s CPS: a free codeplug editor in your browser for channels, zones, contacts, talkgroups, RadioReference import and the DMR ID database.</p></a><a class="card guide-card" href="../../guides/dm-32uv-p25-dmr-trunking/"><h3>P25 and DMR trunking</h3><p class="small muted">Set up P25 Phase 1, P25 Phase 2 and DMR Tier III / Connect Plus trunking on a Baofeng DM-32UV with N2UGS Firmware: control channels, talkgroups, RadioReference import and listen-only scanning.</p></a></div>
 </article>
-<nav class="doc-toc" aria-label="On this page"><p class="eyebrow">On this page</p><ul><li class="l2"><a href="#video">Watch it first (2:12)</a></li><li class="l2"><a href="#fire">Fire and EMS tone alerts (Quick Call II)</a></li><li class="l2"><a href="#mdc">MDC-1200</a></li><li class="l3"><a href="#mdc-decode">Decode: see who's talking</a></li><li class="l3"><a href="#mdc-encode">Encode: send your ID</a></li><li class="l2"><a href="#faq">Questions</a></li></ul></nav>
+<nav class="doc-toc" aria-label="On this page"><p class="eyebrow">On this page</p><ul><li class="l2"><a href="#video">Watch it first (2:12)</a></li><li class="l2"><a href="#fire">Fire and EMS tone alerts (Quick Call II)</a></li><li class="l2"><a href="#mdc">MDC-1200</a></li><li class="l3"><a href="#mdc-decode">Decode: see who's talking</a></li><li class="l3"><a href="#mdc-encode">Encode: send your ID</a></li><li class="l2"><a href="#selcall">Five-tone SelCall (CCIR)</a></li><li class="l2"><a href="#faq">Questions</a></li></ul></nav>
 </div>
 </main>
 <footer class="site-footer">
@@ -112,10 +120,10 @@
 		<p class="footer-links"><a href="../../guides/">Guides</a> · <a href="../../guides/how-to-flash-dm-32uv/">How to flash</a> · <a href="../../guides/dm-32uv-troubleshooting/">Troubleshooting</a> · <a href="../../compare/">Compare firmware</a> · <a href="../../changelog/">Changelog</a> · <a href="https://www.youtube.com/@flashmydm32">YouTube</a> · <a href="https://www.facebook.com/flashmydm32">Facebook</a> · <a href="https://discord.gg/dTmbPCrXvA">Discord</a> · <a href="https://github.com/einsteine77/n2ugs-cps">GitHub</a></p>
 		<p class="footer-brand">Built by N2UGS for the DM-32UV</p>
 		<p>N2UGS CPS · Buffalo, NY. Site MIT, firmware GPL-3.0-or-later. Built on RadioFoundry, Open25 (XE1POC) and RadioWorks (W2WFP).</p>
-		<p class="build-stamp">N2UGS Firmware 2026.12.27-cp37-n2ugs · <time datetime="2026-12-27T12:33Z">2026-12-27 12:33 UTC</time></p>
+		<p class="build-stamp">N2UGS Firmware 2027.01.01-cp38-n2ugs · <time datetime="2027-01-01T17:04Z">2027-01-01 17:04 UTC</time></p>
 	</div>
 </footer>
-<script type="module" src="../../static/js/site.js?v=0fa38ee3a2"></script>
+<script type="module" src="../../static/js/site.js?v=2102b0caba"></script>
 
 </body>
 </html>

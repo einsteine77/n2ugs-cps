@@ -6,16 +6,16 @@
 // their references cleared. A file may hold only some columns: the others keep their values. Problems come back as
 // {row, column, code, params}, and the page words them.
 
-import { unitHex } from "./mdcunits.js?v=13da41c0b6";
-import { mdcHex, parseMdcId } from "./mdctx.js?v=e0ce75c173";
-import { parseFreq, parseTone, mhz, CHANNEL_MAX_HZ } from "./fields.js?v=ef48ae02ae";
-import { LIMITS, POWER_NAMES, CALL_TYPES, validDtmf, FM_SQUELCH_OPEN } from "./records.js?v=06530d204a";
-import { newChannel, newContact, remove, assignNumbers, applyLowFm } from "./model.js?v=82055078ae";
-import { setKind } from "./channelmodes.js?v=2bb96c1abe";
-import { dstarCallValid } from "./mode_dstar.js?v=f7a0ca30b8";
-import { kindName } from "./modes.js?v=c5b667b22f";
-import { callOk } from "./mode_m17.js?v=e24aa97f34";
-import { SCRAMBLER_KIND } from "./mode_nxdn.js?v=2245f16057";
+import { unitHex } from "./mdcunits.js?v=2f7643dc8e";
+import { mdcHex, parseMdcId } from "./mdctx.js?v=0279d31f35";
+import { parseFreq, parseTone, mhz, CHANNEL_MAX_HZ } from "./fields.js?v=bf17be22b4";
+import { LIMITS, POWER_NAMES, CALL_TYPES, validDtmf, FM_SQUELCH_OPEN } from "./records.js?v=35cfc1ecc9";
+import { newChannel, newContact, remove, assignNumbers, applyLowFm } from "./model.js?v=8e54b41c33";
+import { setKind } from "./channelmodes.js?v=f2a90a5c1f";
+import { dstarCallValid } from "./mode_dstar.js?v=067639ffbf";
+import { kindName, kindRow } from "./modes.js?v=b5c0111e64";
+import { callOk } from "./mode_m17.js?v=4c373ed3b6";
+import { SCRAMBLER_KIND } from "./mode_nxdn.js?v=eb0ec94f1b";
 
 // --- RFC 4180 ---
 
@@ -97,6 +97,15 @@ const asBool = (s) => {
 };
 const yesNo = (v) => (v ? "Yes" : "No");
 
+// How a CTCSS transmission ends (records.js ctcssTail)
+const TAILS = ["Off", "180", "120", "55 Hz"];
+const asTail = (s) => {
+	const v = s.trim().toLowerCase().replace(/\s*(°|hz|deg(rees)?)$/, "");
+	const n = NO.has(v) ? 0 : ["off", "180", "120", "55"].indexOf(v);
+	if (n < 0) throw new Bad("bad_value", { value: s.trim(), allowed: TAILS.join(", ") });
+	return n;
+};
+
 const asInt = (lo, hi, blank) => (s) => {
 	s = s.trim();
 	if (s === "" && blank !== undefined) return blank;
@@ -160,9 +169,9 @@ const MODES = { fm: "FM", dmr: "DMR", nxdn: "NXDN", ysf: "YSF" };
 // A word a file may use for the mode, and the channel kind it means (0: a plain FM or DMR channel). Besides the
 // editor's own names these are the kind short names the editor itself exports (P25, P25T, T3, AM), so its own files
 // round-trip, and the stock CPS's Analog/Digital
-const MODE_WORDS = { fm: 0, dmr: 0, analog: 0, digital: 0, nxdn: 4, ysf: 6, c4fm: 6, fusion: 6, "system fusion": 6, "yaesu system fusion": 6, p25: 2, p25t: 3, t3: 1, am: 5, m17: 7, "d-star": 9, dstar: 9 };
+const MODE_WORDS = { fm: 0, dmr: 0, analog: 0, digital: 0, nxdn: 4, ysf: 6, auto: 11, dpmr: 10, tetra: 12, "tetra tmo": 12, "tetra dmo": 13, tmo: 12, dmo: 13, c4fm: 6, fusion: 6, "system fusion": 6, "yaesu system fusion": 6, p25: 2, p25t: 3, t3: 1, am: 5, m17: 7, "d-star": 9, dstar: 9 };
 const PLAIN_OF_WORD = { analog: "fm", digital: "dmr" };
-const MODE_ALLOWED = "FM, DMR, NXDN, NXDN Scrambler, YSF, P25, P25T, T3, AM, M17, D-STAR";
+const MODE_ALLOWED = "FM, DMR, NXDN, NXDN Scrambler, YSF, P25, P25T, T3, AM, M17, D-STAR, AUTO, dPMR, TETRA TMO, TETRA DMO";
 
 // A channel's mode, as a kind or a plain mode: a kind channel exports its kind's name (the base record stands in as
 // DMR, so MODES[mode] would read DMR for it), a plain one its mode. Setting it makes or unmakes the kind
@@ -562,7 +571,7 @@ export const TABLES = {
 				get: (r) => yesNo(r.kind === SCRAMBLER_KIND || ([1, YSF_KIND, M17_KIND, DSTAR_KIND].includes(r.kind) ? !r.tagTx : r.rxOnly)),
 				set: (r, s) => {
 					if ([1, YSF_KIND, M17_KIND, SCRAMBLER_KIND, DSTAR_KIND].includes(r.kind) && !s.trim()) return;
-					const rxOnly = asBool(s);
+					const rxOnly = asBool(s) || !!kindRow(r.kind)?.module.receiveOnly;
 					if ([1, YSF_KIND, M17_KIND, SCRAMBLER_KIND, DSTAR_KIND].includes(r.kind)) r.tagTx = !rxOnly;
 					else r.rxOnly = rxOnly;
 				} },
@@ -584,6 +593,7 @@ export const TABLES = {
 			c("Zone Skip", "zoneSkip", asBool, (r) => yesNo(r.zoneSkip)),
 			c("VOX", "vox", asBool, (r) => yesNo(r.vox), ["VOX Function"]),
 			c("Tone Burst", "toneBurst", asBool, (r) => yesNo(r.toneBurst), ["1750 Hz"]),
+			c("CTCSS Tail", "ctcssTail", asTail, (r) => TAILS[r.ctcssTail || 0]),
 			c("No Beep", "noBeep", asBool, (r) => yesNo(r.noBeep)),
 			c("No Eco", "noEco", asBool, (r) => yesNo(r.noEco)),
 			c("DMO", "dmo", asBool, (r) => yesNo(r.dmo)),

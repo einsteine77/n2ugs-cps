@@ -4,8 +4,8 @@
 // on the channel-mode layer (channelmodes.js). Bytes to fields and back; the fields the pages show are declared here
 // as data (modes.js says how) and drawn by the editor's generic views.
 
-import { u8, u16, u32, s8, put16, put32, grow, hex, unhex } from "./modebytes.js?v=500f389405";
-import { ID_MAX } from "./kv.js?v=6bc116ec2c";
+import { u8, u16, u32, s8, put16, put32, grow, hex, unhex } from "./modebytes.js?v=7539207d32";
+import { ID_MAX } from "./kv.js?v=c53c22b580";
 
 export const T3_BLOCK = 39, T3_SITES = 8, T3_LCN = 4094, T3_CTRL = 4, CAP_REPEATERS = 8;
 
@@ -21,6 +21,7 @@ export const OPTS = {
 	ipGateway: 0x1000,
 	capacityPlus: 0x2000,	// a Motorola Capacity Plus system, followed listen only (firmware cp38 and later)
 	connectPlus: 0x4000,	// a Motorola Connect Plus site, followed listen only (GPL fork feature)
+	xpt: 0x8000,		// a Hytera XPT site, followed listen only (GPL fork feature, firmware cp38 and later)
 };
 const OPT_MASK = Object.values(OPTS).reduce((a, b) => a | b, 0);
 
@@ -86,8 +87,8 @@ const range = (lo, hi) => ({ type: "int", min: lo, max: hi });
 // Each option's section in the system form, and its help (editor.t3.opt.<key>_help) where it has one
 const OPT_SECTION = { learnSystem: "identity", allCalls: "calls", emergencyAny: "calls", followAll: "calls", privateCalls: "calls",
 	registerTalkgroups: "radio", ipGateway: "radio", acceptAls: "commands", acceptKill: "commands", acceptStun: "commands",
-	noRoaming: "roaming", capacityPlus: "identity", connectPlus: "identity" };
-const OPT_HELP = new Set(["capacityPlus", "connectPlus", "learnSystem", "allCalls", "followAll", "registerTalkgroups", "ipGateway", "acceptAls", "acceptKill",
+	noRoaming: "roaming", capacityPlus: "identity", connectPlus: "identity", xpt: "identity" };
+const OPT_HELP = new Set(["capacityPlus", "connectPlus", "xpt", "learnSystem", "allCalls", "followAll", "registerTalkgroups", "ipGateway", "acceptAls", "acceptKill",
 	"acceptStun", "noRoaming"]);
 const optionFields = (section) => Object.keys(OPTS).filter((k) => OPT_SECTION[k] === section).map((k) =>
 	({ key: k, label: `editor.t3.opt.${k}`, type: "bool", section, help: OPT_HELP.has(k) ? `editor.t3.opt.${k}_help` : undefined }));
@@ -148,7 +149,7 @@ export const t3System = {
 				{ key: "control", label: "editor.modes.control", type: "bool" },
 				{ key: "chan", label: "editor.t3.lcn", type: "int", min: 1, max: T3_LCN },
 				{ key: "rxHz", label: "editor.col.rx", type: "freq" },
-				{ key: "txHz", label: "editor.col.tx", type: "freq" },
+				{ key: "txHz", label: "editor.col.tx", type: "freq", zero: true },
 				{ key: "cc", label: "editor.col.cc", type: "select", options: () => [[null, "editor.t3.cc_system"], ...[...Array(16).keys()].map((n) => [n, String(n)])] },
 			],
 		},
@@ -174,10 +175,12 @@ export const t3System = {
 		const ctrl = chans.filter((c) => c.control).length;
 		if (f.capacityPlus && f.connectPlus) {
 			problem.warn("capacityPlus", "t3_cap_both");
-		} else if (f.capacityPlus) {
+		}
+		if (f.xpt && (f.capacityPlus || f.connectPlus)) problem.warn("xpt", "t3_xpt_both");
+		if ((f.capacityPlus || f.xpt) && !f.connectPlus) {
 			// An entry is a repeater, its LCN the repeater's number
 			const ok = (c) => c.chan >= 1 && c.chan <= CAP_REPEATERS && c.rxHz > 0;
-			if (chans.some((c) => !ok(c)) || new Set(chans.map((c) => c.chan)).size !== chans.length) problem.warn("entries", "t3_cap_lcn");
+			if (chans.some((c) => !ok(c)) || new Set(chans.map((c) => c.chan)).size !== chans.length) problem.warn("entries", f.capacityPlus ? "t3_cap_lcn" : "t3_xpt_lcn");
 			return;
 		}
 		if (ctrl > T3_CTRL) problem.warn("entries", "t3_ctrl_extra", { max: T3_CTRL });

@@ -5,7 +5,7 @@
 // and system type 3 on the channel-mode layer (channelmodes.js). Bytes to fields and back, and the fields the pages
 // show, as data. Talk targets are the contact list's: a group contact is a talk group, a private one a unit.
 
-import { u8, u16, u24, u32, s8, put16, put24, put32, grow } from "./modebytes.js?v=500f389405";
+import { u8, u16, u24, u32, s8, put16, put24, put32, grow } from "./modebytes.js?v=7539207d32";
 
 export const NAC_DEFAULT = 0x293, NAC_ANY = 0xF7E, NAC_REPEAT_ANY = 0xF7F, NAC_SET = 0x8000;
 export const UNIT_MAX = 0xFFFFFE;
@@ -249,13 +249,26 @@ export const p25TrunkKind = {
 	fallback: true,
 	recordFields: ["contact", "rxList"],
 	flags: { noFallback: 0x10 },
-	newParams: () => ({ followAll: false }),
-	decode: (b) => ({ followAll: (u8(b, 0) & 1) !== 0 }),
+	// The channel's own key (p25-codeplug.md 4), stored as lyra XE1POC's editor does: bit 1 a key, its type in bits 2
+	// (DES-OFB) and 3 (ARC4-40, which wins), its ID in bytes 1-2. With one the channel is receive only
+	rxKeyOnly: true,
+	newParams: () => ({ followAll: false, aes: false, des: false, adp: false, keyId: 0 }),
+	decode: (b) => {
+		const f = u8(b, 0), keyed = (f & 2) !== 0, adp = keyed && (f & 8) !== 0, des = keyed && !adp && (f & 4) !== 0;
+		return { followAll: (f & 1) !== 0, aes: keyed && !adp && !des, des, adp, keyId: keyed ? u16(b, 1) : 0 };
+	},
 	encode: (p, prev) => {
-		const v = grow(prev, 1);
-		v[0] = (v[0] & ~1) | (p.followAll ? 1 : 0);
+		const keyed = p.aes || p.des || p.adp, had = (u8(prev, 0) & 2) !== 0;
+		const v = grow(prev, keyed ? 3 : 1);
+		v[0] = (v[0] & ~15) | (p.followAll ? 1 : 0) | (p.adp ? 10 : p.des ? 6 : p.aes ? 2 : 0);
+		if (keyed) put16(v, 1, p.keyId & 0xFFFF);
+		else if (had && v.length >= 3) put16(v, 1, 0);
 		return v;
 	},
-	fields: () => [{ key: "followAll", label: "editor.p25.follow_all", type: "bool" }],
+	fields: () => [
+		{ key: "followAll", label: "editor.p25.follow_all", type: "bool" },
+		{ key: "aes", label: "editor.p25.encryption", type: "bool", help: "editor.p25.trunk_key_help",
+			ciphers: [["aes", "p25"], ["des", "p25des"], ["adp", "p25adp"]] },
+	],
 	validate: (c, p, problem) => tgRange(c, problem),
 };

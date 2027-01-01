@@ -16,13 +16,13 @@
 // fields, raw}], secret (the module's fields, {raw} for a type without, null for none), flagsRaw, raw}.
 // m.modeSettings: {kind id: the module's fields}.
 
-import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea, KV_ADDR, KV_SIZE, KV_HDR, KEYS, getKey, keyValid, keyValue, RECORD_KEYS, getRecord, sameRecord, recordValid, recordValue } from "./kv.js?v=6bc116ec2c";
-import { BOOT_IMAGE_KEY, bootImageValid } from "./bootimage.js?v=319e4f860d";
-import { getName, putName } from "./fields.js?v=ef48ae02ae";
-import { redactDmrBasicKeys } from "./records.js?v=06530d204a";
-import { KINDS, kindRow, typeRow, radioRuns } from "./modes.js?v=c5b667b22f";
-import { u16, u32, put16, put32, sameBytes, sameValue, nameCheck } from "./modebytes.js?v=500f389405";
-import { nxdnKind, SCRAMBLER_KIND, SCRAMBLER_ALG, SCRAMBLER_SEED_MAX } from "./mode_nxdn.js?v=2245f16057";
+import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea, KV_ADDR, KV_SIZE, KV_HDR, KEYS, getKey, keyValid, keyValue, RECORD_KEYS, getRecord, sameRecord, recordValid, recordValue } from "./kv.js?v=c53c22b580";
+import { BOOT_IMAGE_KEY, bootImageValid } from "./bootimage.js?v=07cf76cb91";
+import { getName, putName } from "./fields.js?v=bf17be22b4";
+import { redactDmrBasicKeys } from "./records.js?v=35cfc1ecc9";
+import { KINDS, kindRow, typeRow, radioRuns } from "./modes.js?v=b5c0111e64";
+import { u16, u32, put16, put32, sameBytes, sameValue, nameCheck } from "./modebytes.js?v=7539207d32";
+import { nxdnKind, SCRAMBLER_KIND, SCRAMBLER_ALG, SCRAMBLER_SEED_MAX } from "./mode_nxdn.js?v=eb0ec94f1b";
 
 export const MODE_KEY = { system: 0x0100, entry: 0x0200, secret: 0x0300, tag: 0x0400, setting: 0x0A00 };
 export const MODE_LIMITS = { systems: 255, entries: 256, tags: 1024, name: 16 };
@@ -140,9 +140,10 @@ export function decodeModes(m, b) {
 		if (!tagLive(t, c)) continue;
 		const mod = kindRow(t.kind)?.module;
 		Object.assign(c, {
-			kind: t.kind, system: t.system === 0xFF ? null : find(m.systems, t.system + 1), tagTx: (t.flags & TAG.tx) !== 0,
+			kind: t.kind, system: t.system === 0xFF ? null : find(m.systems, t.system + 1), tagTx: !mod?.receiveOnly && (t.flags & TAG.tx) !== 0,
 			baseOwn: (t.flags & TAG.baseOwn) !== 0, fallback: null, params: mod ? mod.decode(t.params) : null, tagRaw: raw,
 		});
+		if (fineRx(c) && (t.flags & RX_5HZ)) c.txHz = c.rxHz += 5;
 		for (const [k, bit] of Object.entries(mod?.flags ?? {})) c[k] = (t.flags & bit) !== 0;
 	}
 	// fallbacks name channels: resolved once every channel has its kind
@@ -161,11 +162,17 @@ export function decodeModes(m, b) {
 	}
 }
 
+// dPMR and AUTO: the tag's own flag for 5 Hz more than the record's 10 Hz steps can say (dPMR446's centers, 446.003125 MHz)
+export const RX_5HZ = 0x10;
+const FINE_KINDS = [10, 11];
+export const fineRx = (c) => FINE_KINDS.includes(c.kind);
+
 // --- The record a channel of a kind keeps (2.3) ---
 
 // The base record's fields for channel c: the safe stand-in (DMR, receive only) unless the tag says the base stands
 // on its own; a kind without frequencies of its own takes its system's first control channel's
 export function standIn(m, c) {
+	if (kindRow(c.kind)?.module.receiveOnly) return { mode: "dmr", rxOnly: true, txHz: c.rxHz, tagTx: false, baseOwn: false };
 	if (!c.kind || c.baseOwn) return {};
 	const out = { mode: "dmr", rxOnly: true };
 	const mod = kindRow(c.kind)?.module;
@@ -360,7 +367,8 @@ export function modeEntries(m, entries, baseNames = () => new Map()) {
 		const mod = kindRow(c.kind)?.module;
 		let params = src ? src.params : new Uint8Array(0);
 		if (mod && !(src && sameValue(mod.decode(src.params), c.params))) params = mod.encode(c.params, src?.params ?? null);
-		let flags = (src ? src.flags & (0xF0 | TAG.reserved) : 0) | (c.tagTx ? TAG.tx : 0) | (c.baseOwn ? TAG.baseOwn : 0);
+		let flags = (src ? src.flags & (0xF0 | TAG.reserved) : 0) | (c.tagTx && !mod?.receiveOnly ? TAG.tx : 0) | (c.baseOwn ? TAG.baseOwn : 0);
+		if (fineRx(c)) flags = c.rxHz % 10 === 5 ? flags | RX_5HZ : flags & ~RX_5HZ;
 		for (const [k, bit] of Object.entries(mod?.flags ?? {})) flags = c[k] ? flags | bit : flags & ~bit;
 		const fb = fallbackOut(c.fallback, src?.fbChan, src?.fbCheck);
 		if (fb.chan) flags |= TAG.fallback;
@@ -493,6 +501,10 @@ export function validateModes(m, err, warn, { features = null, baseNames } = {})
 		if (mod.requiredKeyAlg && c.tagTx && !(m.keyring ?? []).some((k) =>
 			k.alg === mod.requiredKeyAlg && k.id === c.params?.keyId && validKeyHex(k.alg, k.key)))
 			warn("channels", c, "keyId", "nxdn_scrambler_key_missing");
+		if (mod.rxKeyOnly && c.params && (c.params.aes || c.params.des || c.params.adp)) {
+			const alg = c.params.adp ? 0xAA : c.params.des ? 0x81 : 0x84;
+			if (!p25Keys(m).some((k) => k.alg === alg && k.id === c.params.keyId)) warn("channels", c, "encryption", "p25_channel_key_missing");
+		}
 		mod.validate?.(c, c.params, { err: (f, code, p = {}) => err("channels", c, f, code, p), warn: (f, code, p = {}) => warn("channels", c, f, code, p) });
 	}
 	for (const k of KINDS) {

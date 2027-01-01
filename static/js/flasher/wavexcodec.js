@@ -9,7 +9,7 @@
 // found: the codec in the radio's stock firmware or a stock file, or an N2UGS Firmware slot (which stores the code as
 // the stock firmware has it). Anything else gives null, and nothing is written in its place.
 
-import { sha256 } from "./bytes.js?v=f8ce7ad275";
+import { sha256 } from "./bytes.js?v=b13dcbcbc9";
 
 const CODEC = { codeSha: "cd0820a18df0b53bf011907a02d5b649bfbccf030c3d0432f4e363077d67a2c0", tableRam: 0x18000EB0,
 	tablesSha: "10684c33e3cc8238376e455fd96b1c15a863a864420dbbaa4589803c4eb0b0e1",

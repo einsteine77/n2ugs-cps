@@ -5,12 +5,12 @@
 // field covers survive an edit. Addresses are image addresses (image.js). References between records (a channel's
 // contact, a zone's channels) are 1-based numbers here; model.js turns them into objects.
 
-import { EE, FL } from "./image.js?v=d97c37d829";
+import { EE, FL } from "./image.js?v=703fd88836";
 import {
 	getFreq, putFreq, getBcdId, putBcdId, getTone, putTone, getName, putName, getCoord, coordBytes, u16, put16,
-} from "./fields.js?v=ef48ae02ae";
-import { decodeArea, getKey, getValue, getRecord, KEYS, RECORD_KEYS } from "./kv.js?v=6bc116ec2c";
-import { BOOT_IMAGE_KEY, bootImageValid } from "./bootimage.js?v=319e4f860d";
+} from "./fields.js?v=bf17be22b4";
+import { decodeArea, getKey, getValue, getRecord, KEYS, RECORD_KEYS } from "./kv.js?v=c53c22b580";
+import { BOOT_IMAGE_KEY, bootImageValid } from "./bootimage.js?v=07cf76cb91";
 
 export const LIMITS = {
 	// N2UGS: rxListContacts is a whole list's, 32 a slot and up to 4 slots (rxchain.js)
@@ -100,6 +100,10 @@ export function blankChannel() {
 	return r;
 }
 
+// N2UGS: how an FM transmission with a CTCSS tone ends, byte 0x32 bits 7-6 (0 off, 1 180 degrees, 2 120 degrees, 3 55 Hz),
+// only with our mark in bits 5-0: what other programs left there is no tail, and stays (open-firmware-cps.md 7.3.3)
+const TAIL_MARK = 0x15;
+
 // A record, or null if its frequencies don't decode (an erased or broken record)
 export function decodeChannel(r, memory = false) {
 	const rxHz = getFreq(r, 0x10, true), txHz = getFreq(r, 0x14, true);	// GHz receive-only channels (7.3.3)
@@ -141,6 +145,7 @@ export function decodeChannel(r, memory = false) {
 		sfrA: r[0x25],
 		sfrB: r[0x2A] & ~0x40,
 		acceptBadCrc: (r[0x2A] & 0x30) === 0x20,
+		ctcssTail: (r[0x32] & 0x3F) === TAIL_MARK ? r[0x32] >> 6 : 0,
 		toneBurst: r[0x2A] !== 0xFF && (r[0x2A] & 0x40) !== 0,	// FM: SFR byte B bit 6, read without the SFR flag (7.3.3); 0xFF = not set
 	};
 }
@@ -193,6 +198,8 @@ export function encodeChannel(c, r, memory = false) {
 		r[0x1D] = ah; r[0x1C] = am; r[0x1A] = al;
 		r[0x24] = oh; r[0x1F] = om; r[0x1E] = ol;
 	}
+	if (c.ctcssTail > 0 && c.ctcssTail < 4) r[0x32] = (c.ctcssTail << 6) | TAIL_MARK;
+	else if ((r[0x32] & 0x3F) === TAIL_MARK) r[0x32] = 0;
 	r[0x25] = c.sfrA & 0xFF;
 	r[0x2A] = (c.sfrB & 0xBF) | (c.toneBurst ? 0x40 : 0);
 	// Retain the off pattern from an older writer unless the checkbox changed.

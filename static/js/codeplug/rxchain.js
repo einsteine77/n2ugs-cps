@@ -8,7 +8,7 @@
 // In the model a list is one entry, its first slot's number; l.cont keeps the continuation slots it had, so a list
 // that didn't change is written back byte for byte.
 
-import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=6bc116ec2c";
+import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js?v=c53c22b580";
 
 export const LIST_NEXT_KEY = 0x7E08;
 export const LIST_RECORD = 32;	// contacts in one slot

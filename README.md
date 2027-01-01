@@ -7,9 +7,10 @@ the **N2UGS firmware** it installs: P25 Phase I, P25 Phase II and DMR trunking, 
 signaling, receive-only listening up to 1120 MHz and an APRS street map on the radio. Everything runs in Chrome or Edge on Windows, macOS, Linux or ChromeOS, over the radio's USB programming
 cable, with nothing to install. Your radio's data, backups and files never leave your computer.
 
-**Latest firmware: N2UGS Firmware 2026.12.27-cp37-n2ugs** — **P25 Phase II (TDMA) trunking is here**: P25 Trunking
-channels now follow Phase II voice calls and control channels. Receive only and experimental: it has been tested with
-simulated signals, not yet on a live system. The site shows what changed in a *What's new* window after each release.
+**Latest firmware: N2UGS Firmware 2027.01.01-cp38-n2ugs** — more to listen to (TETRA, dPMR, Motorola Capacity Plus and
+Hytera XPT, receive only and experimental), much faster scanning, P25 caller names and keys, and a rebuilt RadioReference
+import. [How to use what's new](https://www.flashmydm32.com/guides/dm-32uv-cp38-new-features/). Most of it was tested with
+simulated signals, not on the air. The site shows what changed in a *What's new* window after each release.
 
 ![The N2UGS CPS home page](.github/screenshots/home-page.png)
 
@@ -22,7 +23,7 @@ firmware from your backup whenever you want.
 
 - Channels in FM, AM, DMR, P25, NXDN, D-STAR, M17 and YSF, each mode tagged in its own color
 - Zones, scan lists, personalities, talkgroups with folders, contacts, RX group lists, DTMF contacts and APRS
-- Trunked systems: P25 trunking and DMR Tier III / Connect Plus
+- Trunked systems: P25 trunking, DMR Tier III / Connect Plus, and Motorola Capacity Plus and Hytera XPT (listen only)
 - MDC-1200 ANI decode per channel, and MDC unit names (shared and per-zone lists, unit IDs in hex), kept in the DMR ID database
 - Fire tones: Quick Call II paging departments by dispatch, and the FM channels that listen for them
 - DTMF signaling: the radio's ANI (PTT ID), selective call, and stun, kill and revive codes; per FM channel, send the
@@ -30,7 +31,9 @@ firmware from your backup whenever you want.
 - Receive-only channels up to 1120 MHz (700, 800 and 900 MHz), made RX Only automatically
 - **APRS Map**: search for a place, choose a radius, build a street map from OpenStreetMap, preview it, and write it to
   the radio (only the blocks that changed). Maps save and open as `.n2map` files
-- An importer for RadioReference talkgroups and the RadioID.net DMR ID database
+- Import from RadioReference with your own Premium account: trunked systems with their sites and talkgroups, or a county's
+  frequencies. Sign-ins go through [a relay](server/rr-relay/README.md) that stores nothing. Also the RadioID.net DMR ID
+  database
 - The radio's keys, display styles (Standard, Tactical, Modern), night mode, audio, boot text and startup image
 - Open and save `.bin` codeplugs, CSV and qdmr YAML. There is a problems checker before you write.
 - Dark and light themes, in 12 languages with a flag menu in the header: English (default), Spanish, Brazilian
@@ -56,6 +59,13 @@ picture. It only reads the screen. Based on EasyDV's by OE4JHW.
 - A **SITE** marker in the status bar on trunked channels. It stays on when the radio is locked to the control
   channel and blinks while it is hunting.
 - The N2UGS start screen
+- **New in cp38:**
+  - **TETRA, dPMR and AUTO receive**, **Motorola Capacity Plus** and **Hytera XPT** systems, and Monitor Scan: receive only
+    and experimental. TETRA voice needs speech tables you download from ETSI
+  - **Much faster scanning**, with the zone and SCANNING on Home, and fire tones heard during a scan
+  - **P25**: caller names, patched talkgroups, ARC4 (ADP), and encrypted Phase I trunked calls with your own keys
+  - **FM**: CTCSS tail (180°, 120° or 55 Hz), a quiet end when a receive tone stops, and five-tone CCIR SelCall (experimental)
+  - A **Talkaround key**, **Digital RX level**, and a new top bar and satellite count on the WaveX Home
 - **New in cp37:**
   - **P25 Phase II (TDMA) trunking**, receive only and experimental. Same codeplug, and Home shows "P25 P2"
   - **Echo correction for P25 Phase I simulcast** systems, meant to make garbled calls clearer

@@ -9,7 +9,7 @@
 const TABLES = ["channels", "zones", "contacts", "rxLists", "dtmfContacts", "aprs", "systems", "fireTones", "mdcUnits", "idRanges", "wxRooms"];
 const LIMIT = 100;
 
-function snapshot(m) {
+export function snapshot(m) {
 	const objects = new Map();
 	const tables = {};
 	for (const t of TABLES) {
@@ -17,7 +17,7 @@ function snapshot(m) {
 		for (const r of tables[t]) objects.set(r, copy(r));
 	}
 	for (const v of m.vfo) if (v) objects.set(v, copy(v));
-	return { tables, objects, general: { ...m.general }, modeSettings: { ...m.modeSettings }, base: m.base, iddb: m.iddb,
+	return { tables, objects, general: { ...m.general }, dtmf: { ...m.dtmf }, selcall: { ...m.selcall }, modeSettings: { ...m.modeSettings }, base: m.base, iddb: m.iddb,
 		w2systems: (m.w2systems || []).map((s) => ({ ...s })),
 		// W2WFP: the talkgroup and contact folders (w2wfp.md 37)
 		folders: (m.folders || []).slice(), folderCopies: new Map((m.folders || []).map((f) => [f, { ...f }])),
@@ -31,13 +31,15 @@ function copy(r) {
 	return c;
 }
 
-function restore(m, s) {
+export function restore(m, s) {
 	for (const t of TABLES) m[t] = s.tables[t].slice();
 	for (const [obj, c] of s.objects) {
 		for (const k of Object.keys(obj)) if (!(k in c)) delete obj[k];
 		Object.assign(obj, copy(c));
 	}
 	m.general = { ...s.general };
+	m.dtmf = { ...s.dtmf };		// N2UGS: the radio-wide signaling records
+	m.selcall = { ...s.selcall };
 	m.modeSettings = { ...s.modeSettings };
 	m.base = s.base;
 	m.iddb = s.iddb;

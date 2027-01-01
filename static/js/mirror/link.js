@@ -5,8 +5,8 @@
 // (https://github.com/AlpineRadioWaves/EasyDV). Two ways, picked by what the radio answers: whole pictures through the
 // debug link's packed SCREENSHOT (docs/spec/debuglink.md 3.3), which every N2UGS Firmware has, or only the rows that
 // changed, where the firmware offers that. Read only: neither presses a key or changes anything on the radio.
-import { decodeBlock } from "../flasher/lz4.js?v=adaae324cc";
-import { concat, sleep, u16le, u32le } from "../flasher/bytes.js?v=f8ce7ad275";
+import { decodeBlock } from "../flasher/lz4.js?v=047bf2e6c1";
+import { concat, sleep, u16le, u32le } from "../flasher/bytes.js?v=b13dcbcbc9";
 
 const SHOT = 5, PACKED = 3, ROWS = 4, BAD_ARG = 2;
 const PAUSE = 320;	// between pictures: the radio holds its own redraws for 250 ms after one (debuglink.md 3.3)

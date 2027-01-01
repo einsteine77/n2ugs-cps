@@ -12,10 +12,10 @@
 // The signature alone never makes a codec usable: moving the codec needs that build's map (docs/spec/codec-placement.md),
 // so a build without one is reported as "has the codec, no recipe for this build", not taken.
 
-import { sha256, u32le, startsWith } from "./bytes.js?v=f8ce7ad275";
-import { unzip } from "./zip.js?v=b3470d0483";
-import * as stockfw from "./stockfw.js?v=31fc81619c";
-import * as c7 from "./c7000.js?v=db9962634e";
+import { sha256, u32le, startsWith } from "./bytes.js?v=b13dcbcbc9";
+import { unzip } from "./zip.js?v=1a8b14e683";
+import * as stockfw from "./stockfw.js?v=de02f2c4b3";
+import * as c7 from "./c7000.js?v=e97a0c5767";
 
 const MAX_DEPTH = 3;	// zips inside zips
 const MIN_SIZE = 64 * 1024;	// smaller than any firmware image or readout

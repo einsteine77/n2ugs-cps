@@ -6,9 +6,9 @@
 // (data/site.json reports.api; "n2ugs-reporting-off" in localStorage, or ?reporting=0 for one visit). Practice mode,
 // a copy opened from disk (the offline zip) and a site without the address send nothing.
 
-import { h, t, ROOT } from "../flasher/dom.js?v=404b7c358d";
-import { REPORTING } from "../report.js?v=4c767cea88";
-import { kindName } from "../codeplug/modes.js?v=c5b667b22f";
+import { h, t, ROOT } from "../flasher/dom.js?v=e2c534bcab";
+import { REPORTING } from "../report.js?v=f731d27c9a";
+import { kindName } from "../codeplug/modes.js?v=b5c0111e64";
 
 const OFF_KEY = "n2ugs-reporting-off";
 const off = () => { try { return localStorage.getItem(OFF_KEY) === "1"; } catch { return false; } };

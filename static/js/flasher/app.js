@@ -17,52 +17,53 @@
 // on its stock firmware (no hardware; for trying the flow), #sim=<board> for one that already runs N2UGS Firmware, #sim for the
 // first radio on stock firmware. The fake is built from the board's data.
 
-import { supportAfterSuccess } from "../support.js?v=441a5049a5";
-import { hex, sha256, toHex, fromHex, startsWith, sleep } from "./bytes.js?v=f8ce7ad275";
-import { unzip } from "./zip.js?v=b3470d0483";
-import * as stockfw from "./stockfw.js?v=31fc81619c";
-import { openVendorFile, describe as describeVendorFile, analysisCandidate, offerFile, logId, whyNot } from "./vendorfile.js?v=aed72e108b";
-import { pickProblem, errorProblem, vendorContext, supportedFiles, foldSupported, keepNote, nowFor, nowChoice, OFFER } from "./explain.js?v=e77fede948";
-import { confirmNoCodec } from "./nocodec.js?v=191e59646e";
-import { makePlan, KEEP, MERGE } from "./plan.js?v=c6d63ff1b9";
-import { radioPicture, holdKeys, hasNoScreen } from "./radiotop.js?v=02d4a17425";
-import { validRef, refShort, defaultRef, firmwareName, betaLink } from "./version.js?v=a4f08950fe";
-import { verify, segments, forDevBuild } from "./manifest.js?v=47434e4901";
-import { Dfu, DfuError, NormalModeError, WebUsbTransport, checkKey, usbSupported } from "./dfu.js?v=704793de91";
-import { Link, LinkError, CableError, SerialStream, N2UGS_USB, N2UGS_NET, probe, whyNoAnswer, noAnswerKey, serialSupported, serialApi, browserErrorKey, knownRadioPort, linkStats } from "./link.js?v=f4c1cf0b07";
-import { readRadio, makeBundle, openBundle, bundleFolder, notBundle, bundleName, describeFirmware, CODEPLUG_SPAN } from "./backup.js?v=ebfe1d7435";
-import { targets, planInternal, planStock, codeplugSectors, writeCodeplug, codeplugLayout } from "./restore.js?v=9b50685ebf";
-import { Selection } from "./select.js?v=d122f51b5f";
-import { codecPresent, decideCodec, DecisionError } from "./decide.js?v=224feeb144";
-import { tooBig } from "./buildfit.js?v=495da1aafd";
-import { suggestPack, packCode, startCode, startLanguages, startLanguage, setStartLanguage } from "./langsuggest.js?v=1f78e30aeb";
-import { readBootKey } from "./bootkey.js?v=a03ea200e8";
-import { codecSegments, loadCodec, readCodec, saveCodec } from "./codecsave.js?v=2b42b1c48d";
-import { FakeRadio, simulation, randomBytes, rng } from "./fake.js?v=affd357b6c";
-import { t, tOr, num, LANG, ROOT, HOME, h, download, filePicker, progressBar, stopBars, logBox, notice, button, spinner, panel, localTime, partNames, barsRunning, barStats } from "./dom.js?v=404b7c358d";
-import { stepHistory } from "./stephistory.js?v=af6ad9a00e";
-import * as c7ui from "./c7000ui.js?v=0c23e0d69b";
-import { variantWarning, variantVerdict } from "./iapui.js?v=af3426e644";
-import { groups as variantGroups } from "./variant.js?v=ad7ce194ab";
-import { FakeC7000, c7000Simulation, fakeC7000Options } from "./fakec7000.js?v=059fed863e";
-import { APP_ENTRY } from "./iap.js?v=7217392b64";
-import { slotBytes, locateCodec } from "./c7000.js?v=db9962634e";
-import { Stub, StubError } from "./stub.js?v=6604c1071e";
-import { F4Stub, f4Image, registerShort, withCodec } from "./f4stub.js?v=5884b3bf18";
-import { f4LoaderReader } from "./readers.js?v=6ce1dce3b7";
-import * as openfw from "./openfw.js?v=e619eaecf7";
-import { register, backendOf, bundleBackend, allBackends } from "./backends.js?v=daa922b628";
-import * as diag from "../diag.js?v=bd3cd564e7";
-import { initReporting, reportLine, reportingActive, errorNotice, reportButton, setAdapter, REPORTING } from "../report.js?v=4c767cea88";
-import * as adapter from "./adapter.js?v=777d82d51b";
-import * as crumbs from "./trail.js?v=0d8032f5a8";
-import { missingApi, kitPanel, kitLine } from "./manual.js?v=108974597f";
-import { showBetaNotice } from "./beta.js?v=404b8d3f14";
-import { DROP_OK, START_KEEP, currentBuild, planUpdate } from "./update.js?v=90e164f237";
-import { availableModules, customFirmwareRelease, isStandardPreset, localBuildCommand, moduleEnabled, moduleMissingDependency, moduleOmissions } from "./custommodes.js?v=eae1a4759c";
-import { readDfuInfo, choiceFor, hwoptAction, pendingHwopt, majorsFor, runsOriginal, BOOTLOADER } from "./origversion.js?v=be6b5458ec";
-import { readOriginal, deviceKind, spiSeconds, Guard } from "./origbackup.js?v=f44d8c5921";
-import { toSerial, CLICK_WAIT_MS } from "./netmode.js?v=5d423114fe";
+import { supportAfterSuccess } from "../support.js?v=10ba9525e4";
+import { hex, sha256, toHex, fromHex, startsWith, sleep } from "./bytes.js?v=b13dcbcbc9";
+import { unzip } from "./zip.js?v=1a8b14e683";
+import * as stockfw from "./stockfw.js?v=de02f2c4b3";
+import { openVendorFile, describe as describeVendorFile, analysisCandidate, offerFile, logId, whyNot } from "./vendorfile.js?v=8895d2a1d0";
+import { pickProblem, errorProblem, vendorContext, supportedFiles, foldSupported, keepNote, nowFor, nowChoice, OFFER } from "./explain.js?v=92b208abf6";
+import { confirmNoCodec } from "./nocodec.js?v=3ce6723e77";
+import { makePlan, KEEP, MERGE } from "./plan.js?v=60b41549c4";
+import { radioPicture, holdKeys, hasNoScreen } from "./radiotop.js?v=758986d3ea";
+import { validRef, refShort, defaultRef, firmwareName, betaLink } from "./version.js?v=7514186121";
+import { verify, segments, forDevBuild } from "./manifest.js?v=304e6dd353";
+import { Dfu, DfuError, NormalModeError, WebUsbTransport, checkKey, usbSupported } from "./dfu.js?v=6af8d2af3e";
+import { Link, LinkError, CableError, SerialStream, N2UGS_USB, N2UGS_NET, probe, whyNoAnswer, noAnswerKey, serialSupported, serialApi, browserErrorKey, knownRadioPort, linkStats } from "./link.js?v=133367856f";
+import { readRadio, makeBundle, openBundle, bundleFolder, notBundle, bundleName, describeFirmware, CODEPLUG_SPAN } from "./backup.js?v=e584bd0a0f";
+import { targets, planInternal, planStock, codeplugSectors, writeCodeplug, codeplugLayout } from "./restore.js?v=98f19ced4f";
+import { Selection } from "./select.js?v=814aad575e";
+import { codecPresent, decideCodec, DecisionError } from "./decide.js?v=d28c51b745";
+import { tooBig } from "./buildfit.js?v=1a03787aad";
+import { suggestPack, packCode, startCode, startLanguages, startLanguage, setStartLanguage } from "./langsuggest.js?v=dfcf554486";
+import { readBootKey } from "./bootkey.js?v=1768f3855c";
+import { codecSegments, loadCodec, readCodec, saveCodec } from "./codecsave.js?v=7540702572";
+import { FakeRadio, simulation, randomBytes, rng } from "./fake.js?v=676b30b451";
+import { ETSI_URL, tablesFrom, tablesRoom, withTables } from "./tetratables.js?v=0";
+import { t, tOr, num, LANG, ROOT, HOME, h, download, filePicker, progressBar, stopBars, logBox, notice, button, spinner, panel, localTime, partNames, barsRunning, barStats } from "./dom.js?v=e2c534bcab";
+import { stepHistory } from "./stephistory.js?v=f06bcf949c";
+import * as c7ui from "./c7000ui.js?v=e53c835251";
+import { variantWarning, variantVerdict } from "./iapui.js?v=8f2089a461";
+import { groups as variantGroups } from "./variant.js?v=aaf5930a92";
+import { FakeC7000, c7000Simulation, fakeC7000Options } from "./fakec7000.js?v=9d0c466eb2";
+import { APP_ENTRY } from "./iap.js?v=43e8367ee7";
+import { slotBytes, locateCodec } from "./c7000.js?v=e97a0c5767";
+import { Stub, StubError } from "./stub.js?v=7609cd097e";
+import { F4Stub, f4Image, registerShort, withCodec } from "./f4stub.js?v=4dff96c4d9";
+import { f4LoaderReader } from "./readers.js?v=d715cc75af";
+import * as openfw from "./openfw.js?v=9a00d371e7";
+import { register, backendOf, bundleBackend, allBackends } from "./backends.js?v=baeaadb17d";
+import * as diag from "../diag.js?v=0363cffb3c";
+import { initReporting, reportLine, reportingActive, errorNotice, reportButton, setAdapter, REPORTING } from "../report.js?v=f731d27c9a";
+import * as adapter from "./adapter.js?v=5cc5c51639";
+import * as crumbs from "./trail.js?v=f0d6b9e51c";
+import { missingApi, kitPanel, kitLine } from "./manual.js?v=2336c8416d";
+import { showBetaNotice } from "./beta.js?v=577af8a3f5";
+import { DROP_OK, START_KEEP, currentBuild, planUpdate } from "./update.js?v=68d25d0058";
+import { availableModules, customFirmwareRelease, isStandardPreset, localBuildCommand, moduleEnabled, moduleMissingDependency, moduleOmissions } from "./custommodes.js?v=8d01b5d2f8";
+import { readDfuInfo, choiceFor, hwoptAction, pendingHwopt, majorsFor, runsOriginal, BOOTLOADER } from "./origversion.js?v=dac060c353";
+import { readOriginal, deviceKind, spiSeconds, Guard } from "./origbackup.js?v=e4edab3501";
+import { toSerial, CLICK_WAIT_MS } from "./netmode.js?v=ebc3e0e00a";
 
 // ---------------------------------------------------------------------------------------------------------------
 // strings and DOM
@@ -1196,7 +1197,7 @@ function updateView() {
 				h("dt", {}, t("flash.update.radio")), h("dd", {}, S.radio.name),
 				h("dt", {}, t("flash.update.version")), h("dd", {}, t("flash.update.from_to", { from: firmwareName(p.version), to: updateVersion() }))),
 			firmwareSourcePicker(draw), ...(thirdParty() ? thirdPartyOptions(draw) : [firmwarePresetPicker(draw), custom ? customFirmwareOptions(draw) : null]),
-			backup, backupPanel, thirdParty() ? tpImage() : image, status));
+			backup, backupPanel, thirdParty() ? tpImage() : image, thirdParty() ? null : tetraPanel(draw), status));
 		const busy = building && !S.build.error;
 		const go = async () => {
 			if (thirdParty()) {
@@ -1205,9 +1206,11 @@ function updateView() {
 				return;
 			}
 			if (!S.firmware && custom && !selectedFirmwareRelease()) return;
+			const offered = tetraMissing();
 			if (S.editBuild) return next();
 			if (!S.firmware && S.sim) await ensureFirmware();
 			if (!S.firmware && !S.sim) await requestBuild(draw);
+			if (!offered && tetraMissing()) return draw();
 			if (S.firmware) next();
 		};
 		const tpBusy = thirdParty() && S.build?.selection === tpKey() && !S.build.error;
@@ -1415,6 +1418,37 @@ function ownFirmwareFields(redraw) {
 	];
 }
 
+// TETRA voice: an image with room for ETSI's speech tables (tetratables.js) offers to add them from the file the user
+// downloaded from ETSI. Kept for the next image picked on this visit, never stored or sent
+async function addTetraTables() {
+	if (S.tetraTables && S.firmware && tablesRoom(S.firmware.image)?.filled === false) {
+		S.firmware = await withTables(S.firmware, S.tetraTables);
+		S.c7want = null;
+	}
+}
+
+// An image whose tables are missing. Next loads a release and would go straight on: the page stays that once, so that the
+// offer is seen before the install
+const tetraMissing = () => !S.sim && !!S.firmware && tablesRoom(S.firmware.image)?.filled === false;
+
+function tetraPanel(redraw) {
+	const room = S.firmware && !S.sim ? tablesRoom(S.firmware.image) : null;
+	if (!room) return null;
+	if (room.filled) return notice(t("flash.tetra.ok"), "ok");
+	return h("div", { class: "notice info" },
+		h("p", {}, h("b", {}, t("flash.tetra.title"))), h("p", {}, t("flash.tetra.text")),
+		h("p", {}, h("a", { href: ETSI_URL, target: "_blank", rel: "noopener noreferrer" }, t("flash.tetra.link"))),
+		filePicker(t("flash.tetra.pick"), ".zip", async (f) => {
+			try {
+				S.tetraTables = await tablesFrom(f.data);
+				await addTetraTables();
+				redraw();
+			} catch (e) {
+				alert(t("flash.tetra.bad"));
+			}
+		}));
+}
+
 function customFirmwareOptions(redraw) {
 	const precompiled = selectedFirmwareRelease();
 	const busy = !!S.build && !S.build.error;
@@ -1459,8 +1493,10 @@ function buildView() {
 			return;
 		}
 		if (!S.firmware && S.firmwarePreset === "custom" && !selectedFirmwareRelease()) return;
+		const offered = tetraMissing();
 		if (!S.firmware && S.sim) await ensureFirmware();
 		if (!S.firmware && !S.sim) await requestBuild(draw);
+		if (!offered && tetraMissing()) return draw();
 		if (S.firmware) next();
 	};
 	const draw = () => {
@@ -1489,7 +1525,7 @@ function buildView() {
 				: notice(t("flash.build.no_image"), "bad"),
 			custom ? null : h("p", {}, t("flash.fw.lead")),
 			h("p", { class: "small muted" }, t("flash.fw.codec")),
-			image,
+			image, tetraPanel(draw),
 			custom ? null : h("details", { class: "small" }, h("summary", {}, t("flash.build.self_title")),
 				h("p", {}, t("flash.fw.self_text")), ownFirmwareFields(draw))));
 	};
@@ -1582,6 +1618,7 @@ async function requestBuild(redraw) {
 			throw new Error(`${rel.manifest} is not the manifest releases.json lists`);
 		await verify(m, img, fb(), S.board.id);
 		S.firmware = { manifest: m, image: img, source: t("flash.fw.source", { version: m.version }), origin: "release", variant: m.variant || "full" };
+		await addTetraTables();
 		S.build = null;
 	} catch (e) {
 		if (S.build?.selection === key) S.build.error = { text: t("flash.fw.unavailable", { error: errorText(e) }), rec: diag.currentError() };
@@ -1620,6 +1657,7 @@ async function loadOwnImage(f, redraw) {
 		const board = await verify(m, f.data, fb(), S.board.id);
 		if (request !== S.ownImageRequest) return;
 		S.firmware = { manifest: m, image: f.data, source: f.name, origin: "own", board };
+		await addTetraTables();
 	} catch (e) {
 		if (request !== S.ownImageRequest) return;
 		const text = errorText(e);
@@ -2735,7 +2773,7 @@ async function bringChannels(status, { finish }) {
 	const saved = S.backupDone ? S.backupParts?.find((x) => x.what === "spi-flash")?.data : null;
 	let m;
 	try {
-		m = await import("./migrate.js?v=1548f1a168");
+		m = await import("./migrate.js?v=d9954b55b9");
 	} catch (e) {
 		diag.error("flash/channels load", e);
 	}

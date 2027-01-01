@@ -5,7 +5,7 @@
 // layer (channelmodes.js). Bytes to fields and back, and the fields the pages show, as data. The destination call sign
 // is the channel's; the source, downlink and uplink call signs are the radio's own (the radio-wide record).
 
-import { u8, grow } from "./modebytes.js?v=500f389405";
+import { u8, grow } from "./modebytes.js?v=7539207d32";
 
 export const DGID_MAX = 127, TX_DGID_SET = 0x80, DT_MASK = 0x03, NARROW = 0x04;
 export const DT_VD1 = 0, DT_DATA_FR = 1, DT_VD2 = 2, DT_VW = 3;

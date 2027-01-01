@@ -13,6 +13,7 @@ export const MDC_ID_KEY = 0x7E04;
 const MARK = 0x80;
 const TYPE_MDC = 1;
 const TYPE_DTMF = 2;	// N2UGS DTMF PTT ID (dtmfsig.js): the radio's ANI; bytes 0x28-0x29 are flags, bit 0 selective call
+const TYPE_CCIR = 3;	// N2UGS five-tone SelCall (selcall.js); bytes 0x28-0x29 are flags, bit 0 muted until called
 const DTMF_SELCALL = 1;
 const OPT_PRE = 1, OPT_POST = 2, OPT_DECODE = 4;
 
@@ -21,6 +22,14 @@ export function decodeChannelMdc(m) {
 	for (const c of m.channels) {
 		if (c.mode !== "fm" || c.kind) continue;
 		const b = (c.dmrId >>> 16) & 0xFF;
+		c.sel5 = 0;
+		c.sel5Show = true;
+		if (c.dmrId && (b & MARK) && (b & 0x0F) === TYPE_CCIR) {
+			c.sel5 = c.dmrId & DTMF_SELCALL ? 2 : 1;
+			c.sel5Show = ((b >> 4) & OPT_DECODE) !== 0;
+			c.sel5Raw = c.dmrId;	// written back as read while nothing changes
+			c.dmrId = 0;
+		}
 		if (c.dmrId && (b & MARK) && (b & 0x0F) === TYPE_MDC) {
 			const opts = (b >> 4) & 7;
 			c.mdcTx = (opts & OPT_PRE ? 1 : 0) | (opts & OPT_POST ? 2 : 0);
@@ -53,6 +62,11 @@ export function decodeChannelMdc(m) {
 export function mdcDmrId(c) {
 	if (c.mode !== "fm" || c.kind || c.mdcTx === undefined) return c.dmrId;
 	const opts = (c.mdcTx & 1 ? OPT_PRE : 0) | (c.mdcTx & 2 ? OPT_POST : 0) | (c.mdcDecode ? OPT_DECODE : 0);
+	if (!opts && c.sel5) {
+		const raw = c.sel5Raw ?? 0;
+		const b = MARK | (((raw >>> 20) & (OPT_PRE | OPT_POST)) << 4) | (c.sel5Show ? OPT_DECODE << 4 : 0) | TYPE_CCIR;
+		return (((b << 16) | (raw & 0xFFFE) | (c.sel5 === 2 ? DTMF_SELCALL : 0)) >>> 0);
+	}
 	if (!opts) {
 		// N2UGS: a DTMF signaling ID (one type a channel: MDC wins, validation says so)
 		const dopts = (c.dtmfTx & 1 ? OPT_PRE : 0) | (c.dtmfTx & 2 ? OPT_POST : 0) | (c.dtmfDecode ? OPT_DECODE : 0);

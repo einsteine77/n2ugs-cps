@@ -4,19 +4,19 @@
 // membership editor for zones and RX group lists. Setters parse what was typed and return an error text, or
 // nothing when the value was taken.
 
-import { unitHex } from "../codeplug/mdcunits.js?v=13da41c0b6";
-import { mdcHex, parseMdcId } from "../codeplug/mdctx.js?v=e0ce75c173";
-import { FIRE_NAME, FIRE_HZ_MIN, FIRE_HZ_MAX, FIRE_S_MAX, FIRE_PER_CHANNEL, fireDtmfOk, FIRE_DTMF_MIN, FIRE_DTMF_MAX } from "../codeplug/firetones.js?v=153ec702c7";
-import { ID_RANGE_NAME, ID_MAX, idRangeSize } from "../codeplug/idranges.js?v=6ed59caae6";
-import { WX_ROOM_NAME, WX_ID_MAX } from "../codeplug/wxrooms.js?v=9b094b5509";
-import { h, button } from "../flasher/dom.js?v=404b7c358d";
-import { parseFreq, parseTone, mhz, CHANNEL_MAX_HZ } from "../codeplug/fields.js?v=ef48ae02ae";
-import { LIMITS, POWER_NAMES, DMR_PRIV, FM_SQUELCH_OPEN } from "../codeplug/records.js?v=06530d204a";
-import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=82055078ae";
-import { keyValid } from "../codeplug/kv.js?v=6bc116ec2c";
-import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js?v=c5b667b22f";
-import { KEY_ALGS, keyAlg, p25Keys, validKeyHex, setKind } from "../codeplug/channelmodes.js?v=2bb96c1abe";
-import { specField } from "./modefields.js?v=509631815d";
+import { unitHex } from "../codeplug/mdcunits.js?v=2f7643dc8e";
+import { mdcHex, parseMdcId } from "../codeplug/mdctx.js?v=0279d31f35";
+import { FIRE_NAME, FIRE_HZ_MIN, FIRE_HZ_MAX, FIRE_S_MAX, FIRE_PER_CHANNEL, fireDtmfOk, FIRE_DTMF_MIN, FIRE_DTMF_MAX } from "../codeplug/firetones.js?v=868c54c298";
+import { ID_RANGE_NAME, ID_MAX, idRangeSize } from "../codeplug/idranges.js?v=f9fbec4b54";
+import { WX_ROOM_NAME, WX_ID_MAX } from "../codeplug/wxrooms.js?v=a6464a9815";
+import { h, button } from "../flasher/dom.js?v=e2c534bcab";
+import { parseFreq, parseTone, mhz, CHANNEL_MAX_HZ } from "../codeplug/fields.js?v=bf17be22b4";
+import { LIMITS, POWER_NAMES, DMR_PRIV, FM_SQUELCH_OPEN } from "../codeplug/records.js?v=35cfc1ecc9";
+import { refNumber, listenBand, applyLowFm } from "../codeplug/model.js?v=8e54b41c33";
+import { keyValid } from "../codeplug/kv.js?v=c53c22b580";
+import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js?v=b5c0111e64";
+import { KEY_ALGS, keyAlg, p25Keys, validKeyHex, setKind } from "../codeplug/channelmodes.js?v=f2a90a5c1f";
+import { specField } from "./modefields.js?v=d0798eeb21";
 
 // --- Parsers shared by the columns and the forms ---
 
@@ -108,10 +108,14 @@ const recordField = (r, key) => !r.kind || !!kindMod(r)?.recordFields?.includes(
 // Frequencies of its own: a trunked kind's are its system's
 const ownFreqs = (r) => !r.kind || kindMod(r)?.ownFreqs !== false;
 // Receive only: for a channel of a kind, its tag's transmit allowed turned round (the record is receive only)
-const rxOnlyGet = (r) => isLowFm(r) || (r.kind ? !r.tagTx : r.rxOnly);
+// A channel whose own key makes it receive only (a P25 trunked one)
+const keyedRxOnly = (r) => !!(r.kind && kindRow(r.kind)?.module.rxKeyOnly && (r.params?.aes || r.params?.des || r.params?.adp));
+// A kind that only receives (dPMR, AUTO, TETRA): TX follows RX, and nothing makes it transmit
+const receiveOnly = (r) => !!kindMod(r)?.receiveOnly;
+const rxOnlyGet = (r) => receiveOnly(r) || isLowFm(r) || keyedRxOnly(r) || (r.kind ? !r.tagTx : r.rxOnly);
 const rxOnlySet = (r, v) => {
 	// Column setters return an error string or nothing, never the assigned Boolean: Bulk Edit treats truthy as an error.
-	if (r.kind) r.tagTx = !v;
+	if (r.kind) r.tagTx = !v && !receiveOnly(r);
 	else r.rxOnly = !!v;
 };
 
@@ -172,10 +176,29 @@ export function bulkColumns(table, m, t, { rows = [], ...opts } = {}) {
 	const out = columns(table, m, t, opts).filter((c) => c.readOnly !== true && c.key !== "name" && c.key !== "number");
 	if (table !== "channels" || rows.length === 0) return out;
 	const first = rows[0];
+	const same = rows.every((r) => first.kind ? r.kind === first.kind : !r.kind && r.mode === "dmr");
+	// The whole Encryption menu of P25 channels, conventional or trunked
+	const ciphers = first.kind && same ? kindRow(first.kind)?.module.fields?.().find((f) => f.ciphers) : null;
+	if (ciphers) {
+		const menu = cipherMenu(m, t, ciphers, opts.features ?? null);
+		out.push({ key: "bulkEncryption", label: t(ciphers.label), type: "select", options: menu.options, currentBulk: menu.get, set: (r, v) => { menu.set(r, v); } });
+	}
 	const token = first.kind ? kindRow(first.kind)?.token.toLowerCase() : first.mode;
 	const alg = ["dmr", "p25", "nxdn"].includes(token) ? KEY_ALGS.find((a) => a.token === token) : undefined;
-	if (!alg || !rows.every((r) => first.kind ? r.kind === first.kind : !r.kind && r.mode === "dmr")) return out;
+	if (!alg || !same) return out;
 	const dmr = !first.kind;
+	if (dmr) out.push({
+		key: "bulkDmrPrivacy", label: t("editor.col.dmr_privacy"), type: "select",
+		currentBulk: (r) => `${dmrPrivacy(r)}:${dmrKeyId(r) ?? 0}`,
+		options: () => dmrPrivacyChoices(t).flatMap(([kind, label]) => (kind === DMR_PRIV.default || kind === DMR_PRIV.off ? [[`${kind}:0`, label]] :
+			dmrKeyOptions(m, t, kind, null).slice(1).map(([id, text]) => [`${kind}:${id}`, `${label} · ${text}`]))),
+		set: (r, v) => {
+			const [kind, id] = v.split(":").map(Number);
+			r.dmrPrivacy = kind;
+			r.dmrPrivacyKey = id;
+			delete r.dmrAesKid;
+		},
+	});
 	const choices = dmr ? [alg, KEY_ALGS.find((a) => a.token === "dmr128")] : [alg];
 	for (const a of choices) {
 		const is128 = a.token === "dmr128";
@@ -236,8 +259,8 @@ export function columns(table, m, t, { features = null } = {}) {
 				return err;
 			}, { format: mhz, numeric: true })),
 			col("txHz", "editor.col.tx", "text", (r, k, v) => {
-				if (!isLowFm(r)) return freq(t, CHANNEL_MAX_HZ)(r, k, v);
-			}, { format: mhz, numeric: true, readOnly: (r) => !ownFreqs(r) || isLowFm(r) }),
+				if (!isLowFm(r) && !receiveOnly(r)) return freq(t, CHANNEL_MAX_HZ)(r, k, v);
+			}, { format: mhz, numeric: true, readOnly: (r) => !ownFreqs(r) || isLowFm(r) || receiveOnly(r) }),
 			col("power", "editor.col.power", "select", pick, { options: () => powerOptions(t) }),
 			only("fm", col("bw", "editor.col.bw", "select", pick, { options: () => [[12.5, "12.5"], [25, "25"]] })),
 			only("fm", col("rxTone", "editor.col.rx_tone", "text", tone(t), { format: (v) => toneText(v, t), editValue: (v) => v })),
@@ -247,8 +270,8 @@ export function columns(table, m, t, { features = null } = {}) {
 			only("dmr", col("contact", "editor.col.contact", "select", pick, { options: () => refOptions(m.contacts, t), format: (v) => refLabel(v, t), sortValue: (r) => refLabel(r.contact, t) })),
 			only("dmr", col("rxList", "editor.col.rx_list", "select", pick, { options: () => refOptions(m.rxLists, t), format: (v) => refLabel(v, t), sortValue: (r) => refLabel(r.rxList, t) })),
 			{
-				...col("rxOnly", "editor.col.rx_only", "bool", bool), get: rxOnlyGet, readOnly: isLowFm,
-				set: (r, v) => { if (!isLowFm(r)) rxOnlySet(r, v); },
+				...col("rxOnly", "editor.col.rx_only", "bool", bool), get: rxOnlyGet, readOnly: (r) => isLowFm(r) || keyedRxOnly(r) || receiveOnly(r),
+				set: (r, v) => { if (!isLowFm(r) && !keyedRxOnly(r)) rxOnlySet(r, v); },
 			},
 			col("zoneSkip", "editor.col.zone_skip", "bool", bool),
 			// N2UGS: send the MDC-1200 PTT ID (the channel's own ID or the radio's, in the channel dialog)
@@ -257,6 +280,8 @@ export function columns(table, m, t, { features = null } = {}) {
 			// N2UGS: DTMF PTT ID (the radio's ANI)
 			only("fm", col("dtmfTx", "editor.col.dtmf", "select", pick, { options: () => [[0, t("editor.general.off")],
 				[1, t("editor.mdc.short1")], [2, t("editor.mdc.short2")], [3, t("editor.mdc.short3")]] })),
+			// N2UGS: five-tone SelCall
+			only("fm", col("sel5", "editor.col.sel5", "select", pick, { options: () => [0, 1, 2].map((n) => [n, t(`editor.selcall.mode${n}`)]) })),
 			...((m.fireTones || []).length ? [{
 				key: "fire", label: t("editor.col.fire"), type: "text", readOnly: true,
 				get: (r) => {
@@ -457,11 +482,53 @@ export function systemOptions(m, t, type, current) {
 // The installed IDs are selectable without rendering key material. Keep an existing
 // reference where the image was deliberately exported without keys.
 function aesOptions(m, t, alg, current, fallback) {
-	const format = (id) => alg.hex ? id.toString(16).toUpperCase().padStart(4, "0") : String(id);
+	const format = (id) => alg.hex ? `${id} (0x${id.toString(16).toUpperCase().padStart(4, "0")})` : String(id);
 	const ids = new Set((m.keyring ?? []).filter((k) => k.alg === alg.alg && validKeyHex(k.alg, k.key) &&
 		Number.isInteger(k.id) && k.id >= (alg.idMin ?? 0) && k.id <= alg.idMax).map((k) => k.id));
 	if (current != null) ids.add(current);
 	return [[null, t(fallback)], ...[...ids].sort((a, b) => a - b).map((id) => [id, format(id)])];
+}
+
+const dmrPrivacy = (r) => r.dmrPrivacy ?? (r.dmrAesKid ? DMR_PRIV.aes : DMR_PRIV.default);
+const dmrKeyId = (r) => (r.dmrPrivacyKey ?? r.dmrAesKid) || null;
+// Each privacy by the name its key has under Traffic keys
+const dmrPrivacyChoices = (t) => [
+	[DMR_PRIV.default, t("editor.tot.default")], [DMR_PRIV.off, t("editor.alias.off")],
+	[DMR_PRIV.basic, "Motorola Basic Privacy"], [DMR_PRIV.enhanced, t("editor.keys.alg.arc4")],
+	[DMR_PRIV.aes, "AES-256"], [DMR_PRIV.aes128, "AES-128"],
+];
+function dmrKeyOptions(m, t, kind, current) {
+	if (kind === DMR_PRIV.basic) return [[null, t("editor.none")], ...Array.from({ length: 255 }, (_, n) => [n + 1, String(n + 1)])];
+	const token = kind === DMR_PRIV.enhanced ? "arc4" : kind === DMR_PRIV.aes128 ? "dmr128" : "dmr";
+	return aesOptions(m, t, KEY_ALGS.find((a) => a.token === token), current, "editor.none");
+}
+
+// The Encryption menu of a mode with several ciphers (spec.ciphers): off, or a key by its type and ID, as "flag:id". On a
+// trunked channel whose system plays with every key, no key of its own means those
+function cipherMenu(m, t, spec, features) {
+	const have = Array.isArray(features) ? features : String(features ?? "").split(",");
+	const ciphers = spec.ciphers.map(([flag, token]) => ({ flag, alg: KEY_ALGS.find((a) => a.token === token) }));
+	return {
+		options: (r) => [
+			[null, t(r.system?.fields?.playEnc ? "editor.p25.trunk_key_system" : "editor.alias.off")],
+			...ciphers.flatMap(({ flag, alg }) => {
+				const current = r.params?.[flag] ? r.params.keyId : null;
+				if (alg.feature && features != null && !have.includes(alg.feature) && current == null) return [];
+				return aesOptions(m, t, alg, current, "editor.alias.off").slice(1)
+					.map(([id, text]) => [`${flag}:${id}`, `${text} · ${t(`editor.keys.alg.${alg.token}`)}`]);
+			}),
+		],
+		get: (r) => {
+			const active = ciphers.find(({ flag }) => r.params?.[flag]);
+			return active ? `${active.flag}:${r.params.keyId}` : null;
+		},
+		set: (r, v) => {
+			const [selected, id] = (v ?? "").split(":");
+			r.params = { ...r.params, keyId: id == null ? 0 : Number(id) };
+			for (const { flag } of ciphers) r.params[flag] = flag === selected;
+			if (keyedRxOnly(r)) r.tagTx = false;
+		},
+	};
 }
 
 // N2UGS: the P25 keys a trunked system can use, by type and ID, or where to add one
@@ -499,9 +566,6 @@ export function channelForm(m, t, { features = null, record = null } = {}) {
 			kindFields.push({ ...sel(`k${k.id}.fallback`, "editor.modes.fallback", (r) => fallbackOptions(m, t, r.fallback, r)), get: (r) => r.fallback, set: (r, v) => on(r) && (r.fallback = v), show: (r) => on(r) && !r.noFallback });
 		}
 		const alg = KEY_ALGS.find((a) => a.token.toUpperCase() === k.token);
-		// N2UGS: a P25 trunked channel has no key of its own: where its system's setting is, and what it says
-		if (k.id === 3) kindFields.push({ type: "note", key: `k${k.id}.keys`, show: on, text: (value, w) => (on(w) && w.system?.fields ?
-			t(`editor.p25.channel_keys_${w.system.fields.playEnc ? "on" : "off"}`, { name: w.system.name, setting: t("editor.p25.play_enc") }) : "") });
 		for (const spec of mod.fields()) {
 			if (alg && spec.key === "keyId") {
 				if (mod.requiredKeyAlg) {
@@ -515,29 +579,15 @@ export function channelForm(m, t, { features = null, record = null } = {}) {
 				continue;
 			}
 			if (spec.ciphers) {
-				const have = Array.isArray(features) ? features : String(features ?? "").split(",");
-				const ciphers = spec.ciphers.map(([flag, token]) => ({ flag, alg: KEY_ALGS.find((a) => a.token === token) }));
-				const get = (r) => {
-					const active = on(r) && ciphers.find(({ flag }) => r.params?.[flag]);
-					return active ? `${active.flag}:${r.params.keyId}` : null;
-				};
-				kindFields.push(sel(`k${k.id}.encryption`, spec.label, (r) => [
-					[null, t("editor.alias.off")],
-					...ciphers.flatMap(({ flag, alg }) => {
-						const current = r.params?.[flag] ? r.params.keyId : null;
-						if (alg.feature && features != null && !have.includes(alg.feature) && current == null) return [];
-						return aesOptions(m, t, alg, current, "editor.alias.off").slice(1)
-							.map(([id, text]) => [`${flag}:${id}`, `${t(`editor.keys.alg.${alg.token}`)} · ${text}`]);
-					}),
-				], {
-					show: on, get, help: t(spec.help),
-					set: (r, v) => {
-						if (!on(r)) return;
-						const [selected, id] = (v ?? "").split(":");
-						r.params = { ...r.params, keyId: id == null ? 0 : Number(id) };
-						for (const { flag } of ciphers) r.params[flag] = flag === selected;
-					},
+				const menu = cipherMenu(m, t, spec, features);
+				kindFields.push(sel(`k${k.id}.encryption`, spec.label, menu.options, {
+					show: on, help: t(spec.help), optionsKey: (r) => !!(on(r) && r.system?.fields?.playEnc),
+					get: (r) => on(r) ? menu.get(r) : null,
+					set: (r, v) => { if (on(r)) menu.set(r, v); },
 				}));
+				// N2UGS: a P25 trunked channel with no key of its own: what its system plays, or how to use several keys
+				if (k.id === 3) kindFields.push({ type: "note", key: `k${k.id}.keys`, show: on, text: (value, w) => (on(w) && w.system?.fields && !keyedRxOnly(w) ?
+					t(`editor.p25.channel_keys_${w.system.fields.playEnc ? "on" : "off"}`, { name: w.system.name, setting: t("editor.p25.play_enc") }) : "") });
 			} else if (alg && spec.key === "aes") {
 				const get = (r) => on(r) && r.params?.aes ? r.params.keyId : null;
 				kindFields.push(sel(`k${k.id}.aes`, `editor.keys.alg.${alg.token}`,
@@ -550,23 +600,19 @@ export function channelForm(m, t, { features = null, record = null } = {}) {
 			}
 		}
 	}
-	const dmrAlg = KEY_ALGS.find((a) => a.token === "dmr");
-	const dmr128Alg = KEY_ALGS.find((a) => a.token === "dmr128");
-	const arc4Alg = KEY_ALGS.find((a) => a.token === "arc4");
-	const privacy = (r) => r.dmrPrivacy ?? (r.dmrAesKid ? DMR_PRIV.aes : DMR_PRIV.default);
 	const plainDmr = (r) => r.mode === "dmr" && !r.kind;
-	const keyId = (r) => (r.dmrPrivacyKey ?? r.dmrAesKid) || null;
 	return [
 		{ group: t("editor.form.basic") },
 		txt("name", "editor.col.name", name(LIMITS.name)(t)),
 		sel("mode", "editor.col.mode", mode.options, {
 			get: mode.get, set: mode.set, show: (r, value) => !typingLowFm(r, value),
 		}),
-		{ type: "note", key: "kindNote", text: (value, w) => (w?.kind && !ownFreqs(w) ? t("editor.modes.freqs_system") : "") },
+		{ type: "note", key: "kindNote", text: (value, w) => (!w?.kind ? "" : !ownFreqs(w) ? t("editor.modes.freqs_system") :
+			w.kind === 11 ? t("editor.modes.note_auto") : w.kind === 12 || w.kind === 13 ? t("editor.modes.note_tetra") : "") },
 		sel("power", "editor.col.power", () => powerOptions(t)),
 		// in a receive-only band TX follows RX, locked (rxFreq)
 		{ type: "pair", key: "freqs", show: ownFreqs, disabled: (w, value) => listening(value),
-			fields: [txt("rxHz", "editor.col.rx", rxFreq(m, t), mhz), { ...txt("txHz", "editor.col.tx", freq(t, CHANNEL_MAX_HZ), mhz), disabled: (w, value) => listening(value), follows: "rxHz" }], buttons: [
+			fields: [txt("rxHz", "editor.col.rx", rxFreq(m, t), mhz), { ...txt("txHz", "editor.col.tx", freq(t, CHANNEL_MAX_HZ), mhz), disabled: (w, value) => receiveOnly(w) || listening(value), follows: "rxHz" }], buttons: [
 			["→", t("editor.freq.rx_to_tx"), ([rx]) => [rx, rx]],
 			["⇄", t("editor.freq.swap"), ([rx, tx]) => [tx, rx]],
 			["←", t("editor.freq.tx_to_rx"), ([, tx]) => [tx, tx]],
@@ -577,13 +623,19 @@ export function channelForm(m, t, { features = null, record = null } = {}) {
 		} },
 		txt("tot", "editor.col.tot", tot(t), (v) => (v ? String(v) : t("editor.tot.default"))),
 		// a receive-only band makes the channel RX only on save (rxFreq): the box shows it as the RX frequency is typed
-		{ ...chk("rxOnly", "editor.col.rx_only"), implied: listening, get: rxOnlyGet, set: rxOnlySet },
+		// so does a trunked channel's own key, as it is picked
+		{ ...chk("rxOnly", "editor.col.rx_only"), implied: (value, w) => receiveOnly(w) || listening(value) || (w.kind === 3 && Number(value("k3.encryption")) > 0), get: rxOnlyGet, set: rxOnlySet },
 		{ group: t("editor.form.mode_params"), show: (r, value) => !!r.kind && !typingLowFm(r, value) },
 		...kindFields.map((f) => ({ ...f, show: (r, value) => !typingLowFm(r, value) && f.show(r) })),
 		fm({ group: t("editor.form.analog") }),
 		fm(sel("bw", "editor.col.bw", () => [[12.5, "12.5 kHz"], [25, "25 kHz"]])),
 		fm(txt("rxTone", "editor.col.rx_tone", tone(t), (v) => v)),
 		fm(txt("txTone", "editor.col.tx_tone", tone(t), (v) => v)),
+		// N2UGS: how a transmission with a CTCSS tone ends; a DCS channel sends its turn-off code by itself
+		{ ...sel("ctcssTail", "editor.col.ctcss_tail", () => [[0, t("editor.general.off")], [1, t("editor.ctcss_tail.180")],
+			[2, t("editor.ctcss_tail.120")], [3, t("editor.ctcss_tail.55")]]), get: (r) => r.ctcssTail || 0,
+			show: (r, value) => r.mode === "fm" && !r.kind && !r.rxOnly && /^\d/.test(value ? value("txTone") ?? "" : r.txTone || ""),
+			help: t("editor.ctcss_tail.help") },
 		fm(sel("squelch", "editor.col.squelch", () => [[null, t("editor.squelch.default")],
 			...[...Array(10).keys()].map((level) => [level, String(level)])], {
 			get: fmSquelchLevel,
@@ -613,6 +665,11 @@ export function channelForm(m, t, { features = null, record = null } = {}) {
 			help: m.dtmf?.ani ? t("editor.dtmf.tx_help", { ani: m.dtmf.ani }) : t("editor.dtmf.tx_help_none") }),
 		fm({ ...chk("dtmfDecode", "editor.col.dtmf_decode"), help: t("editor.dtmf.decode_help") }),
 		fm({ ...chk("dtmfSelcall", "editor.col.dtmf_selcall"), help: t("editor.dtmf.selcall_help") }),
+		// N2UGS: five-tone SelCall (CCIR); the radio's own ID is on the Radio tab
+		fm({ group: t("editor.form.selcall") }),
+		fm({ ...sel("sel5", "editor.col.sel5", () => [0, 1, 2].map((n) => [n, t(`editor.selcall.mode${n}`)])), get: (r) => r.sel5 ?? 0,
+			help: m.selcall?.id ? t("editor.selcall.help", { id: m.selcall.id }) : t("editor.selcall.help_none") }),
+		{ ...chk("sel5Show", "editor.col.sel5_show"), show: (r) => r.mode === "fm" && !r.kind && !!r.sel5, help: t("editor.selcall.show_help") },
 		// N2UGS: the fire tone departments this channel listens for, picked by dispatch (up to 32)
 		// and its speaker's mode, which stays while it is set and no department is left, to turn it off
 		...((m.fireTones || []).length || record?.fireMute ? [
@@ -629,27 +686,19 @@ export function channelForm(m, t, { features = null, record = null } = {}) {
 		{ ...chk("acceptBadCrc", "editor.col.accept_bad_crc"), show: (r) => r.kind === 1, help: t("editor.col.accept_bad_crc_help") },
 		dmr(txt("dmrId", "editor.col.channel_id", dmrId(t), (v) => (v ? String(v) : ""))),
 		dmr(chk("dmo", "editor.col.dmo")),
-		sel("dmrPrivacy", "editor.col.dmr_privacy", () => [
-			[DMR_PRIV.default, t("editor.tot.default")], [DMR_PRIV.off, t("editor.none")],
-			[DMR_PRIV.basic, "Motorola Basic Privacy"], [DMR_PRIV.enhanced, "Motorola Enhanced Privacy"],
-			[DMR_PRIV.aes, "AES-256"], [DMR_PRIV.aes128, "AES-128"],
-		], {
-			show: plainDmr, get: privacy,
+		sel("dmrPrivacy", "editor.col.dmr_privacy", () => dmrPrivacyChoices(t), {
+			show: plainDmr, get: dmrPrivacy, help: t("editor.dmr.privacy_help"),
 			set: (r, kind) => {
-				if (!plainDmr(r) || privacy(r) === kind) return;
+				if (!plainDmr(r) || dmrPrivacy(r) === kind) return;
 				r.dmrPrivacy = kind;
 				r.dmrPrivacyKey = 0;
 				delete r.dmrAesKid;
 			},
 		}),
-		sel("dmrPrivacyKey", "editor.keys.id", (r) =>
-			privacy(r) === DMR_PRIV.basic
-				? [[null, t("editor.none")], ...Array.from({ length: 255 }, (_, n) => [n + 1, String(n + 1)])]
-				: aesOptions(m, t, privacy(r) === DMR_PRIV.enhanced ? arc4Alg :
-					privacy(r) === DMR_PRIV.aes128 ? dmr128Alg : dmrAlg, keyId(r), "editor.none"), {
-			show: (r) => plainDmr(r) && privacy(r) !== DMR_PRIV.default && privacy(r) !== DMR_PRIV.off,
-			optionsKey: privacy,
-			get: keyId,
+		sel("dmrPrivacyKey", "editor.keys.id", (r) => dmrKeyOptions(m, t, dmrPrivacy(r), dmrKeyId(r)), {
+			show: (r) => plainDmr(r) && dmrPrivacy(r) !== DMR_PRIV.default && dmrPrivacy(r) !== DMR_PRIV.off,
+			optionsKey: dmrPrivacy,
+			get: dmrKeyId,
 			set: (r, id) => { if (plainDmr(r)) r.dmrPrivacyKey = id ?? 0; },
 		}),
 		// (the dialog writes its hidden lists too: this one leaves a P25 channel's bits to the box below)
@@ -889,7 +938,7 @@ export function formDialog(title, fields, record, t, onSave, opts = {}) {
 			if (f.implied) {
 				// held only while implied: a frequency typed digit by digit passes through other bands (444.1 is 44 on the way),
 				// so what the user had comes back after it
-				const on = f.implied(value);
+				const on = f.implied(value, work);
 				if (on && !input.disabled) input._own = input.checked;
 				if (on) input.checked = true;
 				else if (input.disabled) input.checked = input._own;

@@ -8,25 +8,33 @@
 // mode is offered for a new channel only when the radio reports it or the codeplug already holds it; with none, every
 // mode is offered (validation warns once a radio that lacks one connects).
 
-import { t3Kind, t3System } from "./mode_t3.js?v=e1106021ce";
-import { p25Kind, p25TrunkKind, p25System } from "./mode_p25.js?v=f8299ef55a";
-import { nxdnKind, nxdnScramblerKind } from "./mode_nxdn.js?v=2245f16057";
-import { amKind } from "./mode_am.js?v=5b91b69d99";
-import { ysfKind } from "./mode_ysf.js?v=b3ed43e8e6";
+import { t3Kind, t3System } from "./mode_t3.js?v=5b85769a53";
+import { p25Kind, p25TrunkKind, p25System } from "./mode_p25.js?v=f3cc8473fb";
+import { nxdnKind, nxdnScramblerKind } from "./mode_nxdn.js?v=eb0ec94f1b";
+import { amKind } from "./mode_am.js?v=eeb3176d91";
+import { ysfKind } from "./mode_ysf.js?v=a74e973ca4";
 
-import { m17Kind } from "./mode_m17.js?v=e24aa97f34";
-import { dstarKind } from "./mode_dstar.js?v=f7a0ca30b8";
+import { m17Kind } from "./mode_m17.js?v=4c373ed3b6";
+import { dstarKind } from "./mode_dstar.js?v=067639ffbf";
+
+// The receive-only kinds without parameters: dPMR, AUTO (the radio finds the digital mode by itself) and TETRA. A tag on a
+// DMR stand-in record, as AM's, that never transmits
+const rxKind = (id, token, short, feature) => ({ id, token, short, feature, module: { ...amKind, id, feature, receiveOnly: true } });
 
 // id, the C token, the short name the radio shows, the feature that runs it, its module
 export const KINDS = [
+	rxKind(11, "AUTO", "AUTO", "AUTO_DIGITAL"),
 	{ id: 1, token: "DMR_TRUNK", short: "T3", feature: "DMR_TRUNK", module: t3Kind },
 	{ id: 2, token: "P25", short: "P25", feature: "P25", module: p25Kind },
 	{ id: 3, token: "P25_TRUNK", short: "P25T", feature: "P25_TRUNK", module: p25TrunkKind },
 	{ id: 4, token: "NXDN", short: "NXDN", feature: "NXDN", module: nxdnKind },
 	{ id: 5, token: "AM", short: "AM", feature: "AM_RX", module: amKind },
+	rxKind(10, "DPMR", "dPMR", "DPMR"),
 	{ id: 6, token: "YSF", short: "YSF", feature: "YSF", module: ysfKind },
 	{ id: 7, token: "M17", short: "M17", feature: "M17", module: m17Kind },
 	{ id: 8, token: "NXDN_SCRAMBLER", short: "NXDN-S", feature: "NXDN_SCRAMBLER", module: nxdnScramblerKind },
+	rxKind(12, "TETRA_TMO", "TETRA TMO", "TETRA"),
+	rxKind(13, "TETRA_DMO", "TETRA DMO", "TETRA"),
 	{ id: 9, token: "DSTAR", short: "D-STAR", feature: "DSTAR", module: dstarKind },
 ];
 

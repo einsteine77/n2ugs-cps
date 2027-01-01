@@ -11,8 +11,8 @@
 // before it is written (codecSegments). The copy is never deleted: it is what lets an install that stopped halfway, at
 // any step, be run again (docs/spec/codec-placement.md, "Moving to a new layout"). The same rules as n2ugsflash/codecsave.py.
 
-import { u32le } from "./bytes.js?v=f8ce7ad275";
-import { checkForm, forms, fromForm, placedWindows } from "./stockfw.js?v=31fc81619c";
+import { u32le } from "./bytes.js?v=b13dcbcbc9";
+import { checkForm, forms, fromForm, placedWindows } from "./stockfw.js?v=de02f2c4b3";
 
 // The stock profiles whose codec this board runs
 export const profilesFor = (board, fb) =>
