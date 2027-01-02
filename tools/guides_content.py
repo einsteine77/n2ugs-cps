@@ -200,13 +200,28 @@ PAGES.append(dict(slug="guides/program-dm-32uv-cps", nav="Program it with the fr
 <li>Tick the repeaters you want, choose a zone and select <strong>Import</strong>.</li>
 <li>Check the tones. If the listing doesn't give one, it says <strong>not listed</strong> and the channel's tone is left unset.</li>
 </ol>
-<p>The connection lasts up to 15 minutes. You can search every 10 seconds, up to 60 times a day. It works on this website, not in the offline editor. <a href="https://www.repeaterbook.com/">Data courtesy of RepeaterBook.com</a>.</p>
+<p>The connection lasts up to 15 minutes. You can search every 10 seconds, up to 60 times a day. To pick from a county's list instead, use the <a href="#desktop">desktop app</a>. It doesn't work in the offline editor. <a href="https://www.repeaterbook.com/">Data courtesy of RepeaterBook.com</a>.</p>
 <h2 id="problems">5. Check the Problems tab</h2>
 <p>Before you write, the <strong>Problems</strong> tab lists anything that won't work on the radio: a trunked system with no control channel, an invalid tone, two fire tones too close to tell apart, a department no channel listens for, and more. Fix them first.</p>
 <h2 id="write">6. Write to Radio</h2>
 <p>Select <strong>Write to Radio</strong>. When it finishes, the radio restarts with your new codeplug. Save another .bin copy.</p>
 <h2 id="offline">Use it offline</h2>
 <p>In Chrome, use the install icon in the address bar to install the site as an app; it then works without a connection. There is also a single-file offline editor (zip) on the editor page.</p>
+<h2 id="desktop">Desktop app</h2>
+<p>The same editor as a program for your computer. It reads and writes the radio over the USB cable without a browser, and it can list a US county's repeaters from RepeaterBook.</p>
+<ul>
+<li><strong>Windows 10 or 11, 64-bit:</strong> <a href="https://github.com/einsteine77/n2ugs-cps/releases/download/v2027.01.02-desktop-0.4.0/N2UGS-CPS-Editor-0.4.0-windows-setup.exe">installer</a> or <a href="https://github.com/einsteine77/n2ugs-cps/releases/download/v2027.01.02-desktop-0.4.0/N2UGS-CPS-Editor-0.4.0-windows.zip">zip, nothing to install</a></li>
+<li><strong>Linux, 64-bit:</strong> <a href="https://github.com/einsteine77/n2ugs-cps/releases/download/v2027.01.02-desktop-0.4.0/N2UGS-CPS-Editor-0.4.0-linux.deb">.deb</a> or <a href="https://github.com/einsteine77/n2ugs-cps/releases/download/v2027.01.02-desktop-0.4.0/N2UGS-CPS-Editor-0.4.0-linux.AppImage">AppImage</a>. Not tested with a radio yet.</li>
+</ul>
+<p>The app isn't signed, so Windows may say it doesn't know the publisher. If you downloaded it from the links above, select <strong>More info</strong>, then <strong>Run anyway</strong>. The app doesn't update itself: download the new version when there is one.</p>
+<h3 id="desktop-repeaterbook">List a county's repeaters</h3>
+<ol>
+<li>On the <strong>Channels</strong> or <strong>Zones</strong> tab, select <strong>RepeaterBook</strong>.</li>
+<li>The first time, select <strong>Get your token</strong>. Sign in to RepeaterBook, choose <strong>N2UGS CPS</strong>, generate a token and paste it into the app. It's free. Don't share it or post it anywhere.</li>
+<li>Choose the state and county, then select <strong>Search</strong>.</li>
+<li>Tick the repeaters you want, choose a zone and select <strong>Import</strong>.</li>
+</ol>
+<p>It covers US amateur repeaters. You can search every 10 seconds, up to 60 times a day. The app keeps your token on your computer and sends it only to RepeaterBook. <a href="https://www.repeaterbook.com/">Data courtesy of RepeaterBook.com</a>.</p>
 {fig("editor-light", "The N2UGS codeplug editor in its light theme", "Prefer light? Switch themes with the ◐ button.")}
 """))
 
