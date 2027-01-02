@@ -57,7 +57,11 @@ jobs:
           body = re.sub(r"<!--.*?-->", "", body, flags=re.S).strip()
           if len(body) > 3500:
               body = body[:3500].rsplit("\n", 1)[0] + "\n…"
-          body += "\n\n**Install or update:** https://www.flashmydm32.com/flash/ (Update keeps your channels)"
+          desktop = "-desktop-" in rel["tag_name"]  # the desktop app's releases (publish-release.yml), not firmware
+          if desktop:
+              body += "\n\n**How to install:** https://www.flashmydm32.com/guides/program-dm-32uv-cps/#desktop"
+          else:
+              body += "\n\n**Install or update:** https://www.flashmydm32.com/flash/ (Update keeps your channels)"
 
           fields = [{"name": "Version", "value": "`%s`" % rel["tag_name"], "inline": True}]
           if rel.get("prerelease"):
@@ -74,7 +78,7 @@ jobs:
           }
           payload = {
               "username": "N2UGS Releases",
-              "content": "🚀 **New N2UGS firmware release!**" if not rel.get("prerelease") else "🧪 **New N2UGS test build**",
+              "content": "💻 **New N2UGS CPS desktop app!**" if desktop else "🚀 **New N2UGS firmware release!**" if not rel.get("prerelease") else "🧪 **New N2UGS test build**",
               "embeds": [embed],
               "allowed_mentions": {"parse": []},
           }

@@ -6,6 +6,8 @@
 # assets and then starts the Discord release post (a release made by this workflow doesn't trigger it on its own).
 # A folder with a site.txt also names a branch with the website of that release: it is merged into main first, so the
 # flasher offers the new firmware by the time the release is out.
+# A folder with a desktop.txt is a release of the desktop app: it names the run of desktop.yml whose files it carries.
+# It never becomes the latest release, which is the firmware's.
 name: Publish release
 
 on:
@@ -47,12 +49,31 @@ jobs:
           for f in title.txt notes.md target.txt; do
             [ -s "$dir/$f" ] || { echo "::error::$dir/$f is missing or empty"; exit 1; }
           done
-          ls "$dir"/assets/* >/dev/null 2>&1 || { echo "::error::$dir/assets has no files"; exit 1; }
+          if [ -s "$dir/desktop.txt" ]; then echo "desktop=$(tr -cd '0-9' < "$dir/desktop.txt")" >> "$GITHUB_OUTPUT"
+          else ls "$dir"/assets/* >/dev/null 2>&1 || { echo "::error::$dir/assets has no files"; exit 1; }; fi
           if [ -f "$dir/assets/SHA256SUMS" ]; then (cd "$dir/assets" && sha256sum -c SHA256SUMS); fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "dir=$dir" >> "$GITHUB_OUTPUT"
           if [ -s "$dir/site.txt" ]; then echo "site=$(tr -d '[:space:]' < "$dir/site.txt")" >> "$GITHUB_OUTPUT"; fi
           echo "Publishing $tag: $(cat "$dir/title.txt")"
+
+      - name: Get the desktop app
+        if: steps.pick.outputs.desktop != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ steps.pick.outputs.desktop }}
+          DIR: ${{ steps.pick.outputs.dir }}
+        run: |
+          is="$(gh run view "$RUN" -R "$GITHUB_REPOSITORY" --json workflowName,conclusion,headBranch --jq '[.workflowName, .conclusion, .headBranch] | join("|")')"
+          [ "$is" = "Desktop editor|success|main" ] || { echo "::error::Run $RUN is $is"; exit 1; }
+          gh run download "$RUN" -R "$GITHUB_REPOSITORY" -D app
+          mkdir -p "$DIR/assets"
+          find app -type f -exec mv -t "$DIR/assets" {} +
+          cd "$DIR/assets"
+          for f in *-windows-setup.exe *-windows.zip *-linux.AppImage *-linux.deb; do
+            [ -s "$f" ] || { echo "::error::$f is missing"; exit 1; }
+          done
+          sha256sum N2UGS-CPS-Editor-* | tee SHA256SUMS
 
       - name: Get the website
         if: steps.pick.outputs.site != ''
@@ -67,6 +88,7 @@ jobs:
         env:
           SITE: ${{ steps.pick.outputs.site }}
           TAG: ${{ steps.pick.outputs.tag }}
+          DESKTOP: ${{ steps.pick.outputs.desktop }}
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
@@ -82,7 +104,7 @@ jobs:
             git merge --no-ff -m "Website for $TAG" "origin/$SITE"
             # the site must offer the image this release carries
             (cd firmware/dm32 && sha256sum -c SHA256SUMS)
-            for f in firmware/dm32/*.bin; do cmp "$f" "../staging/$TAG/assets/$(basename "$f")"; done
+            [ -n "$DESKTOP" ] || for f in firmware/dm32/*.bin; do cmp "$f" "../staging/$TAG/assets/$(basename "$f")"; done
             if git push origin HEAD:main; then exit 0; fi
             sleep 5
           done
@@ -94,12 +116,14 @@ jobs:
           TAG: ${{ steps.pick.outputs.tag }}
           DIR: ${{ steps.pick.outputs.dir }}
           PRE: ${{ inputs.prerelease }}
+          DESKTOP: ${{ steps.pick.outputs.desktop }}
         run: |
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "::error::Release $TAG already exists"; exit 1
           fi
           extra=""
           [ "$PRE" = "true" ] && extra="--prerelease" || extra="--latest"
+          [ -n "$DESKTOP" ] && [ "$PRE" != "true" ] && extra="--latest=false"
           gh release create "$TAG" "$DIR"/assets/* -R "$GITHUB_REPOSITORY" \
             --target "$(tr -d '[:space:]' < "$DIR/target.txt")" \
             --title "$(cat "$DIR/title.txt")" \

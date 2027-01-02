@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MIT
 # Builds the desktop codeplug editor (electron/) for Windows and Linux: the offline one-file editor the repository
 # carries (downloads/dm32-codeplug-editor-offline.zip) packed into installers. Runs by hand (Actions > Desktop
-# editor) or on every push to the electron/ layer; the artifacts land on the run, and a release carries them.
+# editor) or on every push to the electron/ layer; the artifacts land on the run. A desktop
+# release (publish-release.yml) takes them from there.
 name: Desktop editor
 
 on:
@@ -35,13 +36,18 @@ jobs:
           cd electron
           npm install
           npx electron-builder ${{ matrix.targets }} --publish never
+      - name: Start it
+        shell: bash
+        run: |
+          cd electron
+          if [ "$RUNNER_OS" = Windows ]; then node smoke.mjs "dist/win-unpacked/N2UGS CPS Editor.exe"
+          else xvfb-run -a node smoke.mjs dist/linux-unpacked/n2ugs-cps-editor --no-sandbox; fi
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ runner.os }}
           path: |
-            electron/dist/*.*.*
-            electron/dist/*.AppImage
-            electron/dist/*.exe
-            electron/dist/*.deb
-            electron/dist/*.zip
+            electron/dist/N2UGS-CPS-Editor-*.exe
+            electron/dist/N2UGS-CPS-Editor-*.zip
+            electron/dist/N2UGS-CPS-Editor-*.AppImage
+            electron/dist/N2UGS-CPS-Editor-*.deb
           if-no-files-found: error

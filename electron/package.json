@@ -26,7 +26,8 @@
         "nsis",
         "zip"
       ],
-      "icon": "icon.png"
+      "icon": "icon.png",
+      "artifactName": "N2UGS-CPS-Editor-${version}-windows.${ext}"
     },
     "linux": {
       "target": [
@@ -34,10 +35,12 @@
         "deb"
       ],
       "category": "Utility;HamRadio",
+      "artifactName": "N2UGS-CPS-Editor-${version}-linux.${ext}",
       "icon": "icon.png",
       "maintainer": "N2UGS <einsteine77@users.noreply.github.com>"
     },
     "nsis": {
+      "artifactName": "N2UGS-CPS-Editor-${version}-windows-setup.${ext}",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
     }
