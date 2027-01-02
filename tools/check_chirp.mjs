@@ -44,6 +44,14 @@ kept.zones.push({ name: "Home", channels: [kept.channels[0]], slot: null });
 r = importTable(kept, text);
 check("channels and zones already there stay", r.removed === 0 && kept.channels[0].name === "Mine" && kept.zones[0].channels.length === 1 && new Set(kept.channels.map((c) => c.number)).size === 11, r);
 
+// A cut-down file, as Squawker's airband lists have: no offset or tone columns
+const air = empty(), list = "Location,Name,Mode,Frequency,TStep,Power,Comment\n0,Tower,AM,118.6000,25,1.5W,Example tower\n1,Tower,AM,119.0166,25,1.5W,\n2,Radar,AM,233.4000,25,1.5W,\n3,Calling,FM,145.5000,25,1.5W,\n";
+check("a cut-down file is channels too", detect(list) === "channels", detect(list));
+r = importTable(air, list);
+check("its AM channels: receive only, the same name twice stays two", r.added === 4 && !r.problems.length && air.channels.map((c) => c.rxHz).join() === "118600000,119016600,233400000,145500000" && air.channels.every((c) => c.kind === (c.name === "Calling" ? 0 : 5) && (!c.kind || c.rxOnly)), [r, air.channels.map((c) => [c.name, c.kind, c.rxOnly])]);
+r = importTable(air, list);
+check("and again adds nothing", r.added === 0 && air.channels.length === 4, r);
+
 const big = empty();
 r = importTable(big, file(...Array.from({ length: 3088 }, (_, i) => row(i, `Channel number ${i}`, (144 + i * 0.001).toFixed(6)))));
 check("more than the radio holds: 1024, and says so", big.channels.length === 1024 && r.added === 1024 && r.problems.length === 1 && r.problems[0].code === "too_many" && r.problems[0].params.count === 3088, [big.channels.length, r.problems.slice(0, 2)]);

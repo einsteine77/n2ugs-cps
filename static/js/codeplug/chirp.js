@@ -7,6 +7,7 @@ import { parseFreq, mhz, CHANNEL_MAX_HZ } from "./fields.js?v=bf17be22b4";
 
 const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, "");
 const OWN = ["duplex", "offset", "rtonefreq", "ctonefreq", "dtcscode", "dtcspolarity", "tstep"];	// no other table has these
+// A cut-down file (Squawker's, say) may have none of those but Location, the channel number, which no table of the editor has
 const QUIET = new Set(["location", "tstep", "comment", "dvcode", "dtcspolarity", "rxdtcscode", "crossmode", "urcall", "rpt1call", "rpt2call"]);
 const MODES = { nfm: "FM", wfm: "FM", nam: "AM", dv: "D-STAR", dn: "YSF" };
 const HEAD = ["Name", "Mode", "RX Frequency (MHz)", "TX Frequency (MHz)", "Bandwidth (kHz)", "RX Tone", "TX Tone", "RX Only", "All Skip", "Color Code",
@@ -14,7 +15,7 @@ const HEAD = ["Name", "Mode", "RX Frequency (MHz)", "TX Frequency (MHz)", "Bandw
 
 export function isChirp(head) {
 	const h = new Set(head.map(norm));
-	return h.has("name") && h.has("frequency") && OWN.filter((k) => h.has(k)).length >= 2;
+	return h.has("name") && h.has("frequency") && (h.has("location") || OWN.filter((k) => h.has(k)).length >= 2);
 }
 
 // {rows, unknown}: rows as the editor's channel file has them, in the same places so a problem's row number holds
