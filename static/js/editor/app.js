@@ -41,7 +41,7 @@ import { drawBootPreview, BOOT_PREVIEW_WIDTH, BOOT_PREVIEW_HEIGHT } from "./boot
 import { syncModes, withoutSecrets, MODE_KEY } from "../codeplug/channelmodes.js?v=f2a90a5c1f";
 import { openFile, saveBytes, secretFreeBytes, stockAesAreaForWrite, tftpBytes, datedName, FileError, imageFrom, saveDraft, loadDraft, clearDraft } from "./files.js?v=e22dd42b8a";
 import { extensions } from "./extensions.js?v=f1b127df20";
-import "./parts.js?v=babe0c2c38";
+import "./parts.js?v=e3a92fa10f";
 import { aprsMapTab } from "./aprsmappart.js?v=be7784c691";
 import * as diag from "../diag.js?v=0363cffb3c";
 import { initReporting, reportedLine } from "../report.js?v=f731d27c9a";

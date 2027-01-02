@@ -4,7 +4,8 @@
 // File takes either back. An import is one undoable change, and its problems are listed by row and column.
 
 import { register } from "./extensions.js?v=f1b127df20";
-import { exportTable, exportAll, importTable, importAll, TABLES, CsvError } from "../codeplug/csv.js?v=9dff6240f0";
+import { exportTable, exportAll, importTable, importAll, TABLES, CsvError } from "../codeplug/csv.js?v=c78f1d4fcb";
+import { LIMITS } from "../codeplug/records.js?v=35cfc1ecc9";
 import { zip } from "../flasher/zip.js?v=1a8b14e683";
 import { datedName } from "./files.js?v=e22dd42b8a";
 
@@ -68,10 +69,11 @@ function run(api, name, fn) {
 	}));
 	const problems = done.flatMap((r) => r.problems.map((p) => ({ ...p, file: r.name })));
 	const unknown = [...new Set(done.flatMap((r) => r.unknown))];
+	const shortened = done.reduce((n, r) => n + (r.table === "aprs" ? 0 : r.shortened ?? 0), 0);
 	const skipped = results.filter((r) => r.skipped).map((r) => r.name);
 	api.say(t("editor.csv.imported", { name, summary: lines.join(" ") }) + (problems.length ? " " + t("editor.csv.with_problems", { n: problems.length }) : ""),
 		problems.length ? "warn" : "ok");
-	if (!problems.length && !unknown.length && !skipped.length) return;
+	if (!problems.length && !unknown.length && !skipped.length && !shortened) return;
 	const multi = done.length > 1;
 	const body = [];
 	if (problems.length) {
@@ -83,6 +85,7 @@ function run(api, name, fn) {
 				h("td", {}, t(`editor.csv.err.${p.code}`, p.params) + (p.skipped ? " " + t("editor.csv.row_skipped") : ""))))))));
 		if (problems.length > 200) body.push(h("p", { class: "small muted" }, t("editor.csv.more", { n: problems.length - 200 })));
 	}
+	if (shortened) body.push(h("p", { class: "small" }, t("editor.csv.shortened", { n: shortened, max: LIMITS.name })));
 	if (unknown.length) body.push(h("p", { class: "small" }, t("editor.csv.unknown", { columns: unknown.join(", ") })));
 	if (skipped.length) body.push(h("p", { class: "small" }, t("editor.csv.skipped", { files: skipped.join(", ") })));
 	body.push(h("p", { class: "small muted" }, t("editor.csv.undo_hint")));

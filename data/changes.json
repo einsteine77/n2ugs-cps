@@ -19,6 +19,8 @@
     ],
     "cps": [
      "Import from RadioReference, rebuilt: sign in, then pick a system, its sites and talkgroups. No more pasting. It needs your own RadioReference Premium account.",
+     "Import from RepeaterBook: sign in with your RepeaterBook account, look up a repeater by its callsign, and tick the channels you want. US and Canada, FM on 2 m and 70 cm.",
+     "CSV files from CHIRP and WaveX now open as channels. Names over 16 characters are shortened instead of refused.",
      "Settings for the new cp38 features, and new guides, including dual watch and dual VFO.",
      "Older scan lists: open Scan Lists and press \"Use the radio's speed\" so they scan faster too."
     ],
@@ -37,6 +39,8 @@
     ],
     "cps": [
      "Importación de RadioReference, rehecha: inicia sesión y elige un sistema, sus sitios y sus grupos. Ya no hay que pegar nada. Necesitas tu propia cuenta Premium de RadioReference.",
+     "Importación de RepeaterBook: inicia sesión con tu cuenta de RepeaterBook, busca un repetidor por su indicativo y marca los canales que quieras. EE. UU. y Canadá, FM en 2 m y 70 cm.",
+     "Los archivos CSV de CHIRP y WaveX ahora se abren como canales. Los nombres de más de 16 caracteres se recortan en vez de rechazarse.",
      "Ajustes para las funciones nuevas de cp38 y guías nuevas (en inglés), incluida la de doble escucha y doble VFO.",
      "Listas de escaneo antiguas: abre Listas de escaneo y pulsa \"Usar la velocidad de la radio\" para que también sean más rápidas."
     ],
@@ -55,6 +59,8 @@
     ],
     "cps": [
      "Import z RadioReference od nowa: zaloguj się, potem wybierz system, jego stacje i grupy. Koniec z wklejaniem. Potrzebne jest własne konto RadioReference Premium.",
+     "Import z RepeaterBook: zaloguj się na swoje konto RepeaterBook, wyszukaj przemiennik po znaku i zaznacz wybrane kanały. USA i Kanada, FM w pasmach 2 m i 70 cm.",
+     "Pliki CSV z CHIRP i WaveX otwierają się teraz jako kanały. Nazwy dłuższe niż 16 znaków są skracane zamiast odrzucane.",
      "Ustawienia nowych funkcji cp38 i nowe przewodniki (po angielsku), w tym podwójny nasłuch i podwójne VFO.",
      "Starsze listy skanowania: otwórz Listy skanowania i naciśnij \"Użyj tempa radia\", aby też przyspieszyły."
     ],
@@ -73,6 +79,8 @@
     ],
     "cps": [
      "Import RadioReference refait : connectez-vous, puis choisissez un système, ses sites et ses groupes. Plus rien à coller. Il faut votre propre compte RadioReference Premium.",
+     "Import RepeaterBook : connectez-vous avec votre compte RepeaterBook, cherchez un relais par son indicatif et cochez les canaux voulus. États-Unis et Canada, FM sur 2 m et 70 cm.",
+     "Les fichiers CSV de CHIRP et WaveX s'ouvrent maintenant comme canaux. Les noms de plus de 16 caractères sont raccourcis au lieu d'être refusés.",
      "Réglages des nouvelles fonctions de cp38 et nouveaux guides (en anglais), dont la double veille et le double VFO.",
      "Anciennes listes de balayage : ouvrez Listes de balayage et appuyez sur « Utiliser la vitesse de la radio » pour les accélérer aussi."
     ],
@@ -91,6 +99,8 @@
     ],
     "cps": [
      "Импорт из RadioReference сделан заново: войдите и выберите систему, её сайты и группы. Вставлять текст больше не нужно. Требуется ваша учётная запись RadioReference Premium.",
+     "Импорт из RepeaterBook: войдите в свою учётную запись RepeaterBook, найдите репитер по позывному и отметьте нужные каналы. США и Канада, FM в диапазонах 2 м и 70 см.",
+     "CSV-файлы из CHIRP и WaveX теперь открываются как каналы. Имена длиннее 16 символов сокращаются, а не отклоняются.",
      "Настройки новых функций cp38 и новые руководства (на английском), в том числе о двойном приёме и двойном VFO.",
      "Старые списки сканирования: откройте «Списки сканирования» и нажмите «Скорость рации», чтобы ускорить и их."
     ],
@@ -109,6 +119,8 @@
     ],
     "cps": [
      "RadioReference-Import neu gebaut: anmelden, dann System, Standorte und Sprechgruppen auswählen. Kein Einfügen mehr. Sie brauchen ein eigenes RadioReference-Premium-Konto.",
+     "RepeaterBook-Import: mit dem eigenen RepeaterBook-Konto anmelden, ein Relais über sein Rufzeichen suchen und die gewünschten Kanäle ankreuzen. USA und Kanada, FM auf 2 m und 70 cm.",
+     "CSV-Dateien aus CHIRP und WaveX werden jetzt als Kanäle geöffnet. Namen über 16 Zeichen werden gekürzt statt abgelehnt.",
      "Einstellungen für die neuen cp38-Funktionen und neue Anleitungen (auf Englisch), auch zu Zweikanalüberwachung und doppeltem VFO.",
      "Ältere Suchlauflisten: Öffnen Sie Suchlauflisten und wählen Sie \"Tempo des Funkgeräts nutzen\", damit auch sie schneller laufen."
     ],
@@ -127,6 +139,8 @@
     ],
     "cps": [
      "Importazione da RadioReference rifatta: accedi, poi scegli un sistema, i siti e i gruppi. Non si incolla più nulla. Serve il tuo account RadioReference Premium.",
+     "Importazione da RepeaterBook: accedi con il tuo account RepeaterBook, cerca un ripetitore dal nominativo e spunta i canali che vuoi. USA e Canada, FM in 2 m e 70 cm.",
+     "I file CSV di CHIRP e WaveX ora si aprono come canali. I nomi oltre 16 caratteri vengono accorciati invece che rifiutati.",
      "Impostazioni per le nuove funzioni di cp38 e nuove guide (in inglese), tra cui doppio ascolto e doppio VFO.",
      "Liste di scansione vecchie: apri Liste di scansione e premi \"Usa la velocità della radio\" per velocizzare anche quelle."
     ],
@@ -145,6 +159,8 @@
     ],
     "cps": [
      "Importação do RadioReference refeita: entre na sua conta e escolha um sistema, os sites e os grupos. Nada mais de colar. É preciso ter sua própria conta RadioReference Premium.",
+     "Importação do RepeaterBook: entre com sua conta RepeaterBook, procure uma repetidora pelo indicativo e marque os canais que quiser. EUA e Canadá, FM em 2 m e 70 cm.",
+     "Arquivos CSV do CHIRP e do WaveX agora abrem como canais. Nomes com mais de 16 caracteres são encurtados em vez de recusados.",
      "Ajustes para os novos recursos do cp38 e novos guias (em inglês), incluindo escuta dupla e VFO duplo.",
      "Listas de varredura antigas: abra Listas de varredura e clique em \"Usar a velocidade do rádio\" para acelerá-las também."
     ],
@@ -163,6 +179,8 @@
     ],
     "cps": [
      "Uvoz iz RadioReference napravljen iznova: prijavite se, pa izaberite sistem, lokacije i grupe. Nema više lepljenja teksta. Potreban je vaš RadioReference Premium nalog.",
+     "Uvoz iz RepeaterBook: prijavite se svojim RepeaterBook nalogom, potražite repetitor po pozivnom znaku i označite kanale koje želite. SAD i Kanada, FM na 2 m i 70 cm.",
+     "CSV datoteke iz CHIRP-a i WaveX-a sada se otvaraju kao kanali. Imena duža od 16 znakova se skraćuju umesto da se odbiju.",
      "Podešavanja za nove cp38 funkcije i novi vodiči (na engleskom), uključujući dvostruki prijem i dvostruki VFO.",
      "Starije liste skeniranja: otvorite Liste skeniranja i pritisnite \"Koristi brzinu radija\" da i one budu brže."
     ],
@@ -181,6 +199,8 @@
     ],
     "cps": [
      "Η εισαγωγή από RadioReference ξαναφτιάχτηκε: συνδεθείτε και επιλέξτε σύστημα, τοποθεσίες και ομάδες. Χωρίς επικόλληση. Χρειάζεται δικός σας λογαριασμός RadioReference Premium.",
+     "Εισαγωγή από RepeaterBook: συνδεθείτε με τον λογαριασμό σας RepeaterBook, αναζητήστε αναμεταδότη με το διακριτικό του και επιλέξτε τα κανάλια που θέλετε. ΗΠΑ και Καναδάς, FM στα 2 m και 70 cm.",
+     "Τα αρχεία CSV από CHIRP και WaveX ανοίγουν πλέον ως κανάλια. Ονόματα πάνω από 16 χαρακτήρες κόβονται αντί να απορρίπτονται.",
      "Ρυθμίσεις για τις νέες λειτουργίες του cp38 και νέοι οδηγοί (στα αγγλικά), μαζί με διπλή ακρόαση και διπλό VFO.",
      "Παλιότερες λίστες σάρωσης: ανοίξτε τις Λίστες σάρωσης και πατήστε «Χρήση ταχύτητας πομποδέκτη» για να γίνουν κι αυτές ταχύτερες."
     ],
@@ -199,6 +219,8 @@
     ],
     "cps": [
      "Binagong import mula sa RadioReference: mag-sign in, saka pumili ng system, mga site at talkgroup. Wala nang pag-paste. Kailangan ang sarili mong RadioReference Premium account.",
+     "Import mula sa RepeaterBook: mag-sign in gamit ang RepeaterBook account mo, hanapin ang repeater ayon sa callsign, at lagyan ng tsek ang mga channel na gusto mo. US at Canada, FM sa 2 m at 70 cm.",
+     "Nabubuksan na bilang mga channel ang mga CSV file mula sa CHIRP at WaveX. Pinaiikli ang mga pangalang lampas 16 character sa halip na tanggihan.",
      "Mga setting para sa mga bagong feature ng cp38, at mga bagong gabay (sa Ingles), kasama ang dual watch at dual VFO.",
      "Mga lumang scan list: buksan ang Mga Scan List at pindutin ang \"Gamitin ang bilis ng radyo\" para bumilis din ang mga ito."
     ],
@@ -217,6 +239,8 @@
     ],
     "cps": [
      "Import daripada RadioReference dibina semula: log masuk, kemudian pilih sistem, tapak dan kumpulan bual. Tidak perlu menampal lagi. Anda memerlukan akaun RadioReference Premium sendiri.",
+     "Import daripada RepeaterBook: log masuk dengan akaun RepeaterBook anda, cari pengulang mengikut tanda panggilan dan tandakan saluran yang anda mahu. AS dan Kanada, FM pada 2 m dan 70 cm.",
+     "Fail CSV daripada CHIRP dan WaveX kini dibuka sebagai saluran. Nama melebihi 16 aksara dipendekkan dan tidak lagi ditolak.",
      "Tetapan untuk ciri baharu cp38, dan panduan baharu (dalam bahasa Inggeris), termasuk dwi-pantau dan dwi-VFO.",
      "Senarai imbasan lama: buka Senarai Imbasan dan tekan \"Guna kelajuan radio\" supaya ia juga lebih pantas."
     ],

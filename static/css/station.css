@@ -654,5 +654,9 @@ dialog.fire-chart { width: min(46rem, 94vw); }
 .amap-status:empty { display: none; }
 :root:not([data-theme="light"]) .amap { --amap-paper: #1d1f22; }	/* the radio's dark map */
 
-.rr-field[hidden] { display: none; }
+/* N2UGS: import from RepeaterBook (rbimport.js) */
+.rb-credit { margin: 10px 0; font-size: .9em; }
+.rb-list { max-height: 22rem; overflow: auto; }
+.rb-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 8px 6px; border-bottom: 1px solid var(--wb-line-2); }
+.rb-row[hidden], .rr-field[hidden] { display: none; }
 .rr-dialog .rr-row > .btn { margin: 0; }

@@ -177,7 +177,9 @@ PAGES.append(dict(slug="guides/program-dm-32uv-cps", nav="Program it with the fr
 <h2 id="import">4. Import instead of typing</h2>
 <ul>
 <li><strong>RadioReference:</strong> sign in, pick a trunked system or a county's frequencies, and tick what you want. <a href="#radioreference">Steps below</a>.</li>
+<li><strong>RepeaterBook:</strong> look up a repeater by its callsign. <a href="#repeaterbook">Steps below</a>.</li>
 <li><strong>RadioID.net:</strong> download the DMR ID database so the radio shows callsigns and names on incoming DMR calls.</li>
+<li><strong>CHIRP and WaveX:</strong> use <strong>Open File</strong> on a channel file (.csv) saved in CHIRP's format. Its channels are added to the ones you have, up to the 1,024 the radio holds. Names longer than 16 characters are shortened.</li>
 <li><strong>Files:</strong> the editor's own CSV, and qdmr YAML.</li>
 </ul>
 <h3 id="radioreference">Import from RadioReference</h3>
@@ -189,6 +191,16 @@ PAGES.append(dict(slug="guides/program-dm-32uv-cps", nav="Program it with the fr
 <li>Check the review page and select <strong>Import</strong>. Importing the same system again later updates it and keeps the names you gave.</li>
 </ol>
 <p>A system marked <strong>Follows calls</strong> is set up for trunking. One marked <strong>Frequencies only</strong> comes in as plain receive-only channels, because the radio can't follow that type.</p>
+<h3 id="repeaterbook">Import from RepeaterBook</h3>
+<p>This looks up one callsign in one US state or Canadian province, and finds open, on-air FM repeaters on 2 m and 70 cm. You need your own RepeaterBook account.</p>
+<ol>
+<li>On the <strong>Channels</strong> or <strong>Zones</strong> tab, select <strong>RepeaterBook</strong>.</li>
+<li>Select <strong>Authorize with RepeaterBook</strong>, then sign in and approve in the small window that opens. If nothing opens, allow pop-ups for this site.</li>
+<li>Choose the state or province, type the exact callsign and select <strong>Search</strong>.</li>
+<li>Tick the repeaters you want, choose a zone and select <strong>Import</strong>.</li>
+<li>Check the tones. If the listing doesn't give one, it says <strong>not listed</strong> and the channel's tone is left unset.</li>
+</ol>
+<p>The connection lasts up to 15 minutes. You can search every 10 seconds, up to 60 times a day. It works on this website, not in the offline editor. <a href="https://www.repeaterbook.com/">Data courtesy of RepeaterBook.com</a>.</p>
 <h2 id="problems">5. Check the Problems tab</h2>
 <p>Before you write, the <strong>Problems</strong> tab lists anything that won't work on the radio: a trunked system with no control channel, an invalid tone, two fire tones too close to tell apart, a department no channel listens for, and more. Fix them first.</p>
 <h2 id="write">6. Write to Radio</h2>
@@ -759,6 +771,7 @@ PAGES.insert([p["slug"] for p in PAGES].index("guides/dm-32uv-dual-watch-dual-vf
 <ul>
 <li><a href="{{root}}guides/dm-32uv-dual-watch-dual-vfo/">Dual watch and dual VFO</a>, step by step.</li>
 <li><a href="{{root}}guides/program-dm-32uv-cps/#radioreference">Import from RadioReference</a>: sign in and pick a system.</li>
+<li><a href="{{root}}guides/program-dm-32uv-cps/#repeaterbook">Import from RepeaterBook</a>: look up a repeater by callsign.</li>
 <li><a href="{{root}}guides/program-dm-32uv-cps/#basic-privacy">Motorola Basic Privacy</a> on a DMR channel.</li>
 </ul>
 """))

@@ -15,6 +15,7 @@ import { setKind } from "./channelmodes.js?v=f2a90a5c1f";
 import { dstarCallValid } from "./mode_dstar.js?v=067639ffbf";
 import { kindName, kindRow } from "./modes.js?v=b5c0111e64";
 import { callOk } from "./mode_m17.js?v=4c373ed3b6";
+import { fromChirp, isChirp } from "./chirp.js";
 import { SCRAMBLER_KIND } from "./mode_nxdn.js?v=eb0ec94f1b";
 
 // --- RFC 4180 ---
@@ -122,9 +123,13 @@ const asNum = (lo, hi) => (s) => {
 	return n;
 };
 
+// A name too long for the radio is cut to fit; the whole one is kept here, for the files that refer to it
+const whole = new WeakMap();
+const cutName = (s, max) => s.trim().slice(0, max).trim();
 const asName = (max, required = true) => (s) => {
 	s = s.trim();
 	if (required && !s) throw new Bad("no_name");
+	if (required) return cutName(s, max);
 	if (s.length > max) throw new Bad("too_long", { max });
 	return s;
 };
@@ -231,7 +236,9 @@ function findRef(text, list) {
 		if (!hit) throw new Bad("unknown_ref", { name: s });
 		return hit;
 	}
-	const hits = list.filter((x) => x.name === s);
+	const full = list.filter((x) => whole.get(x) === s);
+	if (full.length === 1) return full[0];
+	const same = list.filter((x) => x.name === s), hits = same.length || s.length <= LIMITS.name ? same : list.filter((x) => x.name === cutName(s, LIMITS.name));
 	if (hits.length === 1) return hits[0];
 	const loose = hits.length ? hits : list.filter((x) => x.name.toLowerCase() === s.toLowerCase());
 	if (loose.length === 1) return loose[0];
@@ -675,11 +682,14 @@ function mapHeader(spec, head) {
 // Which table a header row is for: the one whose columns it names most, among those whose required columns it has
 export function detect(text) {
 	const head = parse(text)[0] || [];
+	if (isChirp(head)) return "channels";
 	let best = null, score = 0;
 	for (const [table, spec] of Object.entries(TABLES)) {
 		const { found } = mapHeader(spec, head);
 		const keys = new Set(found.map((f) => f.col.key));
 		if (!spec.required.every((k) => keys.has(k))) continue;
+		// APRS needs a name alone: only its own columns tell it from some other file
+		if (table === "aprs" && !["ssid", "path1", "symTable", "symCode", "baud300"].some((k) => keys.has(k))) continue;
 		if (found.length > score) {
 			best = table;
 			score = found.length;
@@ -693,7 +703,10 @@ export function detect(text) {
 export function importTable(m, text, table = detect(text)) {
 	if (!table) throw new Bad("not_a_table");
 	const spec = TABLES[table];
-	const rows = parse(text);
+	let rows = parse(text);
+	// CHIRP's file is added to the channels there are; the editor's own replaces them
+	const chirp = table === "channels" && isChirp(rows[0] || []) ? fromChirp(rows) : null;
+	if (chirp) ({ rows } = chirp);
 	const { found, unknown } = mapHeader(spec, rows[0] || []);
 	const problems = [];
 	const keys = new Set(found.map((f) => f.col.key));
@@ -707,7 +720,7 @@ export function importTable(m, text, table = detect(text)) {
 	const old = m[table];
 	const taken = new Set();
 	const out = [];
-	let added = 0, updated = 0;
+	let added = 0, updated = 0, shortened = 0, full = 0;
 	for (let i = 1; i < rows.length; i++) {
 		const row = rows[i];
 		if (row.every((v) => !v.trim())) continue;
@@ -720,13 +733,19 @@ export function importTable(m, text, table = detect(text)) {
 		const nText = hasNumber ? cell("number").trim() : "";
 		if (nText) rec = old.find((x) => !taken.has(x) && String(x.number) === nText) || null;
 		const nameText = (cell("name") ?? "").trim();
-		if (!rec && nameText) rec = old.find((x) => !taken.has(x) && x.name === nameText) || null;
+		const fits = cutName(nameText, table === "aprs" ? LIMITS.aprsName : LIMITS.name);
+		if (!rec && nameText) rec = old.find((x) => !taken.has(x) && x.name === fits && (!chirp || mhz(x.rxHz) === mhz(parseFreq(cell("rxHz"), CHANNEL_MAX_HZ) ?? 0))) || null;
 		const fresh = !rec;
+		if (fresh && chirp && old.length + added >= LIMITS.channels) {
+			full++;
+			continue;
+		}
 		if (fresh) rec = spec.create();
 		else taken.add(rec);
 		const work = { ...rec };
 		let skip = false;
 		for (const { col, index } of found) {
+			if (chirp && !row[index]) continue;
 			try {
 				col.set(work, row[index] ?? "", m, (e) => problems.push({ row: i + 1, column: col.header, code: e.code, params: e.params }));
 			} catch (e) {
@@ -744,19 +763,25 @@ export function importTable(m, text, table = detect(text)) {
 			skip = true;
 		}
 		if (skip) continue;
+		if (table === "channels" && fresh && !keys.has("txHz")) work.txHz = work.rxHz;
 		if (table === "channels" && !work.kind) applyLowFm(m, work);
 		Object.assign(rec, work);
+		if (nameText.length > fits.length) {
+			whole.set(rec, nameText);
+			shortened++;
+		} else if (keys.has("name")) whole.delete(rec);
 		if (fresh) added++;
 		else updated++;
 		out.push(rec);
 	}
-	const gone = old.filter((x) => !taken.has(x));
+	const gone = chirp ? [] : old.filter((x) => !taken.has(x));
 	remove(m, table, gone);
-	m[table] = out;
+	m[table] = chirp ? [...old, ...out.filter((x) => !taken.has(x))] : out;
 	// rows the file numbered twice keep the first; the rest get free numbers
-	if (table !== "zones" && LIMITS[table]) assignNumbers(out, LIMITS[table]);
+	if (table !== "zones" && LIMITS[table]) assignNumbers(m[table], LIMITS[table]);
+	if (full) problems.unshift({ row: 0, column: "", code: "too_many", params: { max: LIMITS.channels, count: old.length + added + full } });
 	if (LIMITS[table] && out.length > LIMITS[table]) problems.push({ row: 0, column: "", code: "too_many", params: { max: LIMITS[table], count: out.length } });
-	return { table, added, updated, removed: gone.length, problems, unknown };
+	return { table, added, updated, removed: gone.length, problems, unknown: chirp ? chirp.unknown : unknown, shortened };
 }
 
 // Several tables (the .zip export): [{name, text}] in dependency order. Files that match no table are listed.

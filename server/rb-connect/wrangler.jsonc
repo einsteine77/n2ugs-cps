@@ -1,0 +1,11 @@
+{
+	// SPDX-License-Identifier: GPL-3.0-or-later
+	"name": "n2ugs-rb-connect",
+	"compatibility_date": "2026-12-01",
+	"workers_dev": false,
+	"preview_urls": false,
+	"routes": [{ "pattern": "rb.flashmydm32.com", "custom_domain": true }],
+	// Files alone: no Worker code, so nothing here can see, keep or pass on a sign-in or a search
+	"assets": { "directory": "./public", "html_handling": "auto-trailing-slash", "not_found_handling": "none" },
+	"observability": { "enabled": false }
+}

@@ -34,6 +34,9 @@ firmware from your backup whenever you want.
 - Import from RadioReference with your own Premium account: trunked systems with their sites and talkgroups, or a county's
   frequencies. Sign-ins go through [a relay](server/rr-relay/README.md) that stores nothing. Also the RadioID.net DMR ID
   database
+- Look up a repeater by callsign on RepeaterBook, signed in with your own account, and add the channels you tick. The browser
+  talks to RepeaterBook directly ([how](server/rb-connect/README.md)). Approved for this site; a fork needs its own approval.
+  [Data courtesy of RepeaterBook.com](https://www.repeaterbook.com/)
 - The radio's keys, display styles (Standard, Tactical, Modern), night mode, audio, boot text and startup image
 - Open and save `.bin` codeplugs, CSV and qdmr YAML. There is a problems checker before you write.
 - Dark and light themes, in 12 languages with a flag menu in the header: English (default), Spanish, Brazilian

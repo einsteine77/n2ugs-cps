@@ -54,7 +54,7 @@
 <link rel="apple-touch-icon" href="../../static/img/apple-touch-icon.png?v=d7574842ef">
 <link rel="stylesheet" href="../../static/css/tokens.css?v=c0e10843f4">
 <link rel="stylesheet" href="../../static/css/site.css?v=5af926aa8e">
-<link rel="stylesheet" href="../../static/css/station.css?v=87930ce693">
+<link rel="stylesheet" href="../../static/css/station.css?v=25844860da">
 <link rel="stylesheet" href="../../static/css/tech.css?v=308b0641c3">
 <script>try{var t=localStorage.getItem("rfoundry-theme");document.documentElement.dataset.theme=t||"dark"}catch(e){}</script>
 </head>
@@ -114,7 +114,9 @@
 <h2 id="import">4. Import instead of typing</h2>
 <ul>
 <li><strong>RadioReference:</strong> sign in, pick a trunked system or a county's frequencies, and tick what you want. <a href="#radioreference">Steps below</a>.</li>
+<li><strong>RepeaterBook:</strong> look up a repeater by its callsign. <a href="#repeaterbook">Steps below</a>.</li>
 <li><strong>RadioID.net:</strong> download the DMR ID database so the radio shows callsigns and names on incoming DMR calls.</li>
+<li><strong>CHIRP and WaveX:</strong> use <strong>Open File</strong> on a channel file (.csv) saved in CHIRP's format. Its channels are added to the ones you have, up to the 1,024 the radio holds. Names longer than 16 characters are shortened.</li>
 <li><strong>Files:</strong> the editor's own CSV, and qdmr YAML.</li>
 </ul>
 <h3 id="radioreference">Import from RadioReference</h3>
@@ -126,6 +128,16 @@
 <li>Check the review page and select <strong>Import</strong>. Importing the same system again later updates it and keeps the names you gave.</li>
 </ol>
 <p>A system marked <strong>Follows calls</strong> is set up for trunking. One marked <strong>Frequencies only</strong> comes in as plain receive-only channels, because the radio can't follow that type.</p>
+<h3 id="repeaterbook">Import from RepeaterBook</h3>
+<p>This looks up one callsign in one US state or Canadian province, and finds open, on-air FM repeaters on 2 m and 70 cm. You need your own RepeaterBook account.</p>
+<ol>
+<li>On the <strong>Channels</strong> or <strong>Zones</strong> tab, select <strong>RepeaterBook</strong>.</li>
+<li>Select <strong>Authorize with RepeaterBook</strong>, then sign in and approve in the small window that opens. If nothing opens, allow pop-ups for this site.</li>
+<li>Choose the state or province, type the exact callsign and select <strong>Search</strong>.</li>
+<li>Tick the repeaters you want, choose a zone and select <strong>Import</strong>.</li>
+<li>Check the tones. If the listing doesn't give one, it says <strong>not listed</strong> and the channel's tone is left unset.</li>
+</ol>
+<p>The connection lasts up to 15 minutes. You can search every 10 seconds, up to 60 times a day. It works on this website, not in the offline editor. <a href="https://www.repeaterbook.com/">Data courtesy of RepeaterBook.com</a>.</p>
 <h2 id="problems">5. Check the Problems tab</h2>
 <p>Before you write, the <strong>Problems</strong> tab lists anything that won't work on the radio: a trunked system with no control channel, an invalid tone, two fire tones too close to tell apart, a department no channel listens for, and more. Fix them first.</p>
 <h2 id="write">6. Write to Radio</h2>
@@ -137,7 +149,7 @@
 <h2 id="faq">Questions</h2><div class="faq-list"><details class="faq-item" open><summary>Is there free programming software for the Baofeng DM-32UV?</summary><p>Yes. The N2UGS codeplug editor at flashmydm32.com/codeplug is free and open source. It runs in Chrome or Edge with nothing to install, reads and writes the radio over its USB programming cable, and works offline once installed as an app.</p></details><details class="faq-item"><summary>Do I need Windows?</summary><p>No. It works in Chrome or Edge on Windows, macOS, Linux and ChromeOS.</p></details><details class="faq-item"><summary>Can I import channels from a spreadsheet?</summary><p>Yes. The editor imports its own CSV files and qdmr YAML, and exports both. Export first to see the columns it expects.</p></details><details class="faq-item"><summary>Can I keep my codeplug as a file?</summary><p>Yes. Open and save .bin codeplugs. A single-file offline copy of the editor is also available as a download.</p></details><details class="faq-item"><summary>Does it support encryption keys from Baofeng&#x27;s CPS?</summary><p>When you open a codeplug with AES-256 channels, the editor can import the keys by their Encryption ID from Baofeng CPS; channels without a matched key stay receive-only.</p></details><details class="faq-item"><summary>Does the DM-32UV support Motorola Basic Privacy?</summary><p>Yes, with N2UGS Firmware, on DMR channels: set Privacy to Motorola Basic Privacy and pick the key number, 1 to 255. It needs no traffic key. It hasn't been checked against a Motorola radio yet.</p></details></div>
 <h2 id="related">Related guides</h2><div class="cards"><a class="card guide-card" href="../../guides/how-to-flash-dm-32uv/"><h3>How to flash the DM-32UV</h3><p class="small muted">Install free N2UGS firmware on a Baofeng DM-32UV from Chrome or Edge: no drivers, no software. Back up, install and verify in about 5 minutes, with screenshots and a video.</p></a><a class="card guide-card" href="../../guides/dm-32uv-p25-dmr-trunking/"><h3>P25 and DMR trunking</h3><p class="small muted">Set up P25 Phase 1, P25 Phase 2 and DMR Tier III / Connect Plus trunking on a Baofeng DM-32UV with N2UGS Firmware: control channels, talkgroups, RadioReference import and listen-only scanning.</p></a><a class="card guide-card" href="../../guides/dm-32uv-aprs-map/"><h3>APRS and the APRS Map</h3><p class="small muted">Put a real street map on your Baofeng DM-32UV with every APRS station you hear. Build it from OpenStreetMap in the free editor, write it to the radio, and track stations in real time.</p></a></div>
 </article>
-<nav class="doc-toc" aria-label="On this page"><p class="eyebrow">On this page</p><ul><li class="l2"><a href="#video">Watch it first (2:21)</a></li><li class="l2"><a href="#why">Why not Baofeng's CPS?</a></li><li class="l2"><a href="#read">1. Read from Radio</a></li><li class="l2"><a href="#tabs">2. Find your way around</a></li><li class="l2"><a href="#channels">3. Add or edit a channel</a></li><li class="l3"><a href="#basic-privacy">Motorola Basic Privacy on a DMR channel</a></li><li class="l2"><a href="#import">4. Import instead of typing</a></li><li class="l3"><a href="#radioreference">Import from RadioReference</a></li><li class="l2"><a href="#problems">5. Check the Problems tab</a></li><li class="l2"><a href="#write">6. Write to Radio</a></li><li class="l2"><a href="#offline">Use it offline</a></li><li class="l2"><a href="#faq">Questions</a></li></ul></nav>
+<nav class="doc-toc" aria-label="On this page"><p class="eyebrow">On this page</p><ul><li class="l2"><a href="#video">Watch it first (2:21)</a></li><li class="l2"><a href="#why">Why not Baofeng's CPS?</a></li><li class="l2"><a href="#read">1. Read from Radio</a></li><li class="l2"><a href="#tabs">2. Find your way around</a></li><li class="l2"><a href="#channels">3. Add or edit a channel</a></li><li class="l3"><a href="#basic-privacy">Motorola Basic Privacy on a DMR channel</a></li><li class="l2"><a href="#import">4. Import instead of typing</a></li><li class="l3"><a href="#radioreference">Import from RadioReference</a></li><li class="l3"><a href="#repeaterbook">Import from RepeaterBook</a></li><li class="l2"><a href="#problems">5. Check the Problems tab</a></li><li class="l2"><a href="#write">6. Write to Radio</a></li><li class="l2"><a href="#offline">Use it offline</a></li><li class="l2"><a href="#faq">Questions</a></li></ul></nav>
 </div>
 </main>
 <footer class="site-footer">

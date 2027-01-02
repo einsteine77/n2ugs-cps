@@ -1,5 +1,6 @@
 electron/node_modules/
 electron/dist/
+.wrangler/
 __pycache__/
 *.pyc
 .DS_Store

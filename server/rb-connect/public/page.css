@@ -1,0 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (c) 2026 N2UGS */
+:root { color-scheme: light dark; }
+body { max-width: 26rem; margin: 20vh auto 0; padding: 0 1.25rem; font: 1rem/1.5 system-ui, sans-serif; text-align: center; }
+h1 { font-size: 1.25rem; }
